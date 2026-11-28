@@ -6,6 +6,7 @@ dashboard settings directly, so a whole day can be checked in milliseconds.
 from __future__ import annotations
 
 import datetime
+import functools
 import json
 import math
 import re
@@ -3414,6 +3415,94 @@ def test_the_charging_steps_explain_the_wait_only_where_phases_switch() -> None:
     assert wait in CJPEngine(const.build_config(options), "cjp_test", TEXTS).charging_amps_table()
     one_phase_off = CJPEngine(const.build_config({**options, "charging_single_phase_max_amp": 0.0}), "cjp_test", TEXTS)
     assert wait not in one_phase_off.charging_amps_table()
+
+
+# --- load balancing: the circuit limit is never below what the charger is given -----------------------------------
+# A 3 phase solar step is a low current (6 A); moved to 1 phase it is a high one (16 A). The circuit limit has to follow.
+
+ALL_FREE = {"live": [16, 16, 16], "circuit_phases": None}
+L2_FULL = {"live": [16, 4, 16], "circuit_phases": None}
+
+
+def _site_snapshot(site: dict, minute: int = 1) -> object:
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(11, minute)), settings={"solar_charging": True}, site=site, **PLUGGED_IN)
+    snap.states["sensor.solar"] = "5000"
+    return snap
+
+
+@pytest.mark.parametrize(
+    ("watt", "settings", "site"),
+    [
+        (4140, {}, L2_FULL),
+        (4830, {}, L2_FULL),
+        (4140, {"allow_manual_charging_solar": True}, L2_FULL),
+        (4140, {}, {"live": [16, 16, 16], "circuit_phases": 1}),
+    ],
+    ids=["solar 6 A step", "solar 7 A step", "manual solar only", "circuit on one phase"],
+)
+def test_the_circuit_limit_follows_a_charge_the_load_balancing_moves_to_one_phase(
+    monkeypatch: pytest.MonkeyPatch, watt: int, settings: dict, site: dict
+) -> None:
+    engine, run = _phase_run(monkeypatch)
+    assert run(0, watt, site=site, **settings) == ONE_PHASE
+    assert engine.current_circuit_amps == ONE_PHASE
+
+
+def test_the_circuit_limit_follows_when_the_site_job_moves_the_charge(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, run = _phase_run(monkeypatch)
+    assert run(0, 4140, site=ALL_FREE) == THREE_PHASES
+    assert engine.current_circuit_amps == THREE_PHASES
+    for minute, site, expected in ((1, L2_FULL, ONE_PHASE), (2, ALL_FREE, THREE_PHASES)):
+        result = engine.run_job(_site_snapshot(site, minute), engine.site_limit)
+        assert result.error is None, result.error
+        assert (engine.current_charging_amps, engine.current_circuit_amps) == (expected, expected)
+
+
+def test_the_circuit_limit_follows_a_held_test_current(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, _ = _phase_run(monkeypatch)
+    result = engine.run_job(_site_snapshot(L2_FULL), engine.charger_test_hold, "charge", 6, 3, 120)
+    assert result.error is None, result.error
+    assert result.value["published"] == ONE_PHASE
+    assert engine.current_circuit_amps == ONE_PHASE
+
+
+@pytest.mark.parametrize(
+    ("watt", "settings", "live", "expected"),
+    [
+        (0, {"allow_manual_charging_now": True}, [10, 10, 10], [10, 10, 10]),
+        (0, {"allow_manual_charging_now": True}, [16, 4, 16], ONE_PHASE),
+        (6900, {}, [16, 16, 16], [10, 10, 10]),
+        (6900, {}, [8, 8, 8], [8, 8, 8]),
+        (4140, {}, [0, 0, 0], [0, 0, 0]),
+    ],
+    ids=["max charging, fewer amps", "max charging, one phase", "solar, free", "solar, fewer amps", "site stop"],
+)
+def test_the_circuit_limit_is_unchanged_where_it_was_already_right(
+    monkeypatch: pytest.MonkeyPatch, watt: int, settings: dict, live: list, expected: list
+) -> None:
+    engine, run = _phase_run(monkeypatch, {"inverter_discharging_power_limit": 11000.0})
+    assert run(0, watt, site={"live": live, "circuit_phases": None}, **settings) == expected
+    assert engine.current_circuit_amps == expected
+
+
+def test_a_limited_circuit_is_always_exactly_what_the_charger_is_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever the load balancing changes: the circuit allows the charger's current, and never more than the site has."""
+    engine, _ = _phase_run(monkeypatch)
+    limited_cases = 0
+    for requested in ([6, 6, 6], [7, 7, 7], [16, 16, 16], [13, 0, 0]):
+        for live in ([16, 16, 16], [16, 4, 16], [10, 10, 10], [7, 16, 16], [4, 16, 16], [6, 0, 0], [0, 0, 0]):
+            for circuit in (requested, [16, 16, 16]):
+                job = functools.partial(engine._apply_site_limit, list(circuit), list(requested))
+                result = engine.run_job(_site_snapshot({"live": live, "circuit_phases": None}), job)
+                assert result.error is None, result.error
+                published, charger = result.value
+                if charger != requested:
+                    limited_cases += 1
+                    assert published == charger, (requested, live, circuit)
+                    assert all(amps <= free for amps, free in zip(published, live)), (requested, live)
+                else:
+                    assert published == circuit, (requested, live, circuit)
+    assert limited_cases > 20
 
 
 def _engine_with_a_price_sensor_in_ct(history: bool):
