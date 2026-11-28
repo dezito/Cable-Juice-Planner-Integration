@@ -9,7 +9,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.components.energy.data import async_get_manager
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.cable_juice_planner.const import CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN
 from custom_components.cable_juice_planner.const.config import build_config, default_options
@@ -176,8 +176,8 @@ async def test_energy_price_forecast_page_refuses_cents_and_a_wholesale_buy_sens
     assert result["step_id"] == "prices_energypriceforecast"
     sell = {"energypriceforecast_sell_entity_id": "sensor.epf_wholesale"}
     # the sell sensor is required: a retail price is more than a sale pays, so it is not taken for one
-    with pytest.raises(InvalidData):
-        await hass.config_entries.flow.async_configure(result["flow_id"], {"energypriceforecast_buy_entity_id": "sensor.epf_retail"})
+    refused = await hass.config_entries.flow.async_configure(result["flow_id"], {"energypriceforecast_buy_entity_id": "sensor.epf_retail"})
+    assert refused["step_id"] == "prices_energypriceforecast" and refused["errors"]["energypriceforecast_sell_entity_id"] == "price_sensor_required"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"energypriceforecast_buy_entity_id": "sensor.epf_cents", **sell})
     assert result["step_id"] == "prices_energypriceforecast" and result["errors"] == {"energypriceforecast_buy_entity_id": "price_unit_subunit"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"energypriceforecast_buy_entity_id": "sensor.epf_wholesale", "energypriceforecast_sell_entity_id": "sensor.epf_wholesale_2"})
