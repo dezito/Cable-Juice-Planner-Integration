@@ -478,13 +478,15 @@ def test_home_battery_settings_have_their_own_section() -> None:
     }
     existing = _own("tesla") | {
         "sensor.ev_battery_level", "sensor.charger_status", "sensor.solar", "sensor.powerwall_battery",
-        "switch.cjp_tesla_solar_charging", "switch.cjp_tesla_solar_phase_damping", "sensor.cjp_tesla_solar_over_production_current_hour",
+        "switch.cjp_tesla_solar_charging", "switch.cjp_tesla_solar_phase_damping", "switch.cjp_tesla_solar_start_stop_damping",
+        "sensor.cjp_tesla_solar_over_production_current_hour",
         "switch.cjp_tesla_powerwall_discharge_above_needed",
         "number.cjp_tesla_ev_charge_after_powerwall_battery_level",
     }
     sections = _settings_sections(options, existing)
     assert sections["Solar"] == [
-        "switch.cjp_tesla_solar_charging", "switch.cjp_tesla_solar_phase_damping", "sensor.cjp_tesla_solar_over_production_current_hour",
+        "switch.cjp_tesla_solar_charging", "switch.cjp_tesla_solar_phase_damping", "switch.cjp_tesla_solar_start_stop_damping",
+        "sensor.cjp_tesla_solar_over_production_current_hour",
     ]
     assert sections["Home battery"] == [
         "number.cjp_tesla_ev_charge_after_powerwall_battery_level",

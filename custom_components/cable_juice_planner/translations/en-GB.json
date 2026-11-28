@@ -1506,6 +1506,9 @@
       "solar_phase_damping": {
         "name": "Limit switching between 1 and 3 phases"
       },
+      "solar_start_stop_damping": {
+        "name": "Limit solar starts and stops"
+      },
       "fill_up": {
         "name": "Optimal weekly charging (no work plan)"
       },

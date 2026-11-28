@@ -1506,6 +1506,9 @@
       "solar_phase_damping": {
         "name": "Umschalten zwischen 1 und 3 Phasen begrenzen"
       },
+      "solar_start_stop_damping": {
+        "name": "Start und Stopp bei Solar begrenzen"
+      },
       "fill_up": {
         "name": "Optimales Wochenladen (ohne Arbeitsplan)"
       },

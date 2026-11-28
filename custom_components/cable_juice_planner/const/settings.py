@@ -19,6 +19,9 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "solar_charging": {"default": False, "requires": "solar"},
     # solar charging goes from 1 to 3 phases only when the surplus lasts (damp_solar_phases); on by default (user decision)
     "solar_phase_damping": {"default": True, "requires": "solar"},
+    # solar charging waits before a stop for too little surplus (can buy grid power) and before the start after it; on by
+    # default (user decision)
+    "solar_start_stop_damping": {"default": True, "requires": "solar"},
     "fill_up": {"default": False},
     "cheap_grid_charging": {"default": False},
     "learn_driving_distance": {"default": False, "requires": "ev"},

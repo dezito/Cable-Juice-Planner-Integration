@@ -49,8 +49,10 @@ class ControlActions:
         limit = max(float(solar["inverter_discharging_power_limit"]), below)
         shown = sorted(k for k in power_dict if k <= limit)
         lines = [t("ui.charging_amps.explanation", allow=f"{allow:+.0f}" if allow else "0"), ""]
+        wait_minutes = int(self.solar_phase_up_wait().total_seconds() // 60)
         if len({power_dict[key]["phase"] for key in shown}) > 1:
-            lines += [t("ui.charging_amps.phase_wait", minutes=int(self.solar_phase_up_wait().total_seconds() // 60)), ""]
+            lines += [t("ui.charging_amps.phase_wait", minutes=wait_minutes), ""]
+        lines += [t("ui.charging_amps.start_stop_wait", minutes=wait_minutes), ""]
         lines += [
             f"| {t('ui.charging_amps.surplus_from')} | {t('ui.charging_amps.amps')} | {t('ui.charging_amps.phases')} | {t('ui.charging_amps.power')} |",
             "|---:|---:|---:|---:|",
@@ -110,21 +112,18 @@ class ControlActions:
         """
         self.solar_phases_decided = True
         phases = sum(1 for value in amps if value > 0)
+        # the time of the last solar decision is kept with the switch off too: the start and stop damping needs it
+        if self._solar_long_gap(self.solar_phases_decided_at):
+            self.solar_phases_up_since = None
+        self.solar_phases_decided_at = self.now()
         if self.switch_state("solar_phase_damping", error_state="on") != "on":
             self.solar_phases = phases
             self.solar_phases_up_since = None
             return amps
-        # after a long gap (_minutes_since counts real minutes, also across a change of the clock) the wait starts again:
-        # the runs on each side of it say nothing about the time between them
-        gap = self._minutes_since(self.solar_phases_decided_at)
-        if gap is not None and gap > 2 * self._solar_planning_interval() + 1:
-            self.solar_phases_up_since = None
-        self.solar_phases_decided_at = self.now()
         if phases > 1 and self.solar_phases == 1:
             if self.solar_phases_up_since is None:
                 self.solar_phases_up_since = self.now()
-            wait = self.solar_phase_up_wait().total_seconds() - SOLAR_PHASE_UP_EARLY_SECONDS
-            if self._minutes_since(self.solar_phases_up_since) * 60 < wait:
+            if not self._solar_wait_over(self.solar_phases_up_since):
                 held = [max(step["amp"] for step in self.charging_power_dict().values() if step["phase"] == 1.0), 0, 0]
                 # never hold a current the load balancing turns into nothing while the plan's own gets through: on a
                 # shared circuit the car ahead decides the phases
@@ -138,6 +137,101 @@ class ControlActions:
         """Something else than the solar surplus decides the current: the next solar decision has nothing to switch from."""
         self.solar_phases = 0
         self.solar_phases_up_since = None
+
+    def _solar_long_gap(self, last) -> bool:
+        """Whether so long has passed since `last` that the runs say nothing about the time between them
+        (_minutes_since counts real minutes, also across a change of the clock)."""
+        minutes = self._minutes_since(last)
+        return minutes is not None and minutes > 2 * self._solar_planning_interval() + 1
+
+    def _solar_wait_over(self, since) -> bool:
+        """Whether solar_phase_up_wait() (the one wait of the solar damping) has passed since `since`."""
+        return self._minutes_since(since) * 60 >= self.solar_phase_up_wait().total_seconds() - SOLAR_PHASE_UP_EARLY_SECONDS
+
+    # solar_start_stop_damping: the car is not stopped and started at every dip of the surplus (user decision: wait before
+    # the stop, which can buy grid power, and before the start after it). Only too little surplus is waited out: every
+    # other decision stops or starts at once, and a plan that uses none of this forgets it (end_solar_start_stop).
+
+    def solar_start_stop_damping_enabled(self) -> bool:
+        return self.switch_state("solar_start_stop_damping", error_state="on") == "on"
+
+    def solar_lowest_step_amps(self) -> list:
+        """The amps per phase of the lowest solar step: what is charged with while waiting, so the least is bought."""
+        power_dict = self.charging_power_dict()
+        step = power_dict[min(power_dict)]
+        return [step["amp"] if phase < int(step["phase"]) else 0 for phase in range(3)]
+
+    def solar_stop_hold(self) -> list | None:
+        """The surplus is under the lowest step: the amps to keep charging with for now, None to stop.
+
+        Only right after the car charged on the surplus, and never in the day's most expensive hours (waiting buys grid
+        power there at its worst price; hours that are not known count as expensive). The wait runs from the first dip:
+        surplus in between does not start it again unless it lasts (_solar_surplus_back)."""
+        if not self.solar_start_stop_damping_enabled() or self.solar_phases <= 0 or self._solar_long_gap(self.solar_phases_decided_at):
+            return None
+        # a charger the automation cannot set the current of would charge at full power while waiting, mostly on bought power
+        if getattr(self._snap, "charger_amps_steps", None) is False:
+            return None
+        # it must really have charged: the load balancing may have given it nothing, then and now
+        lowest = self.solar_lowest_step_amps()
+        if sum(self.current_charging_amps) <= 0 or sum(self.site_clamp(lowest)) <= 0:
+            return None
+        expensive = self.charge_hours.get("expensive_hours")
+        if not expensive or self.current_hour() in expensive:  # empty: no price of the day is known
+            return None
+        self.solar_back_since = None
+        if self.solar_hold_since is None:
+            self.solar_hold_since = self.now()
+        if self._solar_wait_over(self.solar_hold_since):
+            return None
+        self.solar_stop_state_used = True
+        return self.damp_solar_phases(lowest)
+
+    def _solar_surplus_back(self) -> None:
+        """Surplus again after a wait before a stop began: that wait starts afresh only once the surplus has lasted the
+        wait too. A single run of sun must not buy another one (a flickering surplus would keep the car on grid power)."""
+        if self.solar_hold_since is None:
+            return
+        if self.solar_back_since is None or self._solar_long_gap(self.solar_phases_decided_at):
+            self.solar_back_since = self.now()
+        if self._solar_wait_over(self.solar_back_since):
+            self.solar_hold_since = self.solar_back_since = None
+        else:
+            self.solar_stop_state_used = True
+
+    def solar_surplus_stop(self) -> None:
+        """Too little surplus and no (more) hold: when the car charged on it just before, or has not started since it
+        stopped for it, the next start waits. Call before damp_solar_phases() forgets what the car charged on."""
+        self.solar_hold_since = None
+        if not self.solar_start_stop_damping_enabled():
+            return
+        if self.solar_phases > 0:
+            self.solar_stopped_at = self.now()
+        if self.solar_stopped_at is not None:
+            self.solar_start_since = None
+            self.solar_stop_state_used = True
+
+    def solar_start_waiting(self) -> bool:
+        """There is surplus: whether the car still waits for it to last, after a stop for too little of it today."""
+        if not self.solar_start_stop_damping_enabled():
+            return False
+        self._solar_surplus_back()
+        if self.solar_stopped_at is None or self.solar_stopped_at.date() != self.now().date():
+            return False
+        if self.solar_start_since is None or self._solar_long_gap(self.solar_start_checked_at):
+            self.solar_start_since = self.now()
+        self.solar_start_checked_at = self.now()
+        if self._solar_wait_over(self.solar_start_since):
+            return False
+        self.solar_stop_state_used = True
+        return True
+
+    def end_solar_start_stop(self) -> None:
+        """Forget a hold and a stop: something else than the surplus decides, or the car charges on it again."""
+        self.solar_back_since = None
+        self.solar_hold_since = None
+        self.solar_stopped_at = None
+        self.solar_start_since = None
 
     def _max_amps(self) -> list:
         charger = self.config["charger"]

@@ -27,7 +27,8 @@ Every interval CJP calculates the surplus and turns it into amps:
   and 13:45–13:59), and the surplus is used within those periods. Above 60 it is a rolling window that never
   starts over, and with 0 only the last planning interval counts.
 - **Allowed difference:** how many watts above (+) or below (−) the surplus the car may charge (default
-  −100 W: stay a little below, so nothing is bought).
+  −100 W: stay a little below, so nothing is bought). One exception: while CJP waits before a stop (see
+  [limiting starts and stops](#limiting-starts-and-stops)).
 
 ### See the steps for your setup
 
@@ -94,10 +95,71 @@ between 1 and 3 phases per hour, with the switch off and on):
 | 60 | 5 | 8 | 4 |
 | 15 | 2 | 24 | 8 |
 
-It also applies to *Allow manual solar-only charging*. It does not damp stopping and starting at the first step,
-and [load balancing](../load-balancing.md) still switches to 1 phase whenever the fuses need it. On a
-shared circuit where a car ahead charges on 3 phases, a car is not held back on 1 phase: the circuit
-decides.
+It also applies to *Allow manual solar-only charging*. [Load balancing](../load-balancing.md) still switches to
+1 phase whenever the fuses need it. On a shared circuit where a car ahead charges on 3 phases, a car is not
+held back on 1 phase: the circuit decides.
+
+### Limiting starts and stops
+
+**Switch:** *Limit solar starts and stops* (`switch.cjp_<prefix>_solar_start_stop_damping`), **on by
+default**, under *Settings → Solar*.
+
+> **Starting and stopping often can strain the charger and the car.** A surplus around the first step (about
+> 1455 W with the defaults) or passing clouds can start and stop the charging again and again. Leave the
+> switch on unless you know that your charger and car are made for that.
+
+With the switch **on**, the wait is the same as for the phases: 10 minutes, or two planning intervals if that
+is longer.
+
+- **Before a stop:** when the surplus falls below the first step right after the car charged on it, the car
+  keeps charging at the **lowest step** (6 A on 1 phase, about 1.4 kW with the defaults) for the wait. **What
+  the sun doesn't give then comes from the grid or the home battery** – with the defaults at most about
+  0.23 kWh per stop with a 10 minute wait, 0.7 kWh with a 30 minute one (planning every 15 minutes or more),
+  when the planning runs on time: the car stays on that step until the next run.
+  The wait runs from the first dip: a short burst of sun does not give a new one, only a surplus that lasts the
+  wait does. So a flickering surplus ends in a stop. CJP books the charging by what was measured, so bought
+  power costs the grid price. A solar sensor that is unavailable counts as no surplus, so it too is waited out
+  first.
+  - A charger that only charges on 3 phases waits on its lowest 3-phase step (about 3.5 kW from 5 A).
+  - A car that charged on 3 phases goes to 1 phase to wait, which is a switch of its own; back to 3 phases
+    follows the [phase wait](#limiting-the-switching-between-1-and-3-phases).
+  - **A charger that can only start and stop, not set the current** ([chargers](../chargers.md)), would charge
+    at its full power while waiting. When the automation made from CJP's charger blueprint has no steps that set
+    the current (on the charger, in the car or as the circuit limit), CJP therefore **does not wait before a
+    stop**, only before the next start. CJP reads this from `automations.yaml`. With your own automation, or one
+    CJP can't find there, it can't tell: turn the switch off for such a charger.
+  - **Several cars sharing a surplus:** while a car with priority waits to start, another may start on the
+    surplus and then wait out its stop on grid power when the first one starts. If that happens often, turn the
+    switch off for the car with the lower priority.
+- **Before the start after it:** once stopped for lack of surplus, the car starts again only when the surplus
+  has been enough at every planning run for the wait. The first solar charging of the day, and the start
+  after a plug-in or after other charging, don't wait.
+
+Only a lack of surplus is waited out. Everything else stops at once: an unplugged car, no charging rule, the
+max. recommended charge limit, selling in an expensive hour, load balancing, a charger test. **No power is
+bought to wait in the day's 4 most expensive hours.** *Allow manual solar-only charging* promises solar only:
+it also stops at once, and only waits before it starts again.
+
+With the switch **off** the car stops and starts at every planning run according to the surplus.
+
+If your home battery must not feed the car during the wait, let your automation stop it from discharging
+while the car charges ([BattMind's blueprint](https://github.com/dezito/BattMind-Integration/blob/main/docs/actions.md#ev-optional)
+does).
+
+**What it costs near the first step:** borrowed surplus starts from nothing every period, so it can't make
+the surplus last for the wait. A surplus that only reaches the first step by borrowing no longer restarts the
+car: it is sold instead of charged.
+
+Examples from a simulation (not measurements; *Minutes to borrow* 15, planning every 5 minutes; per hour, with
+the switch off and on):
+
+| Surplus | Starts | Car kWh | Bought kWh |
+|---|---:|---:|---:|
+| 15 minutes 3000 W, 15 minutes 500 W | 2 → 0 | 2.15 → 2.38 | 0.98 → 0.90 |
+| 5 minutes 2000 W, 5 minutes 800 W | 4 → 0 | 1.15 → 0 | 0.55 → 0 |
+| constant 1400 W | 4 → 0 | 0.92 → 0 | 0.45 → 0 |
+
+*Bought kWh* is what the car drew above the surplus of the moment, also what borrowing makes up for.
 
 ## In the plan
 

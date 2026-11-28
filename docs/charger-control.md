@@ -292,6 +292,8 @@ blueprint has nothing in *Set charging current*, *Set charging current in the ca
 no steps to follow and only the maximum (it passes when the charger starts) and the stop are tried (and the charge
 limit, with its entity). A charger that pauses
 at 0 A can be started and stopped by *Set charging current* alone, so those steps count for the start and the stop too.
+Without any step that sets the current, CJP also
+[doesn't wait before a solar stop](rules/solar.md#limiting-starts-and-stops).
 
 The power must be within 5 % (at least 150 W) of the expected power, so the voltage in the charger specs has to be
 right: it is what CJP plans with, too. A step is judged on two readings 10 seconds apart, taken 20 seconds or more

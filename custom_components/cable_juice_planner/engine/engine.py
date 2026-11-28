@@ -166,6 +166,13 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.solar_phases_up_since: datetime.datetime | None = None
         self.solar_phases_decided_at: datetime.datetime | None = None
         self.solar_phases_decided = False
+        # waiting before a solar stop and the start after it (solar_stop_hold, solar_start_waiting), in memory only
+        self.solar_hold_since: datetime.datetime | None = None
+        self.solar_back_since: datetime.datetime | None = None  # surplus again during that wait, since when
+        self.solar_stopped_at: datetime.datetime | None = None
+        self.solar_start_since: datetime.datetime | None = None
+        self.solar_start_checked_at: datetime.datetime | None = None
+        self.solar_stop_state_used = False
         # amps asked for before the site limit (site_limit re-applies them)
         self.requested_charger_amps = [0, 0, 0]
         self.requested_circuit_amps = [0, 0, 0]

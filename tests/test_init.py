@@ -498,7 +498,7 @@ async def test_home_battery_entities_with_a_home_battery(hass: HomeAssistant) ->
     await async_unload_and_join(hass, entry)
 
 
-SOLAR_SWITCHES = ("solar_charging", "solar_phase_damping")
+SOLAR_SWITCHES = ("solar_charging", "solar_phase_damping", "solar_start_stop_damping")
 REMOVED_SOLAR_ENTITIES = (
     *(("switch", key) for key in SOLAR_SWITCHES),
     ("sensor", "solar_over_production_current_hour"),
@@ -601,6 +601,21 @@ async def test_the_phase_damping_switch_is_on_and_warns_about_switching_phases(h
     help_text = hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging").attributes["help"]
     assert "Begræns skift mellem 1 og 3 faser" in help_text
     assert "belaste bilen og laderen" in help_text
+    await async_unload_and_join(hass, entry)
+
+
+async def test_the_start_stop_damping_switch_is_on_and_says_that_it_can_buy_grid_power(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    hass.states.async_set("sensor.solar", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = make_entry(options={**MOCK_OPTIONS, "production_entity_id": "sensor.solar"})
+    await async_setup(hass, entry)
+    state = hass.states.get(f"switch.{OBJECT_PREFIX}_solar_start_stop_damping")
+    assert state.state == "on"
+    assert "belaste bilen og laderen" in state.attributes["description"] and "netstrøm" in state.attributes["description"]
+    help_text = hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging").attributes["help"]
+    assert "Begræns start og stop på sol" in help_text
+    assert "fra nettet eller husbatteriet" in help_text
+    assert "stoppes der først, når overskuddet har været under det første trin i 10 minutter" in help_text
     await async_unload_and_join(hass, entry)
 
 

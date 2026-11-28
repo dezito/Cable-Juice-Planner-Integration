@@ -1506,6 +1506,9 @@
       "solar_phase_damping": {
         "name": "Ogranicz przełączanie między 1 a 3 fazami"
       },
+      "solar_start_stop_damping": {
+        "name": "Ogranicz starty i zatrzymania na słońcu"
+      },
       "fill_up": {
         "name": "Optymalne ładowanie tygodniowe (bez planu pracy)"
       },
