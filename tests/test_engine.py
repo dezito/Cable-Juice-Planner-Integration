@@ -3505,6 +3505,63 @@ def test_a_limited_circuit_is_always_exactly_what_the_charger_is_given(monkeypat
     assert limited_cases > 20
 
 
+# --- a stop leaves the circuit open, also when there is a solar surplus --------------------------------------------
+
+OPEN_CIRCUIT = [16, 16, 16]
+UNPLUGGED = {"status": "disconnected", "port": "off"}
+
+
+@pytest.mark.parametrize(
+    ("settings", "car", "level"),
+    [
+        ({}, PLUGGED_IN, 40),
+        ({"solar_charging": True}, PLUGGED_IN, 95),
+        ({"solar_charging": True}, UNPLUGGED, 40),
+        ({"allow_manual_charging_solar": True}, UNPLUGGED, 40),
+    ],
+    ids=["every rule off", "battery at the max level", "solar, unplugged", "manual solar only, unplugged"],
+)
+@pytest.mark.parametrize("site", [None, ALL_FREE], ids=["no load balancing", "load balancing"])
+def test_a_stop_with_a_solar_surplus_leaves_the_circuit_open(
+    monkeypatch: pytest.MonkeyPatch, settings: dict, car: dict, level: int, site: dict | None
+) -> None:
+    """The surplus asks for 6 A on 3 phases, but nothing charges: the circuit must not be left at that step (a charger
+    set by its circuit would be held there until the next change)."""
+    engine, _ = _phase_run(monkeypatch)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(11, 0)), level=level, settings=settings, site=site, **car)
+    snap.states["sensor.solar"] = "5000"
+    monkeypatch.setattr(engine, "max_local_energy_available_remaining_period", lambda: (4140.0, 4140.0))
+    result = engine.run_job(snap, engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    assert (engine.charger_action, engine.current_charging_amps) == ("stop", [0, 0, 0])
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+    assert [int(a) for a in _circuit_amps(result)] == OPEN_CIRCUIT
+
+
+def test_selling_the_surplus_in_an_expensive_hour_leaves_the_circuit_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, run = _phase_run(monkeypatch, {"enable_selling_during_expensive_hours": True, "production_price": -1.0})
+    monkeypatch.setattr(engine, "is_solar_production_available", lambda *_: True)
+    assert run(datetime.datetime.combine(DAY, datetime.time(18, 0)), 4140) == [0, 0, 0]
+    sold = TEXTS["ui.charge_if_needed.solar_production_but_expensive"].split("{")[0]
+    assert engine.charger_action == "stop" and engine.last_charging_rule_text.startswith(sold)
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+
+
+def test_manual_solar_charging_without_a_surplus_leaves_the_circuit_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A car on the charger at night with manual solar-only on: nothing charges, so the circuit is not closed either."""
+    engine, run = _phase_run(monkeypatch)
+    assert run(0, 0, allow_manual_charging_solar=True) == [0, 0, 0]
+    assert engine.charger_action == "stop"
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+
+
+def test_a_one_phase_chargers_open_circuit_has_one_phase(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, run = _phase_run(monkeypatch, {"charging_phases": 1.0})
+    assert run(0, 3000) == [13, 0, 0]
+    assert run(5, 3000, solar_charging=False) == [0, 0, 0]  # a surplus, but no rule that charges
+    assert engine.current_circuit_amps == [16, 0, 0]
+
+
 def _engine_with_a_price_sensor_in_ct(history: bool):
     now = datetime.datetime.combine(DAY, datetime.time(12, 30))
     snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})

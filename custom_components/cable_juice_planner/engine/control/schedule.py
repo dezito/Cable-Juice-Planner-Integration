@@ -728,6 +728,10 @@ class ControlSchedule:
             elif not self.rule_set_this_run:
                 # no branch set a rule this run, so never keep the previous one (stale emoji)
                 self.set_charging_rule(t("ui.charge_if_needed.not_charging"))
+            if sum(charger_amps) <= 0.0:
+                # nothing charges: the circuit stays open. With a solar surplus it started at that step (e.g. 6 A), and a
+                # charger set by its circuit would be held there until the next change
+                circuit_amps = max_amps()
             self.set_charger_phase_limits(circuit_amps, charger_amps)
         except Exception as err:  # noqa: BLE001
             self.charger_mode = "error"
