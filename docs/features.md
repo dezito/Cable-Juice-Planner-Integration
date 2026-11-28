@@ -9,6 +9,9 @@
     charging only starts later in the hour.
   - Can also be set to X minutes back. With e.g. 15 min the hour is split into four
     (13:00, 13:15, 13:30 and 13:45), and the surplus is used in those intervals.
+  - [Limits the switching between 1 and 3 phases](rules/solar.md#limiting-the-switching-between-1-and-3-phases),
+    which can strain the charger and the car: 3 phases only when the surplus lasts, back to 1 phase at once
+    (a switch, on by default).
 - **[🏢 Work Plan charging](rules/workplan.md)**
   - Set the number of kilometres, departure, arrival and preheating per workday. The integration finds the
     cheapest times to charge and preheats the car for departure, if selected.

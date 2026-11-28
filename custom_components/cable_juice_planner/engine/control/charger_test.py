@@ -387,6 +387,7 @@ class ChargerTest:
             return {"status": "not_ready", "requested": [0, 0, 0], "published": [0, 0, 0]}
         requested = amps_list(amps, phases) if kind == "charge" else [0, 0, 0]
         now = self.now()
+        self.end_solar_phase_wait()  # the test decides the current, and the cron does not plan while it holds
         if self._charger_saved is None or not self.charger_hold_active():
             restarting = self.restarting_charger
             # a restart (is_charging) in progress ends: the test decides what is published, and the charger is not left

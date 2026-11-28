@@ -19,6 +19,9 @@
       "solar_charging": {
         "default": "mdi:brain"
       },
+      "solar_phase_damping": {
+        "default": "mdi:swap-horizontal"
+      },
       "fill_up": {
         "default": "mdi:brain"
       },

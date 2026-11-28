@@ -3196,6 +3196,226 @@ def test_startup_publishes_the_charging_amps_table_with_solar() -> None:
     assert result.value["amps_report"] == engine.charging_amps_table()
 
 
+# --- solar: damping of the switch from 1 to 3 phases --------------------------------------------------------------
+# With the defaults 3900 W is closest to 16 A on 1 phase (3680 W) and 4100 W to 6 A on 3 phases (4140 W).
+
+ONE_PHASE = [16, 0, 0]
+THREE_PHASES = [6, 6, 6]
+
+
+def _phase_run(monkeypatch: pytest.MonkeyPatch, options: dict | None = None):
+    """A car waiting on solar charging. The returned run(minute, watt, **settings) plans once at 11:00 + minute with that
+    solar surplus and gives the amps per phase; the circuit limit must always follow them."""
+    options = {**OPTIONS, "production_entity_id": "sensor.solar", "enable_selling_during_expensive_hours": False, **(options or {})}
+    engine = CJPEngine(const.build_config(options), "cjp_test", TEXTS)
+    surplus = {"watt": 0.0}
+    monkeypatch.setattr(engine, "max_local_energy_available_remaining_period", lambda: (surplus["watt"], surplus["watt"]))
+    start = datetime.datetime.combine(DAY, datetime.time(11, 0))
+
+    def snap(minute, settings: dict, site: dict | None = None):
+        now = minute if isinstance(minute, datetime.datetime) else start + datetime.timedelta(minutes=minute)
+        result = snapshot(now, settings={"solar_charging": True, **settings}, site=site, **PLUGGED_IN)
+        result.states["sensor.solar"] = "5000"
+        return result
+
+    assert engine.run_job(snap(0, {}), engine.startup, {}).error is None
+
+    def run(minute, watt: float, site: dict | None = None, **settings) -> list[int]:
+        surplus["watt"] = watt
+        result = engine.run_job(snap(minute, settings, site), engine.charge_if_needed, True)
+        assert result.error is None, result.error
+        assert engine.charger_mode == "normal"
+        amps = [int(a) for a in _charger_amps(result)]
+        # not with load balancing: it makes the circuit limit from both the planned and the limited amps
+        if sum(amps) > 0 and not settings.get("allow_manual_charging_now") and site is None:
+            assert [int(a) for a in _circuit_amps(result)] == amps
+        return amps
+
+    return engine, run
+
+
+def test_a_surplus_around_the_phase_boundary_does_not_switch_back_and_forth(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    assert [run(5 * i, watt) for i, watt in enumerate((3900, 4100, 3900, 4100, 3900, 4100))] == [ONE_PHASE] * 6
+
+
+def test_a_surplus_that_lasts_switches_to_three_phases(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100) == ONE_PHASE  # wanted from here
+    assert run(10, 4100) == ONE_PHASE
+    assert run(15, 4100) == THREE_PHASES  # 10 minutes later
+    assert run(20, 4100) == THREE_PHASES
+
+
+def test_a_falling_surplus_switches_to_one_phase_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Staying on 3 phases would buy grid power."""
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 4100) == THREE_PHASES  # nothing to switch from: no wait
+    assert run(5, 3000) == [13, 0, 0]
+
+
+def test_extra_planning_runs_do_not_shorten_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert [run(minute, 4100) for minute in (5, 6, 7, 8, 9, 14)] == [ONE_PHASE] * 6
+    assert run(15, 4100) == THREE_PHASES
+
+
+def test_a_run_a_few_seconds_early_still_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The planning jobs don't start on the same second every time."""
+    _, run = _phase_run(monkeypatch)
+    run(0, 3900)
+    run(5 + 4 / 60, 4100)
+    assert run(15, 4100) == THREE_PHASES
+
+
+def test_an_interrupted_surplus_starts_the_wait_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    for minute, watt in ((0, 3900), (5, 4100), (10, 3900), (15, 4100), (20, 4100)):
+        assert run(minute, watt) == ONE_PHASE, minute
+    assert run(25, 4100) == THREE_PHASES
+
+
+def test_after_a_stop_there_is_nothing_to_switch_from(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100) == ONE_PHASE
+    assert run(10, 0) == [0, 0, 0]
+    assert run(15, 4100) == THREE_PHASES
+
+
+def test_other_charging_is_not_damped_and_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100) == ONE_PHASE
+    assert run(10, 4100, allow_manual_charging_now=True) == [16, 16, 16]
+    assert run(15, 4100) == THREE_PHASES
+
+
+def test_manual_solar_charging_is_damped_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    manual = {"allow_manual_charging_solar": True}
+    assert run(0, 3900, **manual) == ONE_PHASE
+    assert run(5, 4100, **manual) == ONE_PHASE
+    assert run(15, 4100, **manual) == THREE_PHASES
+
+
+def test_the_wait_is_two_planning_intervals_when_that_is_longer(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch, {"cron_interval": 15})
+    assert run(0, 3900) == ONE_PHASE
+    assert run(15, 4100) == ONE_PHASE
+    assert run(30, 4100) == ONE_PHASE
+    assert run(45, 4100) == THREE_PHASES
+
+
+def test_a_charger_without_one_phase_charging_is_not_damped(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch, {"charging_single_phase_max_amp": 0.0})
+    assert run(0, 3500) == [5, 5, 5]
+    assert run(5, 4800) == [7, 7, 7]
+    assert run(10, 3500) == [5, 5, 5]
+    assert run(15, 4800) == [7, 7, 7]
+
+
+def test_the_held_current_stays_under_the_inverter_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, run = _phase_run(monkeypatch, {"inverter_discharging_power_limit": 4200.0})
+    assert run(0, 3000) == [13, 0, 0]
+    assert run(5, 9000) == ONE_PHASE  # the plan would take 6 A on 3 phases (4140 W): held on the highest 1-phase step
+    assert sum(ONE_PHASE) * engine.config["charger"]["power_voltage"] <= 4200
+
+
+def test_a_shared_circuit_on_three_phases_is_not_held_on_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The car ahead decides the circuit's phases: held on 1 phase, the load balancing would give this car nothing."""
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100, site={"live": [16, 16, 16], "circuit_phases": 3}) == THREE_PHASES
+
+
+def test_a_circuit_on_one_phase_stays_on_one_phase(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    site = {"live": [16, 16, 16], "circuit_phases": 1}
+    assert run(0, 3900, site=site) == ONE_PHASE
+    assert run(5, 4100, site=site) == ONE_PHASE
+    assert run(15, 4100, site=site) == ONE_PHASE
+
+
+def test_a_long_gap_between_plans_starts_the_wait_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two runs an hour apart say nothing about the hour between them."""
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100) == ONE_PHASE
+    assert run(65, 4100) == ONE_PHASE
+    assert run(70, 4100) == ONE_PHASE
+    assert run(75, 4100) == THREE_PHASES
+
+
+def test_the_wait_is_in_real_minutes_when_the_clock_goes_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    day = datetime.datetime(2026, 10, 25)
+    assert run(day.replace(hour=2, minute=45), 3900) == ONE_PHASE
+    assert run(day.replace(hour=2, minute=50), 4100) == ONE_PHASE
+    assert run(day.replace(hour=2, minute=55), 4100) == ONE_PHASE
+    assert run(day.replace(hour=2, minute=0, fold=1), 4100) == THREE_PHASES
+
+
+def test_the_wait_counts_the_planning_runs_that_really_happen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The planning runs at least every 15 minutes, also with a longer interval chosen: two of them is 30 minutes."""
+    engine, run = _phase_run(monkeypatch, {"cron_interval": 30})
+    assert engine.solar_phase_up_wait() == datetime.timedelta(minutes=30)
+    assert run(0, 3900) == ONE_PHASE
+    assert [run(minute, 4100) for minute in (15, 30)] == [ONE_PHASE] * 2
+    assert run(45, 4100) == THREE_PHASES
+
+
+def test_a_charger_test_ends_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100) == ONE_PHASE
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(11, 6)), settings={"solar_charging": True}, **PLUGGED_IN)
+    result = engine.run_job(snap, engine.charger_test_hold, "charge", 6, 1, 120)
+    assert result.error is None, result.error
+    assert result.value["status"] == "ok"
+    assert (engine.solar_phases, engine.solar_phases_up_since) == (0, None)
+
+
+DAMPING_OFF = {"solar_phase_damping": False}
+
+
+def test_the_phase_damping_is_a_solar_switch_that_is_on_by_default() -> None:
+    """User decision: on unless switched off."""
+    assert const.SWITCH_SETTINGS["solar_phase_damping"] == {"default": True, "requires": "solar"}
+
+
+def test_with_the_damping_off_the_phases_follow_the_surplus_at_every_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    amps = [run(5 * i, watt, **DAMPING_OFF) for i, watt in enumerate((3900, 4100, 3900, 4100))]
+    assert amps == [ONE_PHASE, THREE_PHASES, ONE_PHASE, THREE_PHASES]
+
+
+def test_turning_the_damping_off_switches_at_once_and_on_again_knows_the_phases(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = _phase_run(monkeypatch)
+    assert run(0, 3900) == ONE_PHASE
+    assert run(5, 4100) == ONE_PHASE  # held
+    assert run(6, 4100, **DAMPING_OFF) == THREE_PHASES
+    assert run(10, 3900, **DAMPING_OFF) == ONE_PHASE
+    assert run(11, 4100, solar_phase_damping=True) == ONE_PHASE  # the car is on 1 phase: the wait starts here
+    assert run(15, 4100, solar_phase_damping=True) == ONE_PHASE
+    assert run(21, 4100, solar_phase_damping=True) == THREE_PHASES
+
+
+def test_the_charging_steps_leave_the_wait_out_when_the_inverter_stops_below_three_phases() -> None:
+    engine = CJPEngine(const.build_config({**SOLAR_OPTIONS, "inverter_discharging_power_limit": 4000.0}), "cjp_test", TEXTS)
+    assert TEXTS["ui.charging_amps.phase_wait"].format(minutes=10) not in engine.charging_amps_table()
+
+
+def test_the_charging_steps_explain_the_wait_only_where_phases_switch() -> None:
+    wait = TEXTS["ui.charging_amps.phase_wait"].format(minutes=10)
+    options = {**SOLAR_OPTIONS}
+    assert wait in CJPEngine(const.build_config(options), "cjp_test", TEXTS).charging_amps_table()
+    one_phase_off = CJPEngine(const.build_config({**options, "charging_single_phase_max_amp": 0.0}), "cjp_test", TEXTS)
+    assert wait not in one_phase_off.charging_amps_table()
+
+
 def _engine_with_a_price_sensor_in_ct(history: bool):
     now = datetime.datetime.combine(DAY, datetime.time(12, 30))
     snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})

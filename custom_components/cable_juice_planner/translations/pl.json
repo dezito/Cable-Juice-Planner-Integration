@@ -1503,6 +1503,9 @@
       "solar_charging": {
         "name": "Ładowanie z nadwyżki solarnej"
       },
+      "solar_phase_damping": {
+        "name": "Ogranicz przełączanie między 1 a 3 fazami"
+      },
       "fill_up": {
         "name": "Optymalne ładowanie tygodniowe (bez planu pracy)"
       },

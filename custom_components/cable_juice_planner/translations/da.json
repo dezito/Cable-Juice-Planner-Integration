@@ -1503,6 +1503,9 @@
       "solar_charging": {
         "name": "Solcelleoverskud til opladning"
       },
+      "solar_phase_damping": {
+        "name": "Begræns skift mellem 1 og 3 faser"
+      },
       "fill_up": {
         "name": "Optimal ugeopladning (uden Arbejdsplan)"
       },

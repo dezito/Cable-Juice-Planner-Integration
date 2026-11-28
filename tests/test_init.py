@@ -511,6 +511,21 @@ async def test_solar_help_text_shows_the_charging_steps(hass: HomeAssistant) -> 
     await async_unload_and_join(hass, entry)
 
 
+async def test_the_phase_damping_switch_is_on_and_warns_about_switching_phases(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    hass.states.async_set("sensor.solar", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = make_entry(options={**MOCK_OPTIONS, "production_entity_id": "sensor.solar"})
+    await async_setup(hass, entry)
+    state = hass.states.get(f"switch.{OBJECT_PREFIX}_solar_phase_damping")
+    assert state.state == "on"
+    assert "belaste bilen og laderen" in state.attributes["description"]
+    # the "Read more" under Solar on the dashboard is the help of the solar charging switch
+    help_text = hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging").attributes["help"]
+    assert "Begræns skift mellem 1 og 3 faser" in help_text
+    assert "belaste bilen og laderen" in help_text
+    await async_unload_and_join(hass, entry)
+
+
 async def test_unload(hass: HomeAssistant, loaded_entry) -> None:
     coordinator = loaded_entry.runtime_data
     await async_unload_and_join(hass, loaded_entry)

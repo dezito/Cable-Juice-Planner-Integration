@@ -463,6 +463,11 @@ place and extend them to new code:
   A reset always counts from the meter now, never from an older meter. Only a level that differs from the counted
   one is entered and becomes the new base; a meter that went back or an unplug (meter None) keeps the base, and the
   0 % reset of an unplugged car clears it. Base 0 means the level is not the car's: no departure notifications.
+- Solar 1→3 phase damping (`damp_solar_phases`, switch `solar_phase_damping`, **on by default: user decision**; off
+  returns the amps unchanged but keeps following the phases): only solar decisions are damped, switching down is at
+  once, a car is never held to a current the load balancing turns into nothing, the wait counts real minutes and
+  restarts after a long gap or any non-solar decision, in memory only. Whether borrowed surplus alone still reaches
+  3 phases depends on *Minutes to borrow* and the planning interval (`docs/rules/solar.md`).
 - Solar forecast sources: `forecast_entity_id` accepts Solcast, Forecast.Solar or Helios Forecast. Solcast keeps
   `detailedHourly`; the other two are read through the HA energy platform by `utils/solar_forecast.py`, which must stay
   byte-identical with BattMind together with `tests/test_solar_forecast.py`.

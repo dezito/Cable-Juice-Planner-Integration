@@ -1503,6 +1503,9 @@
       "solar_charging": {
         "name": "Solar surplus charging"
       },
+      "solar_phase_damping": {
+        "name": "Limit switching between 1 and 3 phases"
+      },
       "fill_up": {
         "name": "Optimal weekly charging (no work plan)"
       },
