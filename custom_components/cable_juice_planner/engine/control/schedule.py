@@ -472,10 +472,13 @@ class ControlSchedule:
             self._charger_test_publish()
             return self.charger_action
         self.charger_mode = "normal"
+        self.solar_phases_decided = False
         try:
             self.is_battery_fully_charged()
             return self._charge_if_needed(force_recalculate)
         finally:
+            if not self.solar_phases_decided or self.charger_mode == "error":
+                self.end_solar_phase_wait()
             self.publish_site()
             self.set_attr("charger_action", "mode", self.charger_mode)
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
@@ -606,7 +609,7 @@ class ControlSchedule:
                     charging_rule = f"{emoji_parse({'manual': True})}{t('ui.charge_if_needed.manual_charging', watt=int(sum(charger_amps) * voltage))}"
                 else:
                     _LOGGER.debug("Manual charging solar only")
-                    charger_amps = self.calc_charging_amps(inverter_watt_solar_only, max_allowed=config["solar"]["inverter_discharging_power_limit"])[:-1]
+                    charger_amps = self.damp_solar_phases(self.calc_charging_amps(inverter_watt_solar_only, max_allowed=config["solar"]["inverter_discharging_power_limit"])[:-1])
                     circuit_amps = charger_amps
                     charging_rule = f"{emoji_parse({'manual': True, 'solar': True})}{t('ui.charge_if_needed.manual_charging_solar', watt=int(sum(charger_amps) * voltage))}"
                 if sum(charger_amps) > 0.0:
@@ -671,7 +674,7 @@ class ControlSchedule:
                             solar_string = f"{emoji_parse({'solar': True})}{t('ui.charge_if_needed.solar')}" if solar else ""
                             powerwall_string = f"{emoji_parse({'powerwall': True})}{t('ui.charge_if_needed.powerwall')}" if powerwall else ""
                             local_energy_string = " &".join([solar_string, powerwall_string]) if solar and powerwall else solar_string or powerwall_string
-                            charger_amps = inverter_amps
+                            charger_amps = circuit_amps = self.damp_solar_phases(inverter_amps)
                             charging_rule = t("ui.charge_if_needed.local_energy_charging", local_energy=local_energy_string, watt=int(sum(charger_amps) * config["charger"]["power_voltage"]))
                             _LOGGER.debug("EV solar/powerwall charging at max %s%s", charger_amps, also_cheap_power)
                     else:
@@ -701,6 +704,7 @@ class ControlSchedule:
                 charging_limit = max(charging_limit, self.get_max_recommended_charge_limit_battery_level())
                 circuit_amps = max_amps()
                 charger_amps = max_amps()
+                self.solar_phases_decided = False  # the fail-safe's current, not the surplus's
                 if not self.current_charging_session["start"]:
                     self.charging_history({"Price": current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "error": True}, "error")
                 fail_safe = t("ui.is_charging.fail_safe_max", watt=int(sum(charger_amps) * config["charger"]["power_voltage"]))

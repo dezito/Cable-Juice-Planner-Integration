@@ -22,8 +22,10 @@ Every interval CJP calculates the surplus and turns it into amps:
   | 3-phase min. current | 5 A |
 
 - **Borrow from the expected surplus:** the car may use the whole hour's surplus, even if charging only
-  starts later in the hour. *Minutes to borrow* (default 15) splits the hour into periods (13:00, 13:15,
-  13:30 and 13:45 with 15 min), and the surplus is used within those periods.
+  starts later in the hour. *Minutes to borrow* (default 15, 0–180) up to 60 splits the hour into periods
+  (13:00, 13:15, 13:30 and 13:45 with 15 min; they start over at every full hour, so 45 gives 13:00–13:44
+  and 13:45–13:59), and the surplus is used within those periods. Above 60 it is a rolling window that never
+  starts over, and with 0 only the last planning interval counts.
 - **Allowed difference:** how many watts above (+) or below (−) the surplus the car may charge (default
   −100 W: stay a little below, so nothing is bought).
 
@@ -46,7 +48,56 @@ steps above it are never used, so they are left out). It is rebuilt when CJP sta
 | 4010 W | 6 A | 3 | 4140 W |
 
 The car charges at the step closest to the surplus, so a step starts halfway to the one below it. Below
-the first step it doesn't charge, and the last step is used for any surplus above it.
+the first step it doesn't charge, and the last step is used for any surplus above it. The one exception is
+the way from 1 to 3 phases while the switch below is on:
+
+### Limiting the switching between 1 and 3 phases
+
+**Switch:** *Limit switching between 1 and 3 phases* (`switch.cjp_<prefix>_solar_phase_damping`), **on by
+default**, under *Settings → Solar*.
+
+> **Every switch between 1 and 3 phases can strain the charger and the car.** A surplus close to the
+> boundary (about 4000 W with the defaults) can switch the phases again and again, and some cars handle
+> that badly. Leave the switch on unless you know that your charger and car are made for frequent switching.
+
+With the switch **off** the phases are chosen from the surplus at every planning run, as in the table above.
+The car then gets a little more of the solar power, but the charger may switch many times an hour (see the
+examples below).
+
+With the switch **on**:
+
+- **From 1 to 3 phases** the surplus must have been enough for 3 phases at every planning run for 10
+  minutes, or two planning intervals if that is longer (30 minutes with an interval of 15 or more; the
+  planning runs at least every 15 minutes). Until then the car charges at the highest 1-phase step and
+  leaves the rest of the surplus unused: it is sold, or goes into the home battery. A single run with less
+  starts the wait again, and so does a long pause between two runs. A surplus that keeps crossing the
+  boundary on its own, faster than the wait, therefore stays on 1 phase.
+- **Back to 1 phase** it switches at once: staying on 3 phases would buy grid power.
+- There is no wait when the plan before was not a solar one that charged: at the first solar charging,
+  after the plan stopped for lack of surplus, after other charging (a planned hour, manual charging at full
+  power, the fail-safe, a charger test) and after a restart of Home Assistant.
+
+**Borrowed surplus and the wait:** close to the boundary, borrowing can itself switch the phases: surplus
+builds up while the car is on 1 phase, and once it is used on 3 phases it is gone, so CJP goes back at
+once. Borrowed surplus alone still reaches 3 phases when one borrow period has room for planning runs that
+borrow and lie at least the wait apart. That depends on *Minutes to borrow* and the planning interval
+together. Where it doesn't, those switches are gone, and what is above the highest 1-phase step is not
+charged then. Where it does, the wait makes the switches fewer but does not remove them.
+
+Examples from a simulation with a constant surplus of 3900 W and the default charger settings (switches
+between 1 and 3 phases per hour, with the switch off and on):
+
+| *Minutes to borrow* | Planning interval | Switch off | Switch on |
+|---:|---:|---:|---:|
+| 15 (default) | 5 (default) | 8 | 0 |
+| 16 | 5 | 8 | 2 |
+| 60 | 5 | 8 | 4 |
+| 15 | 2 | 24 | 8 |
+
+It also applies to *Allow manual solar-only charging*. It does not damp stopping and starting at the first step,
+and [load balancing](../load-balancing.md) still switches to 1 phase whenever the fuses need it. On a
+shared circuit where a car ahead charges on 3 phases, a car is not held back on 1 phase: the circuit
+decides.
 
 ## In the plan
 

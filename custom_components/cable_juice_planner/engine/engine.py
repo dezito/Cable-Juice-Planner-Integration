@@ -160,6 +160,12 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.charger_plugged: bool | None = None
         self.current_charging_amps = [0, 0, 0]
         self.current_circuit_amps = [0, 0, 0]
+        # damping of the solar phase switch (damp_solar_phases), in memory only: the phases of the last solar decision (0:
+        # none), since when more have been wanted, and whether the running plan made a solar decision
+        self.solar_phases = 0
+        self.solar_phases_up_since: datetime.datetime | None = None
+        self.solar_phases_decided_at: datetime.datetime | None = None
+        self.solar_phases_decided = False
         # amps asked for before the site limit (site_limit re-applies them)
         self.requested_charger_amps = [0, 0, 0]
         self.requested_circuit_amps = [0, 0, 0]

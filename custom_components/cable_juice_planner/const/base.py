@@ -120,6 +120,11 @@ SOLAR_PRODUCTION_TRIGGER = 500.0
 POWERWALL_CHARGING_TRIGGER = 500.0
 POWERWALL_DISCHARGING_TRIGGER = 500.0
 
+# Solar charging goes from 1 to 3 phases only when the surplus has asked for it this long, and at least two planning
+# intervals. The planning runs don't start on the same second every time, hence the early seconds
+SOLAR_PHASE_UP_MIN_MINUTES = 10
+SOLAR_PHASE_UP_EARLY_SECONDS = 30
+
 # Charging loss measurement: battery level that must be charged for a precise result
 # (1% is ~0.75 kWh), the largest loss accepted, and how long to wait for a slow kWh meter
 CHARGING_LOSS_MIN_BATTERY_LEVEL = 30.0

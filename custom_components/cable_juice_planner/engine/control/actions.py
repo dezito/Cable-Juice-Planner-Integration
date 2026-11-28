@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 import logging
 
+from ...const import SOLAR_PHASE_UP_EARLY_SECONDS, SOLAR_PHASE_UP_MIN_MINUTES
 from ...utils.helpers import get_closest_key, minutes_between, reset_datetime, to_local_datetime
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,16 +45,18 @@ class ControlActions:
             return None
         allow = float(solar["allow_grid_charging_above_solar_available"])
         t = self.t
-        lines = [
-            t("ui.charging_amps.explanation", allow=f"{allow:+.0f}" if allow else "0"),
-            "",
+        below = min(power_dict) - 50.0
+        limit = max(float(solar["inverter_discharging_power_limit"]), below)
+        shown = sorted(k for k in power_dict if k <= limit)
+        lines = [t("ui.charging_amps.explanation", allow=f"{allow:+.0f}" if allow else "0"), ""]
+        if len({power_dict[key]["phase"] for key in shown}) > 1:
+            lines += [t("ui.charging_amps.phase_wait", minutes=int(self.solar_phase_up_wait().total_seconds() // 60)), ""]
+        lines += [
             f"| {t('ui.charging_amps.surplus_from')} | {t('ui.charging_amps.amps')} | {t('ui.charging_amps.phases')} | {t('ui.charging_amps.power')} |",
             "|---:|---:|---:|---:|",
             "| – | 0 A | – | 0 W |",
         ]
-        below = min(power_dict) - 50.0
-        limit = max(float(solar["inverter_discharging_power_limit"]), below)
-        for key in sorted(k for k in power_dict if k <= limit):
+        for key in shown:
             step = power_dict[key]
             start = (below + key) / 2 - allow
             lines.append(f"| {start:.0f} W | {int(step['amp'])} A | {int(step['phase'])} | {int(step['watt'])} W |")
@@ -86,6 +89,55 @@ class ControlActions:
         if output["phase"] == 3.0:
             phase_3 = output["amp"]
         return [phase_1, phase_2, phase_3, output["watt"]]
+
+    def _solar_planning_interval(self) -> int:
+        """Minutes between the planning runs: the chosen interval, but they run at least every 15 minutes."""
+        return min(int(self.config["cron_interval"]), 15)
+
+    def solar_phase_up_wait(self) -> datetime.timedelta:
+        """How long the solar surplus must keep asking for more phases before the car goes from 1 phase to them."""
+        return datetime.timedelta(minutes=max(2 * self._solar_planning_interval(), SOLAR_PHASE_UP_MIN_MINUTES))
+
+    def damp_solar_phases(self, amps: list) -> list:
+        """The amps of a solar decision, without switching back and forth between 1 and 3 phases.
+
+        A surplus near the boundary would switch the phases at every plan. From 1 phase to more of them the surplus must
+        have asked for it for solar_phase_up_wait(); until then the car stays on the highest 1 phase step (the rest of
+        the surplus is sold). Down to 1 phase is at once: staying on more phases would buy grid power. Only the solar
+        decision is damped; a plan without one ends it (end_solar_phase_wait). The load balancing limits the result.
+        With the switch solar_phase_damping off the amps are returned as they are, and only the phases are followed, so
+        that turning it on starts from what the car is on.
+        """
+        self.solar_phases_decided = True
+        phases = sum(1 for value in amps if value > 0)
+        if self.switch_state("solar_phase_damping", error_state="on") != "on":
+            self.solar_phases = phases
+            self.solar_phases_up_since = None
+            return amps
+        # after a long gap (_minutes_since counts real minutes, also across a change of the clock) the wait starts again:
+        # the runs on each side of it say nothing about the time between them
+        gap = self._minutes_since(self.solar_phases_decided_at)
+        if gap is not None and gap > 2 * self._solar_planning_interval() + 1:
+            self.solar_phases_up_since = None
+        self.solar_phases_decided_at = self.now()
+        if phases > 1 and self.solar_phases == 1:
+            if self.solar_phases_up_since is None:
+                self.solar_phases_up_since = self.now()
+            wait = self.solar_phase_up_wait().total_seconds() - SOLAR_PHASE_UP_EARLY_SECONDS
+            if self._minutes_since(self.solar_phases_up_since) * 60 < wait:
+                held = [max(step["amp"] for step in self.charging_power_dict().values() if step["phase"] == 1.0), 0, 0]
+                # never hold a current the load balancing turns into nothing while the plan's own gets through: on a
+                # shared circuit the car ahead decides the phases
+                if sum(self.site_clamp(held)) > 0 or sum(self.site_clamp(amps)) <= 0:
+                    return held
+        self.solar_phases = phases
+        self.solar_phases_up_since = None
+        return amps
+
+    def end_solar_phase_wait(self) -> None:
+        """Something else than the solar surplus decides the current: the next solar decision has nothing to switch from."""
+        self.solar_phases = 0
+        self.solar_phases_up_since = None
 
     def _max_amps(self) -> list:
         charger = self.config["charger"]
