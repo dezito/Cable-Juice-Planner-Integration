@@ -170,3 +170,19 @@ async def test_whether_the_automation_sets_the_cars_limit_is_read_with_the_state
     hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert coordinator.car_limit_steps is None  # no automation found: not known
+
+
+async def test_whether_the_automation_sets_the_current_is_read_with_the_states(hass: HomeAssistant, aliased_entry) -> None:
+    """No wait before a solar stop for a charger the automation cannot set the current of: it would charge at full power."""
+    coordinator = aliased_entry.runtime_data
+    assert coordinator.charger_amps_steps is False
+    assert (await coordinator._async_snapshot()).charger_amps_steps is False
+    for key in ("amps_actions", "car_amps_actions", "circuit_actions"):
+        _write_automations(hass, _inputs(charging_states=["Vehicle_Charging"], completed_states=["Finishing"], **{key: [{"action": "number.set_value"}]}))
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert (await coordinator._async_snapshot()).charger_amps_steps is True, key
+    Path(hass.config.path("automations.yaml")).write_text("[]\n", encoding="utf-8")
+    hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await coordinator._async_snapshot()).charger_amps_steps is None  # no automation found: not known

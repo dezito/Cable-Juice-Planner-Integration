@@ -468,6 +468,15 @@ place and extend them to new code:
   once, a car is never held to a current the load balancing turns into nothing, the wait counts real minutes and
   restarts after a long gap or any non-solar decision, in memory only. Whether borrowed surplus alone still reaches
   3 phases depends on *Minutes to borrow* and the planning interval (`docs/rules/solar.md`).
+- Solar start/stop damping (`solar_start_stop_damping`, **on by default: user decision, option B**; the wait before a
+  stop can buy grid power, accepted): one wait per stop, measured from the first dip; a burst of surplus renews it
+  only after lasting the wait; no stop wait in expensive hours or when they are unknown (a missing or empty list),
+  when unplugged, under another rule, for manual solar-only, when load balancing gives nothing, or when the blueprint
+  automation has no steps that set the current (`charger_amps_steps` False; None, not known, keeps the wait); the
+  start wait stays; in memory only.
+- Without solar panels in the setup, the solar switches and the sensors `solar_over_production_current_hour` and
+  `solar_charged_percentage` are removed from the registry (judged from the setup alone). `kwh_charged_by_solar` is
+  kept on purpose (**user decision**: removing the counter could lose what it has counted).
 - Solar forecast sources: `forecast_entity_id` accepts Solcast, Forecast.Solar or Helios Forecast. Solcast keeps
   `detailedHourly`; the other two are read through the HA energy platform by `utils/solar_forecast.py`, which must stay
   byte-identical with BattMind together with `tests/test_solar_forecast.py`.

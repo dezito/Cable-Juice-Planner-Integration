@@ -12,6 +12,8 @@
   - [Limits the switching between 1 and 3 phases](rules/solar.md#limiting-the-switching-between-1-and-3-phases),
     which can strain the charger and the car: 3 phases only when the surplus lasts, back to 1 phase at once
     (a switch, on by default).
+  - [Limits solar starts and stops](rules/solar.md#limiting-starts-and-stops): waits before a stop (which can
+    buy a little grid power) and before the start after it (a switch, on by default).
 - **[🏢 Work Plan charging](rules/workplan.md)**
   - Set the number of kilometres, departure, arrival and preheating per workday. The integration finds the
     cheapest times to charge and preheats the car for departure, if selected.

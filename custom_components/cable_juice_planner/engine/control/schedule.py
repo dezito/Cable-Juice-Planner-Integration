@@ -473,12 +473,15 @@ class ControlSchedule:
             return self.charger_action
         self.charger_mode = "normal"
         self.solar_phases_decided = False
+        self.solar_stop_state_used = False
         try:
             self.is_battery_fully_charged()
             return self._charge_if_needed(force_recalculate)
         finally:
             if not self.solar_phases_decided or self.charger_mode == "error":
                 self.end_solar_phase_wait()
+            if not self.solar_stop_state_used or self.charger_mode == "error":
+                self.end_solar_start_stop()
             self.publish_site()
             self.set_attr("charger_action", "mode", self.charger_mode)
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
@@ -609,9 +612,18 @@ class ControlSchedule:
                     charging_rule = f"{emoji_parse({'manual': True})}{t('ui.charge_if_needed.manual_charging', watt=int(sum(charger_amps) * voltage))}"
                 else:
                     _LOGGER.debug("Manual charging solar only")
-                    charger_amps = self.damp_solar_phases(self.calc_charging_amps(inverter_watt_solar_only, max_allowed=config["solar"]["inverter_discharging_power_limit"])[:-1])
+                    charger_amps = self.calc_charging_amps(inverter_watt_solar_only, max_allowed=config["solar"]["inverter_discharging_power_limit"])[:-1]
+                    # solar only: never held on grid power while the surplus is gone, but the start after it waits
+                    if sum(charger_amps) > 0.0 and self.solar_start_waiting():
+                        charger_amps = [0.0, 0.0, 0.0]
+                        minutes = int(self.solar_phase_up_wait().total_seconds() // 60)
+                        charging_rule = f"{emoji_parse({'manual': True, 'solar': True})}{t('ui.charge_if_needed.solar_waiting_to_start', minutes=minutes)}"
+                    else:
+                        if sum(charger_amps) <= 0.0:
+                            self.solar_surplus_stop()
+                        charger_amps = self.damp_solar_phases(charger_amps)
+                        charging_rule = f"{emoji_parse({'manual': True, 'solar': True})}{t('ui.charge_if_needed.manual_charging_solar', watt=int(sum(charger_amps) * voltage))}"
                     circuit_amps = charger_amps
-                    charging_rule = f"{emoji_parse({'manual': True, 'solar': True})}{t('ui.charge_if_needed.manual_charging_solar', watt=int(sum(charger_amps) * voltage))}"
                 if sum(charger_amps) > 0.0:
                     self.charging_history({"Price": self.get_solar_sell_price() if sum(inverter_amps) != 0.0 else current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "manual": True, "solar": solar}, "manual")
                 else:
@@ -663,6 +675,11 @@ class ControlSchedule:
                             _LOGGER.info("Ignoring solar overproduction, because of expensive hour")
                             inverter_amps = [0.0, 0.0, 0.0]
                             charger_amps = inverter_amps
+                        elif self.solar_start_waiting():
+                            if not self.charging_without_rule() and not fail_safe:
+                                self.stop_current_charging_session()
+                                minutes = int(self.solar_phase_up_wait().total_seconds() // 60)
+                                charging_rule = f"{emoji_parse({'solar': True})}{t('ui.charge_if_needed.solar_waiting_to_start', minutes=minutes)}"
                         else:
                             if charge_hour:
                                 hour_data = self.charge_hours[charge_hour]
@@ -681,10 +698,27 @@ class ControlSchedule:
                         charging_rule = f"{emoji_parse({'solar': True})}{t('ui.charge_if_needed.local_energy_charging_not_needed', percentage=self.get_max_recommended_charge_limit_battery_level())}"
                         _LOGGER.debug("EV solar charging not needed, battery over %s%%", self.get_max_recommended_charge_limit_battery_level())
                 else:
-                    if not self.charging_without_rule() and not fail_safe:
-                        self.stop_current_charging_session()
-                        _LOGGER.debug("No rules for charging")
-                        charging_rule = t("ui.charge_if_needed.not_charging")
+                    # solar charging whose surplus is gone: held for a while, or stopped (the next start then waits)
+                    surplus_gone = (
+                        self.solar_charging_enabled() and sum(inverter_amps) == 0.0
+                        and self.battery_level() < self.get_max_recommended_charge_limit_battery_level()
+                    )
+                    held = self.solar_stop_hold() if surplus_gone else None
+                    if held is not None:
+                        charging_limit = self.get_max_recommended_charge_limit_battery_level()
+                        circuit_amps = charger_amps = held
+                        # booked like solar charging: the cost is split by what was measured, so grid power costs its price
+                        self.charging_history({"Price": self.get_solar_sell_price(), "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "solar": solar, "powerwall": powerwall}, "local_energy")
+                        minutes = int(self.solar_phase_up_wait().total_seconds() // 60)
+                        charging_rule = f"{emoji_parse({'solar': True})}{t('ui.charge_if_needed.solar_holding', minutes=minutes)}"
+                        _LOGGER.debug("Too little solar surplus, waiting before the stop: %s", charger_amps)
+                    else:
+                        if surplus_gone:
+                            self.solar_surplus_stop()
+                        if not self.charging_without_rule() and not fail_safe:
+                            self.stop_current_charging_session()
+                            _LOGGER.debug("No rules for charging")
+                            charging_rule = t("ui.charge_if_needed.not_charging")
             else:
                 # a solar surplus in a planned hour has set the amps to max above: whatever makes it not ready, nothing is
                 # charged (the fail-safe below sets its own)
@@ -705,6 +739,7 @@ class ControlSchedule:
                 circuit_amps = max_amps()
                 charger_amps = max_amps()
                 self.solar_phases_decided = False  # the fail-safe's current, not the surplus's
+                self.solar_stop_state_used = False
                 if not self.current_charging_session["start"]:
                     self.charging_history({"Price": current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "error": True}, "error")
                 fail_safe = t("ui.is_charging.fail_safe_max", watt=int(sum(charger_amps) * config["charger"]["power_voltage"]))

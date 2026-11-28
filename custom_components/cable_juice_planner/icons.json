@@ -22,6 +22,9 @@
       "solar_phase_damping": {
         "default": "mdi:swap-horizontal"
       },
+      "solar_start_stop_damping": {
+        "default": "mdi:timer-sand"
+      },
       "fill_up": {
         "default": "mdi:brain"
       },

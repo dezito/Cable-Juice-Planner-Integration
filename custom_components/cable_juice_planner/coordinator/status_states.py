@@ -15,7 +15,7 @@ from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.core import Event, callback
 
 from ..const import normalize_state
-from ..management.automation_inputs import LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
+from ..management.automation_inputs import AMPS_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +28,8 @@ class CoordinatorStatusStates:
         # whether the charger automation has steps that set the car's charge limit (None: no automation found, not known);
         # read with the states, passed to the engine in the snapshot (the departure notice at plug-in)
         self.car_limit_steps: bool | None = None
+        # the same for steps that set the charging current: without them there is no wait before a solar stop
+        self.charger_amps_steps: bool | None = None
 
     def canonical_status(self, value: Any) -> Any:
         """The status as CJP reads it: a state the blueprint gave as charging or done is the built in one, anything else is
@@ -50,6 +52,7 @@ class CoordinatorStatusStates:
         )
         # before the comparison below: a reload that only changes these steps is kept too
         self.car_limit_steps = has_steps(found, *LIMIT_INPUTS)
+        self.charger_amps_steps = has_steps(found, *AMPS_INPUTS)
         aliases: dict[str, str] = status_aliases(found, status_entity) if status_entity else {}
         if aliases == self.status_aliases:
             return False
