@@ -13,7 +13,7 @@ entities, and your automation does it – easiest with the blueprint that comes 
 | ↳ attribute `charger_enabled` | whether the charger should be enabled |
 | ↳ attribute `stop_request` | counts up each time CJP sees charging without a rule and asks for stop again (0 after a restart of Home Assistant; CJP's own restart of a charger that doesn't start doesn't count it); while it is above 0 it is also in `decision` (`…, stop request 3`) |
 | ↳ attributes `phase_1_amps`, `phase_2_amps`, `phase_3_amps` | the charging current per phase in A (0 = phase not used) – so an automation only needs `charger_action` |
-| ↳ attributes `circuit_phase_1_amps` … `_3_amps` | the circuit's limit per phase (e.g. Easee's circuit limit); on a [shared circuit](load-balancing.md#shared-circuit-eg-easee-master) the sum per grid phase of all its chargers |
+| ↳ attributes `circuit_phase_1_amps` … `_3_amps` | the circuit's limit per phase (e.g. Easee's circuit limit); on a [shared circuit](load-balancing.md#shared-circuit-eg-easee-master) the sum per grid phase of what all its chargers charge with (0 when none charges). Without a shared circuit it is left open at the max. current when the plan stops, and it is 0 when load balancing has no current for a charge |
 | ↳ attribute `decision` | the action, enabled, mode, amps, circuit and charge limit in one text, e.g. `charge, enabled, mode normal, 16/16/16 A, circuit 24/24/24 A, limit 80 %` – trigger on it to run once per change |
 | ↳ attribute `circuit_chargers` | only on a shared circuit: the prefixes of the cars on it |
 | ↳ attribute `charging_limit` | the charge limit for the car in % |
