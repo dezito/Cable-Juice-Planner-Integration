@@ -134,8 +134,10 @@ Link the chargers under each car's *Load balancing* page (**Chargers on the same
 [Shared circuit](load-balancing.md#shared-circuit-eg-easee-master)). Every car of the circuit then gets the sum
 per grid phase of all the circuit's chargers, and the master's automation runs when it changes – also when
 another car on the circuit starts or stops. The charging current of each charger (**Set charging current**) is
-still set in each car's own automation. Without linked chargers the values are the car's own circuit limit. In
-fail-safe the circuit gets the fail-safe current, which the circuit's chargers share.
+still set in each car's own automation. Without linked chargers the values are the car's own circuit limit;
+when [load balancing](load-balancing.md) changes the car's current, the circuit limit is exactly that current,
+also when it moves the car to 1 phase. In fail-safe the circuit gets the fail-safe current, which the
+circuit's chargers share.
 
 ### Charging state
 

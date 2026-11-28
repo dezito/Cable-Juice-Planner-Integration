@@ -186,7 +186,9 @@ class ControlActions:
             self.notify_site_limit([int(a) for a in charger_amps], list(limited), stopped)
         if limited != [int(a) for a in charger_amps]:
             _LOGGER.info("Site limit: %s A -> %s A per phase", [int(a) for a in charger_amps], limited)
-            circuit_amps = [min(int(c), a) if a > 0 else 0 for c, a in zip(circuit_amps, limited)]
+            # the circuit allows exactly the limited current: never above what the site has, and never below the charger's
+            # own (a 3 phase solar step of 6 A moved to 1 phase is 16 A there, and a circuit left at 6 A would hold it back)
+            circuit_amps = list(limited)
             if stopped and held is None and self.charger_action == "charge":
                 self.stop_charging()
         if held is not None and bool(held.get("site_stop")) != stopped:
