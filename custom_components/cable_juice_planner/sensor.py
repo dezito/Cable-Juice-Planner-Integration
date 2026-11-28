@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import MATCH_ALL, UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -24,6 +25,9 @@ PARALLEL_UPDATES = 0
 MAX_STATE_LENGTH = 255
 # markdown / plan attributes are large; keep them out of the recorder database
 UNRECORDED = ("analysis", "charging_loss_model", "soc_charging_power_model", "economy", "what_if", "what_if_settings", "what_if_solar", "what_if_no_solar", "current_charging_rule", "overview", "charging_history", "emoji_description", "drive_efficiency", "km_per_kwh", "kwh_cost_price")
+# removed from the registry when no solar panels are configured. The counter kwh_charged_by_solar is kept on purpose
+# (user decision): removing it could lose what it has counted
+REMOVED_WITHOUT_SOLAR = ("solar_over_production_current_hour", "solar_charged_percentage")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
@@ -31,6 +35,12 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         async_add_entities(CJPSiteSensor(entry.runtime_data, key) for key in SITE_SENSORS)
         return
     coordinator: CJPCoordinator = entry.runtime_data
+    # no solar panels in the setup: no unavailable entity left behind
+    if not requirement_met(coordinator, "solar"):
+        ent_reg = er.async_get(hass)
+        for key in REMOVED_WITHOUT_SOLAR:
+            if entity_id := ent_reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}"):
+                ent_reg.async_remove(entity_id)
     async_add_entities([CJPChargerTestSensor(coordinator)])
     async_add_entities(
         (CJPUnrecordedSensor if key in UNRECORDED else CJPActionSensor if key == "charger_action" else CJPSensor)(coordinator, key, *definition)

@@ -17,6 +17,7 @@ from pytest_homeassistant_custom_component.common import mock_restore_cache
 from custom_components.cable_juice_planner import _async_run_after_home_assistant_started
 from custom_components.cable_juice_planner.coordinator import CJPCoordinator
 from custom_components.cable_juice_planner.engine import CJPEngine
+from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 from custom_components.cable_juice_planner.prices import create_price_provider
 from custom_components.cable_juice_planner.const import (
     BUTTON_KEYS,
@@ -494,6 +495,83 @@ async def test_home_battery_entities_with_a_home_battery(hass: HomeAssistant) ->
     await async_setup(hass, entry)
     for platform, key in HOME_BATTERY_ENTITIES:
         assert hass.states.get(f"{platform}.{OBJECT_PREFIX}_{key}") is not None
+    await async_unload_and_join(hass, entry)
+
+
+SOLAR_SWITCHES = ("solar_charging", "solar_phase_damping")
+REMOVED_SOLAR_ENTITIES = (
+    *(("switch", key) for key in SOLAR_SWITCHES),
+    ("sensor", "solar_over_production_current_hour"),
+    ("sensor", "solar_charged_percentage"),
+)
+
+
+async def test_removing_solar_removes_the_solar_switches_and_sensors(hass: HomeAssistant) -> None:
+    """Without solar panels the solar switches and sensors are not left behind as unavailable entities. The counter of
+    the kWh charged by solar stays: removing it could lose what it has counted (user decision)."""
+    set_source_states(hass)
+    hass.states.async_set("sensor.solar", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    ent_reg = er.async_get(hass)
+    entry = make_entry(options={**MOCK_OPTIONS, "production_entity_id": "sensor.solar"})
+    await async_setup(hass, entry)
+    for platform, key in (*REMOVED_SOLAR_ENTITIES, ("sensor", "kwh_charged_by_solar")):
+        assert hass.states.get(f"{platform}.{OBJECT_PREFIX}_{key}") is not None, key
+
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "production_entity_id": ""})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    for platform, key in REMOVED_SOLAR_ENTITIES:
+        assert ent_reg.async_get(f"{platform}.{OBJECT_PREFIX}_{key}") is None, key
+        assert hass.states.get(f"{platform}.{OBJECT_PREFIX}_{key}") is None, key
+    assert ent_reg.async_get(f"sensor.{OBJECT_PREFIX}_kwh_charged_by_solar") is not None
+    # the other switches stay
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_fill_up") is not None
+    # the generated dashboard, built from what exists, shows nothing of what was removed
+    existing = set(hass.states.async_entity_ids())
+    existing.update(entity.entity_id for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id))
+    config = entry.runtime_data.config
+    rendered = await hass.async_add_executor_job(render_dashboard, config, "test", entry.entry_id, existing)
+    for platform, key in REMOVED_SOLAR_ENTITIES:
+        assert f"{platform}.{OBJECT_PREFIX}_{key}" not in rendered, key
+    await async_unload_and_join(hass, entry)
+
+
+async def test_solar_added_again_brings_the_solar_switches_back_as_they_were(hass: HomeAssistant) -> None:
+    """Removed and added again in the same run of Home Assistant: what the switches were set to is restored."""
+    set_source_states(hass)
+    hass.states.async_set("sensor.solar", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = make_entry(options={**MOCK_OPTIONS, "production_entity_id": "sensor.solar"})
+    await async_setup(hass, entry)
+    for key, service in (("solar_charging", "turn_on"), ("solar_phase_damping", "turn_off")):
+        await hass.services.async_call("switch", service, {"entity_id": f"switch.{OBJECT_PREFIX}_{key}"}, blocking=True)
+
+    for production in ("", "sensor.solar"):
+        hass.config_entries.async_update_entry(entry, options={**entry.options, "production_entity_id": production})
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging").state == "on"
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_phase_damping").state == "off"
+    await async_unload_and_join(hass, entry)
+
+
+async def test_a_reload_with_solar_keeps_the_solar_switches_and_what_they_are_set_to(hass: HomeAssistant) -> None:
+    """Only a setup without solar panels removes them: not a reload, and not a solar sensor that is unavailable."""
+    set_source_states(hass)
+    hass.states.async_set("sensor.solar", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    ent_reg = er.async_get(hass)
+    entry = make_entry(options={**MOCK_OPTIONS, "production_entity_id": "sensor.solar"})
+    await async_setup(hass, entry)
+    await hass.services.async_call("switch", "turn_off", {"entity_id": f"switch.{OBJECT_PREFIX}_solar_phase_damping"}, blocking=True)
+    before = {key: ent_reg.async_get(f"{platform}.{OBJECT_PREFIX}_{key}").id for platform, key in REMOVED_SOLAR_ENTITIES}
+
+    hass.states.async_set("sensor.solar", "unavailable")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert {key: ent_reg.async_get(f"{platform}.{OBJECT_PREFIX}_{key}").id for platform, key in REMOVED_SOLAR_ENTITIES} == before
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_phase_damping").state == "off"
     await async_unload_and_join(hass, entry)
 
 

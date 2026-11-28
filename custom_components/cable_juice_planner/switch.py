@@ -21,15 +21,19 @@ PARALLEL_UPDATES = 0
 # shown with the charging modes on the dashboard, the rest are configuration
 PRIMARY_SWITCHES = ("allow_manual_charging_now", "allow_manual_charging_solar", "solar_charging", "fill_up", "workplan_charging", "cheap_grid_charging")
 
+# the equipment whose switches are removed from the registry when it is no longer configured (never because a sensor is
+# unavailable: the requirement is judged from the setup alone)
+REMOVED_WHEN_NOT_CONFIGURED = ("powerwall_level", "solar")
+
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: CJPCoordinator = entry.runtime_data
-    # no home battery: no unavailable entity left behind
-    key = "powerwall_discharge_above_needed"
-    if not requirement_met(coordinator, SWITCH_SETTINGS[key].get("requires")):
-        ent_reg = er.async_get(hass)
-        if entity_id := ent_reg.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_{key}"):
-            ent_reg.async_remove(entity_id)
+    # no home battery or no solar panels in the setup: no unavailable entity left behind
+    ent_reg = er.async_get(hass)
+    for key, info in SWITCH_SETTINGS.items():
+        if info.get("requires") in REMOVED_WHEN_NOT_CONFIGURED and not requirement_met(coordinator, info["requires"]):
+            if entity_id := ent_reg.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_{key}"):
+                ent_reg.async_remove(entity_id)
     async_add_entities(
         CJPSwitch(coordinator, key, info) for key, info in SWITCH_SETTINGS.items() if requirement_met(coordinator, info.get("requires"))
     )
