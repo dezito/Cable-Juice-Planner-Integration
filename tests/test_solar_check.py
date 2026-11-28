@@ -10,6 +10,7 @@ import urllib.parse
 import zoneinfo
 
 import pytest
+import voluptuous as vol
 import yaml
 
 from homeassistant.const import __version__ as HA_VERSION
@@ -76,7 +77,7 @@ async def _solar_pages(hass: HomeAssistant, entry, forecast: str):
     await hass.async_block_till_done(wait_background_tasks=True)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "menu_solar"})
-    assert result["step_id"] == "solar_forecast_source", result
+    assert result["step_id"] in ("solar_forecast_source", "solar_forecast_source_unknown"), result
     return result
 
 
@@ -139,7 +140,8 @@ async def test_a_sensor_of_an_unknown_platform_is_never_cleared_or_hidden(hass: 
     """E.g. a restored backup whose forecast integration is not set up yet."""
     options = hass.config_entries.options
     result = await _solar_pages(hass, loaded_entry, UNKNOWN)
-    assert _field(result, "solar_forecast_source")[0].default() == "solcast_solar"  # never "none": that would clear it
+    assert result["step_id"] == "solar_forecast_source_unknown"  # nothing is chosen for the user
+    assert _field(result, "solar_forecast_source")[0].default is vol.UNDEFINED
     result = await options.async_configure(result["flow_id"], {"solar_forecast_source": "solcast_solar"})
     key, picker = _field(result, "forecast_entity_id")
     assert key.description["suggested_value"] == UNKNOWN and _integrations(picker) == ["solcast_solar", "forecast_solar", "helios_forecast"]

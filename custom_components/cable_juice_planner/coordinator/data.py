@@ -80,8 +80,10 @@ class CoordinatorData:
         if include_forecast and self.solar_configured:
             # the hourly solar forecast rows: Solcast's own detailedHourly, else the energy platform of Forecast.Solar
             # or Helios Forecast (utils/solar_forecast.py), normalised to the same rows
-            snapshot.solcast = self._solcast_snapshot() or await self._async_energy_forecast_snapshot()
-            snapshot.solar_source = self._solar_source()
+            solcast = self._solcast_snapshot()
+            snapshot.solcast = solcast or await self._async_energy_forecast_snapshot()
+            # where the rows were read from: Solcast is told by the platform cached at the start, which the registry may not repeat
+            snapshot.solar_source = "solcast_solar" if solcast else self._solar_source()
         return snapshot
 
     def _price_snapshot(self) -> dict:
