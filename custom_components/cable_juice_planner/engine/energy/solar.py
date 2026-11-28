@@ -158,6 +158,7 @@ class EnergySolar:
                     and powerwall_charging_power == 0.0
                     and watts_available_from_local_energy > 0.0
                     and not self.current_hour_in_charge_hours()
+                    and self.measured_powerwall_battery_level() is not None  # the text names the level: never the fallback value
                 ):
                     self.powerwall_charging_text = self.t(
                         "ui.max_local_energy_available_remaining_period.powerwall_not_charging_but_should",

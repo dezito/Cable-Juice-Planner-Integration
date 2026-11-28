@@ -205,6 +205,15 @@ daily minimum, or the max. recommended limit.
   the plan starts from the last level it reported in the last 24 hours. When the value is broken (`nan`,
   `inf`, text), it only looks 6 hours back. Without a level in that time the plan starts from 0 %, so it plans
   more charging, never less.
+- **The home battery level is not usable:** the last level counts in the same way (24 hours when `unavailable`,
+  `unknown` or missing, 6 hours when the value is broken). Without a level in that time,
+  `switch.cjp_<prefix>_powerwall_discharge_above_needed` decides. With the switch **on**, CJP counts the home battery
+  as full (100 %) and plans as if it may supply the car, even if it really is below your reserved level, until the
+  sensor is back. Whether it actually discharges is up to your own automation and inverter. With the switch **off**,
+  CJP counts it as empty (0 %) and treats it like any home battery below the reserved level (nothing changes with a
+  reserve of 0 %): the solar forecast sets solar power aside for it, but outside the hours planned for its charging
+  the car can still take the surplus it is charging with. Without a home battery level sensor in the setup, none of
+  this applies.
 - **The solar forecast integration missing** (Solcast, Forecast.Solar or Helios Forecast, or an hour it does not
   cover): the solar forecast uses CJP's own history with the weather forecast; an hour with neither counts as no sun.
 - **The calculation fails:** `mode: error`, and the action becomes `charge` with max. current and the max.

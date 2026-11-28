@@ -49,14 +49,43 @@ class Battery:
         return self.switch_state("powerwall_discharge_above_needed", error_state="off") == "on"
 
     def get_powerwall_battery_level(self) -> float:
+        """The home battery level; 100 % without a home battery or a level sensor (nothing depends on it then).
+
+        When the sensor gives no number (unavailable, unknown, missing, text, "nan", "inf") the last number it gave
+        counts, like for the car: a day back when unavailable, unknown or missing, 6 hours back for a broken value.
+        Without one, the switch powerwall_discharge_above_needed decides (user decision): on 100 %, off 0 %.
+        """
         if not self.is_powerwall_configured():
             return 100.0
         entity_id = self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]
-        try:
-            return float(self.get_state(entity_id, float_type=True, error_state=None))
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Cant get powerwall battery level from %s, using default value 100.0: %s", entity_id, err)
+        if not entity_id:
             return 100.0
+        level = self.measured_powerwall_battery_level()
+        if level is not None:
+            return level
+        fallback = 100.0 if self.get_powerwall_discharge_above_needed() else 0.0
+        if not self._job_cache.get("powerwall_battery_level_warned"):  # asked several times per job: warn once
+            self._job_cache["powerwall_battery_level_warned"] = True
+            _LOGGER.warning("No home battery level from %s, using %.0f%% (powerwall_discharge_above_needed)", entity_id, fallback)
+        return fallback
+
+    def measured_powerwall_battery_level(self) -> float | None:
+        """The level the home battery's sensor gives (or last gave), None when there is none: never a fallback value."""
+        entity_id = self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]
+        if not entity_id:
+            return None
+        try:
+            level = self.get_state(entity_id, try_history=False, float_type=True, error_state=None)
+            if isinstance(level, float) and math.isfinite(level):
+                return level
+            state = self.get_state(entity_id, try_history=False, error_state=None)
+            max_age = datetime.timedelta(days=1) if state is None or state in ENTITY_UNAVAILABLE_STATES else BATTERY_LEVEL_MAX_AGE
+            level = self.history.get_last_value(entity_id, float_type=True, error_state=None, max_age=max_age, warn=False)
+            if isinstance(level, float) and math.isfinite(level):
+                return level
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.error("Can't read the home battery level from %s: %s", entity_id, err)
+        return None
 
     def get_ev_charge_after_powerwall_battery_level(self) -> float:
         if not self.is_powerwall_configured():
