@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import datetime
 
-import pytest
-
 from .test_economy import _engine, _ts
 from .test_engine import DAY, TZ
 

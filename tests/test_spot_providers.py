@@ -8,7 +8,6 @@ import datetime
 import zoneinfo
 
 import pytest
-import yaml
 from homeassistant.core import HomeAssistant
 
 from custom_components.cable_juice_planner.const import build_config, default_options
@@ -27,7 +26,6 @@ from custom_components.cable_juice_planner.prices.spot_rows import elprognos_row
 
 from .conftest import providers_input
 from .test_price_country import _defaults, _offered, _to_price_provider
-from .test_energypriceforecast import _balanced, _generators
 from custom_components.cable_juice_planner.management.dashboard_build import TEMPLATE_DIR
 
 CHART_DIR = TEMPLATE_DIR / "prices"

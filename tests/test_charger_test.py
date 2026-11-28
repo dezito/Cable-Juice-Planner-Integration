@@ -1693,7 +1693,6 @@ async def test_stopping_during_the_limit_step_after_an_overdraw_still_tells_the_
 
 async def test_a_car_that_is_full_during_the_limit_step_still_gets_its_own_limit_back(hass, charger_entry) -> None:
     """The car reports completed while it is at the test's limit: the put-back has no charger status check."""
-    coordinator = charger_entry.runtime_data
     limits: list = []
     test = _test_limit(hass)
 
