@@ -846,6 +846,14 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   ask `battery_level(real=True, unknown=None)`: with no level at all they are
   skipped (public charging session, drive efficiency) instead of using 0 %. A
   real 0 % counts as a level.
+- A home battery level that is `unavailable`, `unknown` or missing from Home
+  Assistant is the last number reported in the last 24 hours; a broken value
+  (`nan`, `inf`, text) counts 6 hours back. Without one,
+  `get_powerwall_battery_level()` returns 100 % with
+  `powerwall_discharge_above_needed` on and 0 % with it off (user decision; the
+  100 % is a deliberate exception to the no-favourable-default rule). Without a
+  level sensor it stays 100 %. Texts that name the level check
+  `measured_powerwall_battery_level()` and never show the fallback.
 - "Hours before departure" means charging is done that many hours before the
   departure (07:00 and 2 hours: the 04:00–05:00 hour is the last). Missing
   energy is charged in the hours inside the buffer. A car still plugged in at
