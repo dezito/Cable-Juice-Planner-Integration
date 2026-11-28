@@ -784,14 +784,21 @@ def test_hour_end_does_not_subtract_battery_charging_twice() -> None:
     assert hour["power_consumption_without_all_exclusion"][0][1] > 0.0
 
 
-def _home_battery_charging(monkeypatch: pytest.MonkeyPatch, hour: int, solar: float) -> tuple[str, float]:
-    """The home battery charges 7277 W below the car's battery level limit, with `solar` W production and 600 W house."""
+def _home_battery_charging(
+    monkeypatch: pytest.MonkeyPatch, hour: int, solar: float, charging: float = 7277.0, level_state: str | None = None
+) -> tuple[str, float]:
+    """The home battery charges `charging` W below the car's battery level limit, with `solar` W production and 600 W house.
+
+    Its level is 63 %, or with `level_state` it is read from the level sensor in that state."""
     from custom_components.cable_juice_planner.engine.energy.power import POWER_VALUE_KEYS
 
     now = datetime.datetime.combine(DAY, datetime.time(hour, 30))
-    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    options = OPTIONS
+    if level_state is not None:
+        options = {**OPTIONS, "powerwall_watt_flow_entity_id": "sensor.home_battery_power", "powerwall_battery_level_entity_id": HOME_BATTERY_LEVEL}
+    engine = CJPEngine(const.build_config(options), "cjp_test", TEXTS)
     assert engine.run_job(snapshot(now), engine.startup, {}).error is None
-    house, charging = 600.0, 7277.0
+    house = 600.0
     values = dict.fromkeys(POWER_VALUE_KEYS, 0.0)
     values.update(
         power_consumption=house,
@@ -814,9 +821,13 @@ def _home_battery_charging(monkeypatch: pytest.MonkeyPatch, hour: int, solar: fl
         "ready_to_charge": lambda: True,
         "current_hour_in_charge_hours": lambda: False,
     }
+    snap = snapshot(now)
+    if level_state is not None:
+        del patches["get_powerwall_battery_level"]
+        snap.states[HOME_BATTERY_LEVEL] = level_state
     for name, func in patches.items():
         monkeypatch.setattr(engine, name, func)
-    result = engine.run_job(snapshot(now), engine.max_local_energy_available_remaining_period)
+    result = engine.run_job(snap, engine.max_local_energy_available_remaining_period)
     assert result.error is None, result.error
     latest = engine.max_local_energy_available_history[max(engine.max_local_energy_available_history)]
     return engine.powerwall_charging_text, latest["5. powerwall_force_power"]
@@ -827,6 +838,16 @@ def test_home_battery_charging_without_solar_surplus_is_not_reported_stopped(mon
     text, force_power = _home_battery_charging(monkeypatch, 0, solar=0.0)
     assert text == TEXTS["ui.max_local_energy_available_remaining_period.powerwall_charging"].format(powerwall_charging_consumption=7277)
     assert force_power == 0.0
+
+
+def test_an_unknown_home_battery_level_is_not_reported_as_a_percentage(monkeypatch: pytest.MonkeyPatch) -> None:
+    """"Home battery 0 % not charging" would state a level nobody measured: the 0 % fallback only steers the plan."""
+    text, _ = _home_battery_charging(monkeypatch, 12, solar=3000.0, charging=0.0, level_state="63")
+    assert text == TEXTS["ui.max_local_energy_available_remaining_period.powerwall_not_charging_but_should"].format(
+        powerwall_battery_level=63.0, powerwall_reserved_battery_level=90.0
+    )
+    text, _ = _home_battery_charging(monkeypatch, 12, solar=3000.0, charging=0.0, level_state="unavailable")
+    assert text == ""
 
 
 def test_home_battery_charging_with_solar_surplus_is_reported_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2112,6 +2133,59 @@ def test_a_car_integration_that_is_not_loaded_gives_the_last_known_level_of_the_
     assert level([(0.2, "55")]) == pytest.approx(55.0)
     assert level([(30, "55"), (29, "unavailable")]) == 0.0
     assert level([]) == 0.0
+
+
+HOME_BATTERY_LEVEL = "sensor.home_battery_level"
+MISSING = object()  # the sensor has no state at all
+
+
+def _home_battery_level_with(
+    state: object, discharge_above_needed: bool, history: tuple = (), entity_id: str = HOME_BATTERY_LEVEL
+) -> float:
+    """get_powerwall_battery_level() with the sensor in this state; history is (hours ago, state)."""
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    snap = snapshot(now, settings={"powerwall_discharge_above_needed": discharge_above_needed}, **PLUGGED_IN)
+    if state is not MISSING:
+        snap.states[HOME_BATTERY_LEVEL] = state
+    snap.buffers = {HOME_BATTERY_LEVEL: sorted(((now - datetime.timedelta(hours=h)).replace(tzinfo=TZ).timestamp(), v) for h, v in history)}
+    options = {**OPTIONS, "powerwall_watt_flow_entity_id": "sensor.home_battery_power", "powerwall_battery_level_entity_id": entity_id}
+    engine = CJPEngine(const.build_config(options), "cjp_test", TEXTS)
+    result = engine.run_job(snap, engine.get_powerwall_battery_level)
+    assert result.error is None, result.error
+    return result.value
+
+
+@pytest.mark.parametrize(("discharge_above_needed", "expected"), [(True, 100.0), (False, 0.0)])
+@pytest.mark.parametrize("state", ["unavailable", "unknown", MISSING, "nan", "inf", "-inf", "abc"])
+def test_an_unreadable_home_battery_level_follows_the_discharge_switch(state: object, discharge_above_needed: bool, expected: float) -> None:
+    """User decision: without any level, 100 % with powerwall_discharge_above_needed on and 0 % with it off."""
+    assert _home_battery_level_with(state, discharge_above_needed) == expected
+
+
+@pytest.mark.parametrize("discharge_above_needed", [True, False])
+def test_a_readable_home_battery_level_does_not_depend_on_the_discharge_switch(discharge_above_needed: bool) -> None:
+    assert _home_battery_level_with("63", discharge_above_needed, history=[(2, "55")]) == pytest.approx(63.0)
+    assert _home_battery_level_with("0", discharge_above_needed, history=[(2, "55")]) == 0.0
+
+
+@pytest.mark.parametrize("discharge_above_needed", [True, False])
+def test_the_last_known_home_battery_level_comes_before_the_switch(discharge_above_needed: bool) -> None:
+    """Like the car's level: a day back when unavailable, unknown or missing, 6 hours back for a broken value."""
+    fallback = 100.0 if discharge_above_needed else 0.0
+    for state in ("unavailable", "unknown", MISSING):
+        # a level that had not changed for more than a day counts until the sensor has been gone for a day
+        assert _home_battery_level_with(state, discharge_above_needed, history=[(30, "55"), (2, "unavailable")]) == pytest.approx(55.0)
+        assert _home_battery_level_with(state, discharge_above_needed, history=[(23, "55"), (22, "unavailable")]) == pytest.approx(55.0)
+        assert _home_battery_level_with(state, discharge_above_needed, history=[(30, "55"), (29, "unavailable")]) == fallback
+    for state in ("nan", "inf", "abc"):
+        assert _home_battery_level_with(state, discharge_above_needed, history=[(3, "55"), (2, state)]) == pytest.approx(55.0)
+        assert _home_battery_level_with(state, discharge_above_needed, history=[(8, "55"), (7, state)]) == fallback
+
+
+@pytest.mark.parametrize("discharge_above_needed", [True, False])
+def test_a_home_battery_without_a_level_sensor_counts_as_full(discharge_above_needed: bool) -> None:
+    """No level sensor is a setup, not a failure: the switch and the reserve don't exist, and nothing changes."""
+    assert _home_battery_level_with(MISSING, discharge_above_needed, entity_id="") == 100.0
 
 
 def test_not_finite_prices_in_the_saved_price_database_are_dropped_on_load() -> None:
