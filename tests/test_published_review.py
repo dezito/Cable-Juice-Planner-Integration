@@ -9,7 +9,6 @@ import pytest
 from custom_components.cable_juice_planner.prices import (
     EpexSpotPriceProvider,
     GeSpotPriceProvider,
-    NordpoolPriceProvider,
     OctopusPriceProvider,
     create_price_provider,
     price_sensor_errors,

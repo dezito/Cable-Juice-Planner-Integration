@@ -5,7 +5,7 @@ import datetime
 import logging
 
 from ...utils.helpers import days_between, reset_time_to_hour
-from .helpers import ANALYSIS_DAYS, ANALYSIS_DRIVES, ANALYSIS_MIN_KM, ANALYSIS_MIN_PERCENT, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, _is_num, evaluate_price_day, hourly_prices
+from .helpers import ANALYSIS_DAYS, ANALYSIS_MIN_KM, ANALYSIS_MIN_PERCENT, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, _is_num, evaluate_price_day, hourly_prices
 
 _LOGGER = logging.getLogger(__name__)
 

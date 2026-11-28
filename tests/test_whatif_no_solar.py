@@ -29,7 +29,7 @@ from .test_whatif_engine import snapshot_with
 def _seed(engine, **kwargs):
     """The connections, prices and drives, without the charging CJP did (scenario A's record): this scenario has its own sessions."""
     return _seed_connections(engine, charge=False, **kwargs)
-from .test_whatif_replay import LOSS, flat, hour, make
+from .test_whatif_replay import LOSS, flat, make
 from .test_whatif_settings_replay import three_days
 
 LIVE = CjpSettings(reserve=30.0, maximum=90.0)

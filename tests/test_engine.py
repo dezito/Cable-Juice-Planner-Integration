@@ -2575,8 +2575,6 @@ def test_wake_up_reads_the_cars_last_update_in_the_home_assistant_time_zone(minu
     assert requests == (["wake_up"] if wakes_up else [])
 
 
-def _public_job(engine: CJPEngine, minute: int, func, *args, level: float, port: str, cost: float = 0.0, location: str = "not_home", location_history: list | None = None):
-    now = datetime.datetime.combine(DAY, datetime.time(12, minute))
 # ---------------------------------------------------------------------------------------------------------------- #
 # The solar forecast sources: Solcast's detailedHourly, and Forecast.Solar / Helios Forecast normalised to the same rows
 # by utils/solar_forecast.py (the coordinator puts them under the configured sensor)
