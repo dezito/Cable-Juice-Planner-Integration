@@ -21,7 +21,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── history/                         Charging sessions, consumption, cost, and efficiency
 │   ├── analysis/                        Economy/forecast analysis and published results
 │   ├── economy.py                       Monthly charging economy comparison
-│   ├── pricing.py / state.py            Price helpers (incl. `sell_value()`) and engine state
+│   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
 │   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models
 │   ├── workplan.py                      Learned departure and homecoming per weekday, and the times the plan uses

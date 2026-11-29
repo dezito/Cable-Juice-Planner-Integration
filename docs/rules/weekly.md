@@ -18,7 +18,8 @@ Two levels every day:
 2. **The top – only when cheap:** the rest up to the **EV max recommended charging limit** (e.g. 90 %) is only
    charged in hours that are
    - among the **cheapest 30 %** of all the known hours of the week, and
-   - not more than 10 % more expensive than the cheapest hour until the end of the next day. If tomorrow
+   - not more than 10 % more expensive than the cheapest hour until the end of the next day, counted on the
+     buy price less the *Refund* (below 0, the 10 % is counted upwards, towards 0). If tomorrow
      night is clearly cheaper, the car waits for it.
 
 **Example:** typical daily distance 40 km ≈ 10 %, daily minimum 30 %. The car always has at least 40 %.

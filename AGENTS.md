@@ -420,6 +420,16 @@ place and extend them to new code:
   stored without `local_kwh` gets it only when the charging history still holds exactly its kWh and cost, else it is
   left out, never assumed grid only. The database version was deliberately not raised for it: a downgrade would drop
   comparisons that can't be calculated again.
+- Refund: every bought kWh gets it, a sold kWh never does. `Pricing.buy_value()` takes it off once, where a buy price
+  is planned with, compared, noticed or shown. The planner compares only such prices, on both sides (user decision, also
+  for the percentage limits); the 10 % fill-up margin is 10 % of the cheapest price's size, so it also works below 0.
+  `get_grid_prices()`, the cache, `economy_store_prices()` and the analysis stay as published; the booking and the
+  economy take the refund off themselves.
+- Home battery price (`get_powerwall_kwh_price()`): each charging hour is read at its clock hour and weekday and split
+  into grid and sun by the surplus; an hour of 15-minute prices is their average; a missing price is left out, never 0.
+  Without a priced charge in the last 24 hours it is the average of the cheapest buy prices of those hours, as many as a
+  full charge takes (user decision, same as BattMind, no user-facing text); when none of those hours has a price it
+  stays 0.
 - With no charging rule on (`no_charging_modes_active()`; forced charging counts as a rule) CJP does not charge: stop
   at 0 A, also not through the restart fail-safe. The error mode (the calculation failed) still charges at max.
 - The manual charging switches are turned off at the unplug, not at the plug-in (forced charging is still turned off
@@ -579,12 +589,12 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   providers return empty dicts (`_combine_or_empty()`, per kind, so a dead sell sensor keeps the buy prices), the plan runs on
   the cached prices (up to 2 hours), then the price history (offline prices, `get_hour_prices()`), and the charging is booked at
   the price of the hour from there (`current_buy_price()`; a buy price from the history already has the refund set now
-  in it again, added in `_database_prices` through `history_refund()`), never at 0. With neither
+  in it again, added in `_database_prices` through `buy_refund()`), never at 0. With neither
   cached prices nor history `cheap_grid_charge_hours()` raises and `charge_if_needed` is in the error mode, as before. The
   history and the economy still store only real prices.
 - The buy lists of `kwh_avg_prices_db` (`history`, `min`, `mean`, `max`) are stored without the refund. A reader that
-  compares them with provider prices adds it back (`history_refund()`); `get_powerwall_kwh_price` reads them without it
-  on purpose, as a cost basis. Keep the stored prices that way.
+  puts them next to provider prices adds it back (`buy_refund()`); one that compares them with prices already less the
+  refund uses them as they are. Keep the stored prices that way.
 - The country of the prices (`price_country`, stored as `prices.country`, default `"DK"`: an entry, backup or import from before it
   is Danish, no migration) is chosen next to the language on the General page of the options and, in the config flow, on its
   own `country` page right before the price provider page (the country first, then the providers), not on the price provider
@@ -656,7 +666,8 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   `dashboard_entities()` of a provider maps only the sensor of its restart card. The charts are generated from one template and differ only in
   the provider's entity and name (a test pins the adapter): change the template, regenerate all of them, and keep the attribute, the
   charts and their tests in step. `../ha-dev/tools/chart_check.py` runs the charts in headless Edge against the real combined provider
-  (Strømligning and Energi Data Service have no stubs there, so they are not run).
+  (Strømligning and Energi Data Service have no stubs there, so they are not run). `buy` is less the refund; the chart
+  label names the refund only when it is not 0 (`render_dashboard()`).
 - `kwh_avg_prices_db["history_sell"]` averages stored before this fix used the old sign (too high) and only
   phase out as new days are stored.
 - The forecast adder (`PRICE_ADDER_DAY_BETWEEN_DIVIDER`) makes a forecast sale worth less (decided with the

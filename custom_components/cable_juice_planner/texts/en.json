@@ -668,6 +668,7 @@
     "enforce_planning": "Force planning",
     "forecast": "Forecast",
     "incl_taxes": "Incl. taxes",
+    "incl_taxes_less_refund": "Incl. taxes, less refund",
     "is_down": "is down",
     "now": "Now",
     "price_chart_title": "Electricity prices per hour ({valuta_kwh})",

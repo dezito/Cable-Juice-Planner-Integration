@@ -116,7 +116,8 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
             _LOGGER.debug("Hash is the same, skipping calculation")
             return
 
-        grid_prices = deepcopy(self.get_grid_prices())
+        # what is paid per kWh: everything the planner compares and books as planned cost is on this basis
+        grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}
         sorted_by_cheapest_price = sorted(grid_prices.items(), key=lambda kv: (kv[1], kv[0]))
         energy_prediction_db = deepcopy(self.local_energy_prediction_db)
         battery_expenses = deepcopy(self.battery_level_expenses)
@@ -689,7 +690,7 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
 
                     by_day = defaultdict(list)
                     for ts, price in sorted(self.grid_price_cache["missing_hours"].items(), key=lambda kv: kv[0]):
-                        by_day[ts.date()].append((ts.strftime("%H:%M"), f"{price:.2f}{self.t('ui.common.valuta')}"))
+                        by_day[ts.date()].append((ts.strftime("%H:%M"), f"{self.buy_value(price):.2f}{self.t('ui.common.valuta')}"))
 
                     N_PAIRS = 4
 

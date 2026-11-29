@@ -7,7 +7,6 @@ import logging
 from ...utils.helpers import average, days_between, end_of_day, in_between, reset_time_to_hour, ultra_cheap_limit
 from ...prices.intervals import hourly_price_averages, naive_timestamp, price_interval_at
 from .. import temperature_efficiency
-from ..pricing import history_refund
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -310,7 +309,11 @@ class ChargePlan:
         hour = reset_time_to_hour(timestamp)
         horizon = end_of_day(hour) + datetime.timedelta(days=1)
         ahead = [p for t, p in hourly_price_averages(grid_prices).items() if hour < t <= horizon]
-        return not ahead or price <= min(ahead) * (1 + FILL_UP_LOOK_AHEAD_TOLERANCE)
+        if not ahead:
+            return True
+        cheapest = min(ahead)
+        # (of its size: 10 % "over" a price below 0 is towards 0, not further below it)
+        return price <= cheapest + abs(cheapest) * FILL_UP_LOOK_AHEAD_TOLERANCE
 
     def cheap_price_check(self, cheap_average_price, grid_prices, price):
 
@@ -334,8 +337,8 @@ class ChargePlan:
                 return [False, False]
 
             _LOGGER.warning(f"Using local low prices to calc very/ultra cheap price: {e} {type(e)}")
-            # the saved low prices are without the refund, price has it
-            forecast_price = round(self.get_price_forecast_value(minimums) + history_refund(self), 3)
+            # the saved low prices are without the refund, like price
+            forecast_price = round(self.get_price_forecast_value(minimums), 3)
             if round(price, 3) <= forecast_price:
                 very_cheap_price = True
             if round(price, 3) <= ultra_cheap_limit(forecast_price):

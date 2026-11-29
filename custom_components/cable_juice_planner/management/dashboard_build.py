@@ -472,6 +472,9 @@ def render_dashboard(
     # the link to the price provider report fills them in
     texts["dashboard.report_version"] = json.loads((Path(__file__).parent.parent / "manifest.json").read_text(encoding="utf-8"))["version"]
     texts["dashboard.report_ha_version"] = HA_VERSION
+    if abs(config["prices"].get("refund", 0.0)):
+        # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
+        texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]
     template = _translate(_drop_empty_groups(_drop_empty_sections(_drop_empty_headings(_prune(template, missing)))), texts)
     return yaml.dump(template, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
 

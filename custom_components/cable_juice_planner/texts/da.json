@@ -668,6 +668,7 @@
     "enforce_planning": "Gennemtving planlægning",
     "forecast": "Prognose",
     "incl_taxes": "Inkl. afgifter",
+    "incl_taxes_less_refund": "Inkl. afgifter, minus refusion",
     "is_down": "er nede",
     "now": "Nu",
     "price_chart_title": "Elpriser pr. time ({valuta_kwh})",

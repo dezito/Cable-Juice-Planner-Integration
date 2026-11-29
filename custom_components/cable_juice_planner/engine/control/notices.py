@@ -110,13 +110,14 @@ class ControlNotices:
         return [plan[day] for day in sorted(key for key in plan if isinstance(key, int)) if isinstance(plan[day], dict)]
 
     def _price_interval(self, moment: datetime.datetime) -> tuple[datetime.datetime | None, float | None]:
-        """The end and the grid price of the price interval at moment (an hour, 15 minutes, ...); None for what is not
-        known (a price is never 0 for that)."""
+        """The end and the grid price (less the refund) of the price interval at moment (an hour, 15 minutes, ...); None for
+        what is not known (a price is never 0 for that)."""
         interval = price_interval_at(self.get_grid_prices(), naive_timestamp(moment))
         if interval is None:
             return None, None
         price = interval[2]
-        return interval[1], float(price) if isinstance(price, (int, float)) and not isinstance(price, bool) and math.isfinite(price) else None
+        known = isinstance(price, (int, float)) and not isinstance(price, bool) and math.isfinite(price)
+        return interval[1], self.buy_value(float(price)) if known else None
 
     def _price_at(self, moment: datetime.datetime) -> float | None:
         return self._price_interval(moment)[1]

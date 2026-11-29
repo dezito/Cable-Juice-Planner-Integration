@@ -122,7 +122,6 @@ class ControlEvents:
             self.load_kwh_prices(databases.get("kwh_avg_prices"))
         finally:
             self.price_provider = provider
-        self.set_low_forecast_price()  # again: loading set it without the provider, so without the refund
         self.load_drive_efficiency(databases.get("drive_efficiency"))
         self.load_km_kwh_efficiency(databases.get("km_kwh_efficiency"))
 

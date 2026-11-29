@@ -12,7 +12,8 @@ When the power is cheap, it pays to charge more than the plan needs – the kWh 
 ## When is it cheap?
 
 CJP takes the **15 lowest prices** (the number of prices kept in the price database, setup → *Databases*) of the known hours of the week (the published prices, the forecast and the
-hours filled from the [price database](../how-it-works.md#prices)) and calculates their average:
+hours filled from the [price database](../how-it-works.md#prices)) and calculates their average. All of them are what
+you pay: the buy price less the *Refund*, so the 25 % below is 25 % of what you pay:
 
 | Level | The hour's price | Charged to |
 |---|---|---|
