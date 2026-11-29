@@ -68,7 +68,10 @@ would have cost at:
 |---|---|
 | Average price | the month's average price |
 | **Daily charging** | charging in the cheapest hours until the next departure, like most smart chargers |
-| **Lowest possible** | the cheapest hours while the car was plugged in |
+| **Lowest possible** | the cheapest hours while the car was plugged in, found in hindsight: it knows every price |
+
+All of them have the *Refund* of the setup taken off the price, like the cost of the charging. Comparisons stored
+by an earlier version are corrected with the refund set now; if you have changed it, older months are approximate.
 
 - **Saved** is the saving compared with daily charging.
 - **Score** is how close the price came to the lowest possible, measured from the average: 100 % = the

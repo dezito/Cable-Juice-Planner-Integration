@@ -10,10 +10,10 @@ the same kWh charged
 - at the lowest possible price: the cheapest hours of the whole window,
 
 always at the max charging power and with the hourly prices from the price sensor's
-long-term statistics. The score is how close the achieved price came to the lowest,
-measured from the average: (average - achieved) / (average - lowest), 100 % = the cheapest
-hours. (Against daily charging it is often undefined: a window from the evening to the
-departure gives daily = lowest.)
+long-term statistics, less the refund like the cost of the charging. The score is how close
+the achieved price came to the lowest, measured from the average:
+(average - achieved) / (average - lowest), 100 % = the cheapest hours. (Against daily charging
+it is often undefined: a window from the evening to the departure gives daily = lowest.)
 
 Per month also the energy per source (grid, solar, home battery, public) and the price per
 km (all charging incl. public divided by the odometer's distance).
@@ -35,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ECONOMY_MONTHS = 13
 ECONOMY_MIN_POSSIBLE = 0.01  # kroner (times price_scale): a month with less to save than this has no score
-ECONOMY_DB_VERSION = 2
+ECONOMY_DB_VERSION = 3
 ECONOMY_PRICE_DAYS = 400  # hourly prices kept for the comparisons: at least this many days (see economy_keep_days)
 ECONOMY_WINDOW_SETTLE = 2 * 3600  # s after unplugging before a window is calculated (the last hour is recalculated)
 # economy_db["sell_prices_history"] (the recorded sell price converted to CJP's sell price): 2 = converted with the
@@ -59,6 +59,16 @@ def economy_keep_days(config) -> int:
         months = 0.0
     months = months if math.isfinite(months) and months > 0 else 0.0
     return max(ECONOMY_PRICE_DAYS, int(months * 31) + 31)
+
+
+def _take_refund_off(windows: list, refund: float) -> None:
+    """Version 2 compared with prices that still had the refund in them. Each comparison is a sum over exactly the
+    window's kWh, so it moves by refund x kWh and needs no prices."""
+    keys = ("average", "daily", "lowest")
+    for window in windows:
+        if all(_finite(window.get(key)) for key in ("kwh", *keys)):
+            for key in keys:
+                window[key] = round(window[key] - refund * window["kwh"], 3)
 
 
 def _is_measured_price(source: Any) -> bool:
@@ -140,7 +150,15 @@ class Economy:
 
     def load_economy_db(self, database) -> None:
         self.economy_db = database if isinstance(database, dict) and isinstance(database.get("windows"), list) else {"windows": []}
-        if self.economy_db.get("version") != ECONOMY_DB_VERSION:
+        version = self.economy_db.get("version")
+        if version == 2:
+            # version 3: corrected where they are. Calculating them again could move energy between two connections of a
+            # day (older charging is merged per day) and would lose those whose prices are gone. Without a price provider
+            # the refund is not known: they stay version 2 until a start that has one
+            if self.price_provider is not None:
+                _take_refund_off(self.economy_db["windows"], self.price_provider.refund)
+                self.economy_db["version"] = ECONOMY_DB_VERSION
+        elif version != ECONOMY_DB_VERSION:
             # version 2: daily charging no longer counts hours without a price as free: calculate the windows again
             for window in self.economy_db["windows"]:
                 for key in ("kwh", "achieved", "average", "daily", "lowest"):
@@ -337,6 +355,10 @@ class Economy:
         oldest_price = self._economy_ts(self.now()) - self.economy_keep_days() * 86400
         for ts in [ts for ts in history if float(ts) < oldest_price or ts in stored_prices]:
             del history[ts]
+        # the kept prices have the refund in them; the cost of the charging does not, so the compared prices must not either.
+        # Without a price provider it is not known (never taken as 0): nothing is compared then
+        refund = None if self.price_provider is None else self.price_provider.refund
+        prices = {} if refund is None else {ts: price - refund for ts, price in prices.items()}
         kw = int(self.config["charger"]["charging_phases"]) * float(self.config["charger"]["charging_max_amp"]) * float(self.config["charger"]["power_voltage"]) / 1000
         now = self._economy_ts(self.now())
         sessions = self._economy_sessions()
