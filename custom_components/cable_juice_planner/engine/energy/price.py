@@ -8,7 +8,7 @@ from copy import deepcopy
 
 from ...const import price_decimals
 from ...utils.helpers import average, in_between, reset_time_to_hour, ultra_cheap_limit
-from ...prices.intervals import hourly_price_averages
+from ...prices.intervals import hourly_price_averages, price_intervals
 from ..pricing import buy_refund
 
 _LOGGER = logging.getLogger(__name__)
@@ -200,6 +200,18 @@ class EnergyPrice:
 
             ev_total_price_kwh = round(ev_grid_cost + ev_solar_cost + ev_powerwall_cost, 3)
 
+            # with differing prices in the booked window: what the car charged in every price interval at its price
+            # (the entity kwh_cost_price, update_entities, shows the price of now)
+            booked = None if update_entities else self._booking_by_interval(past, now, powerwall_kwh_price)
+            if booked is not None:
+                ev_grid_share, ev_solar_share, ev_powerwall_share = (round(booked[key], 2) for key in ("grid", "solar", "powerwall"))
+                ev_grid_cost, ev_solar_cost, ev_powerwall_cost = (round(booked[f"{key}_cost"], 5) for key in ("grid", "solar", "powerwall"))
+                if booked["grid"] > 0.0:
+                    grid_kwh_price = booked["grid_cost"] / booked["grid"]
+                if booked["solar"] > 0.0:
+                    solar_kwh_price = booked["solar_cost"] / booked["solar"]
+                ev_total_price_kwh = round(booked["grid_cost"] + booked["solar_cost"] + booked["powerwall_cost"], 3)
+
             if update_entities:
                 key = "kwh_cost_price"
                 _LOGGER.debug("kWh cost price %s", ev_total_price_kwh)
@@ -226,6 +238,86 @@ class EnergyPrice:
             _LOGGER.error("Error calculating kWh price: %s %s", err, type(err))
             self.persistent_notification(f"Error calculating kWh price: {err} {type(err)}", title=f"{self.title} error", notification_id=f"{self.name}_calc_kwh_price_error")
         return ev_total_price_kwh
+
+    def _interval_is_read(self, start: datetime.datetime, end: datetime.datetime) -> bool:
+        """Whether the house consumption, the charger and the home battery (the ones configured) have a state with a number
+        for the window: a lost one would count as 0 W."""
+        home = self.config["home"]["entity_ids"]
+        sensors = (home["power_consumption_entity_id"], self.config["charger"]["entity_ids"]["charger_power_entity_id"],
+                   home["powerwall_watt_flow_entity_id"])
+        return all(self.history.get_values(entity_id, start, end, float_type=True, error_state=None) for entity_id in sensors if entity_id)
+
+    def _booking_by_interval(self, past: datetime.datetime, now: datetime.datetime, powerwall_kwh_price: float) -> dict | None:
+        """What a kWh the car charged between past and now cost, from what it charged in every price interval and that
+        interval's buy and sell price: {grid, solar, powerwall: share of the car's energy, <same>_cost: cost per kWh of the
+        car's energy}.
+
+        An interval the price list lacks (the minute before midnight, as the list starts at today's first price) takes the
+        price of its hour from the price history. None when the window is booked as a whole: it has at most one buy and one
+        sell price, the readings show no charging, an interval in which the car charged lacks a reading or a price, or the
+        calculation fails.
+        """
+        try:
+            return self._interval_totals(past, now, powerwall_kwh_price)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not book by price interval, booking the whole window: %s %s", err, type(err))
+            return None
+
+    def _interval_totals(self, past: datetime.datetime, now: datetime.datetime, powerwall_kwh_price: float) -> dict | None:
+        try:
+            buy = self.get_grid_prices()
+            sell = self.get_sell_prices() if self.is_solar_configured() else {}
+        except Exception as err:  # noqa: BLE001 - e.g. solar without sell prices: expected, not a fault of the booking
+            _LOGGER.debug("No price lists to book by interval: %s %s", err, type(err))
+            return None
+        past_naive, now_naive = past.replace(tzinfo=None), now.replace(tzinfo=None)
+
+        def within(prices: dict) -> list:
+            return [(max(start, past_naive), min(end, now_naive), price) for start, end, price in price_intervals(prices)
+                    if start < now_naive and end > past_naive]
+
+        buy_parts, sell_parts = within(buy), within(sell)
+        if len({price for *_, price in buy_parts}) <= 1 and len({price for *_, price in sell_parts}) <= 1:
+            return None
+        cuts = sorted({past_naive, now_naive, *(edge for start, end, _ in (*buy_parts, *sell_parts) for edge in (start, end))})
+
+        def price_at_start(parts: list, moment: datetime.datetime):
+            return next((price for start, end, price in parts if start <= moment < end), None)
+
+        totals = dict.fromkeys(("ev", "grid", "solar", "powerwall", "grid_cost", "solar_cost", "powerwall_cost"), 0.0)
+        with self.history.states_only():
+            for start, following in zip(cuts, cuts[1:]):
+                hours = (following - start).total_seconds() / 3600.0
+                end = max(following - datetime.timedelta(seconds=1), start)
+                if not self._interval_is_read(start, end):
+                    return None
+                ev = self.power_values(from_time_stamp=start, to_time_stamp=end)["ev_used_consumption"]
+                if ev <= 0.0:
+                    continue
+                _available, local, solar, powerwall = self.local_energy_available(
+                    timeFrom=(now_naive - start).total_seconds() / 60.0, timeTo=(now_naive - end).total_seconds() / 60.0,
+                    include_local_energy_distribution=True, without_all_exclusion=True,
+                )
+                grid = max(ev - min(local, ev), 0.0)
+                hour = reset_time_to_hour(start)
+                bought, sold = price_at_start(buy_parts, start), price_at_start(sell_parts, start)
+                bought = self._buy_price_of_hour({}, hour) if bought is None else self.buy_value(bought)
+                if sold is None:
+                    sold = self._history_price("history_sell", hour)
+                sold = None if sold is None else self.sell_value(sold)
+                if (grid > 0.0 and bought is None) or (solar > 0.0 and sold is None):
+                    return None
+                totals["ev"] += ev * hours
+                for key, watt, price in (
+                    ("grid", grid, 0.0 if bought is None else bought),
+                    ("solar", solar, 0.0 if sold is None else sold),
+                    ("powerwall", powerwall, powerwall_kwh_price),
+                ):
+                    totals[key] += watt * hours
+                    totals[f"{key}_cost"] += watt * hours * price
+        if totals["ev"] <= 0.0:
+            return None
+        return {key: value / totals["ev"] for key, value in totals.items() if key != "ev"}
 
     def load_kwh_prices(self, database) -> None:
         version = 1.0

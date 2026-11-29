@@ -85,6 +85,13 @@ The history keeps buy prices without the *Refund*; a price read from it as a pri
 now added back first, so it is treated like the other prices. After you change the *Refund* such a price is off by the
 difference until newer days have replaced the kept ones.
 
+**Booking per slot:** when the prices differ within the booked time, the charging history prices what the car charged
+in every price slot at that slot's price, weighted by how much it charged in it: grid energy at the buy price less the
+*Refund*, solar at what it could have been sold for. The kWh from the grid, the sun and the home battery are split the
+same way. A slot without a price in the price list (like the minute before midnight) takes the price of its hour from
+the price history. With one price in that time, or when a slot lacks a sensor reading or any price, the whole of it is
+priced as one, at the price of the moment of booking. The sensor *kwh_cost_price* shows the price of now.
+
 Price timestamps mark the start of each interval. CJP supports different interval lengths in the same hour:
 each price applies until the next timestamp, up to the end of that hour. After a longer gap, CJP limits the
 last interval to the previous interval's duration (at most one hour), leaving the rest uncovered rather than

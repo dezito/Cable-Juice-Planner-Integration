@@ -423,6 +423,12 @@ class EnergySolar:
             now = self.now()
             past = now - datetime.timedelta(minutes=minutes)
             ev_kwh = round(abs(float(self.history.get_average_value(self.config["charger"]["entity_ids"]["charger_power_entity_id"], past, now, convert_to="kW", error_state=0.0))) * hours, 3)
+        # with differing prices in the period: split interval by interval, like the price of the charging (calc_kwh_price)
+        now = self.now()
+        booked = self._booking_by_interval(now - datetime.timedelta(minutes=minutes), now, 0.0) if minutes and minutes > 0 else None
+        if booked is not None:
+            solar_kwh, powerwall_kwh = booked["solar"] * ev_kwh, booked["powerwall"] * ev_kwh
+            return round(min(solar_kwh + powerwall_kwh, ev_kwh), 3), round(solar_kwh, 3), round(powerwall_kwh, 3)
         ev_watt = ev_kwh * 1000.0 / hours  # the EV's average power over the period
         _available, watts_from_local_energy, solar_watts, powerwall_watts = self.local_energy_available(
             period=minutes, include_local_energy_distribution=True, without_all_exclusion=True

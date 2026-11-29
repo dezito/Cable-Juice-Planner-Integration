@@ -161,6 +161,13 @@ Read the relevant documentation before changing behavior. In particular:
   provider left out (it drops a price that is not a number) is a gap in the
   combined prices. The next provider fills the slot; the price history only
   fills an hour that has no price at all.
+- Readers of the combined prices (user decision): the providers have already put every price on the one common
+  interval (an hourly price on a 15-minute grid is the same price on four slots), whatever its length. The buy list and
+  the sell list are each merged on their own interval, which can differ: read each on its own. Money for energy over
+  time is computed per interval of
+  that grid: the energy used, charged, discharged or sold in the interval times the price of that interval. Never use
+  the price of one interval (the first or the last) for a whole hour. Where only an hourly figure exists (the price
+  history and its readers), the hour's price is the average over time of its intervals (`hourly_price_averages()`).
 - Keep network and blocking work out of the event loop. Follow the existing
   coordinator/executor lifecycle and ensure workers and resources are cleaned
   up on unload.
@@ -426,7 +433,7 @@ place and extend them to new code:
   `get_grid_prices()`, the cache, `economy_store_prices()` and the analysis stay as published; the booking and the
   economy take the refund off themselves.
 - Home battery price (`get_powerwall_kwh_price()`): each charging hour is read at its clock hour and weekday and split
-  into grid and sun by the surplus; an hour of 15-minute prices is their average; a missing price is left out, never 0.
+  into grid and sun by the surplus; an hour of shorter price intervals is their average; a missing price is left out, never 0.
   Without a priced charge in the last 24 hours it is the average of the cheapest buy prices of those hours, as many as a
   full charge takes (user decision, same as BattMind, no user-facing text); when none of those hours has a price it
   stays 0.

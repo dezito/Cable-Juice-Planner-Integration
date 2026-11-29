@@ -189,7 +189,7 @@ class EnergyPower:
             to_time_stamp = self.now()
             from_time_stamp = to_time_stamp - datetime.timedelta(minutes=period)
         cache = self._job_cache.setdefault("power_values", {})
-        key = (from_time_stamp, to_time_stamp)
+        key = (from_time_stamp, to_time_stamp, getattr(self.history, "states_only_active", False))
         if key not in cache:
             cache[key] = self._calculate_power_values(from_time_stamp, to_time_stamp, period)
         return dict(cache[key])
