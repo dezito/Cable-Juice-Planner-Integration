@@ -204,12 +204,107 @@ def test_daily_without_prices_is_not_free() -> None:
     assert month["daily_unit"] == pytest.approx(2.0)
 
 
+# --- the refund: the cost is booked with it taken off (calc_kwh_price), so the compared prices must be too ----------------
+
+
+def _refund_engine(refund: float, settings: dict | None = None) -> tuple[CJPEngine, object]:
+    engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(23, 30)), settings=settings)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    return engine, snap
+
+
+@pytest.mark.parametrize("refund", [0.0, 0.8], ids=["no refund", "a refund"])
+def test_charging_in_the_dearest_hour_is_never_a_saving_because_of_the_refund(refund: float) -> None:
+    yesterday = DAY - datetime.timedelta(days=1)
+    gross = {18: 2.0, 19: 1.8, 20: 1.5}  # as the price sensor gives them
+    engine, snap = _refund_engine(refund)
+    engine.charging_history_db[datetime.datetime.combine(yesterday, datetime.time(18))] = {
+        "kWh": 11.0, "cost": 11.0 * (gross[18] - refund), "kWh_from_grid": 11.0}
+    data = {"prices": {_ts(yesterday, hour): price for hour, price in gross.items()}, "windows": [(_ts(yesterday, 18), _ts(yesterday, 21))]}
+    result = engine.run_job(snap, engine.economy_update, data)
+    assert result.error is None, result.error
+    month = result.attributes["economy"]["months"][-1]
+    assert month["lowest"] == pytest.approx(11.0 * (1.5 - refund))
+    assert month["average"] == pytest.approx(11.0 * (sum(gross.values()) / 3 - refund), abs=0.001)
+    assert month["daily"] == pytest.approx(month["lowest"])
+    assert month["saving_daily"] == pytest.approx(-5.5)
+    assert month["score"] == pytest.approx(-0.875, abs=0.001)
+
+
+def test_the_refund_moves_every_compared_price_by_the_same_amount_per_kwh() -> None:
+    """Also with a departure inside the window, more energy than fits before it and hours without a price: so the stored
+    comparisons of an earlier version can be corrected without their prices."""
+    yesterday = DAY - datetime.timedelta(days=1)
+    prices = {_ts(yesterday, 22): 2.0, _ts(yesterday, 23): 1.0, _ts(DAY, 0): 3.0, _ts(DAY, 3): 0.2}
+    found = {}
+    for refund in (0.0, 0.8):
+        engine, snap = _refund_engine(refund, {"workplan_charging": True, "workday_thursday": True, "workday_departure_thursday": datetime.time(1, 0)})
+        engine.charging_history_db[datetime.datetime.combine(DAY, datetime.time(3))] = {"kWh": 40.0, "cost": 80.0, "kWh_from_grid": 40.0}
+        assert engine.run_job(snap, engine.economy_update, {"prices": prices, "windows": [(_ts(yesterday, 22), _ts(DAY, 9))]}).error is None
+        found[refund] = engine.economy_db["windows"][0]
+    assert found[0.0]["kwh"] == found[0.8]["kwh"] == 40.0
+    for key in ("average", "daily", "lowest"):
+        assert found[0.0][key] - found[0.8][key] == pytest.approx(0.8 * 40.0, abs=0.002), key
+
+
+def _stored_before_the_refund_fix() -> dict:
+    hour = _ts(DAY, 10)
+    return {
+        "version": 2,
+        "windows": [
+            {"start": 1.0, "end": 2.0, "kwh": 11.0, "achieved": 13.2, "average": 19.433, "daily": 18.0, "lowest": 16.5},
+            {"start": 3.0, "end": 4.0, "kwh": 0.0, "achieved": 0.0},
+            {"start": 5.0, "end": None},
+        ],
+        "prices": {hour: 1.5},
+        "prices_history": {hour + 3600.0: 2.5},
+        "prices_dst_copy": {hour + 7200.0: 3.5},
+    }
+
+
+@pytest.mark.parametrize("refund", [0.0, 0.8], ids=["no refund", "a refund"])
+def test_stored_comparisons_get_the_refund_taken_off_once(refund: float) -> None:
+    """In place: calculating them again could move energy between connections (older charging is merged per day) and lose
+    those whose prices are gone. The kept prices stay as they are."""
+    engine, snap = _refund_engine(refund)
+    assert engine.run_job(snap, engine.load_economy_db, _stored_before_the_refund_fix()).error is None
+    expected = _stored_before_the_refund_fix()
+    first = expected["windows"][0]
+    for key in ("average", "daily", "lowest"):
+        first[key] = pytest.approx(first[key] - refund * 11.0)
+    assert engine.economy_db["windows"] == expected["windows"]
+    for key in ("prices", "prices_history", "prices_dst_copy"):
+        assert engine.economy_db[key] == expected[key]
+    assert engine.economy_db["version"] == 3
+    assert engine.run_job(snap, engine.load_economy_db, engine.economy_db).error is None  # the next start
+    assert engine.economy_db["windows"] == expected["windows"]
+
+
+def test_without_a_price_provider_nothing_is_corrected_or_compared() -> None:
+    """The refund is not known then, and it is never taken as 0: the stored comparisons wait for a later start."""
+    engine, snap = _refund_engine(0.8)
+    provider, engine.price_provider = engine.price_provider, None
+    assert engine.run_job(snap, engine.load_economy_db, _stored_before_the_refund_fix()).error is None
+    assert engine.economy_db["windows"] == _stored_before_the_refund_fix()["windows"] and engine.economy_db["version"] == 2
+    yesterday = DAY - datetime.timedelta(days=1)
+    engine.economy_db["windows"] = []
+    engine.charging_history_db[datetime.datetime.combine(yesterday, datetime.time(18))] = {"kWh": 11.0, "cost": 13.2, "kWh_from_grid": 11.0}
+    data = {"prices": {_ts(yesterday, 18): 2.0}, "windows": [(_ts(yesterday, 18), _ts(yesterday, 19))]}
+    result = engine.run_job(snap, engine.economy_update, data)
+    assert result.error is None, result.error
+    assert "lowest" not in engine.economy_db["windows"][0]
+    engine.price_provider = provider
+    assert engine.run_job(snap, engine.economy_update, data).error is None  # compared once the refund is known
+    assert engine.economy_db["windows"][0]["lowest"] == pytest.approx(11.0 * 1.2)
+
+
 def test_old_results_are_calculated_again() -> None:
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
     snap = snapshot(datetime.datetime.combine(DAY, datetime.time(12, 0)))
     old = {"windows": [{"start": 1.0, "end": 2.0, "kwh": 5.0, "achieved": 1.0, "daily": 0.1, "lowest": 0.5, "average": 2.0}]}
     assert engine.run_job(snap, engine.startup, {"economy": old}).error is None
-    assert "daily" not in engine.economy_db["windows"][0] and engine.economy_db["version"] == 2
+    assert "daily" not in engine.economy_db["windows"][0] and engine.economy_db["version"] == 3
 
 def test_subscription_compares_completed_recorded_months() -> None:
     """The fixed fee uses existing history cost, including local energy, and skips the current month."""
