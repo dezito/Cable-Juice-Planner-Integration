@@ -668,6 +668,7 @@
     "enforce_planning": "Planung erzwingen",
     "forecast": "Prognose",
     "incl_taxes": "Inkl. Abgaben",
+    "incl_taxes_less_refund": "Inkl. Abgaben, abzgl. Erstattung",
     "is_down": "ist nicht erreichbar",
     "now": "Jetzt",
     "price_chart_title": "Strompreise pro Stunde ({valuta_kwh})",

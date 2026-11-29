@@ -384,8 +384,8 @@ for it at startup and notify you.
   when missing measurements made it limit the charging):
   - **Charger not responding before a departure:** the charger's status has been unavailable or unknown for 30
     minutes while charging for a departure within 24 hours is planned and not over. Once per departure.
-  - **Cheap power, car not plugged in:** charging at the planner's very cheap price levels, or at a price below 0,
-    is planned within the hour (or has started) while the car is home and has been unplugged for at least 15
+  - **Cheap power, car not plugged in:** charging at the planner's very cheap price levels, or at a price below 0
+    (the buy price less the *Refund*), is planned within the hour (or has started) while the car is home and has been unplugged for at least 15
     minutes. Not for the charging a departure needs (*Car not ready / plug in* reminds you of that), not while a
     price of the window is unknown, and not for a car without its integration at 0 %. At most once a day.
   - **Manual charging in an expensive hour:** manual charging is on and the car charges in one of the day's 4 most

@@ -24,9 +24,9 @@ from ..utils.helpers import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def history_refund(engine) -> float:
-    """What the stored buy prices of the price history are without (append_kwh_prices). A price read from them to be used
-    as a buy price, next to the provider's prices, gets it added back. 0 without a price provider."""
+def buy_refund(engine) -> float:
+    """The refund of a bought kWh, also what the stored buy prices of the price history are without (append_kwh_prices).
+    0 without a price provider."""
     provider = getattr(engine, "price_provider", None)
     return 0.0 if provider is None else provider.refund
 
@@ -148,7 +148,7 @@ class Pricing:
         current_hour = self.current_hour()
         end = start_of_day(self.now()) + datetime.timedelta(days=days)
         priced_hours = {reset_time_to_hour(timestamp) for timestamp in prices}
-        refund = history_refund(self) if history_key == "history" else 0.0
+        refund = buy_refund(self) if history_key == "history" else 0.0
         # the price history is hourly: an hour is as many slots as the prices around it have (every slot the same price)
         grid = price_grid_minutes(prices)
         missing = {}
@@ -165,6 +165,17 @@ class Pricing:
                     missing[slot] = price
             timestamp += datetime.timedelta(hours=1)
         return missing
+
+    def buy_value(self, price: float) -> float:
+        """What a bought kWh costs at this buy price: less the refund (user decision: every bought kWh gets it, a sold kWh
+        never does). It can be negative.
+
+        The prices from the providers, get_grid_prices(), the cache and the analysis are as published; this is applied once,
+        where a buy price is planned with, compared, noticed or shown. The planner compares only such prices, on both sides.
+        """
+        refund = buy_refund(self)
+        # (rounded: the plan's reasons print the price as it is; 4 decimals keep a refund in steps of 0.001)
+        return round(price - refund, 4) if refund else price
 
     def sell_value(self, price: float, production_price: float | None = None) -> float:
         """What a sold kWh is worth at this hourly sell price.
@@ -183,8 +194,9 @@ class Pricing:
         return self.get_hour_prices(update_prices=update_prices, sell_prices=True)
 
     def price_chart_rows(self) -> list[dict]:
-        """The buy and sell prices the plan is made on, per price period for the next 7 days (real and forecast in one list), for the
-        price charts of the dashboard. A price that is not there is left out: the chart shows what the plan has, never a favorable default."""
+        """The buy and sell prices the plan is made on (the buy price less the refund), per price period for the next 7 days (real
+        and forecast in one list), for the price charts of the dashboard. A price that is not there is left out: the chart shows what
+        the plan has, never a favorable default."""
         def prices(sell: bool) -> dict:
             try:
                 return self.get_sell_prices() if sell else self.get_grid_prices()
@@ -192,9 +204,8 @@ class Pricing:
                 _LOGGER.debug("No %s prices for the price chart: %s", "sell" if sell else "buy", err)
                 return {}
 
-        return price_chart_rows(
-            prices(False), prices(True), self.grid_price_cache.get("sources", {}), start_of_day(self.now()), 7, price_decimals(self.config)
-        )
+        bought = {timestamp: self.buy_value(price) for timestamp, price in prices(False).items()}
+        return price_chart_rows(bought, prices(True), self.grid_price_cache.get("sources", {}), start_of_day(self.now()), 7, price_decimals(self.config))
 
     def get_expensive_hours(self, day=0) -> dict:
         count = 0
@@ -204,7 +215,7 @@ class Pricing:
         for timestamp, price in sorted(hourly_prices.items(), key=lambda kv: (kv[1], kv[0]), reverse=True):
             if timestamp.date() == day_timestamp:
                 if count < 4:
-                    expensive[timestamp] = price
+                    expensive[timestamp] = self.buy_value(price)
                 else:
                     break
                 count += 1

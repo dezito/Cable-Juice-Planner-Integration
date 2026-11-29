@@ -9,7 +9,7 @@ from copy import deepcopy
 from ...const import price_decimals
 from ...utils.helpers import average, in_between, reset_time_to_hour, ultra_cheap_limit
 from ...prices.intervals import hourly_price_averages
-from ..pricing import history_refund
+from ..pricing import buy_refund
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,6 +25,10 @@ class EnergyPrice:
         return value
 
     def get_powerwall_kwh_price(self, kwh=None) -> float:
+        """What a kWh in the home battery cost: grid at the buy price less the refund, solar at what it could have been sold
+        for, from the charging of the last 24 hours that makes up kwh (the whole battery without it). An hour with a price
+        missing is not part of the average (never as 0). Without a priced charge it is _cheapest_hours_price().
+        """
         if not self.is_powerwall_configured():
             return 0.0
 
@@ -42,43 +46,99 @@ class EnergyPrice:
                     return item[1]
             return 0.0
 
-        timestamp = self.now()
+        current_hour = reset_time_to_hour(self.now())
+        prices = self._known_prices(self.get_grid_prices)
+        sell_prices = None  # read when the first hour with sun needs them
+        content_kwh = 0.0  # all that was charged, priced or not: how far back the energy in the battery goes
         powerwall_kwh = []
         powerwall_total_cost = []
         kwh_price_list = []
         try:
             for hour in range(1, 24):
-                loop_timestamp = reset_time_to_hour(timestamp) - datetime.timedelta(hours=hour)
+                if content_kwh >= kwh:
+                    break
+                loop_timestamp = current_hour - datetime.timedelta(hours=hour)
                 data = self.power_values_db.setdefault(loop_timestamp.hour, {})
                 if not is_valid(data, ["power_consumption_without_all_exclusion", "powerwall_charging_consumption", "powerwall_discharging_consumption", "solar_production"]):
                     continue
-                consumption = get_data_timestamp(data["power_consumption_without_all_exclusion"], loop_timestamp) / 1000.0
                 charging = get_data_timestamp(data["powerwall_charging_consumption"], loop_timestamp) / 1000.0
+                if charging <= 0.0:
+                    continue
+                content_kwh += round(charging, 3)
+                consumption = get_data_timestamp(data["power_consumption_without_all_exclusion"], loop_timestamp) / 1000.0
                 solar_production = get_data_timestamp(data["solar_production"], loop_timestamp) / 1000.0
-                solar_available_production = max(solar_production - consumption, 0.0)
-                if charging > 0.0 and sum(powerwall_kwh) < kwh:
-                    history_key = "history_sell" if solar_available_production > 0 else "history"
-                    # the hour offset (not the hour of day) indexes the price history, like ev.py
-                    kwh_price = self.get_price_forecast_value(self.kwh_avg_prices_db[history_key][hour][loop_timestamp.weekday()])
-                    if history_key == "history_sell":
-                        kwh_price = self.sell_value(kwh_price)
-                    kwh_price_list.append(round(kwh_price, 3))
-                    powerwall_kwh.append(round(charging, 3))
-                    powerwall_total_cost.append(round(charging * kwh_price, 3))
+                solar_share = min(max(solar_production - consumption, 0.0), charging) / charging
+                grid_share = 1.0 - solar_share
+
+                kwh_price = 0.0
+                if grid_share > 1e-9:
+                    bought_at = self._buy_price_of_hour(prices, loop_timestamp)
+                    if bought_at is None:
+                        continue
+                    kwh_price += bought_at * grid_share
+                if solar_share > 1e-9:
+                    if sell_prices is None:
+                        sell_prices = self._known_prices(self.get_sell_prices)
+                    sell_price = sell_prices.get(loop_timestamp)
+                    if sell_price is None:
+                        sell_price = self._history_price("history_sell", loop_timestamp)
+                        if sell_price is None:
+                            continue
+                    kwh_price += self.sell_value(sell_price) * solar_share
+                kwh_price_list.append(round(kwh_price, 3))
+                powerwall_kwh.append(round(charging, 3))
+                powerwall_total_cost.append(round(charging * kwh_price, 3))
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("Error getting powerwall kWh price: %s %s", err, type(err))
             return self.get_solar_sell_price()
 
+        total_kwh = sum(powerwall_kwh)
+        total_cost = sum(powerwall_total_cost)
         if powerwall_kwh:
             self.local_energy_prices["powerwall_kwh_price"] = {
                 "powerwall_kwh": powerwall_kwh,
                 "powerwall_total_cost": powerwall_total_cost,
                 "kwh_price_list": kwh_price_list,
-                "kr_per_kwh": round(average(powerwall_total_cost), 3) if sum(powerwall_kwh) > 0.0 else 0.0,
+                "kr_per_kwh": round(total_cost / total_kwh, 3) if total_kwh > 0.0 else 0.0,
             }
-        total_kwh = sum(powerwall_kwh)
-        total_cost = sum(powerwall_total_cost)
-        return total_cost / total_kwh if total_kwh > 0.0 else 0.0
+        return total_cost / total_kwh if total_kwh > 0.0 else self._cheapest_hours_price(prices, current_hour)
+
+    def _cheapest_hours_price(self, prices: dict, current_hour: datetime.datetime) -> float:
+        """A rough price of the energy in the home battery when no charge of the last 24 hours has one (a new installation):
+        the average buy price of the cheapest of those hours, as many as a full charge takes (same as BattMind, which also
+        counts its charging loss; CJP has none for the home battery). 0.0 when none of the hours has a price.
+        """
+        solar = self.config["solar"]
+        charge_kw = max(solar["powerwall_charging_power_limit"] / 1000.0, 0.1)
+        hours_to_charge = max(1, math.ceil(solar["powerwall_battery_size"] / charge_kw - 1e-9))
+        known = [self._buy_price_of_hour(prices, current_hour - datetime.timedelta(hours=hour)) for hour in range(24)]
+        cheapest = sorted(price for price in known if price is not None)[:hours_to_charge]
+        return average(cheapest) if cheapest else 0.0
+
+    def _known_prices(self, read) -> dict:
+        """The price list read() gives, as hourly averages (an hour of 15 minute prices is not its first quarter); empty when
+        there is none: the price history still has the hours of the last day."""
+        try:
+            return hourly_price_averages(read())
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("No price list for the home battery price: %s %s", err, type(err))
+            return {}
+
+    def _buy_price_of_hour(self, prices: dict, hour: datetime.datetime) -> float | None:
+        """What a kWh bought in this hour of the last day cost: from the price list, else the price history, else None."""
+        price = prices.get(hour)
+        if price is None:
+            price = self._history_price("history", hour)
+            if price is None:
+                return None
+            price += buy_refund(self)  # stored without it, prices has it
+        return self.buy_value(price)
+
+    def _history_price(self, history_key: str, hour: datetime.datetime) -> float | None:
+        """The newest kept price of this clock hour and weekday (for an hour of the last day: normally its own price),
+        None when the history has none."""
+        values = self.kwh_avg_prices_db.get(history_key, {}).get(hour.hour, {}).get(hour.weekday())
+        return values[0] if values else None
 
     def current_buy_price(self) -> float:
         """The buy price of now: the provider's (real, else forecast), else the price of the hour from get_grid_prices (the cached
@@ -325,8 +385,8 @@ class EnergyPrice:
             _LOGGER.error("Can't append KWH avg prices: %s %s", err, type(err))
 
     def set_low_forecast_price(self) -> None:
-        # the saved low prices are without the refund; a price limit is compared with prices that have it
-        price = round(self.get_price_forecast_value(self.kwh_avg_prices_db["min"]) + history_refund(self), 3)
+        # the saved low prices are without the refund, like the prices the planner compares with its limits
+        price = round(self.get_price_forecast_value(self.kwh_avg_prices_db["min"]), 3)
         decimals = price_decimals(self.config)
         self.set_attr("charge_very_cheap_battery_level", "low_forecast_price", round(price, decimals))
         self.set_attr("charge_ultra_cheap_battery_level", "low_forecast_price", round(ultra_cheap_limit(price), decimals))

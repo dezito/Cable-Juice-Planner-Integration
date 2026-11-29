@@ -668,6 +668,7 @@
     "enforce_planning": "Примусове планування",
     "forecast": "Прогноз",
     "incl_taxes": "З податками",
+    "incl_taxes_less_refund": "З податками, мінус відшкодування",
     "is_down": "недоступний",
     "now": "Зараз",
     "price_chart_title": "Ціни на електроенергію за годину ({valuta_kwh})",

@@ -668,6 +668,7 @@
     "enforce_planning": "Wymuś planowanie",
     "forecast": "Prognoza",
     "incl_taxes": "Z opłatami",
+    "incl_taxes_less_refund": "Z opłatami, minus zwrot",
     "is_down": "nie działa",
     "now": "Teraz",
     "price_chart_title": "Ceny energii na godzinę ({valuta_kwh})",
