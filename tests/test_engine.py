@@ -1440,8 +1440,10 @@ def test_missing_hours_are_filled_from_the_price_history() -> None:
     assert engine.grid_price_cache["using_offline_prices"] is False
 
 
-def _short_of_hours_engine(departure: datetime.time, missing_hours: tuple[int, ...] = (), databases: dict | None = None) -> CJPEngine:
-    """Work plan whose need (150 km) cannot be met before departure: the planner then uses every hour until departure.
+def _short_of_hours_engine(
+    departure: datetime.time, missing_hours: tuple[int, ...] = (), databases: dict | None = None, refund: float = 0.0, distance: float = 150.0
+) -> CJPEngine:
+    """Work plan whose need (150 km by default) cannot be met before departure: the planner then uses every hour until departure.
 
     Planned at 03:30 on DAY; missing_hours are left out of today's published prices."""
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
@@ -1449,12 +1451,12 @@ def _short_of_hours_engine(departure: datetime.time, missing_hours: tuple[int, .
         "workplan_charging": True,
         "workday_thursday": True,
         "workday_departure_thursday": departure,
-        "workday_distance_needed_thursday": 150.0,
+        "workday_distance_needed_thursday": distance,
     }
     snap = snapshot(now, level=20, settings=settings, **PLUGGED_IN)
     attributes = snap.price_data["attributes"]["sensor.price"]
     attributes["raw_today"] = [row for row in attributes["raw_today"] if int(row["hour"][11:13]) not in missing_hours]
-    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)
     assert engine.run_job(snap, engine.startup, databases or {}).error is None
     assert engine.run_job(snap, engine.charge_if_needed, True).error is None
     return engine
@@ -3880,6 +3882,99 @@ def test_the_booking_at_a_history_price_does_not_take_the_refund_off_twice() -> 
         expected[refund] = engine.run_job(snap, engine.calc_kwh_price).value
     assert expected[0.0] == pytest.approx(2.0 + DAY.weekday() / 10, abs=0.01)
     assert expected[0.5] == pytest.approx(expected[0.0], abs=0.01)
+
+
+def test_the_booking_at_an_hour_filled_from_the_history_costs_the_price_less_the_refund_once() -> None:
+    """Online prices that only start later today: the hour of now comes from the history (source "database", not offline)."""
+    for refund in (0.0, 0.5):
+        now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+        snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})
+        attributes = snap.price_data["attributes"]["sensor.price"]
+        attributes["raw_today"] = [row for row in attributes["raw_today"] if int(row["hour"][11:13]) > 13]
+        engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)
+        assert engine.run_job(snap, engine.startup, {"kwh_avg_prices": _price_history_net_of(refund)}).error is None
+        assert engine.run_job(snap, engine.get_grid_prices, True).error is None
+        assert engine.grid_price_cache["using_offline_prices"] is False
+        assert engine.grid_price_cache["sources"][now.replace(minute=0)] == "database"
+        # what CJP stored is the price less the refund, and that is what the charging costs
+        assert engine.run_job(snap, engine.calc_kwh_price).value == pytest.approx(2.0 + DAY.weekday() / 10 - refund, abs=0.01)
+
+
+def test_the_low_forecast_price_has_the_refund_in_it_after_a_start_too() -> None:
+    """The start loads the price history without the price provider; the price limit must not come out without the refund."""
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    engine = CJPEngine(const.build_config({**OPTIONS, "refund": 1.5}), "cjp_test", TEXTS)
+    history = {**_price_history(), "min": [0.5], "last_save": now}  # saved today: nothing is stored again at this start
+    result = engine.run_job(snapshot(now), engine.startup, {"kwh_avg_prices": history})
+    assert result.error is None, result.error
+    assert result.attributes["charge_very_cheap_battery_level"]["low_forecast_price"] == pytest.approx(2.0, abs=0.01)
+    assert result.attributes["charge_ultra_cheap_battery_level"]["low_forecast_price"] == pytest.approx(1.5, abs=0.01)
+
+
+def _price_history_net_of(refund: float) -> dict:
+    """_price_history() as CJP stores it with a refund: the buy prices less the refund, the sell prices as they are."""
+    database = _price_history()
+    database["history"] = {
+        hour: {dow: [price - refund for price in prices] for dow, prices in days.items()} for hour, days in database["history"].items()
+    }
+    for name in ("max", "mean", "min"):
+        database[name] = [price - refund for price in database[name]]
+    return database
+
+
+def test_a_refund_never_changes_which_hours_are_planned() -> None:
+    """The refund is the same for every kWh from the grid. The history keeps the prices without it: next to the published
+    prices, which have it in, an hour from the history must not look cheaper by it."""
+    timestamp = datetime.datetime.combine(DAY, datetime.time(5))
+    plans = {}
+    for refund in (0.0, 1.5):  # 1.5: the kept price of the missing hour is below every published price
+        engine = _short_of_hours_engine(
+            datetime.time(11, 0), missing_hours=(5,), databases={"kwh_avg_prices": _price_history_net_of(refund)}, refund=refund, distance=40.0
+        )
+        assert engine.grid_price_cache["sources"][timestamp] == "database"
+        assert engine.grid_price_cache["prices"][timestamp] == pytest.approx(2.0 + DAY.weekday() / 10, abs=0.011)
+        plans[refund] = {hour: engine.charge_hours[hour]["Price"] for hour in charge_hours(engine)}
+    assert plans[0.0] and timestamp not in plans[0.0]
+    assert plans[1.5] == pytest.approx(plans[0.0])
+
+
+def test_the_refund_is_added_to_buy_prices_from_the_history_never_to_sell_prices() -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(12, 0))
+    found = {}
+    for refund in (0.0, 1.5):
+        engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)
+        assert engine.run_job(snapshot(now), engine.startup, {"kwh_avg_prices": _price_history_net_of(refund)}).error is None
+        found[refund] = [engine.run_job(snapshot(now), engine._database_prices, key, {}, 4).value for key in ("history", "history_sell")]
+    for without, with_refund in zip(found[0.0], found[1.5]):
+        assert without and with_refund == pytest.approx(without, abs=0.011)
+
+
+def test_offline_prices_from_the_history_have_the_refund_in_them_like_the_online_ones() -> None:
+    found = {}
+    for refund in (0.0, 1.5):
+        now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+        snap = snapshot(now)
+        snap.price_data["attributes"]["sensor.price"]["unit_of_measurement"] = "øre/kWh"
+        engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)
+        assert engine.run_job(snap, engine.startup, {"kwh_avg_prices": _price_history_net_of(refund)}).error is None
+        found[refund] = engine.run_job(snap, engine.get_grid_prices, True).value
+        assert engine.grid_price_cache["using_offline_prices"] is True
+    assert found[0.0] and found[1.5] == pytest.approx(found[0.0], abs=0.011)
+
+
+def test_the_saved_low_prices_are_compared_with_the_refund_in_them() -> None:
+    """The saved low prices are without the refund, the prices they are compared with have it."""
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    engine = CJPEngine(const.build_config({**OPTIONS, "refund": 1.5}), "cjp_test", TEXTS)
+    assert engine.run_job(snapshot(now), engine.startup, {}).error is None
+    engine.kwh_avg_prices_db = {"min": [0.5]}  # a price of 2.0, less the refund
+    assert engine.cheap_price_check([], None, 1.4) == [True, True]
+    assert engine.cheap_price_check([], None, 1.8) == [True, False]
+    assert engine.cheap_price_check([], None, 2.5) == [False, False]
+    result = engine.run_job(snapshot(now), engine.set_low_forecast_price)
+    assert result.error is None, result.error
+    assert result.attributes["charge_very_cheap_battery_level"]["low_forecast_price"] == pytest.approx(2.0, abs=0.01)
+    assert result.attributes["charge_ultra_cheap_battery_level"]["low_forecast_price"] == pytest.approx(1.5, abs=0.01)
 
 
 def test_without_any_price_the_second_call_fails_like_the_first_not_with_a_key_error() -> None:

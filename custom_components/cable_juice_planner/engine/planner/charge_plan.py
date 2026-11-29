@@ -7,6 +7,7 @@ import logging
 from ...utils.helpers import average, days_between, end_of_day, in_between, reset_time_to_hour, ultra_cheap_limit
 from ...prices.intervals import hourly_price_averages, naive_timestamp, price_interval_at
 from .. import temperature_efficiency
+from ..pricing import history_refund
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -333,7 +334,8 @@ class ChargePlan:
                 return [False, False]
 
             _LOGGER.warning(f"Using local low prices to calc very/ultra cheap price: {e} {type(e)}")
-            forecast_price = round(self.get_price_forecast_value(minimums), 3)
+            # the saved low prices are without the refund, price has it
+            forecast_price = round(self.get_price_forecast_value(minimums) + history_refund(self), 3)
             if round(price, 3) <= forecast_price:
                 very_cheap_price = True
             if round(price, 3) <= ultra_cheap_limit(forecast_price):

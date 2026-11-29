@@ -9,6 +9,7 @@ from copy import deepcopy
 from ...const import price_decimals
 from ...utils.helpers import average, in_between, reset_time_to_hour, ultra_cheap_limit
 from ...prices.intervals import hourly_price_averages
+from ..pricing import history_refund
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,10 +91,7 @@ class EnergyPrice:
             result = self.price_provider.get_price_at_timestamp(self.get_grid_prices(), self.now())
             if result is None:
                 raise
-            price = result["price"]
-            if self.grid_price_cache.get("sources", {}).get(result["price_timestamp"]) in ("database", "offline"):
-                price += self.price_provider.refund  # the price history is stored net of the refund (append_kwh_prices), calc_kwh_price takes it off
-            return price
+            return result["price"]
 
     def calc_kwh_price(self, period=60, update_entities=False, solar_period_current_hour=False) -> float:
         ev_total_price_kwh = 0.0
@@ -327,7 +325,8 @@ class EnergyPrice:
             _LOGGER.error("Can't append KWH avg prices: %s %s", err, type(err))
 
     def set_low_forecast_price(self) -> None:
-        price = round(self.get_price_forecast_value(self.kwh_avg_prices_db["min"]), 3)
+        # the saved low prices are without the refund; a price limit is compared with prices that have it
+        price = round(self.get_price_forecast_value(self.kwh_avg_prices_db["min"]) + history_refund(self), 3)
         decimals = price_decimals(self.config)
         self.set_attr("charge_very_cheap_battery_level", "low_forecast_price", round(price, decimals))
         self.set_attr("charge_ultra_cheap_battery_level", "low_forecast_price", round(ultra_cheap_limit(price), decimals))

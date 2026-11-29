@@ -411,6 +411,10 @@ place and extend them to new code:
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.
+- Monthly economy (`engine/economy.py`): the booked cost has the refund taken off, so the compared prices (average,
+  daily, lowest) do too; kept prices stay raw. Database version 3 corrected stored comparisons in place with the refund
+  set at that time (**not recalculated**: older charging is merged per day, and old prices may be gone). Without a price
+  provider nothing is corrected or compared.
 - With no charging rule on (`no_charging_modes_active()`; forced charging counts as a rule) CJP does not charge: stop
   at 0 A, also not through the restart fail-safe. The error mode (the calculation failed) still charges at max.
 - The manual charging switches are turned off at the unplug, not at the plug-in (forced charging is still turned off
