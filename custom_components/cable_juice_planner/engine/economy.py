@@ -15,6 +15,10 @@ the achieved price came to the lowest, measured from the average:
 (average - achieved) / (average - lowest), 100 % = the cheapest hours. (Against daily charging
 it is often undefined: a window from the evening to the departure gives daily = lowest.)
 
+Lowest and the score only count windows charged from the grid alone: the lowest price is all grid,
+so next to a cost with solar or home battery energy (booked at its own value) they say nothing
+about the hours. Everything else covers every window.
+
 Per month also the energy per source (grid, solar, home battery, public) and the price per
 km (all charging incl. public divided by the odometer's distance).
 """
@@ -36,6 +40,8 @@ _LOGGER = logging.getLogger(__name__)
 ECONOMY_MONTHS = 13
 ECONOMY_MIN_POSSIBLE = 0.01  # kroner (times price_scale): a month with less to save than this has no score
 ECONOMY_DB_VERSION = 3
+ECONOMY_LOCAL_NOISE = 0.01  # kWh of solar or home battery a window may hold and still count as charged from the grid alone
+ECONOMY_SAME_CHARGING = 0.01  # kWh and money: how near the charging history must be to a stored window to be its charging
 ECONOMY_PRICE_DAYS = 400  # hourly prices kept for the comparisons: at least this many days (see economy_keep_days)
 ECONOMY_WINDOW_SETTLE = 2 * 3600  # s after unplugging before a window is calculated (the last hour is recalculated)
 # economy_db["sell_prices_history"] (the recorded sell price converted to CJP's sell price): 2 = converted with the
@@ -161,7 +167,7 @@ class Economy:
         elif version != ECONOMY_DB_VERSION:
             # version 2: daily charging no longer counts hours without a price as free: calculate the windows again
             for window in self.economy_db["windows"]:
-                for key in ("kwh", "achieved", "average", "daily", "lowest"):
+                for key in ("kwh", "achieved", "average", "daily", "lowest", "local_kwh"):
                     window.pop(key, None)
             self.economy_db["version"] = ECONOMY_DB_VERSION
         # Sessions that started before this did not record their solar energy as energy (see
@@ -366,7 +372,7 @@ class Economy:
         for window in windows:
             if "achieved" in window or window["end"] is None or now - window["end"] < ECONOMY_WINDOW_SETTLE:
                 continue
-            inside = [s for s in sessions if window["start"] - 600 <= s["ts"] <= window["end"] and not s["public"]]
+            inside = self._economy_window_sessions(window, sessions)
             if any(not session["cost_valid"] for session in inside):
                 continue  # incomplete history must never become a favourable zero-cost comparison
             kwh = sum(s["kwh"] for s in inside)
@@ -394,6 +400,7 @@ class Economy:
             window.update(
                 kwh=round(kwh, 3), achieved=round(sum(s["cost"] for s in inside), 3),
                 average=round(average * kwh, 3), daily=round(daily, 3), lowest=round(lowest, 3),
+                local_kwh=round(sum(s["local_energy"] for s in inside), 3),
             )
         # windows older than the charging history kept are of no use
         oldest = min((s["ts"] for s in sessions), default=now) - 86400
@@ -413,6 +420,25 @@ class Economy:
             _LOGGER.warning("The What-if solar statistics could not be stored: %s %s", err, type(err))
         self.publish_what_if_solar()
 
+    @staticmethod
+    def _economy_window_sessions(window: dict, sessions: list[dict]) -> list[dict]:
+        return [s for s in sessions if window["start"] - 600 <= s["ts"] <= window["end"] and not s["public"]]
+
+    def _stored_window_local_kwh(self, window: dict, sessions: list[dict]) -> float | None:
+        """The solar and home battery energy of a window compared before it was kept with it. Only from the charging it
+        was compared with: older charging is merged per day under one time, so another kWh or cost means that the history
+        no longer tells (None, never taken as grid only)."""
+        if window.get("end") is None or not _finite(window.get("achieved")):
+            return None
+        inside = self._economy_window_sessions(window, sessions)
+        if not inside or any(not s["cost_valid"] for s in inside):
+            return None
+        if abs(sum(s["kwh"] for s in inside) - window["kwh"]) > ECONOMY_SAME_CHARGING:
+            return None
+        if abs(sum(s["cost"] for s in inside) - window["achieved"]) > ECONOMY_SAME_CHARGING * price_scale(self.config):
+            return None
+        return round(sum(s["local_energy"] for s in inside), 3)
+
     def _economy_sessions(self) -> list[dict]:
         sessions = []
         for key, value in self.charging_history_db.items():
@@ -429,8 +455,16 @@ class Economy:
                 "solar": float(value.get("solar_kwh_of_local_energy") or 0.0),
                 "powerwall": float(value.get("powerwall_kwh_of_local_energy") or 0.0),
                 "public_kwh": float(value.get("kWh_from_public") or (kwh if public else 0.0)),
+                "local_energy": max(local, float(value.get("solar_kwh_of_local_energy") or 0.0) + float(value.get("powerwall_kwh_of_local_energy") or 0.0)),
             })
         return sessions
+
+    def _economy_score(self, sums: dict) -> float | None:
+        """Of the connections charged from the grid alone (the scored_ sums of a month or of the total)."""
+        possible = sums["scored_average"] - sums["scored_lowest"]
+        if not sums["scored_kwh"] or possible <= ECONOMY_MIN_POSSIBLE * price_scale(self.config):
+            return None
+        return round(min(max((sums["scored_average"] - sums["scored_achieved"]) / possible, -1.0), 1.0), 3)
 
     def publish_economy(self, odometer_months: dict[str, float] | None = None) -> None:
         if odometer_months is not None:
@@ -442,10 +476,12 @@ class Economy:
             return months.setdefault(key, {
                 "month": key, "kwh": 0.0, "cost": 0.0, "grid": 0.0, "solar": 0.0, "powerwall": 0.0, "public": 0.0, "public_cost": 0.0,
                 "compared_kwh": 0.0, "achieved": 0.0, "average": 0.0, "daily": 0.0, "lowest": 0.0, "windows": 0,
+                "scored_kwh": 0.0, "scored_achieved": 0.0, "scored_average": 0.0, "scored_lowest": 0.0, "scored_windows": 0,
                 "charging_sessions": 0, "cost_valid": True,
             })
 
-        for s in self._economy_sessions():
+        sessions = self._economy_sessions()
+        for s in sessions:
             m = month(s["month"])
             m["kwh"] += s["kwh"]
             m["cost"] += s["cost"]
@@ -465,6 +501,16 @@ class Economy:
             m["windows"] += 1
             for key in ("achieved", "average", "daily", "lowest"):
                 m[key] += window[key]
+            if "local_kwh" not in window:
+                local = self._stored_window_local_kwh(window, sessions)
+                if local is not None:
+                    window["local_kwh"] = local  # kept: the history is merged later
+                    self.mark_dirty("economy")
+            if _finite(window.get("local_kwh")) and window["local_kwh"] <= ECONOMY_LOCAL_NOISE:
+                m["scored_windows"] += 1
+                m["scored_kwh"] += window["kwh"]
+                for key in ("achieved", "average", "lowest"):
+                    m[f"scored_{key}"] += window[key]
 
         result = []
         subscription_price = self.setting("subscription_monthly_price", 0.0)
@@ -482,8 +528,9 @@ class Economy:
             for ref in ("achieved", "average", "daily", "lowest"):
                 row[f"{ref}_unit"] = round(m[ref] / compared, 3) if compared else None
             row["saving_daily"] = round(m["daily"] - m["achieved"], 2) if compared else None
-            possible = m["average"] - m["lowest"]
-            row["score"] = round(min(max((m["average"] - m["achieved"]) / possible, -1.0), 1.0), 3) if compared and possible > ECONOMY_MIN_POSSIBLE * price_scale(self.config) else None
+            row["scored_lowest_unit"] = round(m["scored_lowest"] / m["scored_kwh"], 3) if m["scored_kwh"] else None
+            row["left_out_windows"] = m["windows"] - m["scored_windows"]
+            row["score"] = self._economy_score(m)
             row["subscription_recorded_cost"] = round(m["cost"], 2) if m["cost_valid"] and m["charging_sessions"] else None
             row["subscription_price"] = round(subscription_price, 2) if subscription_price else None
             row["subscription_saving"] = None
@@ -503,12 +550,14 @@ class Economy:
         self.set_state("economy", current.get("saving_daily"))
         self.set_attr("economy", "months", result)
         self.set_attr("economy", "subscription_chart_points", points_subscription(result))  # (the dashboard hides a chart without points)
-        totals = {key: round(sum(r[key] or 0.0 for r in result), 2) for key in ("kwh", "achieved", "daily", "lowest", "average", "compared_kwh")}
+        totals = {key: round(sum(r[key] or 0.0 for r in result), 2) for key in (
+            "kwh", "achieved", "daily", "lowest", "average", "compared_kwh", "scored_kwh", "scored_achieved", "scored_average", "scored_lowest")}
+        for key in ("windows", "scored_windows", "left_out_windows"):
+            totals[key] = sum(r[key] for r in result)
         totals["cost"] = None if any(row["cost"] is None for row in result) else round(
             sum(row["cost"] for row in result), 2)
         totals["saving_daily"] = round(totals["daily"] - totals["achieved"], 2)
-        possible = totals["average"] - totals["lowest"]
-        totals["score"] = round(min(max((totals["average"] - totals["achieved"]) / possible, -1.0), 1.0), 3) if possible > ECONOMY_MIN_POSSIBLE * price_scale(self.config) else None
+        totals["score"] = self._economy_score(totals)
         comparable = [row for row in result if row["subscription_status"] == "recorded"]
         subscription_total = {
             "enabled": bool(subscription_price),

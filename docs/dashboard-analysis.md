@@ -68,7 +68,7 @@ would have cost at:
 |---|---|
 | Average price | the month's average price |
 | **Daily charging** | charging in the cheapest hours until the next departure, like most smart chargers |
-| **Lowest possible** | the cheapest hours while the car was plugged in, found in hindsight: it knows every price |
+| **Lowest possible** | the cheapest hours while the car was plugged in, found in hindsight: it knows every price. Only for grid-only connections, see below |
 
 All of them have the *Refund* of the setup taken off the price, like the cost of the charging. Comparisons stored
 by an earlier version are corrected with the refund set now; if you have changed it, older months are approximate.
@@ -76,6 +76,13 @@ by an earlier version are corrected with the refund set now; if you have changed
 - **Saved** is the saving compared with daily charging.
 - **Score** is how close the price came to the lowest possible, measured from the average: 100 % = the
   cheapest hours, 0 % = the average price.
+- **Lowest possible** and **Score** only count connections charged from the grid alone (up to 0.01 kWh of solar or
+  home battery energy). The lowest price is a grid price, while solar and home battery energy are booked at their own
+  value, so cheap solar could give 100 % for the dearest hour. The table and the total show how many connections are
+  left out; with solar panels or a home battery that can be many or all, and the score is then `–`. The other
+  figures count every connection, so in such a month *Lowest possible* can be above *Daily charging* or above what
+  was paid. A comparison stored by an earlier version is counted only when the charging history still holds exactly
+  its charging (older charging is merged per day); else it is left out too.
 
 Older months (before the recorder's history) only show kWh per source, cost and kr/km. *Daily charging* uses
 the work plan as it is set now. `sensor.cjp_<prefix>_economy` holds this month's saving, the months in the
