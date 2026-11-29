@@ -1061,7 +1061,12 @@ async def test_a_limit_of_the_load_balancing_during_a_step_is_not_judged(hass, c
 async def test_a_car_that_is_unplugged_during_the_test_ends_it(hass, charger_entry) -> None:
     coordinator = charger_entry.runtime_data
     wire_charger(hass, working=False)  # the step waits for power that does not come
-    with patch("custom_components.cable_juice_planner.coordinator.charger_test.SAMPLE_SECONDS", 0.01), patch(FOUND, return_value=[]):
+    base = "custom_components.cable_juice_planner.coordinator.charger_test"
+    # not fast_runner: the step must still hold the charger at the unplug, so it keeps its real ATTEMPT_TIMEOUT
+    with (
+        patch(f"{base}.SAMPLE_SECONDS", 0.01), patch(f"{base}.SETTLE_SECONDS", 0), patch(f"{base}.LIMIT_SAMPLE_SECONDS", 0.01),
+        patch(f"{base}.LIMIT_PAUSE_SECONDS", 0), patch(FOUND, return_value=[]),
+    ):
         coordinator.async_run_charger_test()
         for _ in range(500):
             await asyncio.sleep(0.01)

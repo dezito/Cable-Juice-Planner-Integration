@@ -19,6 +19,7 @@ from custom_components.cable_juice_planner.coordinator import CJPCoordinator
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 from custom_components.cable_juice_planner.prices import create_price_provider
+from custom_components.cable_juice_planner.coordinator import lifecycle
 from custom_components.cable_juice_planner.const import (
     BUTTON_KEYS,
     DOMAIN,
@@ -29,6 +30,7 @@ from custom_components.cable_juice_planner.const import (
     TIME_SETTINGS,
 )
 
+from . import conftest
 from .conftest import (
     CHARGER_KWH,
     CHARGER_POWER,
@@ -391,7 +393,9 @@ async def test_charger_only_instance(hass: HomeAssistant) -> None:
     await async_unload_and_join(hass, entry)
 
 
-async def test_missing_entity_waits_and_notifies(hass: HomeAssistant, mock_entry) -> None:
+async def test_missing_entity_waits_and_notifies(hass: HomeAssistant, mock_entry, monkeypatch) -> None:
+    assert conftest.MISSING_ENTITY_RETRY_SECONDS == 120
+    monkeypatch.setattr(lifecycle, "MISSING_ENTITY_RETRY_SECONDS", conftest.MISSING_ENTITY_RETRY_SECONDS)
     set_source_states(hass)
     hass.states.async_remove(CONSUMPTION)
     mock_entry.add_to_hass(hass)
