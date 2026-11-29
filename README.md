@@ -60,8 +60,33 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 ## Features
 
 - **Works with or without an EV integration** (a virtual EV needs only the battery level when you plug in)
-- **Solar, a solar forecast (Solcast, Forecast.Solar or Helios Forecast) and a home battery** (optional), and **[load balancing](docs/load-balancing.md)** for several cars on one main fuse
-- **Price providers:** [Energi Data Service](https://github.com/MTrab/energidataservice), [Strømligning](https://github.com/MTrab/stromligning), [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant), the spot forecast integrations (Spot Forecast, Elprisprognos, Wattcast) and your own published prices (EPEX Spot, GE-Spot, Octopus Energy, Nord Pool), with the forecast corrected for its measured bias
+- **Solar and a home battery** (optional), and **[load balancing](docs/load-balancing.md)** for several cars on one main fuse
+- **Solar forecast** (optional) from one of these, and/or own history:
+  - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
+    only one drawn in the dashboard's price charts
+  - [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/): built into Home Assistant; adds up the
+    roof planes of a solar source in the Energy dashboard; the free plan covers today and tomorrow
+  - [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast): learns your roof from your production
+  - Own history: the weather forecast and your stored production per weather type, without a forecast integration and
+    for the hours a forecast does not cover
+  - So far only Solcast is [confirmed with real data](docs/tested-integrations.md)
+- **Price providers** (one or more):
+  - **Current prices and forecast:**
+    - [Energi Data Service](https://github.com/MTrab/energidataservice): tariffs and sell price; the forecast comes
+      with *Carnot*
+    - [Strømligning](https://github.com/MTrab/stromligning): tariffs and sell price; the forecast when its price
+      forecasts are enabled
+    - [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant): most of Europe
+    - [Spot Forecast](https://github.com/cygnusb/ha-spot-forecast): wholesale prices with your VAT and surcharge
+    - [Elprisprognos](https://github.com/AlexAsplund/ha-elprognos): wholesale prices with your VAT and surcharge
+    - [Wattcast](https://github.com/SectorTll/wattcast-homeassistant): wholesale prices with your VAT and surcharge
+  - **Current prices only** (your own published prices, next to a provider with a forecast):
+    - [EPEX Spot](https://github.com/mampfes/ha_epex_spot)
+    - [GE-Spot](https://github.com/enoch85/ge-spot)
+    - [Octopus Energy](https://github.com/BottlecapDave/HomeAssistant-OctopusEnergy)
+    - [Nord Pool](https://github.com/custom-components/nordpool)
+  - **With all of them:** the sell fee and the *Refund*, and forecast prices corrected with their measured bias.
+    What each one needs for a sell price is under [Prices](docs/getting-started.md#prices)
 - **[Charging loss](docs/charging-loss.md) measured continuously** and **[learned driving distance](docs/learn-distance.md)**
 - **[Public charging](docs/public-charging.md)** detected automatically and added to the history and the economy
 - **Departure notifications:** a push when the car will not be ready for the next departure (also at plug-in and while it charges: the car's own limit too low, the car stops early, or charging too slow), and a reminder to plug in when the charging planned for it starts

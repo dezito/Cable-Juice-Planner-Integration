@@ -41,20 +41,37 @@
   battery level yourself when the cable is plugged in. For a car integration that updates the battery level
   slowly, it can be [simulated from the charger's meter](cookbook.md#car-integration-that-updates-slowly)
   while charging
-- **Solar and a solar forecast (optional):** surplus now and forecast ahead, from
-  [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar),
-  [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/) or
-  [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast) and/or own history
+- **Solar and a solar forecast (optional):** surplus now, and the forecast ahead from one of these, and/or own history:
+  - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
+    only one drawn in the dashboard's price charts
+  - [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/): built into Home Assistant; adds up the
+    roof planes of a solar source in the Energy dashboard; the free plan covers today and tomorrow
+  - [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast): learns your roof from your production
+  - Own history: the weather forecast and your stored production per weather type, without a forecast integration and
+    for the hours a forecast does not cover
+  - So far only Solcast is [confirmed with real data](tested-integrations.md)
 - **Home battery (optional):** charge the home battery to a certain level first, and charge the car from
   the home battery above a minimum
 - **Multiple cars on the same main fuse:** [load balancing](load-balancing.md) with priority and phase order,
   and chargers sharing one circuit limit (e.g. an Easee master)
 - **House consumption** is estimated from own history (excluding car, home battery and ignored consumers)
-- **Price providers:** [Energi Data Service](https://github.com/MTrab/energidataservice) and/or
-  [Strømligning](https://github.com/MTrab/stromligning), incl. sell price, tariffs and electricity tax refund, and
-  [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant) for prices and forecasts in most of Europe, and the
-  spot forecast integrations Spot Forecast, Elprisprognos and Wattcast (wholesale prices with your VAT and surcharge), and EPEX Spot, GE-Spot, Octopus Energy and Nord Pool (your own published prices, next to a provider with a forecast);
-  forecast prices are corrected with their measured bias
+- **Price providers** (one or more):
+  - **Current prices and forecast:**
+    - [Energi Data Service](https://github.com/MTrab/energidataservice): tariffs and sell price; the forecast comes
+      with *Carnot*
+    - [Strømligning](https://github.com/MTrab/stromligning): tariffs and sell price; the forecast when its price
+      forecasts are enabled
+    - [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant): most of Europe
+    - [Spot Forecast](https://github.com/cygnusb/ha-spot-forecast): wholesale prices with your VAT and surcharge
+    - [Elprisprognos](https://github.com/AlexAsplund/ha-elprognos): wholesale prices with your VAT and surcharge
+    - [Wattcast](https://github.com/SectorTll/wattcast-homeassistant): wholesale prices with your VAT and surcharge
+  - **Current prices only** (your own published prices, next to a provider with a forecast):
+    - [EPEX Spot](https://github.com/mampfes/ha_epex_spot)
+    - [GE-Spot](https://github.com/enoch85/ge-spot)
+    - [Octopus Energy](https://github.com/BottlecapDave/HomeAssistant-OctopusEnergy)
+    - [Nord Pool](https://github.com/custom-components/nordpool)
+  - **With all of them:** the sell fee and the *Refund*, and forecast prices corrected with their measured bias.
+    What each one needs for a sell price is under [Prices](getting-started.md#prices)
 - **Realistic consumption** based on the driving pattern: driving efficiency, km/kWh, Wh/km and estimated range
 - **[Public charging](public-charging.md)** (with EV integration and location)
   - a charge away from home is detected automatically: time, battery level at start and end, and percentage added
