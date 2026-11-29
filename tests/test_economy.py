@@ -299,6 +299,123 @@ def test_without_a_price_provider_nothing_is_corrected_or_compared() -> None:
     assert engine.economy_db["windows"][0]["lowest"] == pytest.approx(11.0 * 1.2)
 
 
+# --- solar and home battery energy: Score and Lowest only count connections charged from the grid alone -------------------
+
+GROSS = {18: 2.0, 19: 1.8, 20: 1.5}
+
+
+def _booked(grid: float = 11.0, solar: float = 0.0, powerwall: float = 0.0, value: float = 0.0) -> dict:
+    """11 kWh in the dearest hour as CJP books it: the grid share at the price, solar and the home battery at their own value."""
+    local = solar + powerwall
+    return {"kWh": grid + local, "cost": grid * GROSS[18] + local * value, "kWh_from_grid": grid,
+            "kWh_from_local_energy": local, "solar_kwh_of_local_energy": solar, "powerwall_kwh_of_local_energy": powerwall}
+
+
+def _compare(sessions: dict[int, dict]) -> tuple[CJPEngine, object]:
+    """One connection 18-21 on each of the days `days before DAY` -> its charging at 18:00."""
+    engine, snap = _refund_engine(0.0)
+    engine.charging_history_db.clear()
+    prices, windows = {}, []
+    for days_ago, session in sorted(sessions.items(), reverse=True):
+        day = DAY - datetime.timedelta(days=days_ago)
+        engine.charging_history_db[datetime.datetime.combine(day, datetime.time(18))] = session
+        prices |= {_ts(day, hour): price for hour, price in GROSS.items()}
+        windows.append((_ts(day, 18), _ts(day, 21)))
+    result = engine.run_job(snap, engine.economy_update, {"prices": prices, "windows": windows})
+    assert result.error is None, result.error
+    return engine, result
+
+
+@pytest.mark.parametrize(
+    ("session", "saved"),
+    [
+        (_booked(grid=5.5, solar=5.5, value=0.30), 3.85),
+        (_booked(grid=5.5, powerwall=5.5, value=0.50), 2.75),
+        (_booked(grid=9.9, solar=1.1, value=0.30), -3.63),
+    ],
+    ids=["half solar", "half home battery", "a tenth solar"],
+)
+def test_charging_with_local_energy_in_the_dearest_hour_gets_no_score(session: dict, saved: float) -> None:
+    """The lowest price is all grid: next to a cost with solar or the home battery in it the score said nothing about the hours."""
+    _engine_, result = _compare({1: session})
+    month = result.attributes["economy"]["months"][-1]
+    assert month["score"] is None and month["scored_lowest_unit"] is None
+    assert (month["windows"], month["scored_windows"], month["left_out_windows"]) == (1, 0, 1)
+    assert month["saving_daily"] == pytest.approx(saved, abs=0.006)  # Saved still compares every connection
+    total = result.attributes["economy"]["total"]
+    assert total["score"] is None and total["left_out_windows"] == 1
+
+
+def test_a_trace_of_local_energy_does_not_leave_a_connection_out() -> None:
+    _engine_, result = _compare({1: _booked(grid=10.996, solar=0.004, value=0.30)})
+    month = result.attributes["economy"]["months"][-1]
+    assert (month["scored_windows"], month["left_out_windows"]) == (1, 0)
+    assert month["score"] == pytest.approx(-0.873, abs=0.001)
+
+
+def test_score_and_lowest_come_from_the_grid_only_connections_of_the_month() -> None:
+    engine, result = _compare({2: _booked(), 1: _booked(grid=5.5, solar=5.5, value=0.30)})
+    month = result.attributes["economy"]["months"][-1]
+    assert (month["windows"], month["scored_windows"], month["left_out_windows"]) == (2, 1, 1)
+    assert month["score"] == pytest.approx(-0.875, abs=0.001)
+    assert month["scored_kwh"] == pytest.approx(11.0) and month["scored_lowest_unit"] == pytest.approx(1.5)
+    # everything else still covers both
+    assert month["compared_kwh"] == pytest.approx(22.0) and month["saving_daily"] == pytest.approx(-5.5 + 3.85, abs=0.006)
+    total = result.attributes["economy"]["total"]
+    assert total["score"] == pytest.approx(-0.875, abs=0.003) and (total["windows"], total["left_out_windows"]) == (2, 1)
+    assert [window["local_kwh"] for window in engine.economy_db["windows"]] == [0.0, 5.5]
+
+
+def _publish_stored(history: list[dict]) -> tuple[CJPEngine, object, dict]:
+    """A comparison stored before CJP kept the local energy of a connection, and the charging history as it is now."""
+    engine, snap = _refund_engine(0.0)
+    yesterday = DAY - datetime.timedelta(days=1)
+    window = {"start": _ts(yesterday, 18), "end": _ts(yesterday, 21), "kwh": 11.0, "achieved": 22.0,
+              "average": 19.433, "daily": 16.5, "lowest": 16.5}
+    engine.economy_db["windows"] = [window]
+    engine.charging_history_db.clear()
+    for index, session in enumerate(history):
+        engine.charging_history_db[datetime.datetime.combine(yesterday, datetime.time(18, index))] = session
+    result = engine.run_job(snap, engine.publish_economy)
+    assert result.error is None, result.error
+    return engine, snap, result.attributes["economy"]["months"][-1]
+
+
+def test_a_stored_comparison_gets_its_local_energy_from_the_same_charging() -> None:
+    engine, snap, month = _publish_stored([_booked()])
+    assert engine.economy_db["windows"][0]["local_kwh"] == 0.0
+    assert month["score"] == pytest.approx(-0.875, abs=0.001) and month["left_out_windows"] == 0
+    engine.charging_history_db.clear()  # kept with the comparison: a later merge of the history does not change it
+    result = engine.run_job(snap, engine.publish_economy)
+    assert result.attributes["economy"]["months"][-1]["score"] == pytest.approx(-0.875, abs=0.001)
+    local = {**_booked(grid=5.5, solar=5.5, value=2.0), "cost": 22.0}
+    engine, _snap, month = _publish_stored([local])
+    assert engine.economy_db["windows"][0]["local_kwh"] == 5.5
+    assert month["score"] is None and month["left_out_windows"] == 1
+
+
+@pytest.mark.parametrize(
+    "history",
+    [[], [{**_booked(), "kWh": 16.0, "kWh_from_grid": 16.0}], [{**_booked(), "cost": 20.0}], [{**_booked(), "cost": None}]],
+    ids=["no charging left", "merged with other charging of the day", "another cost", "no cost"],
+)
+def test_a_stored_comparison_without_its_own_charging_is_left_out_never_counted_as_grid_only(history: list[dict]) -> None:
+    engine, _snap, month = _publish_stored(history)
+    assert "local_kwh" not in engine.economy_db["windows"][0]
+    assert month["score"] is None and month["left_out_windows"] == 1
+    assert month["saving_daily"] == pytest.approx(-5.5)
+
+
+@pytest.mark.parametrize("broken", [None, "0", float("nan")], ids=["null", "text", "nan"])
+def test_a_broken_stored_local_energy_is_left_out_and_never_stops_the_start(broken) -> None:
+    engine, snap, _month = _publish_stored([_booked()])
+    engine.economy_db["windows"][0]["local_kwh"] = broken
+    result = engine.run_job(snap, engine.publish_economy)
+    assert result.error is None, result.error
+    month = result.attributes["economy"]["months"][-1]
+    assert month["score"] is None and month["left_out_windows"] == 1
+
+
 def test_old_results_are_calculated_again() -> None:
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
     snap = snapshot(datetime.datetime.combine(DAY, datetime.time(12, 0)))

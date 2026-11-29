@@ -99,7 +99,7 @@
     drive (work day, trip, the rest of the day), based on the learned km/kWh and never above it
 - **[Analysis](dashboard-analysis.md#analysis)**
   - economy per month: kWh per source (grid, solar, home battery, public), cost and price/km
-  - saved compared with daily charging, and a score for how close the price came to the lowest possible
+  - saved compared with daily charging, and a score for how close the price came to the lowest possible (connections charged from the grid alone)
   - recorded charging cost compared with an optional fixed monthly all-inclusive charging price
   - driving efficiency against the outdoor temperature (how much more the car uses at 0 °C)
   - whether the car was ready at each work plan departure

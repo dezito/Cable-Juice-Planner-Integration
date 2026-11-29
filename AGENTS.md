@@ -411,6 +411,15 @@ place and extend them to new code:
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.
+- Monthly economy (`engine/economy.py`): the booked cost has the refund taken off, so the compared prices (average,
+  daily, lowest) do too; kept prices stay raw. Database version 3 corrected stored comparisons in place with the refund
+  set at that time (**not recalculated**: older charging is merged per day, and old prices may be gone). Without a price
+  provider nothing is corrected or compared.
+- Monthly economy, **user decision**: *Lowest* and *Score* only count connections with `local_kwh` (solar + home
+  battery) of at most 0.01 kWh; *Saved* and the other figures count all, and the number left out is shown. A comparison
+  stored without `local_kwh` gets it only when the charging history still holds exactly its kWh and cost, else it is
+  left out, never assumed grid only. The database version was deliberately not raised for it: a downgrade would drop
+  comparisons that can't be calculated again.
 - With no charging rule on (`no_charging_modes_active()`; forced charging counts as a rule) CJP does not charge: stop
   at 0 A, also not through the restart fail-safe. The error mode (the calculation failed) still charges at max.
 - The manual charging switches are turned off at the unplug, not at the plug-in (forced charging is still turned off
@@ -569,9 +578,13 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 - No online buy prices after the first price snapshot (every price sensor is down or in the wrong unit) is no error: the price
   providers return empty dicts (`_combine_or_empty()`, per kind, so a dead sell sensor keeps the buy prices), the plan runs on
   the cached prices (up to 2 hours), then the price history (offline prices, `get_hour_prices()`), and the charging is booked at
-  the price of the hour from there (`current_buy_price()`, refund added back for a history price), never at 0. With neither
+  the price of the hour from there (`current_buy_price()`; a buy price from the history already has the refund set now
+  in it again, added in `_database_prices` through `history_refund()`), never at 0. With neither
   cached prices nor history `cheap_grid_charge_hours()` raises and `charge_if_needed` is in the error mode, as before. The
   history and the economy still store only real prices.
+- The buy lists of `kwh_avg_prices_db` (`history`, `min`, `mean`, `max`) are stored without the refund. A reader that
+  compares them with provider prices adds it back (`history_refund()`); `get_powerwall_kwh_price` reads them without it
+  on purpose, as a cost basis. Keep the stored prices that way.
 - The country of the prices (`price_country`, stored as `prices.country`, default `"DK"`: an entry, backup or import from before it
   is Danish, no migration) is chosen next to the language on the General page of the options and, in the config flow, on its
   own `country` page right before the price provider page (the country first, then the providers), not on the price provider

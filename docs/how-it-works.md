@@ -76,7 +76,9 @@ the other provider's quarters inside that hour. The plan is made per slot, but t
 still show hours or longer stretches as one window (for example 03:00-03:52).
 A price missing from a feed (for example one that is not a number) is a gap in the combined prices: the price before
 it is not repeated over it, and the next price integration fills it. The price history only fills an hour that has no
-price at all, and the planner reads a slot without a price as running to the next one.
+price at all, and the planner reads a slot without a price as running to the next one. The history keeps buy prices
+without the *Refund*; a price read from it gets the *Refund* set now added back, so it compares with the other prices.
+After you change the *Refund* such a price is off by the difference until newer days have replaced the kept ones.
 
 Price timestamps mark the start of each interval. CJP supports different interval lengths in the same hour:
 each price applies until the next timestamp, up to the end of that hour. After a longer gap, CJP limits the

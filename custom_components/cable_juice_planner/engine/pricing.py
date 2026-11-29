@@ -24,6 +24,13 @@ from ..utils.helpers import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def history_refund(engine) -> float:
+    """What the stored buy prices of the price history are without (append_kwh_prices). A price read from them to be used
+    as a buy price, next to the provider's prices, gets it added back. 0 without a price provider."""
+    provider = getattr(engine, "price_provider", None)
+    return 0.0 if provider is None else provider.refund
+
+
 class Pricing:
     """Grid prices and the forecast."""
 
@@ -132,7 +139,8 @@ class Pricing:
         """Prices from the price history for the hours from now (or midnight) until the end of days that have none in prices.
 
         The forecast of the same hour and weekday, plus the same small daily adder as the
-        provider forecasts. Hours without any history are left out.
+        provider forecasts. Hours without any history are left out. A buy price has the refund in
+        it again, like the provider's prices it stands next to.
         """
         if len(self.kwh_avg_prices_db) == 0:
             self.load_kwh_prices(None)
@@ -140,6 +148,7 @@ class Pricing:
         current_hour = self.current_hour()
         end = start_of_day(self.now()) + datetime.timedelta(days=days)
         priced_hours = {reset_time_to_hour(timestamp) for timestamp in prices}
+        refund = history_refund(self) if history_key == "history" else 0.0
         # the price history is hourly: an hour is as many slots as the prices around it have (every slot the same price)
         grid = price_grid_minutes(prices)
         missing = {}
@@ -151,7 +160,7 @@ class Pricing:
                 if history_key == "history_sell":
                     # a sale at a price from the history is worth less too (see sell_adder_sign)
                     adder *= sell_adder_sign(self.config)
-                price = round(self.get_price_forecast_value(values) + adder, price_decimals(self.config))
+                price = round(self.get_price_forecast_value(values) + adder + refund, price_decimals(self.config))
                 for slot in interval_slots(timestamp, timestamp + datetime.timedelta(hours=1), grid):
                     missing[slot] = price
             timestamp += datetime.timedelta(hours=1)
