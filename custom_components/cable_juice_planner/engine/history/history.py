@@ -22,6 +22,7 @@ Runs in the worker thread. The rows are (epoch seconds, raw state string).
 from __future__ import annotations
 
 import bisect
+import contextlib
 import datetime
 import logging
 import math
@@ -120,6 +121,16 @@ class History:
         self.now = now
         self._keys: dict[tuple[str, str], list[float]] = {}
         self._cache: dict[tuple, dict] = {}
+        self.states_only_active = False
+
+    @contextlib.contextmanager
+    def states_only(self):
+        """The raw states alone: for a part of an hour, where the hourly statistics would pull towards the whole hour's mean."""
+        before, self.states_only_active = self.states_only_active, True
+        try:
+            yield
+        finally:
+            self.states_only_active = before
 
     # ------------------------------------------------------------------ #
 
@@ -245,6 +256,8 @@ class History:
         return error_state
 
     def get_longterm_values(self, entity_id, from_datetime, to_datetime, convert_to=None, error_state=None):
+        if self.states_only_active:
+            return error_state
         from_datetime, to_datetime = min(from_datetime, to_datetime), max(from_datetime, to_datetime)
         unit = self.units.get(entity_id)
         states = [
