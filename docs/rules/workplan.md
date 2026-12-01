@@ -47,13 +47,34 @@ missing energy is also charged in the hours inside the buffer, up to the departu
 07:30 uses the hours until 07:00).
 
 If the car is **still plugged in at home after the departure** and hasn't reached the level it needs, charging
-continues for up to **2 hours after the departure**, but not past the planned homecoming. The same applies to
-a [trip](trip.md).
+continues for up to **2 hours after the departure**, but not past the planned homecoming. The battery graph then
+shows the drive out at that later departure. The same applies to a [trip](trip.md).
 
 ### While the car is at work
 
 When the car is away on a workday and hasn't come home yet, only the way back (half the distance) is left
 for that day.
+
+No charging is planned in the hours the car is at work, cheap-hour, fill-up and full-charge hours included.
+
+### Night shifts
+
+A workday whose homecoming is entered earlier than its departure (departure 22:00, homecoming 06:00) is a night
+shift: the car comes home the **next morning**.
+
+- The hours before 06:00 on the shift's own day are at home, so they can be charged in (a shift starting that
+  evening has not begun).
+- In the early hours after a shift that began the day before, the car counts as at work only while it is not at
+  home. A car plugged in at home at 01:00 did not go to work and is charged as usual. A car without a car
+  integration counts as home when the charger shows it plugged in, whatever its location says.
+- The car counts as gone to the shift from the departure time on. Being away in the afternoon before it is not the
+  shift.
+- While the car is still on yesterday's shift, the plan and the battery graph count on the level it comes home with:
+  the level now less the drive home. Not in the last hour before the homecoming: the car may be on its way then, and
+  the level it reports may already include the drive.
+- A car still plugged in at home after the departure keeps charging for up to 2 hours, as after a day shift (see
+  [the buffer before departure](#the-buffer-before-departure)). The extension stops at midnight when the shift
+  began before it.
 
 ## Preheating
 

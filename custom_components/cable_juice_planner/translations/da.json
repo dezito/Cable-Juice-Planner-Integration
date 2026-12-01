@@ -1787,6 +1787,9 @@
       "recalculate_charging_loss": {
         "name": "Genberegn ladetab"
       },
+      "reset_charging_curve": {
+        "name": "Nulstil ladekurven"
+      },
       "run_what_if": {
         "name": "Kør what-if"
       },

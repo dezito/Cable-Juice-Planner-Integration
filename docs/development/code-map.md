@@ -24,6 +24,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
 │   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models
+│   ├── soc_power.py                     Charging power by battery level: the learner for a car with its integration, and the virtual EV's own (levels counted back from a done, the done check, the planning average)
 │   ├── workplan.py                      Learned departure and homecoming per weekday, and the times the plan uses
 │   ├── temperature_efficiency.py        km/kWh line against the outdoor temperature, moving the learned drives to the forecast
 │   │                                    (pure functions; the engine side and the planner's `*_for()` helpers are in `battery.py`)
@@ -63,12 +64,15 @@ tests/                                   Pytest suite
 ├── test_workplan_learning.py            Learned departure and homecoming: samples, percentiles, the times the plan uses
 ├── test_temperature_efficiency.py       The plan's km/kWh at the forecast temperature: the line, the forecast, the plan, the callers
 ├── test_charger_test.py                 Charger automation test: judging, voltage, runner parts, charge limit step
+├── test_virtual_soc_power.py            The virtual EV's charging curve: model, counting back, done check, slow notice, and the trip hours above the max level
 ├── test_dashboard.py                    Dashboard generation and content
 ├── test_solar_forecast.py               utils/solar_forecast.py (the same file as in BattMind)
 ├── test_solar_forecast_sources.py       The solar forecast of the snapshot: Solcast, Forecast.Solar, Helios Forecast, debug replay
 ├── test_weather_forecast_fetch.py       The weather forecast of the snapshot: also without solar with a weather entity, never without one
 ├── test_forecast_timezone.py            Times with an offset in local time: the weather forecast in UTC, the car's last update
 ├── test_departure_readiness.py          Departure notifications: the planner's shortfall, once per departure and across a restart, plug in, the checks while charging and at plug-in, the virtual EV's level from the charger meter
+├── test_trip_away.py                    A trip remembered after its reset: nothing booked while away, forgotten when the car is home again, by the reset button or a new departure, across a restart
+├── test_night_shift.py                  Night shifts: away from the departure to the next morning, yesterday’s shift only while the car is away, a virtual car plugged in is home
 ├── test_notices.py                      More notifications: each fires once, not after a restart, not from missing or stale data, not with its switch off
 ├── test_blueprint_control.py / test_blueprint_install.py  Charger actions and installation
 ├── fixtures/                            Legacy PyScript config for the import tests

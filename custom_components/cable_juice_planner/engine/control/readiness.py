@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime
 import logging
 import math
+from collections.abc import Callable
 
 from ...const import (
     CHARGER_CHARGING_STATUS,
@@ -27,6 +28,7 @@ from ...const import (
 )
 from ...utils.helpers import reset_time_to_hour, to_datetime
 from ...utils.power import power_to_w
+from ..soc_power import virtual_slowest_known_kw, virtual_usual_ends
 from .schedule import NOT_FOLLOWING_AFTER_TEST
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +56,7 @@ MIN_SHORTFALL_PERCENT = 2.0
 KEEP_NOTICE = datetime.timedelta(days=1)
 
 NOT_READY = "not_ready"
+BEYOND_FULL = "beyond_full"
 PLUG_IN = "plug_in"
 CAR_LIMIT = "car_limit"
 CAR_STOPPED = "car_stopped"
@@ -96,13 +99,9 @@ class ControlReadiness:
                 return
             hour += datetime.timedelta(hours=1)
         cap = self._plan_cap(plan_day)
-        # the charge limit is the reason when the need itself reaches it (work and a trip that is not after the homecoming
-        # share one charge); otherwise the hours up to the departure ran out
-        needed = [work_needed, trip_needed] + ([both] if both is not None else [])
-        at_limit = any(level >= cap - 0.5 for level in needed)
-        if not plan_day["trip"]:
-            # a work day's level before the departure is the planned one (the Ready at departure analysis uses it too)
-            at_limit = at_limit or before_work >= cap - 1.0
+        # the charge limit is the reason when the need itself is above it; otherwise the hours up to the departure ran out
+        over = self._departure_need_as_it_is(plan_day, kind) - cap
+        at_limit = over >= 0.5
         plan_day["departure_shortfall"] = {
             "departure": departure,
             "set_departure": set_departure,
@@ -110,7 +109,51 @@ class ControlReadiness:
             "missing": round(self.kwh_to_percentage(kwh_missing, include_charging_loss=True), 1),
             "reason": REASON_LIMIT if at_limit else REASON_HOURS,
             "limit": round(cap),
+            "over": max(round(over), 1) if at_limit else 0,
         }
+
+    def record_need_beyond_full(self, plan_day: dict, away: Callable[[datetime.datetime], bool]) -> None:
+        """scheduled_planner: a departure that needs more than a full battery is told also when there are hours enough to
+        fill it (a shortfall of the hours is kept: its notice says both). Each departure by its own need: work and a trip
+        added together may be covered by charging in between. away(departure): the car is on a trip then."""
+        shortfall = plan_day.get("departure_shortfall")
+        if shortfall and shortfall["missing"] >= MIN_SHORTFALL_PERCENT:
+            return
+        # by kind, not by time: work and a trip can depart at the same time
+        departures = [
+            (plan_day[goto], kind, plan_day.get(as_set) or plan_day[goto])
+            for kind, planned, goto, as_set in ((WORK, "workday", "work_goto", "work_departure"), (TRIP, "trip", "trip_goto", "trip_departure"))
+            if plan_day.get(planned) and plan_day.get(goto)
+        ]
+        for departure, kind, set_departure in sorted(departures, key=lambda item: item[0]):
+            if set_departure <= self.now() or (kind == WORK and away(departure)):
+                continue
+            over = self._departure_need_alone(plan_day, kind) - 100.0
+            if over >= MIN_SHORTFALL_PERCENT:
+                plan_day["departure_shortfall"] = {
+                    "departure": departure, "set_departure": set_departure, "kind": kind, "missing": 0.0,
+                    "reason": REASON_LIMIT, "limit": 100, "over": round(over), "beyond_full": True,
+                }
+                return
+
+    def _departure_need_alone(self, plan_day: dict, kind: str) -> float:
+        """One departure's own need, not cut to what the battery holds."""
+        if kind == WORK:
+            return plan_day.get("work_battery_level_needed", 0.0) + self.get_min_daily_battery_level()
+        return max(self._departure_needs(plan_day)[1], plan_day.get("trip_battery_level_uncapped", 0.0))
+
+    def _departure_need_as_it_is(self, plan_day: dict, kind: str) -> float:
+        """The level a departure needs, not cut to what the battery holds: work and a trip that is not after the homecoming
+        share one charge, a trip after it is charged for in between."""
+        min_daily = self.get_min_daily_battery_level()
+        work = self._departure_need_alone(plan_day, WORK) if plan_day.get("workday") else 0.0
+        trip = self._departure_need_alone(plan_day, TRIP) if plan_day.get("trip") else 0.0
+        _, _, both, trip_after_work = self._departure_needs(plan_day)
+        if trip_after_work:
+            return work if kind == WORK else trip
+        if both is not None:
+            return max(work, trip, work + trip - min_daily)
+        return max(work, trip)
 
     def _plan_cap(self, plan_day: dict) -> float:
         """The level the plan charges a plan day to at most: a trip may be charged above the max recommended charge limit
@@ -184,7 +227,8 @@ class ControlReadiness:
         shortfalls = [
             shortfall for day in days
             if isinstance(shortfall := day.get("departure_shortfall"), dict)
-            and now < shortfall["set_departure"] <= horizon and shortfall["missing"] >= MIN_SHORTFALL_PERCENT
+            and now < shortfall["set_departure"] <= horizon
+            and (shortfall["missing"] >= MIN_SHORTFALL_PERCENT or shortfall.get("beyond_full"))
         ]
         for shortfall in sorted(shortfalls, key=lambda shortfall: shortfall["set_departure"]):
             self._notify_not_ready(now, shortfall)
@@ -208,12 +252,18 @@ class ControlReadiness:
 
     def _notify_not_ready(self, now: datetime.datetime, shortfall: dict) -> None:
         departure = shortfall["set_departure"]
-        if not self._new_departure_notice(NOT_READY, shortfall["kind"], departure):
+        notice = NOT_READY
+        if shortfall.get("beyond_full"):
+            # it says only that no full battery is enough: missing hours later are news. After a notice of those, it is not
+            if self._departure_notice_key(NOT_READY, shortfall["kind"], departure) in self.departure_notices:
+                return
+            notice = BEYOND_FULL
+        if not self._new_departure_notice(notice, shortfall["kind"], departure):
             return
         t = self.t
         plan_action = {"action": "URI", "title": t("ui.notify_departure.action_plan"), "uri": f"entityId:{self.own_entity_id('sensor', 'current_charging_rule')}"}
         if shortfall["reason"] == REASON_LIMIT:
-            reason = t("ui.notify_departure.reason_limit", limit=shortfall["limit"])
+            reason = t("ui.notify_departure.reason_limit", limit=shortfall["limit"], over=shortfall["over"])
             # at 100 % (a trip above the max recommended limit) there is no limit left to raise
             action = plan_action if shortfall["limit"] >= 100 else {
                 "action": "URI", "title": t("ui.notify_departure.action_limit"),
@@ -222,7 +272,10 @@ class ControlReadiness:
         else:
             reason = t("ui.notify_departure.reason_hours")
             action = plan_action
-        message = t("ui.notify_departure.not_ready", departure=self._departure_text(now, departure), missing=round(shortfall["missing"]))
+        if shortfall.get("beyond_full"):
+            message = t("ui.notify_departure.beyond_full", departure=self._departure_text(now, departure))
+        else:
+            message = t("ui.notify_departure.not_ready", departure=self._departure_text(now, departure), missing=round(shortfall["missing"]))
         _LOGGER.info("Departure %s: not ready, %s %% missing (%s)", departure, shortfall["missing"], shortfall["reason"])
         self.my_notify(f"{message}\n{reason}", title=f"{self.title} {t('ui.notify_departure.title_not_ready')}", data={"actions": [action]}, always=True)
 
@@ -511,11 +564,21 @@ class ControlReadiness:
                 hours_left = max(-until / 60.0, 0.0)
                 missing_kwh = self.kwh_needed_for_charging(need, level) - actual_kw * hours_left
                 missing = self.kwh_to_percentage(max(missing_kwh, 0.0), include_charging_loss=True)
-        if missing < MIN_SHORTFALL_PERCENT:
+        if missing < MIN_SHORTFALL_PERCENT or not self.is_ev_configured() and not self._below_the_virtual_curve(actual_kw):
             self._readiness_seen.pop(SLOW, None)
             return
         if self._held(SLOW, departure):
             self._notify_slow(now, kind, departure, actual_kw, planned_kw, missing)
+
+    def _below_the_virtual_curve(self, actual_kw: float) -> bool:
+        """A virtual EV's level may be entered wrong (user decision): a power the car has somewhere on the way to full is not
+        slow charging. Only less than both its learned curve and the ends of its charges is, and nothing while the curve's
+        end is not learned. The curve's lowest limit is an average over 90-100 %: the last minutes are lower."""
+        phases = sum(1 for amps in self.current_charging_amps if amps > 0) or int(self.config["charger"]["charging_phases"])
+        slowest = virtual_slowest_known_kw(self.soc_power_model, phases)
+        if slowest is None:
+            return False
+        return actual_kw < SLOW_RATIO * min([slowest, *virtual_usual_ends(self.charging_loss_db.get("virtual_charge_end_kw", []))])
 
     def _notify_car_limit(self, now: datetime.datetime, kind: str, departure: datetime.datetime, limit: float, need: float) -> None:
         entity_id = self.config["ev_car"]["entity_ids"]["charging_limit_entity_id"]
@@ -553,11 +616,15 @@ class ControlReadiness:
     # sent notices (runtime state)
     # ------------------------------------------------------------------ #
 
+    @staticmethod
+    def _departure_notice_key(notice: str, kind: str, departure: datetime.datetime) -> str:
+        return f"{notice} {kind} {departure.date().isoformat() if kind == WORK else departure.isoformat()}"
+
     def _new_departure_notice(self, notice: str, kind: str, departure: datetime.datetime) -> bool:
         """True once per notice and departure; remembered in the runtime state. A work day by its date, not the time: the
         learned departure can give way to the entered one during the day, and that is the same departure. A trip by its
         time as set: a second trip the same day is another departure."""
-        key = f"{notice} {kind} {departure.date().isoformat() if kind == WORK else departure.isoformat()}"
+        key = self._departure_notice_key(notice, kind, departure)
         if key in self.departure_notices:
             return False
         self.departure_notices[key] = departure.isoformat()

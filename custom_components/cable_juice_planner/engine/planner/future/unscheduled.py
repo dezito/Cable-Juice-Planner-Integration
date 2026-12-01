@@ -74,6 +74,13 @@ class FutureUnscheduled:
                         if what_day < 0:
                             continue
 
+                        # nothing while the car is on a trip, planned or remembered. The planned trip's own hours before its
+                        # departure are not away: a car still plugged in after it charges until the moved departure
+                        _, on_trip = self.available_for_charging_prediction(ctx.charging_plan, timestamp, ctx.trip_date_time, ctx.trip_homecoming_date_time)
+                        own_trip = ctx.charging_plan[day]['trip'] and timestamp < ctx.charging_plan[day]['trip_goto']
+                        if self.car_at_work(ctx.charging_plan, timestamp) or self.away_on_remembered_trip(timestamp) or (on_trip and not own_trip):
+                            continue
+
                         # the full charge may go above the max recommended level (else the hour is refused at it)
                         full_charge_hour = full_charge_kwh > 0.01
                         battery_level_id, max_recommended_charge_limit_battery_level = self.what_battery_level(ctx, what_day, timestamp, price, day, max_level=100.0 if full_charge_hour else None)

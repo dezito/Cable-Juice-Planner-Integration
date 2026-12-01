@@ -315,6 +315,14 @@ class ControlActions:
         if phases != self.current_charging_amps:
             _LOGGER.info("Charger amps %s/%s/%s (%sW)", *phases, watt)
         self.current_charging_amps = phases
+        full = (
+            sum(1 for amps in phases if amps > 0) == int(self.config["charger"]["charging_phases"])
+            and max(phases) >= int(self.config["charger"]["charging_max_amp"])
+        )
+        if not full:
+            self.full_current_since = None
+        elif self.full_current_since is None:
+            self.full_current_since = self.now()
 
     def _publish_charger_action(self) -> None:
         held = self.charger_hold_action()

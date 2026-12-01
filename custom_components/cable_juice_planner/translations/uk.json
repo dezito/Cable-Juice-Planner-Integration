@@ -1787,6 +1787,9 @@
       "recalculate_charging_loss": {
         "name": "Перерахувати втрати заряджання"
       },
+      "reset_charging_curve": {
+        "name": "Скинути криву заряджання"
+      },
       "run_what_if": {
         "name": "Запустити what-if"
       },

@@ -1787,6 +1787,9 @@
       "recalculate_charging_loss": {
         "name": "Ladeverlust neu berechnen"
       },
+      "reset_charging_curve": {
+        "name": "Ladekurve zurücksetzen"
+      },
       "run_what_if": {
         "name": "What-if ausführen"
       },

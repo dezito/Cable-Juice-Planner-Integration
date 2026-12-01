@@ -23,10 +23,28 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 import statistics
 from typing import Any
 
-from .soc_power import build_soc_power_model, merge_power_segments, merge_statistics_segments
+from ..const import CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS
+from .history.history import NUM_POINTS
+from .soc_power import (
+    VIRTUAL_DONE_DRAW_MINUTES,
+    VIRTUAL_DONE_ENDS,
+    VIRTUAL_DONE_LOOKBACK_MINUTES,
+    VIRTUAL_DONE_MIN_CHARGING_MINUTES,
+    VIRTUAL_DONE_MIN_KW,
+    VIRTUAL_SOC_POWER_MIN_KW,
+    add_pending_virtual_sample,
+    add_virtual_sample,
+    build_soc_power_model,
+    build_virtual_soc_power_model,
+    merge_power_segments,
+    merge_statistics_segments,
+    virtual_done_fits,
+    virtual_samples_from_done,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,6 +67,7 @@ LOSS_SHARE_LIMITS = (-0.3, 0.6)  # a wrong battery size moves the loss, so the l
 CAPACITY_MONTHS = 36
 LOSS_THREE_PHASE_MIN_KW = 3.8  # above the most 1 phase can give (16 A * 230 V = 3.7 kW)
 LOSS_PHASE_POWER_MARGIN = 1.15  # measured power above commanded phases x current x voltage by more than this: phases not observed
+VIRTUAL_SETTLE_MINUTES = 2  # a virtual EV is measured only this long after full current and charging began (its ramp)
 
 Series = list[tuple[float, float]]  # (timestamp, value)
 
@@ -453,13 +472,197 @@ class Loss:
             self.mark_dirty("charging_loss")
         self.charging_loss_db.setdefault("soc_power_segments", [])
         self.charging_loss_db.setdefault("soc_power_statistics", [])
+        self.charging_loss_db.setdefault("virtual_soc_power_charges", [])
+        self.charging_loss_db.setdefault("virtual_soc_power_pending", [])
+        self.charging_loss_db.setdefault("virtual_charge_end_kw", [])
         self._rebuild_soc_power_model()
 
     def _rebuild_soc_power_model(self) -> None:
+        # the two never mix: a virtual EV's level is counted from the charger meter, not the car's
+        if not self.is_ev_configured():
+            self.soc_power_model = build_virtual_soc_power_model(self.charging_loss_db.get("virtual_soc_power_charges", []))
+            return
         self.soc_power_model = build_soc_power_model([
             *self.charging_loss_db.get("soc_power_segments", []),
             *self.charging_loss_db.get("soc_power_statistics", []),
         ])
+
+    def record_virtual_charge_power(self) -> None:
+        """Every cron without a car integration: what the car drew in the last cron interval while CJP asked for full
+        current, kept until the charger is done and the level it was at is known. Never stops the rest of the cron."""
+        try:
+            self._record_virtual_charge_power()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Charging power by battery level: could not record the virtual EV's charging power")
+
+    def _watch_virtual_charge_meter(self) -> None:
+        """Every cron while measurements wait: a meter that is lower than the last time (it started over) can't tell how
+        much was charged after them."""
+        pending = self.charging_loss_db.get("virtual_soc_power_pending")
+        if not pending:
+            return
+        meter = self.charger_meter_kwh()
+        if meter is None:
+            return
+        if meter < pending[-1].get("meter_seen", pending[-1]["meter"]) - 0.001:
+            self.drop_virtual_charge_power()
+        elif meter > pending[-1].get("meter_seen", pending[-1]["meter"]):
+            pending[-1] = {**pending[-1], "meter_seen": round(meter, 4)}
+            self.mark_dirty("charging_loss")
+
+    def _record_virtual_charge_power(self) -> None:
+        if self.is_ev_configured():
+            return
+        self._watch_virtual_charge_meter()
+        if self.charger_action != "charge" or self.charger_hold_active() or self.other_ev_connected():
+            return
+        interval = min(int(self.config["cron_interval"]), 15)  # as the planner runs (coordinator/events.py)
+        # full current, and charging, since a while before the interval: the car ramps up after both, and solar steps, load
+        # balancing and the charger test are no limit of the car (a minute of slack: the cron is not to the second)
+        settled = interval + VIRTUAL_SETTLE_MINUTES
+        full = self._minutes_since(self.full_current_since)
+        released = self._minutes_since(self._charger_test_released_at)
+        if full is None or full < settled - 1 or (released is not None and released < settled):
+            return
+        meter = self.charger_meter_kwh()
+        if meter is None:
+            return
+        charger = self.config["charger"]["entity_ids"]
+        status_id, power_id = charger["status_entity_id"], charger["charger_power_entity_id"]
+        now = self.now()
+        start = now - datetime.timedelta(minutes=interval)
+        if self.get_state(status_id, try_history=False, error_state="unavailable") not in CHARGER_CHARGING_STATUS:
+            return
+        statuses = self.history.get_values(status_id, now - datetime.timedelta(minutes=settled), now, error_state=[])
+        if not statuses or any(value not in CHARGER_CHARGING_STATUS for value in statuses):
+            return
+        if not self.is_entity_configured(power_id) or not self._charger_power_readable(power_id):
+            return
+        if self.get_state(power_id, float_type=True, try_history=False, error_state=None) is None:
+            return
+        # a reading under the minimum is a start, a stop or the trickle at the very end: no measurement
+        watts = self.history.get_values(power_id, start, now, float_type=True, convert_to="W", error_state=[])
+        if not watts or not all(watt >= VIRTUAL_SOC_POWER_MIN_KW * 1000 for watt in watts):
+            return
+        phases = sum(1 for amps in self.current_charging_amps if amps > 0)
+        timestamp = self._snap.now.timestamp()
+        sample = {
+            "time": timestamp,
+            "hours": round(interval / 60, 4),
+            "kw": round(sum(watts) / len(watts) / 1000, 3),
+            "commanded_kw": round(sum(self.current_charging_amps) * self.config["charger"]["power_voltage"] / 1000, 3),
+            "phases": 3 if phases >= 3 else 1,
+            "meter": round(meter, 4),
+        }
+        self.charging_loss_db["virtual_soc_power_pending"] = add_pending_virtual_sample(
+            self.charging_loss_db.get("virtual_soc_power_pending", []), sample, timestamp
+        )
+        self.mark_dirty("charging_loss")
+
+    def judge_virtual_charge_done(self) -> tuple[bool, bool]:
+        """A virtual EV's charger reports done: (is the car full, may the charge be learned from).
+
+        The charger must have been charging for VIRTUAL_DONE_MIN_CHARGING_MINUTES since it last started (a done a few
+        seconds after a start is not the car being full), the car must have drawn power for VIRTUAL_DONE_DRAW_MINUTES in
+        the last VIRTUAL_DONE_LOOKBACK_MINUTES, and the last of that must fit how the car ends a charge
+        (virtual_done_fits). The power is read from when the car last drew, not from now: the charger's done, and this job,
+        can come minutes later. A power that can't be read can't be judged: the car counts as full, as before, and nothing
+        is learned. Never stops the status handling.
+        """
+        try:
+            return self._judge_virtual_charge_done()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Charging power by battery level: could not judge the virtual EV's finished charge")
+            return True, False
+
+    def _judge_virtual_charge_done(self) -> tuple[bool, bool]:
+        power_id = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
+        if not self.is_entity_configured(power_id) or not self._charger_power_readable(power_id):
+            return True, False
+        now = self.now()
+        lookback = VIRTUAL_DONE_LOOKBACK_MINUTES
+        # evenly spaced points, each holding the power at its time
+        watts = self.history.get_values(power_id, now - datetime.timedelta(minutes=lookback), now, float_type=True, convert_to="W", error_state=[])
+        if not watts:
+            return True, False
+        charged = self._minutes_charged_before_done(now - datetime.timedelta(minutes=lookback), now)
+        if charged is not None and charged < VIRTUAL_DONE_MIN_CHARGING_MINUTES:
+            _LOGGER.info("The charger reports done %.1f minutes after it started charging: the car does not count as full", charged)
+            return False, False
+        minutes_each = lookback / (NUM_POINTS - 1)
+        drawing = [watt / 1000 for watt in watts if watt >= VIRTUAL_DONE_MIN_KW * 1000]
+        needed = math.ceil(VIRTUAL_DONE_DRAW_MINUTES / minutes_each) - 1  # a point of slack at the edges
+        if len(drawing) < needed:
+            _LOGGER.info("The charger reports done, but the car has hardly drawn anything: it does not count as full")
+            return False, False
+        end_kw = sum(drawing[-needed:]) / needed
+        ends = list(self.charging_loss_db.get("virtual_charge_end_kw", []))
+        fits = virtual_done_fits(ends, end_kw)
+        # every end after real charging is remembered, also one that did not fit: a wrong first impression corrects itself
+        if not self.charger_hold_active():
+            self.charging_loss_db["virtual_charge_end_kw"] = [*ends, round(end_kw, 3)][-VIRTUAL_DONE_ENDS:]
+            self.mark_dirty("charging_loss")
+        if not fits:
+            _LOGGER.info("The charger reports done after ending at %.2f kW, not how this car ends a charge: it does not count as full", end_kw)
+        return fits, fits
+
+    def _minutes_charged_before_done(self, start: datetime.datetime, now: datetime.datetime) -> float | None:
+        """How long the charger had been charging, without a break, when it reported done. None when the history does not
+        show it."""
+        status_id = self.config["charger"]["entity_ids"]["status_entity_id"]
+        rows = self.history.get_values(status_id, start, now, include_timestamps=True, error_state={})
+        done, since = now, None
+        for moment, value in sorted(rows.items(), reverse=True):
+            if since is None and value in CHARGER_COMPLETED_STATUS:
+                done = moment
+            elif value in CHARGER_CHARGING_STATUS:
+                since = moment
+            else:
+                break
+        return None if since is None else (done - since).total_seconds() / 60
+
+    def reset_virtual_charging_curve(self) -> None:
+        """button reset_charging_curve: forget everything the virtual EV's charging curve was learned from."""
+        self.charging_loss_db.update(virtual_soc_power_charges=[], virtual_soc_power_pending=[], virtual_charge_end_kw=[])
+        self.mark_dirty("charging_loss")
+        self._rebuild_soc_power_model()
+        self.publish_soc_power_model()
+
+    def complete_virtual_charge_power(self) -> None:
+        """The charger is done while CJP asked for charge: the car is at the completed level, so the waiting measurements
+        get the level they were taken at. Never stops the handling of the status."""
+        try:
+            self._complete_virtual_charge_power()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Charging power by battery level: could not learn from the virtual EV's finished charge")
+
+    def _complete_virtual_charge_power(self) -> None:
+        self._watch_virtual_charge_meter()
+        pending = self.charging_loss_db.get("virtual_soc_power_pending", [])
+        if self.is_ev_configured() or not pending or self.charger_action != "charge" or self.charger_hold_active():
+            return
+        meter = self.charger_meter_kwh()
+        if meter is None:
+            return
+        timestamp = self._snap.now.timestamp()
+        learned = virtual_samples_from_done(
+            pending, meter, min(self.get_completed_battery_level(), 100.0), self.percentage_to_kwh(1.0, include_charging_loss=True), timestamp
+        )
+        self.charging_loss_db["virtual_soc_power_pending"] = []
+        samples = self.charging_loss_db.get("virtual_soc_power_charges", [])
+        for sample in learned:
+            samples = add_virtual_sample(samples, sample, timestamp)
+        self.charging_loss_db["virtual_soc_power_charges"] = samples
+        _LOGGER.debug("Charging power by battery level: %s of %s measurements learned from a finished charge", len(learned), len(pending))
+        self.mark_dirty("charging_loss")
+        self._rebuild_soc_power_model()
+        self.publish_soc_power_model()
+
+    def drop_virtual_charge_power(self) -> None:
+        """Unplugged before the charger was done: the levels of the waiting measurements stay unknown."""
+        if self.charging_loss_db.get("virtual_soc_power_pending"):
+            self.charging_loss_db["virtual_soc_power_pending"] = []
+            self.mark_dirty("charging_loss")
 
     def soc_power_statistics_read(self) -> bool:
         return self.charging_loss_db.get("soc_power_statistics_version") == SOC_POWER_STATISTICS_VERSION
@@ -536,15 +739,17 @@ class Loss:
 
     def charging_loss_reset(self) -> None:
         """button recalculate_charging_loss: forget the segments, the coordinator reads the history again."""
-        self.charging_loss_db = {"segments": [], "soc_power_segments": [], "soc_power_statistics": [], "backfilled": False, "segment_version": LOSS_SEGMENT_VERSION}
+        self.charging_loss_db = {
+            "segments": [], "soc_power_segments": [], "soc_power_statistics": [],
+            "virtual_soc_power_charges": [], "virtual_soc_power_pending": [], "virtual_charge_end_kw": [],
+            "backfilled": False, "segment_version": LOSS_SEGMENT_VERSION,
+        }
         self._rebuild_soc_power_model()
         self.mark_dirty("charging_loss")
         self.publish_charging_loss_model()
         self.publish_soc_power_model()
 
     def publish_soc_power_model(self) -> None:
-        if not self.is_ev_configured():
-            return
         self.set_state("soc_charging_power_model", self.soc_power_model["status"])
         self.set_attr("soc_charging_power_model", "bands", self.soc_power_model["bands"])
         self.set_attr("soc_charging_power_model", "minimum_sessions", self.soc_power_model["min_sessions"])

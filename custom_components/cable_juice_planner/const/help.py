@@ -26,6 +26,7 @@ ENTITY_HELP_GROUPS: dict[str, str] = {
     "learn_departure_time": "learn_departure",
     "temperature_efficiency": "temperature_efficiency",
     "learn_soc_charge_power": "soc_charge_power",
+    "reset_charging_curve": "soc_charge_power",
     "workplan_charging": "workplan",
     "workday_monday": "workplan",
     "workday_tuesday": "workplan",

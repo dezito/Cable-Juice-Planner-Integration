@@ -25,6 +25,9 @@ class Planning:
             "BATTERY_LEVEL_EXPENSES": self.battery_level_expenses,
             "SETTINGS": (
                 self.is_ev_home(),
+                # also by the charger for a car without its integration: a remembered trip and a night shift ask it, and a
+                # plug-in then changes nothing else here
+                self.car_seen_home(),
                 self.is_calculating_charging_loss(),
                 self.get_min_daily_battery_level(),
                 self.get_min_trip_battery_level(),
@@ -41,6 +44,7 @@ class Planning:
                 self.get_trip_homecoming_date_time(),
                 self.get_trip_range(),
                 self.get_trip_target_level(),
+                dict(self.trip_away) if self.trip_away else None,
                 self.get_public_charging_session_done(),
                 self.number_state("full_charge_recommended", error_state=0.0),
                 self.is_trip_planned(),

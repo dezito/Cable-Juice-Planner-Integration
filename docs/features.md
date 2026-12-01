@@ -80,7 +80,7 @@
 - **Departure notifications:** a push notification when the car will not be ready for the next departure (too few
   hours left, or the need is above the charge limit), and also while it charges: the car's own charge limit is too
   low (already at plug-in when the charger automation does not set it), the car stops charging below the need (with
-  a car integration), or it charges so slowly that the departure is missed (also for a virtual EV). And a reminder to plug in when the charging planned for the departure starts while the car is home and
+  a car integration), or it charges so slowly that the departure is missed (for a virtual EV only when it is clearly slower than its learned charging curve and its usual end). And a reminder to plug in when the charging planned for the departure starts while the car is home and
   unplugged. Each departure gets each notification once, also across a restart; it can be turned off under
   *Notifications*
 - **More push notifications**, each with its own switch under *Notifications*: the charger does not respond before a
@@ -97,7 +97,8 @@
     configured one
   - a one-time measurement from low to full is still possible
 - **Learned charging power by battery level:** the plan can use stable measurements by battery level and phase to account for
-  lower charging power at higher battery levels; see [Analysis](dashboard-analysis.md#charging-power-by-battery-level)
+  lower charging power at higher battery levels, also without a car integration (from finished charges, with a 10 % safety
+  margin on the power); see [Analysis](dashboard-analysis.md#charging-power-by-battery-level)
 - **[Learn driving distance](learn-distance.md)**
   - the odometer is read every evening (missed evenings come from Home Assistant's statistics or history),
     and from the last 8 weeks CJP suggests the **km per workday** in the work plan

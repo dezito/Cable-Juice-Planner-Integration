@@ -9,7 +9,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .management.backup import BACKUP_DIR, async_export
-from .const import BUTTON_KEYS, DOMAIN, EV_BUTTON_KEYS, is_ev_configured
+from .const import BUTTON_KEYS, DOMAIN, EV_BUTTON_KEYS, VIRTUAL_BUTTON_KEYS, is_ev_configured
 from .coordinator import CJPCoordinator
 from .management.dashboard_build import async_reset_dashboard
 from .management.debug_export import async_export_debug, async_notify_debug
@@ -25,10 +25,11 @@ RETIRED_BUTTONS = ("stop_what_if",)
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: CJPCoordinator = entry.runtime_data
     ent_reg = er.async_get(hass)
-    for key in RETIRED_BUTTONS:
+    keys = [*BUTTON_KEYS, *(EV_BUTTON_KEYS if is_ev_configured(coordinator.config) else VIRTUAL_BUTTON_KEYS)]
+    # also the virtual EV's button, left behind when a car integration is added
+    for key in (*RETIRED_BUTTONS, *(key for key in VIRTUAL_BUTTON_KEYS if key not in keys)):
         if entity_id := ent_reg.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_{key}"):
             ent_reg.async_remove(entity_id)
-    keys = [*BUTTON_KEYS, *(EV_BUTTON_KEYS if is_ev_configured(coordinator.config) else ())]
     entities = [*(CJPButton(coordinator, "button", key) for key in keys), CJPExportButton(coordinator, "button", "export_data")]
     entities.append(CJPExportDebugButton(coordinator, "button", "export_debug"))
     if coordinator.config.get("dashboard"):
@@ -37,8 +38,9 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
 
 
 class CJPButton(CJPEntity, ButtonEntity):
-    """enforce_planning (plan now, ignoring the unchanged-input shortcut), trip_reset and
-    recalculate_charging_loss (forget the measurements and read the history again)."""
+    """enforce_planning (plan now, ignoring the unchanged-input shortcut), trip_reset,
+    recalculate_charging_loss (forget the measurements and read the history again) and, for a virtual EV,
+    reset_charging_curve (forget what the charging curve was learned from)."""
 
     async def async_press(self) -> None:
         self.coordinator.async_press(self._key)
