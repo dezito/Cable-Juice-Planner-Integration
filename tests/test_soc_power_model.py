@@ -199,19 +199,17 @@ def _published(segments: list[dict], statistics: list[dict]) -> dict:
     return {"state": result.states["soc_charging_power_model"], "attributes": result.attributes["soc_charging_power_model"]}
 
 
-def _soc_section(language: str = "da") -> dict:
+def _soc_cards(language: str = "da") -> list[dict]:
+    """The heading of the charging power by battery level and the cards under it."""
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard  # noqa: PLC0415
 
-    from .test_dashboard import _own  # noqa: PLC0415
+    from .test_dashboard import _block, _own  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
     assert "@@" not in text
     views = yaml.safe_load(text)["views"]
-    return next(
-        section for section in views[2]["sections"]
-        if any(card.get("icon") == "mdi:car-electric-outline" for card in section["cards"] if card.get("type") == "heading")
-    )
+    return _block(views[2], "icon", "mdi:car-electric-outline")
 
 
 def test_the_table_and_the_chart_read_only_what_the_sensor_publishes() -> None:
@@ -229,7 +227,7 @@ def test_the_table_and_the_chart_read_only_what_the_sensor_publishes() -> None:
     assert any(row.get("source") == "statistics" for row in rows)  # the marked starting value
     assert any(row["cap_kw"] is None for row in rows)  # a band that is still learning
 
-    _explanation, _switch, table, chart = _soc_section()["cards"][1:]
+    _explanation, _switch, table, chart = _soc_cards()[1:]
     optional_fields = set(re.findall(r"\brow\.get\('(\w+)'\)", table["content"]))
     assert optional_fields == {"source"}  # only on a row that takes its starting value from the statistics: read with .get()
     row_fields = set(re.findall(r"\brow\.(\w+)", table["content"])) - {"get"}
@@ -254,7 +252,7 @@ def test_the_table_and_the_chart_read_only_what_the_sensor_publishes() -> None:
 
 
 def test_the_status_line_and_the_table_render_from_what_the_sensor_publishes() -> None:
-    table = _soc_section("en")["cards"][3]
+    table = _soc_cards("en")[3]
     template = Environment().from_string(table["content"])
 
     def render(published: dict) -> str:
@@ -278,7 +276,7 @@ def test_the_status_line_and_the_table_render_from_what_the_sensor_publishes() -
 def test_the_table_renders_when_only_some_rows_have_a_source() -> None:
     """Home Assistant renders a dashboard template strictly: a field that is missing is an error, not an empty value. `source`
     exists only on a row that takes its starting value from the statistics, so the table has to read it with `.get()`."""
-    table = _soc_section("en")["cards"][3]
+    table = _soc_cards("en")[3]
     # three own sessions: a band with a learned limit (the table reads `source` only in a row that has one) and no `source`
     own = [*_session(1_760_000_000.0), *_session(1_760_086_400.0), *_session(1_760_172_800.0)]
     statistics = [

@@ -256,19 +256,6 @@ from the first start: the house consumption after the first whole day, km/kWh af
 
 </details>
 
-### Battery capacity
-
-kWh from the charger per 1 % per month and power group, from the [charging loss](charging-loss.md)
-measurements. Falling over the years = less capacity (fewer kWh fill 1 %) or a lower charging loss; rising = a higher
-charging loss. Compare the same month year by year – winter is higher.
-
-<details markdown="1">
-<summary>Screenshot</summary>
-
-<p align="center"><img src="images/battery-capacity.png" alt="kWh from the charger per 1 % per month and power group" width="760"></p>
-
-</details>
-
 ### Charging loss per power
 
 - **Loss by charging power:** the measured loss per charge part (dots) and the model per phase count (lines).
@@ -306,7 +293,7 @@ trained band, while keeping the existing charger and site limits. The switch is 
 estimate does not control the charger. Until a band has its own measurements, stable hourly long-term
 statistics give start values, marked 📊 in the table. They have no phase data, so they only count where the
 phase count is certain (a 1-phase charger, or above 3.8 kW on a 3-phase charger). Own measurements always win.
-The section sits below the charging-loss section.
+On a wide screen it stands next to *Charging loss per power*, with *Battery capacity* below it.
 
 Without a car integration the same table and graph show the curve learned
 [from finished charges](how-it-works.md#without-a-car-integration), with the *Reset charging curve* button above the
@@ -314,10 +301,24 @@ table. The columns are phases, level, charges measured there, how many count (th
 power and the limit, which is 10 % under what was measured. A limit marked ↘️ was not learned in the level itself: it is
 the car's own top power or the limit of a lower level.
 
+### Battery capacity
+
+kWh from the charger per 1 % per month and power group, from the [charging loss](charging-loss.md)
+measurements. Falling over the years = less capacity (fewer kWh fill 1 %) or a lower charging loss; rising = a higher
+charging loss. Compare the same month year by year – winter is higher.
+
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/battery-capacity.png" alt="kWh from the charger per 1 % per month and power group" width="760"></p>
+
+</details>
+
 ### History
 
-The battery level (and the simulated one when it is on), with a car integration the wanted charge limit, the driving
-efficiency and the solar charging over time.
+The driving efficiency, the battery level (and the simulated one when it is on), with a car integration the wanted
+charge limit, and the solar charging over time. On a wide screen the driving efficiency is on the left and the other two
+graphs are on the right.
 
 ## What-if
 
