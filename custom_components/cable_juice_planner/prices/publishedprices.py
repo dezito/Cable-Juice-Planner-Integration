@@ -87,13 +87,9 @@ class EpexSpotPriceProvider(PublishedPriceProvider):
     Market Price sensor the wholesale price (the sell price). Both are €/kWh with a ``data`` attribute."""
 
     source_name = "epexspot"
+    display_name = "EPEX Spot"
     buy_key = "epexspot_buy_entity_id"
     sell_key = "epexspot_sell_entity_id"
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
-        return {"sensor.epex_spot_total_price": prices["epexspot_buy_entity_id"]}
 
     def _buy_rows(self) -> list[Row]:
         return self._rows_of(self.buy_entity_id, lambda attributes: epex_rows(attributes, self._local))
@@ -109,12 +105,8 @@ class GeSpotPriceProvider(PublishedPriceProvider):
     history; raw_value is only a market price from a source that has one (not Strømligning or Amber)."""
 
     source_name = "gespot"
+    display_name = "GE-Spot"
     buy_key = "gespot_buy_entity_id"
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
-        return {"sensor.gespot_current_price": prices["gespot_buy_entity_id"]}
 
     def _buy_rows(self) -> list[Row]:
         return self._rows_of(self.buy_entity_id, lambda attributes: gespot_rows(attributes, self._local, "value"))
@@ -139,6 +131,7 @@ class OctopusPriceProvider(PublishedPriceProvider):
     the time of its last event, so there is no recorded price history (records_history). Without export rates a sale is worth 0."""
 
     source_name = "octopus"
+    display_name = "Octopus Energy"
     buy_key = "octopus_buy_entity_id"
     sell_key = "octopus_sell_entity_id"
     countries = frozenset({"GB"})
@@ -149,11 +142,6 @@ class OctopusPriceProvider(PublishedPriceProvider):
         self.buy_next_entity_id = self.entity_ids.get("octopus_buy_next_day_entity_id", "")
         self.sell_next_entity_id = self.entity_ids.get("octopus_sell_next_day_entity_id", "")
         self.sells_nothing = not (self.sell_entity_id or self.sell_next_entity_id)
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
-        return {"event.octopus_current_day_rates": prices["octopus_buy_entity_id"]}
 
     def _day(self, entity_id: str, required: bool) -> list[Row]:
         if not entity_id:
@@ -184,6 +172,7 @@ class NordpoolPriceProvider(EnergyPriceForecastPriceProvider):
     or Wh is refused (price_unit_error), never converted."""
 
     source_name = "nordpool"
+    display_name = "Nord Pool"
     buy_key = "nordpool_buy_entity_id"
     has_forecast = False
     # its regions (the HACS integration has no Luxembourg and no Poland)
@@ -192,11 +181,6 @@ class NordpoolPriceProvider(EnergyPriceForecastPriceProvider):
     def __init__(self, config: dict) -> None:
         super().__init__(config)
         self.sell_entity_id = self.entity_ids.get("nordpool_sell_entity_id", "")  # no sell sensor, no sell price: never the buy price
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
-        return {"sensor.nordpool": prices["nordpool_buy_entity_id"]}
 
     def _divisor(self, entity_id) -> float:
         return 1.0

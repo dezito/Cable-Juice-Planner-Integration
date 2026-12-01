@@ -9,7 +9,6 @@ import yaml
 
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import TEMPLATE_DIR, render_dashboard, template_text
-from custom_components.cable_juice_planner.prices.factory import PROVIDER_CLASSES
 
 from .test_dashboard import _own
 from .test_engine import OPTIONS
@@ -53,7 +52,7 @@ def _events(chart):
 
 def test_every_visible_axis_of_a_chart_with_several_axes_has_a_name() -> None:
     several = [chart for chart in _charts() if len(_visible(chart)) > 1]
-    assert len(several) == len(PROVIDER_CLASSES) + 1  # every price chart and one more
+    assert len(several) == 2  # the price chart and one more
     for chart in several:
         for axis in _visible(chart):
             title = _title(axis)
@@ -85,7 +84,7 @@ def test_the_names_are_placed_by_the_same_code_in_every_chart() -> None:
 
 def test_the_charts_keep_their_height() -> None:
     heights = [chart["apex_config"]["chart"].get("height") for chart in _charts() if len(_visible(chart)) > 1]
-    assert heights.count("300px") == len(PROVIDER_CLASSES)
+    assert heights.count("300px") == 1  # the price chart
 
 
 def test_every_language_has_short_axis_names() -> None:

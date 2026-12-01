@@ -14,6 +14,7 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
     """https://github.com/MTrab/energidataservice (raw_today / raw_tomorrow / forecast)."""
 
     source_name = "energidataservice"
+    display_name = "Energi Data Service"
     buy_key = "energidataservice_buy_entity_id"
     # the regions of the Energi Data Service integration (its REGIONS): DK1/DK2, FI, EE, LT, LV, NO1-5, SE1-4, FR, NL, BE, AT, DE, LU
     countries = frozenset({"DK", "FI", "EE", "LT", "LV", "NO", "SE", "FR", "NL", "BE", "AT", "DE", "LU"})
@@ -29,12 +30,6 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
 
     def get_sell_price_entity_id(self) -> str:
         return self.sell_entity_id
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices (attribute price_chart of the plan entity) and only watches the buy sensor of the provider:
-        # the card with the restart button when it is unavailable
-        return {"sensor.energi_data_service": prices["energidataservice_buy_entity_id"]}
 
     def _load_buy_real_prices(self):
         return self._get_real_prices(self.buy_entity_id)

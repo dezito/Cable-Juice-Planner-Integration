@@ -109,6 +109,7 @@ def sell_price_parts(price: float, tariff: Mapping, costs: Mapping, sell_fee: fl
 
 class BasePriceProvider:
     source_name = "base"
+    display_name = ""
     # config key of the buy price entity
     buy_key = ""
     # the countries (ISO 3166-1 alpha-2) the provider gives prices in (None: any, it has its own list), and whether it gives a forecast
@@ -227,13 +228,6 @@ class BasePriceProvider:
 
     def get_tariffs(self, hour, day_of_week, timestamp=None) -> dict:
         raise NotImplementedError
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        """Template entity id -> configured entity id ("" = not configured) of this provider's price chart.
-
-        The chart is dashboard/prices/<source_name>.yaml; every external entity it uses is mapped here."""
-        return {}
 
     def _forecast_adder(self, timestamp, sell: bool = False) -> float:
         """Forecast prices get a small penalty per day ahead to prefer known prices.
