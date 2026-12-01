@@ -492,6 +492,9 @@ class ControlSchedule:
         config = self.config
         max_amps = self._max_amps
         self.rule_set_this_run = False
+        # charging that no session booked (a burst at the plug-in, the tail a slow meter shows later) is booked at its own time
+        # and price once the charger's power is idle; never raises
+        self.book_unbooked_charging()
         try:
             charging_rule = None
             # an unplug no status event told of (unavailable between, or during a restart of Home Assistant): the manual

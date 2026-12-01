@@ -33,10 +33,14 @@ class HistoryRecalculate:
                 return False
             if "charging_type" in db[start] and "public_charging" in db[start]["charging_type"]:
                 return False
+            if db[start].get("booked_late"):
+                return False  # booked after the fact at the price of the intervals it charged in (unbooked.py): not this hour's price
             if len(sorted_keys) > 1:
                 for i in range(1, min(len(sorted_keys), 20)):
                     if "public_charging" in (db[sorted_keys[i]].get("charging_type") or []):
                         # a public charge booked at its own end time in this hour is no part of the charge at home
+                        break
+                    if db[sorted_keys[i]].get("booked_late"):
                         break
                     if hours_between(now, sorted_keys[i]) == 0 and now.hour == sorted_keys[i].hour:
                         start = sorted_keys[i]

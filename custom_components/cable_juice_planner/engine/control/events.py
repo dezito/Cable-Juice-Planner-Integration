@@ -429,6 +429,8 @@ class ControlEvents:
         if not self.is_ev_home():
             return
         self.stop_current_charging_session()
+        # what the meter shows after the last entry belongs to this connection: booked now, not into the next one
+        self.book_unbooked_charging(force=True)
         self.wake_up_ev()
         self.power_connected_trigger(value)
 
