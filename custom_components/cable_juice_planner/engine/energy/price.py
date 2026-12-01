@@ -263,7 +263,12 @@ class EnergyPrice:
             _LOGGER.warning("Could not book by price interval, booking the whole window: %s %s", err, type(err))
             return None
 
-    def _interval_totals(self, past: datetime.datetime, now: datetime.datetime, powerwall_kwh_price: float) -> dict | None:
+    def _interval_totals(
+        self, past: datetime.datetime, now: datetime.datetime, powerwall_kwh_price: float, whole_window: bool = False
+    ) -> dict | None:
+        """The shares and the cost per kWh (see _booking_by_interval). whole_window: for charging booked after the fact
+        (engine/history/unbooked.py): also with one price in the window, ``{"idle": True}`` when the power shows no charging in
+        it, and with the first and the last moment of charging (``first``, ``last``) and its energy by the power (``ev_kwh``)."""
         try:
             buy = self.get_grid_prices()
             sell = self.get_sell_prices() if self.is_solar_configured() else {}
@@ -277,14 +282,25 @@ class EnergyPrice:
                     if start < now_naive and end > past_naive]
 
         buy_parts, sell_parts = within(buy), within(sell)
-        if len({price for *_, price in buy_parts}) <= 1 and len({price for *_, price in sell_parts}) <= 1:
+        if not whole_window and len({price for *_, price in buy_parts}) <= 1 and len({price for *_, price in sell_parts}) <= 1:
             return None
-        cuts = sorted({past_naive, now_naive, *(edge for start, end, _ in (*buy_parts, *sell_parts) for edge in (start, end))})
+        edges = {past_naive, now_naive, *(edge for start, end, _ in (*buy_parts, *sell_parts) for edge in (start, end))}
+        if whole_window:
+            # a stretch the price list does not cover (before today's first price, a gap) is cut at every hour: each hour is priced
+            # by its own price in the price history, never the whole stretch by the first hour's
+            hour = reset_time_to_hour(past_naive) + datetime.timedelta(hours=1)
+            while hour < now_naive:
+                edges.add(hour)
+                hour += datetime.timedelta(hours=1)
+        cuts = sorted(edges)
+        # a charger's standby (its voltage in W, like the idle check of charging_without_rule) is no charging, in a whole window
+        minimum = float(self.config["charger"]["power_voltage"]) if whole_window else 0.0
 
         def price_at_start(parts: list, moment: datetime.datetime):
             return next((price for start, end, price in parts if start <= moment < end), None)
 
         totals = dict.fromkeys(("ev", "grid", "solar", "powerwall", "grid_cost", "solar_cost", "powerwall_cost"), 0.0)
+        first = last = None
         with self.history.states_only():
             for start, following in zip(cuts, cuts[1:]):
                 hours = (following - start).total_seconds() / 3600.0
@@ -292,7 +308,7 @@ class EnergyPrice:
                 if not self._interval_is_read(start, end):
                     return None
                 ev = self.power_values(from_time_stamp=start, to_time_stamp=end)["ev_used_consumption"]
-                if ev <= 0.0:
+                if ev <= minimum:
                     continue
                 _available, local, solar, powerwall = self.local_energy_available(
                     timeFrom=(now_naive - start).total_seconds() / 60.0, timeTo=(now_naive - end).total_seconds() / 60.0,
@@ -308,6 +324,8 @@ class EnergyPrice:
                 if (grid > 0.0 and bought is None) or (solar > 0.0 and sold is None):
                     return None
                 totals["ev"] += ev * hours
+                first = start if first is None else first
+                last = following
                 for key, watt, price in (
                     ("grid", grid, 0.0 if bought is None else bought),
                     ("solar", solar, 0.0 if sold is None else sold),
@@ -316,8 +334,11 @@ class EnergyPrice:
                     totals[key] += watt * hours
                     totals[f"{key}_cost"] += watt * hours * price
         if totals["ev"] <= 0.0:
-            return None
-        return {key: value / totals["ev"] for key, value in totals.items() if key != "ev"}
+            return {"idle": True} if whole_window else None
+        result = {key: value / totals["ev"] for key, value in totals.items() if key != "ev"}
+        if whole_window:
+            result.update(first=first, last=last, ev_kwh=totals["ev"] / 1000.0)  # the sum is W x h
+        return result
 
     def load_kwh_prices(self, database) -> None:
         version = 1.0

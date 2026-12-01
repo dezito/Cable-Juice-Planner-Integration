@@ -92,6 +92,32 @@ same way. A slot without a price in the price list (like the minute before midni
 the price history. With one price in that time, or when a slot lacks a sensor reading or any price, the whole of it is
 priced as one, at the price of the moment of booking. The sensor *kwh_cost_price* shows the price of now.
 
+**Charging that no session booked:** a car or charger that starts charging by itself (for example at the plug-in) and is
+stopped within minutes has no session of its own, and the charger's kWh meter can lag behind the last session. What the
+meter shows after the newest entry of the history is booked as an entry of its own, at the time and at the price of the
+slots it was charged in (found from the charger's power, as in *Booking per slot*), once the charger's power has been
+idle for a few minutes, at the start of a session (not when it starts within 2 minutes of the last entry, like the next
+planned hour: those seconds stay in that session) and at the unplug. It is marked ⚠️ (charging without a rule),
+and it is placed in the connection it belongs to, so the monthly economy counts it. Charging that goes on from the last
+entry (its stop reached the charger late) keeps the type of that entry. So it is no longer booked inside the next session,
+often at a cheaper price. Exceptions, so that nothing is booked on a guess:
+- the power shows no charging (a charger's standby, under its voltage in W, is none) in the time since the last entry: the
+  energy is the tail of that entry (the meter was behind), has its type and costs what that entry cost per kWh, only when
+  it is at most 3 kWh, the entry ended within the hour, and it is no public charge and was not booked at 0;
+- the power or a price can't be read: the highest buy price of that time (the price list, and the price history for the
+  hours the list does not have), less the *Refund*; no price at all books nothing. A stretch the price list does not cover is
+  priced hour by hour from the price history, never the whole of it at the price of the first hour;
+- the meter shows much more than the power explains, or went back: nothing is booked, and the energy stays in the next
+  session as before;
+- a [charger test](charger-control.md#test-your-charger-automation) and the hour after it: what the test charged is never
+  booked, neither as an entry of its own nor inside the next session (it is missing from the history, as the test's result
+  says); charging after it is booked from where the test left the meter. This is kept in memory only, so a restart of Home
+  Assistant in that hour books it as charging without a rule.
+
+Earlier history and the comparisons already made are not changed. A meter that updates slowly (for example Easee's) lets
+the last kWh of an hour be booked in the next hour: make a *Riemann sum integral* of the power sensor and use it as the
+kWh meter (see [Getting started](getting-started.md)).
+
 Price timestamps mark the start of each interval. CJP supports different interval lengths in the same hour:
 each price applies until the next timestamp, up to the end of that hour. After a longer gap, CJP limits the
 last interval to the previous interval's duration (at most one hour), leaving the rest uncovered rather than

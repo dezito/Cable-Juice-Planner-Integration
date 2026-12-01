@@ -835,6 +835,31 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   the action went charge → stop or the charger was disabled
   (`charger_stopped_at`), when the charger may still give power; a stop in
   the future (clock went back) is ignored.
+- Charging that no session booked (`book_unbooked_charging()` in `engine/history/unbooked.py`, from every
+  `_charge_if_needed`, forced at the start of a session and at the unplug): a session starts from the end meter of the
+  newest entry, so what the charger meter shows after it (a burst at the plug-in that was stopped before
+  `charging_without_rule` started a session, the tail a slow meter shows later) used to be booked inside the next session
+  at that session's price. It is now an entry of its own (`no_rule`, ⚠️, `booked_late`: the hourly recalculation leaves
+  it alone), keyed after the newest entry at the first time the charger's power shows charging (read from the power
+  rows, never earlier than the start of the connection it belongs to: the economy counts entries by their time inside a
+  connection) and priced per price interval with the solar and home battery shares (`_interval_totals(...,
+  whole_window=True)`: every hour of the window is a cut of its own, a charger's standby under its voltage in W is no
+  charging), once the charger's power has been idle (without a power reading: 15 minutes after the last entry); forced at
+  a session start (but not within 2 minutes of the last entry: the next planned hour keeps its seconds) and at the
+  unplug. When the time of the charging is not known (the power or a price can't be read) it is keyed in the newest
+  connection, else when it is booked. Charging
+  that goes on from the last entry (within 2 minutes of its end, by the power rows) keeps that entry's type. User
+  decisions: the power or a price that can't be read books at the **highest buy price of the window** (the price list, and
+  the price history for the hours the list lacks) less the refund, never another hour's price, and no price at all books
+  nothing; no charging in the power since the last entry is the tail of that entry (at most 3 kWh, within the hour, never
+  after a public charge or an entry at 0) at its own price per kWh; a rise the power does not explain (more than 1.5 × its
+  energy + 2 kWh) and a meter that went back are left in the next session as before, looked at once per meter reading; what
+  a charger test (and the hour after it) charged is never booked (`_unbooked_floor`, in memory only: it is kept out of the
+  next session's start meter too through `unbooked_session_start_meter()`), charging after it is booked from there.
+  The meter chain stays unbroken (each entry starts at the end meter of the one before). History and comparisons already
+  made are never rewritten. The meter's lag between two planned hours is not corrected: use a Riemann sum of the power sensor as the
+  meter. `combine.py` rebuilds the database on every booking, so a caller that holds `charging_history_db` must read it
+  again after one.
 
 ### Charger test: charge limit step
 

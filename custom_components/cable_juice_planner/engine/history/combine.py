@@ -188,6 +188,9 @@ class HistoryCombine:
                         combined_db[started]["charging_type"] = charging_type
                     if charging_session:
                         combined_db[started]["charging_session"] = charging_session
+                    if data.get("booked_late") and started == when:
+                        # booked after the fact at the price of its own intervals (unbooked.py): kept until it is merged by day
+                        combined_db[started]["booked_late"] = True
 
                     if current_history_bytes_size < max_history_bytes_size:
                         if add_header:
@@ -525,6 +528,10 @@ class HistoryCombine:
                 session = self.current_charging_session
 
             if session["start"] is None and charging_data:
+                # what the meter shows after the newest entry is booked first, at its own time and price: the session starts
+                # from the end meter of that entry, so it does not take the energy of another time into its own price
+                self.book_unbooked_charging(force=True, at_session_start=True)
+                db = self.charging_history_db  # an entry booked now has rebuilt the database: write to the new one
                 start = self.now()
                 start_charger_meter = self.get_state(charger["kwh_meter_entity_id"], float_type=True, error_state=None)
                 if start_charger_meter in ENTITY_UNAVAILABLE_STATES:
@@ -548,6 +555,8 @@ class HistoryCombine:
                                 _LOGGER.info("Using end charger meter from last session %s", session["start_charger_meter"])
                         else:
                             _LOGGER.warning("Missing end charger meter from last session, cannot use it for start of current session")
+                    # what a charger test charged is not counted into this session either (unbooked.py)
+                    session["start_charger_meter"] = self.unbooked_session_start_meter(session["start_charger_meter"], start_charger_meter)
 
                 session["emoji"] = f"{emoji_parse(charging_data)}"
                 session["data"] = charging_data
