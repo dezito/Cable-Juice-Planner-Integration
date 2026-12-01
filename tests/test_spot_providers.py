@@ -26,9 +26,6 @@ from custom_components.cable_juice_planner.prices.spot_rows import elprognos_row
 
 from .conftest import providers_input
 from .test_price_country import _defaults, _offered, _to_price_provider
-from custom_components.cable_juice_planner.management.dashboard_build import TEMPLATE_DIR
-
-CHART_DIR = TEMPLATE_DIR / "prices"
 
 BERLIN = zoneinfo.ZoneInfo("Europe/Berlin")
 TODAY = datetime.date(2026, 10, 30)
@@ -353,7 +350,7 @@ def test_the_dashboard_maps_only_the_buy_sensor_of_a_spot_chart_to_the_configure
     base = {**OPTIONS, "language": "en", "energidataservice_buy_entity_id": "", "energidataservice_sell_entity_id": "", "sell_fee": 0.03}
     wattcast = {"wattcast_buy_entity_id": "sensor.wattcast_fi_price_hour", "wattcast_forecast_entity_id": "sensor.wattcast_fi_forecast", "spot_vat": 25.5, "spot_surcharge": 0.08}
     text = render_dashboard(build_config({**base, **wattcast}), "tesla", "entry1", existing, "EUR")
-    assert "sensor.wattcast_fi_price_hour" in text and "'sensor.wattcast'" not in text and "@@" not in text
+    assert "sensor.wattcast_fi_price_hour" in text and "price_chart_provider" not in text and "@@" not in text
     assert "sensor.wattcast_fi_forecast" not in text  # Wattcast's forecast sensor is not the chart's: it draws the plan's prices
 
 

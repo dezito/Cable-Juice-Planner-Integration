@@ -2,8 +2,8 @@
 
 The template (dashboard/cable_juice_planner.yaml) is written for the entities of the
 integration with the prefix ``cjp`` and the author's car, charger, price and solar
-entities. The price chart of each price integration is a file of its own
-(dashboard/prices/<provider>.yaml) that the template includes with a ``# @include`` line.
+entities. The price chart, one for every price integration, is a file of its own
+(dashboard/price_chart.yaml) that the template includes with a ``# @include`` line.
 At setup it is rewritten for this config entry:
 
 * own entities ``<platform>.cjp_*`` -> ``<platform>.cjp_<prefix>_*``
@@ -48,7 +48,7 @@ from homeassistant.helpers.storage import Store
 from ..const import CONF_CAR_NAME, DOMAIN, ENTITY_ID_PREFIX, PRICE_CORRECTION_MAX, WEEKDAYS, dashboard_icon, hidden_settings, is_battery_simulation_enabled, is_ev_configured, is_public_charging_configured, normalize_language, normalize_prefix, object_prefix, price_scale, sidebar_title
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
-from ..prices import price_dashboard_entities
+from ..prices import price_chart_provider_name, price_dashboard_entities
 from .dashboard_cards import async_update_card_notification, async_watch_card_resources
 
 _LOGGER = logging.getLogger(__name__)
@@ -153,8 +153,7 @@ def template_file(config: dict[str, Any]) -> Path:
 def expand_includes(text: str, directory: Path = TEMPLATE_DIR) -> str:
     """Replace every ``# @include <file>`` line by the lines of directory/<file>, indented like the marker.
 
-    The price chart of each price integration is a file of its own, dashboard/prices/<provider>.yaml
-    (<provider> is the key of ``PROVIDER_CLASSES``). A missing file raises: a card must never vanish silently.
+    The price chart is such a file, dashboard/price_chart.yaml. A missing file raises: a card must never vanish silently.
     """
 
     def expand(match: re.Match[str]) -> str:
@@ -478,6 +477,8 @@ def render_dashboard(
     # the link to the price provider report fills them in
     texts["dashboard.report_version"] = json.loads((Path(__file__).parent.parent / "manifest.json").read_text(encoding="utf-8"))["version"]
     texts["dashboard.report_ha_version"] = HA_VERSION
+    # one price chart for every price integration: it names the one whose buy sensor it watches
+    texts["dashboard.price_provider"] = price_chart_provider_name(config["prices"]["entity_ids"])
     if abs(config["prices"].get("refund", 0.0)):
         # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
         texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]

@@ -19,6 +19,7 @@ class EnergyPriceForecastPriceProvider(BasePriceProvider):
     """
 
     source_name = "energypriceforecast"
+    display_name = "Energy Price Forecast"
     buy_key = "energypriceforecast_buy_entity_id"
 
     def __init__(self, config: dict) -> None:
@@ -31,12 +32,6 @@ class EnergyPriceForecastPriceProvider(BasePriceProvider):
 
     def get_sell_price_entity_id(self) -> str:
         return self.sell_entity_id
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices (attribute price_chart of the plan entity) and only watches the buy sensor of the provider:
-        # the card with the restart button when it is unavailable
-        return {"sensor.energy_price_forecast": prices["energypriceforecast_buy_entity_id"]}
 
     def _load_buy_real_prices(self):
         return self._get_real_prices(self.buy_entity_id)

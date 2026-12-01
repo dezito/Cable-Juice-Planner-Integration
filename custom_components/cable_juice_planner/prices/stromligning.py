@@ -18,6 +18,7 @@ class StromligningPriceProvider(BasePriceProvider):
     """Strømligning ('prices' attribute with start/price, tariffs as separate sensors)."""
 
     source_name = "stromligning"
+    display_name = "Strømligning"
     buy_key = "stromligning_buy_current_price"
     countries = frozenset({"DK"})  # Strømligning is a Danish service
     confirmed_countries = frozenset({"DK"})
@@ -46,12 +47,6 @@ class StromligningPriceProvider(BasePriceProvider):
 
     def get_buy_price_entity_id(self) -> str:
         return self.buy_current_price
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices (attribute price_chart of the plan entity) and only watches the buy sensor of the provider:
-        # the card with the restart button when it is unavailable
-        return {"sensor.stromligning_current_price_vat": prices["stromligning_buy_current_price"]}
 
     def _load_buy_real_prices(self):
         return self._get_real_prices(self.buy_current_price, self.buy_tomorrow_available)

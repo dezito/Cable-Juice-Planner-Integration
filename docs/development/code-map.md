@@ -49,7 +49,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── repairs.py / site.py                 Repairs and site-related entities
 ├── translations/ texts/                 HA strings and user-facing descriptions
 ├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
-│   └── dashboard/prices/                One price chart per price integration (the key of PROVIDER_CLASSES)
+│   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
 └── manifest.json                        HA integration metadata
 
 tests/                                   Pytest suite

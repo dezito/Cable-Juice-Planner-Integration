@@ -21,7 +21,6 @@ class SpotPriceProvider(BasePriceProvider):
 
     # the recorded state of the sensor is a wholesale price (or a mean of the forecast): never read as a buy price
     records_history = False
-    display_name = ""
 
     def __init__(self, config: dict) -> None:
         super().__init__(config)
@@ -109,10 +108,6 @@ class SpotForecastPriceProvider(SpotPriceProvider):
     # grid tariff there, Energi Data Service and Strømligning are better
     countries = frozenset({"DE", "LU", "NL", "NO"})
 
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        return {"sensor.spot_forecast": prices["spotforecast_buy_entity_id"]}
-
     def _read_rows(self) -> list[Row]:
         return spot_forecast_rows(self._get_entity_attr(self.buy_entity_id), self._local)
 
@@ -124,10 +119,6 @@ class ElprognosPriceProvider(SpotPriceProvider):
     display_name = "Elprisprognos"
     buy_key = "elprognos_buy_entity_id"
     countries = frozenset({"SE"})
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        return {"sensor.elpris_prognos": prices["elprognos_buy_entity_id"]}
 
     def _read_rows(self) -> list[Row]:
         return elprognos_rows(self._get_entity_attr(self.buy_entity_id), self._local)
@@ -148,12 +139,6 @@ class WattcastPriceProvider(SpotPriceProvider):
     def __init__(self, config: dict) -> None:
         super().__init__(config)
         self.forecast_entity_id = self.entity_ids.get(self.forecast_key, "")
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices (attribute price_chart of the plan entity) and only watches the buy sensor of the provider:
-        # the card with the restart button when it is unavailable
-        return {"sensor.wattcast": prices["wattcast_buy_entity_id"]}
 
     def _wrong_unit(self, entity_id: str) -> bool:
         unit = self._get_entity_attr(entity_id).get("unit_of_measurement")
