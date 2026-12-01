@@ -51,6 +51,18 @@ def _cards(node):
             yield from _cards(item)
 
 
+def _block(view: dict, key: str, value: str) -> list[dict]:
+    """The heading with this key (e.g. "heading" or "icon") and the cards under it, up to the next heading of its
+    section: a section can hold several headings."""
+    for section in view["sections"]:
+        cards = section["cards"]
+        starts = [index for index, card in enumerate(cards) if card.get("type") == "heading"]
+        for start, stop in zip(starts, [*starts[1:], len(cards)]):
+            if cards[start].get(key) == value:
+                return cards[start:stop]
+    raise AssertionError(f"no heading with {key} {value}")
+
+
 @pytest.mark.parametrize(
     ("platform", "forecast"),
     [("forecast_solar", "sensor.energy_production_today"), ("helios_forecast", "sensor.helios_forecast_power_now")],
@@ -705,15 +717,10 @@ def test_analysis_sections_include_controls_for_their_graphs() -> None:
     options = {**OPTIONS, "language": "da"}
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.eds"}
     dashboard = yaml.safe_load(render_dashboard(const.build_config(options), "tesla", "entry1", existing))
-    sections = dashboard["views"][2]["sections"]
 
     def section_entities(title: str) -> set[str]:
-        section = next(
-            section
-            for section in sections
-            if any(card.get("heading") == title for card in _cards(section))
-        )
-        return {node["entity"] for node in _cards(section) if isinstance(node.get("entity"), str)}
+        """The entities under this heading (not those of other headings in the same section)."""
+        return {node["entity"] for node in _cards(_block(dashboard["views"][2], "heading", title)) if isinstance(node.get("entity"), str)}
 
     assert "switch.cjp_tesla_workplan_charging" not in section_entities("Klar til afgang")
     assert "switch.cjp_tesla_price_forecast_correction" in section_entities("Prisprognose")
@@ -876,11 +883,7 @@ def test_soc_power_section_on_analysis() -> None:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing)
     analysis = yaml.safe_load(text)["views"][2]
-    section = next(
-        section for section in analysis["sections"]
-        if any(card.get("heading") == "Ladeeffekt efter batteriniveau" for card in section["cards"])
-    )
-    explanation, switch, table, chart = section["cards"][1:]
+    explanation, switch, table, chart = _block(analysis, "heading", "Ladeeffekt efter batteriniveau")[1:]
 
     assert any(e["entity"] == "switch.cjp_learn_soc_charge_power" or e["entity"].endswith("learn_soc_charge_power") for e in switch["entities"])
 
@@ -1000,14 +1003,14 @@ def test_learned_distance_section_shows_weekday_names() -> None:
     """Entered against learned distance per weekday name (not dates), plus the typical daily distance."""
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     analysis = yaml.safe_load(render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing))["views"][2]
-    section = next(s for s in analysis["sections"] if any(c.get("heading") == "Lært kørselsafstand" for c in s["cards"]))
-    table = section["cards"][2]["content"]
+    cards = _block(analysis, "heading", "Lært kørselsafstand")
+    table = cards[2]["content"]
     for day in ("Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag", "Typisk daglig afstand"):
         assert day in table
     assert "number.cjp_tesla_workday_distance_needed_" in table and "number.cjp_tesla_typical_daily_distance" in table
     assert "switch.cjp_tesla_learn_driving_distance" in table and "'learned_distance'" in table
     assert "Indtastet (km)" in table and "Lært (km)" in table
-    assert "**Dage**: antal målte dage" in section["cards"][1]["content"]
+    assert "**Dage**: antal målte dage" in cards[1]["content"]
 
 
 def test_analysis_sections_without_a_car() -> None:
@@ -1017,9 +1020,17 @@ def test_analysis_sections_without_a_car() -> None:
     config = const.build_config({**OPTIONS, "language": "da", "usable_battery_level_entity_id": "", "energidataservice_buy_entity_id": "sensor.eds"})
     analysis = yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing))["views"][2]
     headings = [c["heading"] for c in _cards(analysis) if c.get("type") == "heading"]
-    for heading in ("Prisprognose", "Prognosens træfsikkerhed", "Planlagt mod faktisk ladet"):
+    # also the headings that share a section with one that needs the car stay
+    for heading in ("Prisprognose", "Prognosens træfsikkerhed", "Planlagt mod faktisk ladet", "Lært afgang og hjemkomst", "Ladeeffekt efter batteriniveau"):
         assert heading in headings
-    assert "Kørsel og temperatur" not in headings and "Klar til afgang" not in headings and "Lært kørselsafstand" not in headings
+    for heading in ("Kørsel og temperatur", "Klar til afgang", "Lært kørselsafstand", "Batterikapacitet", "Ladetab pr. effekt"):
+        assert heading not in headings
+    # and their cards stay with them, without the cards of the removed heading
+    planned = _block(analysis, "heading", "Planlagt mod faktisk ladet")
+    assert [card["type"] for card in planned] == ["heading", "markdown", "markdown", "custom:apexcharts-card"]
+    assert [card["type"] for card in _block(analysis, "heading", "Lært afgang og hjemkomst")] == ["heading", "markdown", "markdown"]
+    dumped = yaml.safe_dump(analysis, allow_unicode=True)
+    assert "a.departures" not in dumped and "learned_distance" not in dumped and "capacity_months" not in dumped
     contents = [c.get("content", "") for c in _cards(analysis) if c.get("type") == "markdown"]
     assert any("attributes.forecast or {}" in content and "Husets forbrug pr. time i kWh" in content for content in contents)
 
@@ -1039,7 +1050,7 @@ def _analysis_groups(dashboard: dict) -> list[tuple[str, list[str]]]:
             if groups[-1][0] != "Historik":
                 groups.append(("Historik", []))
         else:
-            groups[-1][1].append(headings[0]["heading"])
+            groups[-1][1].extend(card["heading"] for card in headings)  # a section can hold several
     return groups
 
 
@@ -1051,7 +1062,36 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings() -> None:
         ("Resultater og plan", ["Økonomi", "Planlagt mod faktisk ladet", "Klar til afgang"]),
         ("Kørsel og læring", ["Kørsel og temperatur", "Lært kørselsafstand", "Lært afgang og hjemkomst"]),
         ("Prognoser", ["Prisprognose", "Prognosens træfsikkerhed"]),
-        ("Bilens batteri", ["Batterikapacitet", "Ladetab pr. effekt", "Ladeeffekt efter batteriniveau"]),
+        ("Bilens batteri", ["Ladetab pr. effekt", "Ladeeffekt efter batteriniveau", "Batterikapacitet"]),
+    ]
+
+
+def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
+    """The layout the user made: related headings share a section; the history graphs are two columns side by side."""
+    view = yaml.safe_load(template_text({}))
+    analysis = next(item for item in (view["views"] if isinstance(view, dict) else view) if item["path"] == "analysis")
+    layout = [
+        (part.get("column_span", 1), [
+            (card["heading"] if card["type"] == "heading" else card["title"]).strip("@").removeprefix("section_")
+            for card in part["cards"] if card["type"] in ("heading", "history-graph")
+        ])
+        for part in analysis["sections"]
+    ]
+    assert layout == [
+        (4, ["group_results_plan"]),
+        (2, ["economy"]),
+        (2, ["planned", "departures"]),
+        (4, ["group_driving"]),
+        (2, ["drive_temperature"]),
+        (2, ["learn_distance", "learn_departure"]),
+        (4, ["group_forecasts"]),
+        (2, ["price_forecast"]),
+        (2, ["forecast"]),
+        (4, ["group_car_battery"]),
+        (2, ["loss"]),
+        (2, ["soc_power", "capacity"]),
+        (2, ["history_efficiency"]),
+        (2, ["history_battery", "history_solar"]),
     ]
 
 
@@ -1069,9 +1109,13 @@ def test_the_car_battery_group_keeps_only_the_charging_curve_without_a_car() -> 
         _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.eds"},
     ):
         groups = _analysis_groups(yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing)))
-        assert dict(groups)["Bilens batteri"] == ["Ladeeffekt efter batteriniveau"]
-        assert all(sections for name, sections in groups if name != "Historik"), groups
-        assert dict(groups)["Prognoser"] == ["Prisprognose", "Prognosens træfsikkerhed"]
+        # in both cases only the car's headings go, not those that share a section with them
+        assert [group for group in groups if group[0] != "Historik"] == [
+            ("Resultater og plan", ["Økonomi", "Planlagt mod faktisk ladet"]),
+            ("Kørsel og læring", ["Lært afgang og hjemkomst"]),
+            ("Prognoser", ["Prisprognose", "Prognosens træfsikkerhed"]),
+            ("Bilens batteri", ["Ladeeffekt efter batteriniveau"]),
+        ]
 
 
 async def test_sidebar_dashboard_can_be_edited_and_reset(hass: HomeAssistant, hass_ws_client, tmp_path) -> None:

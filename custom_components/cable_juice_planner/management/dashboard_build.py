@@ -16,7 +16,7 @@ At setup it is rewritten for this config entry:
   entity, the min. charge limit without its charge limit entity: ``hidden_settings()``)
 * cards bound to an entity that does not exist are removed, and a heading left
   without settings below it, a section left without cards and a group heading of the analysis left without
-  sections; without a car also the analysis sections with only its data (the car's battery group goes with them)
+  sections; without a car also the analysis headings, with their cards, that only show its data
   and the What-if scenarios that replay recorded drives (A, B, no solar)
 * ``@@key@@`` placeholders -> ``dashboard.key`` of texts/<language>.json
 
@@ -72,7 +72,7 @@ _CAR_EXTRAS = (
 )
 _DROP = object()
 PREHEAT_ENTITIES = (("switch", "trip_preheat"), ("number", "preheat_minutes_before"), *(("switch", f"preheat_{day}") for day in WEEKDAYS))
-# analysis sections with only the car's data (sensor.cjp_analysis also exists without a car)
+# analysis headings whose cards only show the car's data (sensor.cjp_analysis also exists without a car)
 EV_SECTIONS = (
     "@@section_drive_temperature@@", "@@section_departures@@", "@@section_learn_distance@@",
     "@@section_capacity@@", "@@section_loss@@",
@@ -468,7 +468,10 @@ def render_dashboard(
     if not is_ev_configured(config):
         # the wanted car limit is only published with a car integration (the entity is always created)
         missing.add(f"sensor.{own}_charging_limit")
-        template = _drop_sections(template, (*EV_SECTIONS, *EV_WHAT_IF_SECTIONS))
+        # an analysis section can hold several headings, so only the car's blocks go; a What-if scenario is a whole section
+        for heading in EV_SECTIONS:
+            template = _drop_block(template, heading)
+        template = _drop_sections(template, EV_WHAT_IF_SECTIONS)
     if not config["solar"]["entity_ids"]["forecast_entity_id"]:
         template = _drop_block(template, "@@section_solar_check@@")
     texts = load_texts(normalize_language(config.get("language")), currency, distance, PRICE_CORRECTION_MAX * price_scale(config))

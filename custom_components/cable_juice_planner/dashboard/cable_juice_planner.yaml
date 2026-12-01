@@ -1294,10 +1294,7 @@ views:
           return (entity.attributes.planned_days || []).map(d => [new Date(d.date + 'T12:00:00').getTime(), d.manual + d.low_battery + d.other]);
       grid_options:
         columns: full
-  # ready at departure
-  - type: grid
-    column_span: 2
-    cards:
+    # ready at departure
     - type: heading
       heading: '@@section_departures@@'
       icon: mdi:car-clock
@@ -1482,10 +1479,7 @@ views:
         | **@@learn_distance_typical@@** | | {{ entered | round(0) | int if entered is not none else '–' }} | {{ learned | round(0) | int if learned is not none else '–' }} | {{ count }}{{ ' ⏳' if count < 14 else '' }} |
       grid_options:
         columns: full
-  # learned departure and homecoming per weekday (engine/workplan.py): entered times against the learned_time attribute
-  - type: grid
-    column_span: 2
-    cards:
+    # learned departure and homecoming per weekday (engine/workplan.py): entered times against the learned_time attribute
     - type: heading
       heading: '@@section_learn_departure@@'
       icon: mdi:clock-time-eight-outline
@@ -1866,83 +1860,6 @@ views:
             border-bottom: 1px solid var(--divider-color);
           }
       icon: mdi:car-battery
-  # battery capacity over time: kWh from the charger per % and month
-  - type: grid
-    column_span: 2
-    cards:
-    - type: heading
-      heading: '@@section_capacity@@'
-      icon: mdi:battery-clock
-    - type: markdown
-      content: "<details><summary>@@read_more@@</summary>\n\n@@capacity_explain@@\n\n</details>"
-      grid_options:
-        columns: full
-    - type: custom:apexcharts-card
-      header:
-        show: true
-        title: '@@capacity_title@@'
-        show_states: false
-      graph_span: 1095d
-      span:
-        end: month
-      now:
-        show: false
-      yaxis:
-      - decimals: 3
-      all_series_config:
-        type: line
-        unit: ' kWh/%'
-        float_precision: 3
-        stroke_width: 2
-        show:
-          legend_value: false
-          in_header: false
-      apex_config:
-        tooltip:
-          shared: true
-          intersect: false
-        chart:
-          height: 260px
-        markers:
-          size: 4
-        xaxis:
-          labels:
-            format: MMM yy
-      series:
-      - entity: sensor.cjp_charging_loss_model
-        name: '> 7 kW'
-        color: '#eb6834'
-        data_generator: |
-          const rows = entity.attributes.capacity_months || [];
-          const months = [...new Set(rows.map(m => m.month))].sort();
-          const values = new Map(rows.filter(m => m.group === '> 7 kW').map(m => [m.month, m.kwh_per_percent]));
-          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
-      - entity: sensor.cjp_charging_loss_model
-        name: '4-7 kW'
-        color: '#1baf7a'
-        data_generator: |
-          const rows = entity.attributes.capacity_months || [];
-          const months = [...new Set(rows.map(m => m.month))].sort();
-          const values = new Map(rows.filter(m => m.group === '4-7 kW').map(m => [m.month, m.kwh_per_percent]));
-          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
-      - entity: sensor.cjp_charging_loss_model
-        name: '2,5-4 kW'
-        color: '#6250d6'
-        data_generator: |
-          const rows = entity.attributes.capacity_months || [];
-          const months = [...new Set(rows.map(m => m.month))].sort();
-          const values = new Map(rows.filter(m => m.group === '2,5-4 kW').map(m => [m.month, m.kwh_per_percent]));
-          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
-      - entity: sensor.cjp_charging_loss_model
-        name: '< 2,5 kW'
-        color: '#2a78d6'
-        data_generator: |
-          const rows = entity.attributes.capacity_months || [];
-          const months = [...new Set(rows.map(m => m.month))].sort();
-          const values = new Map(rows.filter(m => m.group === '< 2,5 kW').map(m => [m.month, m.kwh_per_percent]));
-          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
-      grid_options:
-        columns: full
   # charging loss per power: apexcharts only has a time axis, so 1 kW is drawn as 1 hour after midnight
   - type: grid
     column_span: 2
@@ -2249,6 +2166,90 @@ views:
           const b = new Date(); b.setHours(0, 0, 0, 0);
           return (entity.attributes.bands || []).filter(r => r.phases === 3 && r.observed_kw !== null && r.observed_kw !== undefined).map(r => [b.getTime() + (r.soc_start + 5) * 3600000, r.observed_kw]);
       grid_options: *id001
+    # battery capacity over time: kWh from the charger per % and month
+    - type: heading
+      heading: '@@section_capacity@@'
+      icon: mdi:battery-clock
+    - type: markdown
+      content: "<details><summary>@@read_more@@</summary>\n\n@@capacity_explain@@\n\n</details>"
+      grid_options:
+        columns: full
+    - type: custom:apexcharts-card
+      header:
+        show: true
+        title: '@@capacity_title@@'
+        show_states: false
+      graph_span: 1095d
+      span:
+        end: month
+      now:
+        show: false
+      yaxis:
+      - decimals: 3
+      all_series_config:
+        type: line
+        unit: ' kWh/%'
+        float_precision: 3
+        stroke_width: 2
+        show:
+          legend_value: false
+          in_header: false
+      apex_config:
+        tooltip:
+          shared: true
+          intersect: false
+        chart:
+          height: 260px
+        markers:
+          size: 4
+        xaxis:
+          labels:
+            format: MMM yy
+      series:
+      - entity: sensor.cjp_charging_loss_model
+        name: '> 7 kW'
+        color: '#eb6834'
+        data_generator: |
+          const rows = entity.attributes.capacity_months || [];
+          const months = [...new Set(rows.map(m => m.month))].sort();
+          const values = new Map(rows.filter(m => m.group === '> 7 kW').map(m => [m.month, m.kwh_per_percent]));
+          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
+      - entity: sensor.cjp_charging_loss_model
+        name: '4-7 kW'
+        color: '#1baf7a'
+        data_generator: |
+          const rows = entity.attributes.capacity_months || [];
+          const months = [...new Set(rows.map(m => m.month))].sort();
+          const values = new Map(rows.filter(m => m.group === '4-7 kW').map(m => [m.month, m.kwh_per_percent]));
+          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
+      - entity: sensor.cjp_charging_loss_model
+        name: '2,5-4 kW'
+        color: '#6250d6'
+        data_generator: |
+          const rows = entity.attributes.capacity_months || [];
+          const months = [...new Set(rows.map(m => m.month))].sort();
+          const values = new Map(rows.filter(m => m.group === '2,5-4 kW').map(m => [m.month, m.kwh_per_percent]));
+          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
+      - entity: sensor.cjp_charging_loss_model
+        name: '< 2,5 kW'
+        color: '#2a78d6'
+        data_generator: |
+          const rows = entity.attributes.capacity_months || [];
+          const months = [...new Set(rows.map(m => m.month))].sort();
+          const values = new Map(rows.filter(m => m.group === '< 2,5 kW').map(m => [m.month, m.kwh_per_percent]));
+          return months.map(month => [new Date(month + '-15T12:00:00').getTime(), values.has(month) ? values.get(month) : null]);
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: history-graph
+      title: '@@history_efficiency@@'
+      hours_to_show: 720
+      entities:
+      - entity: sensor.cjp_km_per_kwh
+      - entity: sensor.cjp_drive_efficiency
+      grid_options: *id001
+    column_span: 2
   - type: grid
     cards:
     - type: history-graph
@@ -2261,19 +2262,6 @@ views:
       - entity: number.cjp_battery_level
       - entity: sensor.cjp_charging_limit
       grid_options: *id001
-    column_span: 1
-  - type: grid
-    cards:
-    - type: history-graph
-      title: '@@history_efficiency@@'
-      hours_to_show: 720
-      entities:
-      - entity: sensor.cjp_km_per_kwh
-      - entity: sensor.cjp_drive_efficiency
-      grid_options: *id001
-    column_span: 1
-  - type: grid
-    cards:
     - type: history-graph
       title: '@@history_solar@@'
       hours_to_show: 168
@@ -2281,7 +2269,7 @@ views:
       - entity: sensor.cjp_kwh_charged_by_solar
       - entity: sensor.cjp_solar_charged_percentage
       grid_options: *id001
-    column_span: 1
+    column_span: 2
 - type: sections
   path: what-if
   title: '@@view_what_if@@'

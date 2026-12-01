@@ -613,16 +613,13 @@ def _section(language: str = "en") -> list[dict]:
 
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard  # noqa: PLC0415
 
-    from .test_dashboard import _own  # noqa: PLC0415
+    from .test_dashboard import _block, _own  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
     assert "@@" not in text
     views = yaml.safe_load(text)["views"]
-    return next(
-        section["cards"] for section in views[2]["sections"]
-        if any(card.get("icon") == "mdi:clock-time-eight-outline" for card in section["cards"] if card.get("type") == "heading")
-    )
+    return _block(views[2], "icon", "mdi:clock-time-eight-outline")
 
 
 def test_the_analysis_has_a_section_with_the_entered_the_learned_and_the_used_times() -> None:
