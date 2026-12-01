@@ -400,7 +400,15 @@ for it at startup and notify you.
     compared home connections, the kWh and cost all charging). It waits up to 3 days for a connection of last month
     that is not compared yet (still open, just closed, or its prices are not in the statistics yet), and is not sent
     when CJP's data (charging history or connections) does not begin before the month, for a month without charging
-    or with a cost that is not known.
+    or with a cost that is not known. A line of **deviations** tells the charging that was not the plan's usual
+    charging, each kind with its icon, its kWh and what it cost, e.g. `Deviations: ⚠️ without a rule 69 kWh (216 kr),
+    🔌 manual 12 kWh (28 kr), 🌍 trip 43 kWh (88 kr).` The kinds are ⚠️ without a rule (a planned hour without a rule, or
+    a car or charger that charges by itself, see [Emojis](emojis.md)), 🔌 manual, ⛽ low battery (forced charging),
+    💯 battery health, 🌍 trip, 🤖 the charging loss measurement and ☠️ error. A charge is counted as one kind (the first
+    of the list that it carries), so they never add up to more than the month. The line is only there for a month that
+    CJP counted from its first day (the counting starts when this feature is installed, so the first line comes one
+    month later), only for kinds of at least 0.5 kWh, and the sums are those of the charges when they ended. Public
+    charging is not in it.
   - **Load balancing limited the charging:** load balancing (the main fuse or the site limit) has stopped or lowered
     the charging of the plugged-in car for two check intervals and at least 10 minutes, each by itself (a kettle, or
     a short stop during a longer reduction, is no notice), with

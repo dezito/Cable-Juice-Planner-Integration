@@ -523,6 +523,8 @@ class HistoryCombine:
                 if added_kwh <= 0.1 and f"{emoji_parse({'charging_error': True})}" not in session["emoji"]:
                     _LOGGER.warning("Removing unfinished string added_kwh:%s <= min_kwh:0.1: %s", added_kwh, db[when])
                     del db[when]
+                elif when in db:
+                    self.record_session_deviation(when, db[when])  # for the monthly summary (deviations.py)
                 update_entity = True
                 self.reset_current_charging_session()
                 session = self.current_charging_session

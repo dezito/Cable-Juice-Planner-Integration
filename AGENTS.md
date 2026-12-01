@@ -860,6 +860,15 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   made are never rewritten. The meter's lag between two planned hours is not corrected: use a Riemann sum of the power sensor as the
   meter. `combine.py` rebuilds the database on every booking, so a caller that holds `charging_history_db` must read it
   again after one.
+- The charges that were not the plan's usual ones, per month, for the monthly summary (`engine/history/deviations.py`,
+  `economy_db["deviations"] = {"since", "months": {"YYYY-MM": {kind: {kwh, cost, sessions}}}}`, 14 months): the history is
+  merged per day after a week and loses what each charge was, so a charge is counted when its session ends
+  (`_charging_history`; an entry booked late by `unbooked.py` too). One kind per charge, the lowest priority number of
+  `CHARGING_TYPES` among error, no_rule (also a planned hour without a rule: the planner flags it), manual, low_battery,
+  battery_health, trip and charging_loss. The summary's line (`notices._monthly_deviations`; user decisions: icon, kWh and
+  cost per kind, only whole months) is only sent for a month that begins after `since`, never from the middle of a month,
+  and only for kinds of at least 0.5 kWh. The sums are those of the charges when they ended: the hourly recalculation may
+  move an entry by a few cents afterwards. Public charging is in the month's data already and not counted here.
 
 ### Charger test: charge limit step
 
