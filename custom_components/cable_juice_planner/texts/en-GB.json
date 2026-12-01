@@ -663,6 +663,10 @@
     "price_forecast": "Correct the price forecast: the plan corrects the forecast prices (e.g. Carnot) by their average bias of the last 30 days, per day ahead – after 7 days of measurements, at most ±{price_correction_max} {valuta_kwh}. See *Price forecast* in the analysis."
   },
   "dashboard": {
+    "axis_price": "Price",
+    "axis_solar": "Solar",
+    "axis_battery": "Battery",
+    "axis_charging": "Charging",
     "enforce_planning": "Force planning",
     "forecast": "Forecast",
     "incl_taxes": "Incl. taxes",

@@ -663,6 +663,10 @@
     "price_forecast": "Koryguj prognozę cen: plan koryguje ceny z prognozy (np. Carnot) o ich odchylenie z ostatnich 30 dni, dla każdego dnia naprzód – po 7 dniach pomiarów, maksymalnie ±{price_correction_max} {valuta_kwh}. Zobacz *Prognoza cen* w analizie."
   },
   "dashboard": {
+    "axis_price": "Cena",
+    "axis_solar": "Słońce",
+    "axis_battery": "Bateria",
+    "axis_charging": "Ładowanie",
     "enforce_planning": "Wymuś planowanie",
     "forecast": "Prognoza",
     "incl_taxes": "Z opłatami",

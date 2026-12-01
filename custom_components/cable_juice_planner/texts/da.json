@@ -663,6 +663,10 @@
     "price_forecast": "Ret prisprognosen: planen retter prognosepriserne (f.eks. Carnot) med deres gennemsnitlige afvigelse de sidste 30 dage, pr. dag frem – efter 7 dages målinger, højst ±{price_correction_max} {valuta_kwh}. Se *Prisprognose* i analysen."
   },
   "dashboard": {
+    "axis_price": "Pris",
+    "axis_solar": "Sol",
+    "axis_battery": "Batteri",
+    "axis_charging": "Ladning",
     "enforce_planning": "Gennemtving planlægning",
     "forecast": "Prognose",
     "incl_taxes": "Inkl. afgifter",
