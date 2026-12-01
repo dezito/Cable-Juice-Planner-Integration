@@ -9,7 +9,6 @@ import pytest
 
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
-from custom_components.cable_juice_planner.engine.history import unbooked
 
 from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 
