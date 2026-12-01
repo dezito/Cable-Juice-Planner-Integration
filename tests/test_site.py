@@ -875,7 +875,7 @@ async def test_the_snapshot_says_whether_the_charger_is_on_a_circuit_of_the_site
     from custom_components.cable_juice_planner.coordinator.data import CoordinatorData  # noqa: PLC0415
 
     easee_a = register_charger(hass, "sensor.car_a_power", "Easee A")
-    easee_c = register_charger(hass, "sensor.car_c_power", "Easee C")
+    register_charger(hass, "sensor.car_c_power", "Easee C")
     car = lambda power: SimpleNamespace(hass=hass, config={"charger": {"entity_ids": {"charger_power_entity_id": power}}})  # noqa: E731
     car_a, car_c, car_none = car("sensor.car_a_power"), car("sensor.car_c_power"), car("")
     linked = lambda who: CoordinatorData._circuit_linked(who)  # noqa: E731

@@ -11,7 +11,7 @@ entities, and your automation does it – easiest with the blueprint that comes 
 |---|---|
 | `sensor.cjp_<prefix>_charger_action` | `charge` or `stop`: whether the charger should charge now |
 | ↳ attribute `charger_enabled` | whether the charger should be enabled |
-| ↳ attribute `stop_request` | counts up each time CJP sees charging without a rule and asks for stop again (0 after a restart of Home Assistant; CJP's own restart of a charger that doesn't start doesn't count it); while it is above 0 it is also in `decision` (`…, stop request 3`) |
+| ↳ attribute `stop_request` | counts up each time CJP asks for stop again although the action already is `stop`: at every plug-in while the action is `stop`, which it nearly always is (a charger such as Easee resets its own current limit then, so the car may start by itself), and each time it sees charging without a rule (0 after a restart of Home Assistant; CJP's own restart of a charger that doesn't start doesn't count it); while it is above 0 it is also in `decision` (`…, stop request 3`) |
 | ↳ attributes `phase_1_amps`, `phase_2_amps`, `phase_3_amps` | the charging current per phase in A (0 = phase not used) – so an automation only needs `charger_action` |
 | ↳ attributes `circuit_phase_1_amps` … `_3_amps` | the circuit's limit per phase (e.g. Easee's circuit limit); on a [shared circuit](load-balancing.md#shared-circuit-eg-easee-master) the sum per grid phase of what all its chargers charge with (0 when none charges). Without a shared circuit it is left open at the max. current when the plan stops (0 A with [Set circuit limit to 0 A when stopped](#set-the-circuit-limit-to-0-a-when-stopped)), and it is 0 when load balancing has no current for a charge |
 | ↳ attribute `decision` | the action, enabled, mode, amps, circuit and charge limit in one text, e.g. `charge, enabled, mode normal, 16/16/16 A, circuit 24/24/24 A, limit 80 %` – trigger on it to run once per change |
@@ -142,8 +142,9 @@ circuit's chargers share.
 ### Set the circuit limit to 0 A when stopped
 
 Easee resets the charger's own current limit (**Set charging current**) to its maximum every time a car is plugged
-in, so a car that starts charging by itself on plug-in keeps charging until CJP asks for a stop again (see
-`stop_request`). The circuit's limit is not reset by a plug-in.
+in, so a car that starts charging by itself on plug-in charges until the stop CJP asks for again at every plug-in
+while the action is `stop` (see `stop_request`) has reached the charger, which can take a minute with a cloud charger. The circuit's limit is not
+reset by a plug-in.
 
 If this charger is **alone on its circuit**, turn on **Set circuit limit to 0 A when stopped** on the car's *Charger -
 specifications* page. A stop then publishes the circuit limit `circuit_phase_1_amps` … `_3_amps` as 0, so with
@@ -167,6 +168,9 @@ does not charge. A charge publishes the circuit again before it starts the charg
   fail-safe the blueprint opens the circuit with the fail-safe current.
 - Turn the option off before you remove the integration or its automation, or the circuit stays at 0 A until you set it
   in your charger's own app or integration.
+- While the option is on, a repair reminds you of it (*The circuit limit is set to 0 A when the car is stopped*): a charger
+  added to the circuit later and not linked would get no current, and CJP cannot see it. Choose **Ignore** when the
+  charger is alone. See [Repairs from the health checks](faq-troubleshooting.md#repairs-from-the-health-checks).
 
 ### Charging state
 

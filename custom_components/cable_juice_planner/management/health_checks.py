@@ -19,6 +19,9 @@ The repairs (the keys of "issues" in strings.json):
 - charger_outside_house_meter: the house consumption looks not to include this car's charger while the option
   charger_in_house_meter says it does (the charger is then subtracted from a house that never had it). The engine judges it
   from the stored hours (engine/energy/meter_check.py, JobResult.charger_meter); the option set to False removes it.
+- circuit_zero_on_stop: the option close_circuit_on_stop is on, so every stop sets the circuit limit to 0 A. Information only, so it is
+  not forgotten when another charger is added to the circuit later (CJP cannot see a charger that is not linked); the option
+  turned off removes it.
 
 The three value repairs are judged by management/value_checks.py (the same file as in BattMind): from the state, and from the
 history of the last few days, read at most once per VALUE_RECHECK. They are only raised and removed here, never fixed. The
@@ -86,6 +89,7 @@ ISSUE_BATTERY_FRACTION = "battery_level_fraction"
 ISSUE_PRICE_SCALE = "price_unit_scale"
 ISSUE_CONSUMPTION_FROZEN = "consumption_frozen"
 ISSUE_CHARGER_OUTSIDE_METER = "charger_outside_house_meter"
+ISSUE_CIRCUIT_ZERO = "circuit_zero_on_stop"
 HEALTH_ISSUES = (
     ISSUE_MISSING,
     ISSUE_UNITS,
@@ -97,6 +101,7 @@ HEALTH_ISSUES = (
     ISSUE_PRICE_SCALE,
     ISSUE_CONSUMPTION_FROZEN,
     ISSUE_CHARGER_OUTSIDE_METER,
+    ISSUE_CIRCUIT_ZERO,
 )
 
 STORE_VERSION = 1
@@ -284,6 +289,7 @@ class HealthWatcher:
         automations_path: str,
         consumption_entity: str = "",
         charger_in_house_meter: bool = True,
+        close_circuit_on_stop: bool = False,
         price_problems: Callable[[], tuple[list[tuple[str, str]], bool] | None] | None = None,
         canonical_status: Callable[[Any], Any] | None = None,
     ) -> None:
@@ -293,13 +299,15 @@ class HealthWatcher:
         blueprint automation uses. automations_path: the automations.yaml the editor writes (read only). consumption_entity:
         the house consumption power sensor (home.entity_ids.power_consumption_entity_id), judged by _check_consumption_frozen.
         charger_in_house_meter: the option of the same name (False: the charger is on its own meter, so there is no
-        charger_outside_house_meter repair)."""
+        charger_outside_house_meter repair). close_circuit_on_stop: the option of the same name (only an explicit True: the
+        information repair circuit_zero_on_stop is open while it is on)."""
         self.hass = hass
         self.entry = entry
         self.label = label
         self._entities = sorted({entity_id for entity_id in entities if entity_id and entity_id not in watched})
         self._consumption_entity = consumption_entity
         self._charger_in_house_meter = charger_in_house_meter
+        self._close_circuit_on_stop = close_circuit_on_stop is True
         self._own_charger_power = any(charger_power_entities)
         # the engine's last verdict whether the house consumption includes the charger (engine/energy/meter_check.py), in
         # memory only: the engine judges it again from its stored hours at every start
@@ -477,6 +485,7 @@ class HealthWatcher:
                 self._check_status,
                 self._check_consumption_frozen,
                 self._check_charger_meter,
+                self._check_circuit_zero,
             ):
                 try:
                     check()
@@ -807,6 +816,12 @@ class HealthWatcher:
         # a repair that names this sensor while its stored value is lost: the value now is the baseline. A value that has been the
         # same for FROZEN_AFTER is raised and kept the same way
         self._store_and_raise(entity, state, last_changed)
+
+    def _check_circuit_zero(self) -> None:
+        """The option close_circuit_on_stop is on: every stop sets the circuit limit to 0 A, which is only right while the charger
+        is alone on its circuit. CJP cannot see a charger that was added later and is not linked, so the repair stays while the
+        option is on (Ignore keeps it quiet). The option turned off is the positive answer."""
+        self._set_issue(ISSUE_CIRCUIT_ZERO, self._close_circuit_on_stop, {})
 
     def _check_charger_meter(self) -> None:
         """The house consumption that looks not to include this car's charger (engine/energy/meter_check.py). The option set to

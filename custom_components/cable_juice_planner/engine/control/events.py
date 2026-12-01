@@ -368,6 +368,12 @@ class ControlEvents:
             # the manual charging is not turned off here: it is turned off at the unplug (track_charger_plugged), so it can
             # be turned on before a guest plugs in
             self.set_setting("forced_charging_daily_battery_level", False)
+            if self.charger_action == "stop":
+                # a charger (Easee) resets its own current limit at the plug-in, so the car may charge although the plan says
+                # stop, and an unchanged stop never reaches the charger automation: ask for it again now, not minutes later
+                # when charging without a rule is seen. The plan's next decision may charge: it follows at once for a car at
+                # home (charger_connected), else at the next cron
+                self.stop_charging(force=True)
             self.wake_up_ev()
             self.notify_set_battery_level()
             return "wait"

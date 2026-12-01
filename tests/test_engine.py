@@ -520,6 +520,90 @@ def test_plugging_in_keeps_the_manual_charging_turned_on_before_it(plan_first: b
     assert engine.charger_action == "charge"
 
 
+def _plugged_in_engine(action: str = "stop") -> tuple[CJPEngine, datetime.datetime]:
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    assert engine.run_job(snapshot(now, status="disconnected"), engine.startup, {}).error is None
+    engine.charger_action = action
+    return engine, now
+
+
+@pytest.mark.parametrize("value", ["awaiting_start", "charging", "completed"])
+def test_plugging_in_asks_for_the_stop_again_while_the_plan_says_stop(value: str) -> None:
+    """Easee resets the charger's own limit at the plug-in, so the car may charge although the action is stop. The action
+    does not change, so the charger automation would not run: stop_request counts up, which the decision shows."""
+    from custom_components.cable_juice_planner.sensor import charger_decision
+
+    engine, now = _plugged_in_engine()
+    assert engine.charger_stop_request == 0
+    result = engine.run_job(snapshot(now, status=value, port="on"), engine.charger_status_changed, value, "disconnected")
+    assert result.error is None, result.error
+    assert result.value == "wait"
+    assert engine.charger_action == "stop" and engine.charger_stop_request == 1
+    attributes = result.attributes["charger_action"]
+    assert attributes["stop_request"] == 1
+    assert charger_decision("stop", attributes).endswith(", stop request 1")
+    # another plug-in asks again
+    result = engine.run_job(snapshot(now, status="disconnected"), engine.charger_status_changed, "disconnected", value)
+    assert engine.charger_stop_request == 1  # the unplug asks for nothing
+    result = engine.run_job(snapshot(now, status=value, port="on"), engine.charger_status_changed, value, "disconnected")
+    assert engine.charger_stop_request == 2
+
+
+def test_plugging_in_does_not_ask_for_a_stop_when_the_plan_charges() -> None:
+    engine, now = _plugged_in_engine("charge")
+    result = engine.run_job(snapshot(now, **PLUGGED_IN), engine.charger_status_changed, "awaiting_start", "disconnected")
+    assert result.error is None, result.error
+    assert engine.charger_action == "charge" and engine.charger_stop_request == 0
+
+
+@pytest.mark.parametrize(("value", "old"), [("completed", "charging"), ("charging", "awaiting_start"), ("disconnected", "awaiting_start")])
+def test_only_a_plug_in_asks_for_the_stop_again(value: str, old: str) -> None:
+    """Done, charging started and an unplug are no plug-in: the stop is not asked for (charging without a rule has its own)."""
+    engine, now = _plugged_in_engine()
+    result = engine.run_job(snapshot(now, status=value, port="on"), engine.charger_status_changed, value, old)
+    assert result.error is None, result.error
+    assert engine.charger_stop_request == 0
+
+
+@pytest.mark.parametrize("old", ["unavailable", "unknown"])
+def test_a_status_coming_back_from_unavailable_is_no_plug_in(old: str) -> None:
+    """A charger integration that reloads (or a restart of Home Assistant) is no plug-in: nothing is asked for."""
+    engine, now = _plugged_in_engine()
+    result = engine.run_job(snapshot(now, **PLUGGED_IN), engine.charger_status_changed, "awaiting_start", old)
+    assert result.error is None, result.error
+    assert result.value is None and engine.charger_stop_request == 0
+
+
+def test_a_charger_the_restart_disabled_coming_back_is_no_plug_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """off/disconnected while the restart has the charger disabled is not an unplug, and the way back is no plug-in."""
+    engine, now = _plugged_in_engine()
+    monkeypatch.setattr(engine, "_charger_restart_disabling", lambda: True)
+    result = engine.run_job(snapshot(now, **PLUGGED_IN), engine.charger_status_changed, "awaiting_start", "off")
+    assert result.error is None, result.error
+    assert result.value is None and engine.charger_stop_request == 0
+
+
+def test_plugging_in_does_not_ask_for_a_stop_while_the_charger_test_holds_the_charger() -> None:
+    """The test decides what is published until it ends."""
+    engine, now = _plugged_in_engine()
+    held = engine.run_job(snapshot(now, **PLUGGED_IN), engine.charger_test_hold, "charge", 10, 3, 600)
+    assert held.error is None, held.error
+    engine.run_job(snapshot(now, **PLUGGED_IN), engine.charger_status_changed, "awaiting_start", "disconnected")
+    assert engine.charger_stop_request == 0
+
+
+def test_a_plug_in_with_a_plan_that_charges_now_stops_and_then_charges() -> None:
+    """The stop asked for at the plug-in is followed by the plan's own charge in the same minute."""
+    engine, now = _plugged_in_engine()
+    settings = {"allow_manual_charging_now": True}
+    engine.run_job(snapshot(now, settings=dict(settings), **PLUGGED_IN), engine.charger_status_changed, "awaiting_start", "disconnected")
+    assert engine.charger_stop_request == 1
+    result = engine.run_job(snapshot(now, settings=dict(settings), **PLUGGED_IN), engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    assert engine.charger_action == "charge"
+
+
 MANUAL_BOTH = {"allow_manual_charging_now": True, "allow_manual_charging_solar": True}
 
 

@@ -805,8 +805,9 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   `sensor.py`, from the attributes actually written, incl. the site's circuit
   patch) and compares from/to state into the `changed` variable. Not
   `mode: restart` + delay: a restart can cancel a start and lose what changed.
-- `stop_charging(force=True)` (charging without a rule) counts
-  `charger_stop_request` up; it is published as
+- `stop_charging(force=True)` (charging without a rule, and at every plug-in while the action is `stop`:
+  `charger_status_changed` in `engine/control/events.py`, sent before the plan's next decision: that follows at once
+  for a car at home, but not for a car away or a virtual EV still waiting for its level, and it may charge) counts `charger_stop_request` up; it is published as
   `stop_request` and, when above 0, in `decision`, so the blueprint sends stop
   again although the action already is `stop` (`'stop'` in `changed` only when
   it rises; 0 after a restart). Without it a car/charger that starts by itself
@@ -827,7 +828,8 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   circuit stays at 0 A if the option is left on when the integration is removed.
 - The restart of a charger that doesn't start (`is_charging`) publishes a
   plain stop at 0 A, or a disable with an enabled entity. That changes
-  `decision` by itself, so it does not count `stop_request`.
+  `decision` by itself, so it does not count `stop_request` (a plug-in seen during a plain-stop restart, without an
+  enabled entity to disable, does: it only sends stop again).
 - `charging_without_rule` has no blind minutes after the hour (the PyScript
   version skipped minute 0–4). Instead it skips the average's window after
   the action went charge → stop or the charger was disabled
@@ -1002,7 +1004,9 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
 
 - `management/health_checks.py` (`HealthWatcher`) raises the repairs
   `entities_missing`, `entity_units`, `blueprint_automation_lost`,
-  `charger_status_unknown`, `charger_not_following`, `consumption_frozen` and the value scale
+  `charger_status_unknown`, `charger_not_following`, `consumption_frozen`, `circuit_zero_on_stop` (information
+  only: raised while `close_circuit_on_stop` is on, since CJP cannot see a charger added to the circuit later and
+  not linked; removed when the option is off) and the value scale
   repairs below (`power_without_unit`, `battery_level_fraction`,
   `price_unit_scale`). They only inform; none
   of them controls anything. Thresholds are the module constants
