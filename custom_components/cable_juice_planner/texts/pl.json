@@ -664,9 +664,6 @@
   },
   "dashboard": {
     "axis_price": "Cena",
-    "axis_solar": "Słońce",
-    "axis_battery": "Bateria",
-    "axis_charging": "Ładowanie",
     "enforce_planning": "Wymuś planowanie",
     "forecast": "Prognoza",
     "incl_taxes": "Z opłatami",

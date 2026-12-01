@@ -664,9 +664,6 @@
   },
   "dashboard": {
     "axis_price": "Price",
-    "axis_solar": "Solar",
-    "axis_battery": "Battery",
-    "axis_charging": "Charging",
     "enforce_planning": "Force planning",
     "forecast": "Forecast",
     "incl_taxes": "Incl. taxes",

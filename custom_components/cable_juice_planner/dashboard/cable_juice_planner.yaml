@@ -59,9 +59,10 @@ views:
       - id: level
         apex_config:
           title:
-            text: '@@axis_battery@@'
+            text: '%'
             rotate: -90
             style:
+              color: '#4CAF50'
               fontSize: 12px
               fontWeight: 700
         min: 0
@@ -70,9 +71,10 @@ views:
       - id: charge
         apex_config:
           title:
-            text: '@@axis_charging@@'
+            text: 'kWh'
             rotate: -90
             style:
+              color: '#2196F3'
               fontSize: 12px
               fontWeight: 700
         min: 0
@@ -84,6 +86,7 @@ views:
             text: '@@distance@@'
             rotate: -90
             style:
+              color: '#FF9800'
               fontSize: 12px
               fontWeight: 700
         min: 0
