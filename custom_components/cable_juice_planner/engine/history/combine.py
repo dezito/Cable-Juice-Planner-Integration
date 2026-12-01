@@ -384,12 +384,9 @@ class HistoryCombine:
         watt = self.history.get_average_value(charger["charger_power_entity_id"], past, now, convert_to="W", error_state=0.0)
         if watt == 0.0:
             return
-        meter_id = charger["kwh_meter_entity_id"]
-        meter = self.get_state(meter_id, float_type=True, try_history=False, error_state=None)
-        if not isinstance(meter, float) or not math.isfinite(meter):
+        meter = self.charger_meter_kwh()
+        if meter is None:
             return
-        factor = {"Wh": 0.001, "MWh": 1000.0}.get(self._snap.units.get(meter_id) if self._snap is not None else None, 1.0)
-        meter *= factor
         level = float(self.battery_level())
         anchor = self.virtual_charge_anchor
         entered = not isinstance(anchor, dict) or abs(level - anchor["level"]) > 0.5
@@ -408,6 +405,14 @@ class HistoryCombine:
         if anchor != self.virtual_charge_anchor:
             self.virtual_charge_anchor = anchor
             self.mark_dirty("runtime")
+
+    def charger_meter_kwh(self) -> float | None:
+        """The charger's kWh meter now, in kWh. None when it is unknown."""
+        meter_id = self.config["charger"]["entity_ids"]["kwh_meter_entity_id"]
+        meter = self.get_state(meter_id, float_type=True, try_history=False, error_state=None)
+        if not isinstance(meter, float) or not math.isfinite(meter):
+            return None
+        return meter * {"Wh": 0.001, "MWh": 1000.0}.get(self._snap.units.get(meter_id) if self._snap is not None else None, 1.0)
 
     def virtual_charge_unplugged(self) -> None:
         """Unplugged: the next charge counts from the meter then. The level and its base are kept: plugged in again before

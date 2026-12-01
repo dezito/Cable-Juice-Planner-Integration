@@ -271,6 +271,24 @@ def test_min_charge_limit_only_with_a_charge_limit_entity() -> None:
     assert "state_attr('number.cjp_tesla_max_recommended_charge_limit_battery_level', 'help')" in without
 
 
+def test_the_wanted_charge_limit_only_with_a_car_integration() -> None:
+    """A virtual EV never gets a value for the wanted car limit: no card, and the battery history does not name it."""
+    existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
+    with_car = render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing)
+    assert "sensor.cjp_tesla_charging_limit" in with_car
+    assert "Batteriniveau og ladegrænse" in with_car
+    # also without "Car charge limit": the sensor has a value the user's automation can set in the car
+    no_limit_entity = render_dashboard(const.build_config({**OPTIONS, "language": "da", "charging_limit_entity_id": ""}), "tesla", "entry1", existing)
+    assert "sensor.cjp_tesla_charging_limit" in no_limit_entity
+    virtual_config = const.build_config({**OPTIONS, "language": "da", "usable_battery_level_entity_id": "", "charging_limit_entity_id": ""})
+    virtual = render_dashboard(virtual_config, "tesla", "entry1", existing | {"number.cjp_tesla_battery_level"})
+    assert "sensor.cjp_tesla_charging_limit" not in virtual
+    assert "Batteriniveau og ladegrænse" not in virtual
+    assert "title: Batteriniveau\n" in virtual
+    assert "number.cjp_tesla_battery_level" in virtual
+    assert "@@" not in virtual
+
+
 async def test_help_leaves_out_the_min_charge_limit_without_its_entity(hass: HomeAssistant) -> None:
     from custom_components.cable_juice_planner.entity import CJPEntity
 
@@ -555,7 +573,8 @@ def test_entity_help_uses_spaced_bold_italic_labels() -> None:
     assert load_texts("da")["dashboard.economy_explain"].startswith("**Betalt**:")
     assert "**Sparet**: " in load_texts("da")["dashboard.economy_explain"]
     assert "***Solcelleproduktion til rådighed***\n" in load_texts("da")["entity_help.solar_charging"]
-    assert "***Batteriniveau og ladegrænse***\n" in load_texts("da")["dashboard.history_explain"]
+    # a bullet with a label becomes its own bold-italic line
+    assert "***Batteriniveau og ladegrænse***\n" in format_analysis_help_text("* **Batteriniveau og ladegrænse**: de sidste 48 timer.")
 
 
 @pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
@@ -802,18 +821,27 @@ def test_charging_loss_section_on_analysis() -> None:
         card.get("content", "") for card in _cards(analysis) if card.get("type") == "markdown"
     )
     assert "Brug målt ladetab" not in analysis_help
-    # without a car integration there is nothing to measure: the section is gone
-    no_ev_entities = _own("tesla") - {
+    # without a car integration there is no loss to measure: the section is gone. The charging curve is learned there too,
+    # with its own explanation
+    assert "button.cjp_tesla_reset_charging_curve" not in buttons  # with a car integration the entity does not exist
+    no_ev_entities = (_own("tesla") | {"button.cjp_tesla_reset_charging_curve"}) - {
         "sensor.cjp_tesla_charging_loss_model",
-        "sensor.cjp_tesla_soc_charging_power_model",
         "button.cjp_tesla_recalculate_charging_loss",
         "switch.cjp_tesla_use_measured_charging_loss",
-        "switch.cjp_tesla_learn_soc_charge_power",
     }
     no_ev_config = const.build_config({**OPTIONS, "language": "da", "usable_battery_level_entity_id": ""})
-    no_ev = yaml.safe_load(render_dashboard(no_ev_config, "tesla", "entry1", no_ev_entities))
+    no_ev_text = render_dashboard(no_ev_config, "tesla", "entry1", no_ev_entities)
+    no_ev = yaml.safe_load(no_ev_text)
     assert "Ladetab pr. effekt" not in [c.get("heading") for c in _cards(no_ev["views"][2])]
-    assert "Ladeeffekt efter batteriniveau" not in [c.get("heading") for c in _cards(no_ev["views"][2])]
+    assert "Ladeeffekt efter batteriniveau" in [c.get("heading") for c in _cards(no_ev["views"][2])]
+    assert "switch.cjp_tesla_learn_soc_charge_power" in no_ev_text
+    assert "Uden en bilintegration lærer CJP" in no_ev_text and "↘️" in no_ev_text
+    assert "button.cjp_tesla_reset_charging_curve" in [
+        row["entity"] for c in _cards(no_ev["views"][2]) if c.get("type") == "entities" for row in c["entities"]
+    ]
+    assert "Knappen Nulstil ladekurven" in no_ev_text  # the "Read more" covers the button
+    assert "stabile timetal" not in no_ev_text
+    assert "Uden en bilintegration lærer CJP" not in text
 
 
 def test_what_if_scenarios_that_need_drives_are_left_out_without_a_car() -> None:
@@ -1027,14 +1055,12 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings() -> None:
     ]
 
 
-def test_the_car_battery_group_goes_with_its_sections_without_a_car() -> None:
-    """A group heading never stands alone: without a car integration the car's battery group is left out with its sections."""
+def test_the_car_battery_group_keeps_only_the_charging_curve_without_a_car() -> None:
+    """A group heading never stands alone: without a car integration only the charging curve is left in the battery group."""
     no_ev_entities = {f"sensor.cjp_tesla_{key}" for key, info in const.SENSOR_DEFS.items() if info[3] == "ev"} | {
         "sensor.cjp_tesla_charging_loss_model",
-        "sensor.cjp_tesla_soc_charging_power_model",
         "button.cjp_tesla_recalculate_charging_loss",
         "switch.cjp_tesla_use_measured_charging_loss",
-        "switch.cjp_tesla_learn_soc_charge_power",
     }
     config = const.build_config({**OPTIONS, "language": "da", "usable_battery_level_entity_id": "", "energidataservice_buy_entity_id": "sensor.eds"})
     for existing in (
@@ -1043,8 +1069,7 @@ def test_the_car_battery_group_goes_with_its_sections_without_a_car() -> None:
         _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.eds"},
     ):
         groups = _analysis_groups(yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing)))
-        names = [name for name, _ in groups]
-        assert "Bilens batteri" not in names
+        assert dict(groups)["Bilens batteri"] == ["Ladeeffekt efter batteriniveau"]
         assert all(sections for name, sections in groups if name != "Historik"), groups
         assert dict(groups)["Prognoser"] == ["Prisprognose", "Prognosens træfsikkerhed"]
 

@@ -343,7 +343,9 @@ for it at startup and notify you.
   (public charging asks for the price).
 - **Car not ready / plug in** (default on): a push notification once per departure (work plan or trip, at most 24 hours
   ahead) when even every hour up to the departure is not enough (about 2 % or more short), with the reason: too few
-  hours, or a need above the charge limit. Nothing is sent while an hour before the departure has no price yet.
+  hours, or a need above the charge limit and by how much. A departure that needs more than a full battery holds is told
+  also when there are hours enough to charge to 100 %. Otherwise nothing is sent while an hour before the departure has no
+  price yet.
   And a reminder when the charging planned for the next departure starts within an hour (or has started) while the
   car is home and has been unplugged for at least 15 minutes. Nothing is sent while the battery level is unknown, or
   for a car without its integration while its level is 0 % or only what was charged since it was plugged in without
@@ -364,8 +366,10 @@ for it at startup and notify you.
   - the car charges at less than 80 % of the planned power, at most what load balancing allows now (the power now and
     over the last 15 minutes, with the status charging all that time), so slowly that even every hour up to the
     departure at that power is not enough. A level from a while ago is counted up for that time at the planned power.
-    Slower but in time is no notification: the plan adds hours itself. Also for a car without its integration: its
-    level is counted up from the charger's kWh meter.
+    Slower but in time is no notification: the plan adds hours itself. For a car without its integration (level counted
+    up from the charger's kWh meter) the entered level may be wrong, so it is only sent when the power is clearly under
+    both its [learned charging curve](how-it-works.md#without-a-car-integration) and the ends of its earlier charges, and
+    not before the 90-100 % level has 3 charges of its own.
 
   When the charger automation has no step that sets the car's limit (*Set charge limit in the car* in the blueprint),
   the car's low limit is reported already when the car is plugged in (the charger is ready, charging or done and the

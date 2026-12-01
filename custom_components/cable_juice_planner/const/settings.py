@@ -36,7 +36,8 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "calculate_charging_loss": {"default": False},
     # the plan uses the continuously measured charging loss instead of the configured one
     "use_measured_charging_loss": {"default": False, "requires": "ev"},
-    "learn_soc_charge_power": {"default": False, "requires": "ev"},
+    # also without a car integration (the virtual EV has its own learner, engine/soc_power.py)
+    "learn_soc_charge_power": {"default": False},
     "powerwall_discharge_above_needed": {"default": False, "requires": "powerwall_level"},
     # correct the price forecast with its measured bias (engine/analysis)
     "price_forecast_correction": {"default": True},
@@ -118,6 +119,7 @@ DATETIME_SETTINGS: dict[str, dict[str, Any]] = {
 BUTTON_KEYS = ("enforce_planning", "trip_reset", "run_what_if", "run_what_if_settings", "run_what_if_no_solar")
 # only with a car integration (the charging loss is measured with its battery level)
 EV_BUTTON_KEYS = ("recalculate_charging_loss",)
+VIRTUAL_BUTTON_KEYS = ("reset_charging_curve",)  # only without a car integration
 
 # Output sensors: key -> (unit, device_class, state_class, requires)
 # the test of the user's charger automation: the switch that runs it and the status of the last run
@@ -150,7 +152,7 @@ SENSOR_DEFS: dict[str, tuple[str | None, str | None, str | None, str | None]] = 
     "last_full_charge": (None, "timestamp", None, None),
     # the measured charging loss at the max charging power, the model in the attributes
     "charging_loss_model": ("%", None, None, "ev"),
-    "soc_charging_power_model": (None, None, None, "ev"),
+    "soc_charging_power_model": (None, None, None, None),
     # this month's saving compared with daily charging, the months in the attributes
     "economy": ("{valuta}", None, None, None),
     # the share of the last 30 departures with the required battery level, the analysis in the attributes

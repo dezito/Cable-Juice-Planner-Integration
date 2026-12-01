@@ -356,7 +356,7 @@ class EnergyForecast:
                         current_hour_factor = abs((self.now().minute / 60.0) - 1) if day == 0 and hour == current_hour else 1.0
                         is_away = (work_last_charging and in_between(loop_datetime, work_last_charging, end_work)) or (
                             trip_last_charging and in_between(loop_datetime, trip_last_charging, end_trip)
-                        )
+                        ) or self.away_on_remembered_trip(loop_datetime)
                         if is_away:
                             powerwall_kwh_needed = process_forecast(
                                 loop_datetime, is_away, current_hour_factor, cloudiness, solar_forecast_from_integration,

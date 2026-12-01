@@ -1787,6 +1787,9 @@
       "recalculate_charging_loss": {
         "name": "Recalculate charging loss"
       },
+      "reset_charging_curve": {
+        "name": "Reset charging curve"
+      },
       "run_what_if": {
         "name": "Run what-if"
       },

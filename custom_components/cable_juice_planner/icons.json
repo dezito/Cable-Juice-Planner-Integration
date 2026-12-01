@@ -293,6 +293,9 @@
       "recalculate_charging_loss": {
         "default": "mdi:database-refresh"
       },
+      "reset_charging_curve": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
       "run_what_if": {
         "default": "mdi:flask-outline"
       },

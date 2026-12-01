@@ -1787,6 +1787,9 @@
       "recalculate_charging_loss": {
         "name": "Przelicz stratę ładowania"
       },
+      "reset_charging_curve": {
+        "name": "Zresetuj krzywą ładowania"
+      },
       "run_what_if": {
         "name": "Uruchom what-if"
       },

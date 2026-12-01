@@ -28,8 +28,6 @@ from ...utils.helpers import (
     round_up,
     start_of_day,
 )
-from .hours_plan import HoursPlan
-from .price_levels import PriceLevels
 from .charge_plan import ChargePlan
 from .future import FutureCharging
 
@@ -37,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 FUNC_NAME = "cheap_grid_charge_hours"
 
 
-class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
+class Planner(ChargePlan, FutureCharging):
     """The charging plan, the departure plan and the overview markdown."""
 
     def merge_charge_intervals(self, charge_hours):
@@ -100,6 +98,9 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
             # (charge_if_needed's error mode), the plan must not silently stop
             self.get_grid_prices()
 
+        # before the solar forecast and the plan: both leave out the hours of a remembered trip
+        self.update_trip_away()
+
         try:
             self.get_forecast_type()
             self.republish_forecast_if_changed()
@@ -136,7 +137,9 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
         solar_over_production = {}
         work_overview = {}
         charging_plan = {
-            "workday_in_week": False
+            "workday_in_week": False,
+            # a night shift that began yesterday and is not over (car_at_work)
+            "shift_from_yesterday": self.shift_from_yesterday(),
         }
 
         cheap_average_price = []  # the average of the lowest prices, calculated once
@@ -242,6 +245,10 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                 work_departure = work_goto  # the departure as set, before it is moved for a car that is still plugged in
                 work_homecoming = end_of_day_datetime.replace(hour=homecoming_time.hour, minute=homecoming_time.minute, second=0)
 
+                # a homecoming before the departure (a night shift) is the next morning's
+                night_shift = work_homecoming < work_departure
+                shift_end = work_homecoming + datetime.timedelta(days=1) if night_shift else work_homecoming
+
                 diff = minutes_between(now, work_goto)
                 # from the departure minute itself (diff 0) up to the allowed time after it
                 if day == 0 and self.ready_to_charge() and in_between(diff, CHARGING_ALLOWED_AFTER_GOTO_TIME, 1):
@@ -249,11 +256,16 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                     # until the allowed time after the departure has passed (the need is the same, so nothing is
                     # planned once the car has the level). Never up to or past the homecoming (the window between the
                     # departure and the homecoming would be upside down), so a short trip gives a shorter extension.
-                    moved = min(work_goto + datetime.timedelta(minutes=-CHARGING_ALLOWED_AFTER_GOTO_TIME), work_homecoming - datetime.timedelta(minutes=1))
+                    # (nor past midnight, where the next day's plan begins and today's departure is no longer in it)
+                    midnight = datetime.datetime.combine(work_departure.date() + datetime.timedelta(days=1), datetime.time())
+                    moved = min(work_goto + datetime.timedelta(minutes=-CHARGING_ALLOWED_AFTER_GOTO_TIME), shift_end - datetime.timedelta(minutes=1), midnight)
                     work_goto = max(work_goto, moved)
                 # away from home on today's workday: the way there is already driven (in the battery level),
                 # only the way back (half the distance) is left
-                away_on_workday = day == 0 and now < work_homecoming and not self.is_ev_home()
+                # a night shift is under way only from its departure: before it the car is at home or on an errand, and in
+                # the early hours on yesterday's shift (shift_from_yesterday)
+                under_way = (work_departure <= now < shift_end) if night_shift else now < work_homecoming
+                away_on_workday = day == 0 and under_way and not self.car_seen_home()
                 if away_on_workday:
                     work_goto = max(work_goto, now)
 
@@ -303,20 +315,27 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                 charging_plan[day]['rules'].append("trip")
 
                 if trip_range:
-                    charging_plan[day]['trip_battery_level_needed'] = self.range_to_battery_level(
-                        trip_range, self.get_min_trip_battery_level(), trip_date_time, drive=self.trip_drive_window(charging_plan[day])
+                    needed = self.range_to_battery_level(
+                        trip_range, self.get_min_trip_battery_level(), trip_date_time, drive=self.trip_drive_window(charging_plan[day]), most=None
                     )
+                    charging_plan[day]['trip_battery_level_uncapped'] = needed  # the notice says by how much it is too much
+                    charging_plan[day]['trip_battery_level_needed'] = min(needed, 100.0)
                     trip_target_level = charging_plan[day]['trip_battery_level_needed']
                 elif trip_target_level:
                     charging_plan[day]['trip_battery_level_needed'] = trip_target_level
 
-                max_recommended_battery_level = max(self.get_max_recommended_charge_limit_battery_level(), self.battery_level())
+                max_recommended_battery_level = max(self.get_max_recommended_charge_limit_battery_level(), self.level_after_way_home(charging_plan))
 
                 if charging_plan[day]['trip_battery_level_needed'] > max_recommended_battery_level and self.now() <= charging_plan[day]['trip_goto']:
                     charging_plan[day]['trip_battery_level_above_max'] = charging_plan[day]['trip_battery_level_needed'] - max_recommended_battery_level
                     charging_plan[day]['trip_battery_level_needed'] -= charging_plan[day]['trip_battery_level_above_max']
                     trip_kwh_needed = self.percentage_to_kwh(charging_plan[day]['trip_battery_level_above_max'], include_charging_loss=True)
-                    charging_hours = int(round_up(trip_kwh_needed / self.max_kwh_charging))
+                    # every hour there is, as far as the plan reaches, is a candidate, and as much of them is taken as is needed
+                    # (below). A lower cap would be used up by hours the filters below drop, before the hours right before the
+                    # departure are reached
+                    charging_hours = 24 * 8
+                    # with the learned charging power the limits fall on the way up: booked in clock order, each from its level
+                    on_curve = self.soc_power_learning_enabled()
 
                     last_charging = charging_plan[day]['trip_last_charging']
 
@@ -325,7 +344,7 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
 
                     if (charging_plan[day]['workday'] and not trip_after_work_homecoming and
                     ((charging_plan[day]['trip_last_charging'] < charging_plan[day]['work_homecoming'] and charging_plan[day]['trip_last_charging'] > charging_plan[day]['work_last_charging']) or
-                    (self.now() > charging_plan[day]['work_last_charging'] and self.battery_level() < max_recommended_battery_level))):
+                    (self.now() > charging_plan[day]['work_last_charging'] and self.level_after_way_home(charging_plan) < max_recommended_battery_level))):
                         charging_plan[day]['trip_last_charging'] = max(charging_plan[day]['work_last_charging'], self.current_hour())
                         last_charging = charging_plan[day]['trip_last_charging']
 
@@ -333,7 +352,14 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                     # (the car is inside the buffer) the missing ones are the hours after it, up to the departure
                     # (not in the hours the car is at work on the same day)
                     def car_is_at_work(moment):
-                        return bool(charging_plan[day]['workday']) and in_between(moment, charging_plan[day]['work_goto'], charging_plan[day]['work_homecoming'])
+                        return self.car_at_work(charging_plan, moment)
+
+                    # the car comes home from work before the trip: the hour it comes home in counts with the time at home
+                    # (booked from the homecoming, see price_starts below)
+                    home_again = charging_plan[day]['work_homecoming'] if trip_after_work_homecoming else None
+
+                    def car_is_away_all_hour(slot):
+                        return car_is_at_work(slot) and not (home_again and slot == reset_time_to_hour(home_again))
 
                     slots = []
                     if trip_after_work_homecoming and last_charging < charging_plan[day]['work_homecoming']:
@@ -342,30 +368,98 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                         while len(slots) < charging_hours and slot < reset_time_to_hour(charging_plan[day]['trip_goto']):
                             slots.append(slot)
                             slot += datetime.timedelta(hours=1)
+                    after_homecoming = len(slots)
                     slot = last_charging
                     while len(slots) < charging_hours and slot >= self.current_hour():
-                        if not car_is_at_work(slot):
+                        if not car_is_away_all_hour(slot):
                             slots.append(slot)
                         slot -= datetime.timedelta(hours=1)
                     slot = last_charging + datetime.timedelta(hours=1)
                     while len(slots) < charging_hours and slot < reset_time_to_hour(charging_plan[day]['trip_goto']):
-                        if not car_is_at_work(slot):
+                        if not car_is_away_all_hour(slot):
                             slots.append(slot)
                         slot += datetime.timedelta(hours=1)
 
-                    for timestamp in slots:
+                    slot_level = max_recommended_battery_level
+                    # each hour as its price periods (an hour or shorter): from the last backwards for the hours up to the last
+                    # charging hour, so the ones right before it are taken first; else from the first onwards
+                    starts_in = defaultdict(list)
+                    for start in grid_prices:
+                        starts_in[reset_time_to_hour(start)].append(start)
+
+                    def can_charge_in(start):
+                        # nothing from the departure on (the hours of the loops above can reach into it: in the departure
+                        # hour itself the last charging hour is the current one)
+                        if start >= charging_plan[day]['trip_goto']:
+                            return False
+                        if start < self.now() and self.price_period_end(start) <= self.now():
+                            return False
+                        if self.away_on_remembered_trip(start):
+                            return False
+                        if home_again and start >= charging_plan[day]['work_goto']:
+                            # home for some of the period is enough
+                            return self.price_period_end(start) > home_again
+                        return not car_is_at_work(start)
+
+                    uses_hours_after_work = trip_after_work_homecoming and last_charging < charging_plan[day]['work_homecoming']
+                    first_periods, other_periods = [], []
+                    for index, hour in enumerate(slots):
+                        hour = reset_time_to_hour(hour)
+                        after_work = index < after_homecoming
+                        latest_first = not after_work and hour <= reset_time_to_hour(last_charging)
+                        (first_periods if after_work else other_periods).extend(sorted(
+                            (start for start in starts_in.get(hour, ()) if can_charge_in(start)), reverse=latest_first
+                        ))
+                    # the loops above stop before the departure hour: its periods that end by the departure count too, after
+                    # the hours after work, else last (they are inside the buffer before the departure)
+                    (first_periods if uses_hours_after_work else other_periods).extend(sorted(
+                        start for start in starts_in.get(reset_time_to_hour(charging_plan[day]['trip_goto']), ())
+                        if self.price_period_end(start) <= charging_plan[day]['trip_goto'] and can_charge_in(start)
+                    ))
+                    # an hour from the homecoming to the trip can be in two of the passes above: once is all it gives
+                    periods = list(dict.fromkeys(first_periods + other_periods))
+                    if trip_after_work_homecoming:
+                        # what does not fit between the homecoming and the departure lies before work, not the other way round
+                        # (the walk back goes past the work day before it comes to the hours inside the buffer)
+                        periods.sort(key=lambda start: start < charging_plan[day]['work_goto'])
+                    # the period the car comes home in is booked from the homecoming, as change_timestamp_with_minutes() books it
+                    # for the rest of the plan: it holds only the time at home, and both use the same booking.
+                    # price_starts: booking time -> the start of its price period
+                    price_starts = {
+                        home_again if home_again and start < home_again < self.price_period_end(start) else start: start
+                        for start in periods
+                    }
+                    # not before the car is home from an earlier day's work: it is away then, and the drive would use what
+                    # was charged before it
+                    home_from = max((
+                        self.shift_window(charging_plan[before])[1] for before in range(day)
+                        if charging_plan[before]['workday'] and charging_plan[before]['work_homecoming']
+                    ), default=None)
+                    # a period without a price can't be booked: another one has to give its energy
+                    slots = self.slots_for_the_charging_curve(
+                        [start for start in price_starts if home_from is None or start >= home_from],
+                        chargeHours, max_recommended_battery_level,
+                        max_recommended_battery_level + charging_plan[day]['trip_battery_level_above_max'],
+                        charging_plan[day]['trip_goto'],
+                    )
+                    # on the curve in the order of the clock: the first period charges from the lowest level
+                    for timestamp in sorted(slots) if on_curve else slots:
 
                         try:
                             hour_in_chargeHours, kwh_available = self.kwh_available_in_hour(chargeHours, timestamp)
-                            very_cheap_price, ultra_cheap_price = self.cheap_price_check(cheap_average_price, grid_prices, grid_prices[timestamp])
+                            price = grid_prices[price_starts[timestamp]]
+                            very_cheap_price, ultra_cheap_price = self.cheap_price_check(cheap_average_price, grid_prices, price)
                             solar_percentage_prediction = self.kwh_to_percentage(solar_kwh_prediction.get(start_of_day(timestamp), solar_kwh_prediction['avg']), include_charging_loss=True)
 
-                            trip_kwh_needed, totalCost, totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(chargeHours, charging_plan, trip_kwh_needed, totalCost, totalkWh, timestamp, grid_prices[timestamp], very_cheap_price, ultra_cheap_price, kwh_available, max_recommended_battery_level, None, trip_target_level, ['trip'])
+                            trip_kwh_needed, totalCost, totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(chargeHours, charging_plan, trip_kwh_needed, totalCost, totalkWh, timestamp, price, very_cheap_price, ultra_cheap_price, kwh_available, slot_level, None, trip_target_level, ['trip'], charging_plan[day]['trip_goto'])
+                            if on_curve:
+                                slot_level += battery_level_added
                             kwh_added = self.percentage_to_kwh(battery_level_added, include_charging_loss=False)
                             charging_plan[day]['trip_kwh_needed'] += kwh_added
                             charging_plan[day]["trip_total_cost"] += chargeHours[timestamp]["Cost"]
 
-                            self.remove_solar_prediction_from_charge_hours(charging_plan, energy_prediction_db, timestamp, day, battery_level_added, solar_percentage_prediction=solar_percentage_prediction)
+                            # the solar forecast is kept per price period, not per booking time
+                            self.remove_solar_prediction_from_charge_hours(charging_plan, energy_prediction_db, price_starts[timestamp], day, battery_level_added, solar_percentage_prediction=solar_percentage_prediction)
 
                             charging_sessions_id = "battery_level_before_work"
 
@@ -373,9 +467,11 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                             if not charging_plan[day]['work_goto']:
                                 work_goto = charging_plan[day]['end_of_day']
 
-                            if charging_plan[day]['trip_goto'] >= work_goto:
+                            # charged after the work departure only counts after work; before it, in both (the normal charge
+                            # before work must see it, or it fills the battery past 100 %)
+                            if charging_plan[day]['trip_goto'] >= work_goto and timestamp >= work_goto:
                                 charging_plan[day]['battery_level_after_work'].append(battery_level_added)
-                                charging_sessions_id = "battery_level_after_work" if charging_plan[day]['trip_goto'] >= work_goto else "battery_level_before_work"
+                                charging_sessions_id = "battery_level_after_work"
                             else:
                                 charging_plan[day]['battery_level_before_work'].append(battery_level_added)
                                 charging_plan[day]['battery_level_after_work'].append(battery_level_added)
@@ -619,13 +715,6 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
             _LOGGER.error(f"Failed to calculate battery level cost: {e} {type(e)}")
 
         try:
-            def planning_basis_markdown():
-
-                if "last_update" in grid_prices:
-                    overview.append(f"\n\n<details><summary>{self.t('ui.cheap_grid_charge_hours.planning_basis')}</summary>\n")
-                    overview.extend(self.get_hours_plan())
-                    overview.append("</details>\n")
-
             sorted_charge_hours = sorted(
                 {k: v for k, v in chargeHours.items() if isinstance(k, datetime.datetime)}.items(),
                 key=lambda kv: kv[0]
@@ -658,13 +747,9 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
                     for timestamp, value in sorted_charge_hours:
                         overview.append(f"| {emoji_parse(value)} | **{timestamp.strftime('%d/%m %H:%M')}** | **{int(round(value['battery_level'], 0))}** | **{round(value['kWh'], 2):.2f}** | **{round(value['Price'], 2):.2f}** | **{round(value['Cost'], 2):.2f}** |")
 
-                    planning_basis_markdown()
-
                     overview.append("</details>\n")
                 else:
                     overview.append(f"\n**{self.t('ui.common.total')} {int(round(chargeHours['total_procent'],0))}% {chargeHours['total_kwh']} kWh {chargeHours['total_cost']:.2f}{self.t('ui.common.valuta')} ({round(chargeHours['total_cost'] / chargeHours['total_kwh'],2)} {self.t('ui.common.valuta_kwh')})**")
-
-                    planning_basis_markdown()
 
                 # all prices offline, or hours the provider has no price for, filled from the price history
                 if self.grid_price_cache.get('missing_hours'):
@@ -716,8 +801,6 @@ class Planner(PriceLevels, HoursPlan, ChargePlan, FutureCharging):
 
                 if work_overview and self.is_solar_configured():
                     overview.append(f"**{self.t('ui.cheap_grid_charge_hours.enough_solar_production')}**")
-
-                planning_basis_markdown()
 
             overview.append("</center>\n")
         except Exception as e:

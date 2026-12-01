@@ -26,7 +26,7 @@ class FutureAlternate:
 
             if ctx.now <= last_charging_alternative and day < 7:
                 if day == 0:
-                    used_battery_level_alternative = max(self.get_max_recommended_charge_limit_battery_level() - self.battery_level(), 0.0)
+                    used_battery_level_alternative = max(self.get_max_recommended_charge_limit_battery_level() - self.level_after_way_home(ctx.charging_plan), 0.0)
                 else:
                     work_battery_level_needed_alternative = ctx.charging_plan[day]['work_battery_level_needed']
                     trip_battery_level_needed_alternative = ctx.charging_plan[day]['trip_battery_level_needed'] + ctx.charging_plan[day]['trip_battery_level_above_max'] + ctx.charging_plan[ctx.day_after]['trip_battery_level_needed'] + ctx.charging_plan[ctx.day_after]['trip_battery_level_above_max']

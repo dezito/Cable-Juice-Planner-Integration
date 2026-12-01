@@ -88,9 +88,84 @@ def test_a_trip_above_what_the_battery_holds_is_the_limit() -> None:
     assert shortfall["reason"] == readiness.REASON_LIMIT
     [notice] = car.titled(NOT_READY)
     assert shortfall["limit"] == 100
-    assert TEXTS["ui.notify_departure.reason_limit"].format(limit=100) in notice["message"]
+    # 600 km at 3 km/% are 200 %, and 25 % are to be left at the homecoming
+    assert shortfall["over"] == 125
+    assert TEXTS["ui.notify_departure.reason_limit"].format(limit=100, over=125) in notice["message"]
     # no limit left to raise at 100 %: the action shows the plan
     assert notice["data"]["actions"][0]["uri"] == "entityId:sensor.cjp_test_current_charging_rule"
+
+
+def test_a_trip_no_full_battery_covers_is_told_also_with_hours_enough() -> None:
+    """600 km on a trip at 23:00, from 20 % at 12:00: the plan reaches 100 %, and the trip needs 225 %."""
+    trip = {"trip_date_time": _at(23, 0), "trip_homecoming_date_time": _at(23, 45), "trip_range_needed": 600.0}
+    car = Car(_at(12), settings=trip, level=20, **PLUGGED_IN)
+    car.cron(_at(12))
+    shortfall = car.engine.charging_plan[0]["departure_shortfall"]
+    assert (shortfall["kind"], shortfall["reason"], shortfall["missing"]) == (readiness.TRIP, readiness.REASON_LIMIT, 0.0)
+    assert (shortfall["limit"], shortfall["over"]) == (100, 125)
+    [notice] = car.titled(NOT_READY)
+    departure = TEXTS["ui.notify_departure.today"].format(time="23:00")
+    assert notice["message"] == (
+        f"{TEXTS['ui.notify_departure.beyond_full'].format(departure=departure)}\n"
+        f"{TEXTS['ui.notify_departure.reason_limit'].format(limit=100, over=125)}"
+    )
+    assert notice["data"]["actions"][0]["uri"] == "entityId:sensor.cjp_test_current_charging_rule"
+    car.cron(_at(12, 35))
+    assert len(car.titled(NOT_READY)) == 1
+
+
+def test_a_later_shortfall_of_hours_is_told_after_the_full_battery_notice() -> None:
+    """The early notice says only that no full battery is enough. When the car then doesn't reach 100 % either, that is
+    news, and told once."""
+    car = Car(_at(12), level=20, **PLUGGED_IN)
+    plan_day = {"workday": False, "trip": True, "trip_goto": _at(23, 0), "trip_departure": _at(23, 0)}
+    beyond = {"departure": _at(23, 0), "set_departure": _at(23, 0), "kind": readiness.TRIP, "missing": 0.0,
+              "reason": readiness.REASON_LIMIT, "limit": 100, "over": 125, "beyond_full": True}
+    hours = {**beyond, "missing": 59.0, "beyond_full": False}
+    _notify(car, _at(12), {0: {**plan_day, "departure_shortfall": beyond}})
+    _notify(car, _at(21), {0: {**plan_day, "departure_shortfall": hours}})
+    _notify(car, _at(21, 40), {0: {**plan_day, "departure_shortfall": hours}})
+    assert [notice["message"].split("\n")[0] for notice in car.titled(NOT_READY)] == [
+        TEXTS["ui.notify_departure.beyond_full"].format(departure=TEXTS["ui.notify_departure.today"].format(time="23:00")),
+        TEXTS["ui.notify_departure.not_ready"].format(departure=TEXTS["ui.notify_departure.today"].format(time="23:00"), missing=59),
+    ]
+    # the other way round, the notice of the missing hours has said it all
+    other = Car(_at(12), level=20, **PLUGGED_IN)
+    _notify(other, _at(12), {0: {**plan_day, "departure_shortfall": hours}})
+    _notify(other, _at(21), {0: {**plan_day, "departure_shortfall": beyond}})
+    assert len(other.titled(NOT_READY)) == 1
+
+
+def test_a_trip_at_the_work_departure_is_judged_by_its_own_need() -> None:
+    car = Car(_at(5), level=20, **PLUGGED_IN)
+    plan_day = {"workday": True, "work_goto": _at(7, 0), "work_departure": _at(7, 0), "work_homecoming": _at(15, 0),
+                "work_battery_level_needed": 20.0, "trip": True, "trip_goto": _at(7, 0), "trip_departure": _at(7, 0),
+                "trip_battery_level_needed": 100.0, "trip_battery_level_above_max": 0.0,
+                "trip_battery_level_uncapped": 225.0, "departure_shortfall": None}
+    car.run(_at(5), car.engine.record_need_beyond_full, plan_day, lambda departure: False)
+    shortfall = plan_day["departure_shortfall"]
+    assert (shortfall["kind"], shortfall["over"]) == (readiness.TRIP, 125)
+
+
+def test_a_work_day_no_full_battery_covers_is_told_also_with_hours_enough() -> None:
+    settings = {**_workday(datetime.time(23, 0), km=400.0), "workday_homecoming_thursday": datetime.time(23, 45),
+                "max_recommended_charge_limit_battery_level": 100.0}
+    car = Car(_at(3), settings=settings, level=20, **PLUGGED_IN)
+    car.cron(_at(3))
+    shortfall = car.engine.charging_plan[0]["departure_shortfall"]
+    assert (shortfall["kind"], shortfall["reason"]) == (readiness.WORK, readiness.REASON_LIMIT)
+    assert shortfall["over"] >= readiness.MIN_SHORTFALL_PERCENT
+    assert len(car.titled(NOT_READY)) == 1
+
+
+@pytest.mark.parametrize("km", [225.0, 228.0])
+def test_a_need_a_full_battery_covers_is_not_told(km: float) -> None:
+    """225 km at 3 km/% are 75 %, with the 25 % left at the homecoming exactly full; 228 km are 1 % over, which is
+    rounding's size and tells nothing."""
+    trip = {"trip_date_time": _at(23, 0), "trip_homecoming_date_time": _at(23, 45), "trip_range_needed": km}
+    car = Car(_at(12), settings=trip, level=20, **PLUGGED_IN)
+    car.cron(_at(12))
+    assert car.engine.charging_plan[0]["departure_shortfall"] is None
 
 
 # ---------------------------------------------------------------------- #
@@ -293,7 +368,11 @@ def test_a_work_day_above_the_charge_limit_is_the_limit() -> None:
     car.cron(_at(3))
     shortfall = car.engine.charging_plan[0]["departure_shortfall"]
     assert shortfall["reason"] == readiness.REASON_LIMIT and shortfall["limit"] == 90
+    plan_day = car.engine.charging_plan[0]
+    need = plan_day["work_battery_level_needed"] + car.engine.get_min_daily_battery_level()
+    assert need > 100 and shortfall["over"] == round(need - 90), "the need as it is, not cut to 100 %"
     [notice] = car.titled(NOT_READY)
+    assert TEXTS["ui.notify_departure.reason_limit"].format(limit=90, over=shortfall["over"]) in notice["message"]
     assert notice["data"]["actions"][0]["uri"] == "entityId:number.cjp_test_max_recommended_charge_limit_battery_level"
 
 
@@ -327,15 +406,18 @@ def test_a_trip_after_the_work_day_is_the_departure_that_is_short(before_work: f
     assert (shortfall["kind"], shortfall["set_departure"], shortfall["reason"]) == (kind, departure, readiness.REASON_HOURS)
 
 
-@pytest.mark.parametrize(("trip_goto", "reason"), [
-    (_at(17, 0), readiness.REASON_HOURS),  # after the homecoming: charged for in between, the needs never add up
-    (_at(12, 0), readiness.REASON_LIMIT),  # during the work day: one charge for both
+@pytest.mark.parametrize(("trip_goto", "trip_needed", "reason", "over"), [
+    (_at(17, 0), 71.0, readiness.REASON_HOURS, 0),  # after the homecoming: charged for in between, the needs never add up
+    (_at(12, 0), 71.0, readiness.REASON_LIMIT, 1),  # during the work day: one charge for both
+    (_at(12, 0), 70.0, readiness.REASON_HOURS, 0),  # exactly the limit is not above it
 ])
-def test_work_and_a_trip_add_up_only_when_one_charge_must_cover_both(trip_goto: datetime.datetime, reason: str) -> None:
-    """Each need alone is under 90 %, together 20 + 30 (daily minimum) + 70 - 30 = 90 %."""
+def test_work_and_a_trip_add_up_only_when_one_charge_must_cover_both(
+    trip_goto: datetime.datetime, trip_needed: float, reason: str, over: int,
+) -> None:
+    """Each need alone is under 90 %, together 20 + 30 (daily minimum) + 71 - 30 = 91 %."""
     car = Car(_at(5), level=40)
-    shortfall = _record(car, _at(5), _work_and_trip(40.0, trip_needed=70.0, trip_goto=trip_goto), _at(7, 0))
-    assert shortfall["reason"] == reason
+    shortfall = _record(car, _at(5), _work_and_trip(40.0, trip_needed=trip_needed, trip_goto=trip_goto), _at(7, 0))
+    assert (shortfall["reason"], shortfall["over"]) == (reason, over)
 
 
 def test_no_shortfall_while_an_hour_before_the_departure_has_no_price() -> None:
@@ -512,12 +594,17 @@ def test_no_stopped_notice_for_a_car_without_its_integration() -> None:
         assert not _charge(car, _at(5, minute), status="completed", settings=settings)
 
 
+def _virtual_curve(engine) -> None:
+    """A car without its integration is only slow below everything on its learned curve: here 5 kW at the very end."""
+    engine.soc_power_model = {"bands": [{"phases": 3, "soc_start": 90, "soc_end": 100, "cap_kw": 5.0, "sessions": 3}]}
+
+
 @pytest.mark.parametrize(("departure", "sent"), [(_at(8, 0), True), (_at(20, 0), False)])
 def test_slow_charging_is_reported_for_a_car_without_its_integration(departure: datetime.datetime, sent: bool) -> None:
     """Its level is counted from the charger meter every cron: 3 kW from 40 % misses 80 % at 08:00, not at 20:00."""
     settings = {"battery_level": 40.0}
     car = Car(_at(5, 0), options=VIRTUAL, settings=settings)
-    kwargs = {"status": "charging", "power": 3000.0, "settings": settings, "departure": departure}
+    kwargs = {"status": "charging", "power": 3000.0, "settings": settings, "departure": departure, "setup": _virtual_curve}
     assert not _charge(car, _at(5, 0), **kwargs)
     notices = _charge(car, _at(5, 10), **kwargs)
     assert len(notices) == int(sent)
@@ -534,6 +621,7 @@ def test_a_virtual_level_counted_up_from_zero_is_no_real_level(base: float, leve
 
     def counted(engine) -> None:
         engine.virtual_charge_anchor = {"meter": 120.0, "level": 40.0, "base": base}
+        _virtual_curve(engine)
 
     kwargs = {"status": "charging", "power": 3000.0, "settings": settings, "departure": _at(8, 0), "setup": counted, "level": level}
     assert not _charge(car, _at(5, 0), **kwargs)

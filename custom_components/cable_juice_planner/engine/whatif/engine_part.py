@@ -22,7 +22,6 @@ from typing import Any
 
 from ...const import WEEKDAYS, price_scale
 from ..economy import ECONOMY_WINDOW_SETTLE
-from ..soc_power import planning_power_cap
 from .derive import derive_windows
 from .inputs import build_replay_input, loss_factor_from_table, power_cap_from_model
 from .recorded import TOLERANCE, allocate, history_rows, outside_kwh
@@ -163,7 +162,7 @@ class WhatIf:
                 start_soc=start_soc,
                 target_soc=target,
                 loss_factor=loss_factor_from_table(loss_table),
-                power_cap=power_cap_from_model(model, planning_power_cap),
+                power_cap=power_cap_from_model(model, self.soc_power_clamp()),
                 prices_averaged_since=self.economy_db.get("prices_averaged_since"),
                 start_soc_source=source,
                 tz=self._snap.tz,

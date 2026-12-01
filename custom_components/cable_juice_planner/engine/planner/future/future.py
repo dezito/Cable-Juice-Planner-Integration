@@ -69,6 +69,11 @@ class FutureCharging(FutureSupport, FutureScheduled, FutureUnscheduled, FutureDe
                 _LOGGER.warning(f"Starting battery level under 0% ({round(correction_percentage * -1, 1)}%) adding {round(correction_percentage, 1)}%")
             charging_plan[day]['battery_level_before_work'].append(starting_battery_level)
             charging_plan[day]['battery_level_after_work'].append(starting_battery_level)
+            # today starts lower when yesterday's night shift is still to drive home (an entry of its own: the level now
+            # stays the first one)
+            if day == 0 and (way_home := self.way_home_from_yesterday(charging_plan)[1]) > 0.0:
+                charging_plan[day]['battery_level_before_work'].append(-way_home)
+                charging_plan[day]['battery_level_after_work'].append(-way_home)
 
             trip_battery_needed = 0.0
 

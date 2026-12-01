@@ -35,6 +35,8 @@ the car anyway, less is bought.
 - **planned charge hours** at a very or ultra cheap price charge to that level instead of only what the rule needs –
   e.g. with [optimal weekly charging](weekly.md) or the [work plan](workplan.md)
 - with **Charge on cheap power** on, the cheap hours are planned for the levels on their own – also without any other rule
+- never in the hours the car is at [work](workplan.md#while-the-car-is-at-work) according to the plan, or on a
+  [trip](trip.md)
 
 The charge level never exceeds the max. recommended charge limit, unless a [trip](trip.md) or a
 [full charge](full-charge.md) needs more.

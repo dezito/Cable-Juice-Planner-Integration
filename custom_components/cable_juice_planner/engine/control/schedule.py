@@ -65,6 +65,7 @@ class ControlSchedule:
                 _LOGGER.info("Reseting battery level to 0.0")
                 self.set_setting("battery_level", 0.0)
                 self.virtual_charge_level_cleared()
+                self.drop_virtual_charge_power()
             return None
         if self.manual_charging_enabled() or self.manual_charging_solar_enabled():
             return True
@@ -501,6 +502,7 @@ class ControlSchedule:
             if self.is_trip_planned():
                 if trip_date_time != reset_datetime() and minutes_between(self.now(), trip_date_time, error_value=0) < CHARGING_ALLOWED_AFTER_GOTO_TIME:
                     _LOGGER.info("Trip date %s exceeded by an hour. Reseting trip settings", trip_date_time)
+                    self.remember_trip_away()
                     self.trip_reset()
 
             # ev.py ran these two as parallel tasks; the short one usually finished first

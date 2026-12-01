@@ -4,11 +4,14 @@ from __future__ import annotations
 import datetime
 import logging
 
+from ...const import WEEKDAYS
 from ...utils.helpers import average, days_between, end_of_day, in_between, reset_time_to_hour, ultra_cheap_limit
 from ...prices.intervals import hourly_price_averages, naive_timestamp, price_interval_at
 from .. import temperature_efficiency
 
 _LOGGER = logging.getLogger(__name__)
+# before the homecoming from yesterday's night shift, the level may already hold the drive home (way_home_from_yesterday)
+WAY_HOME_UNSURE = datetime.timedelta(hours=1)
 
 FUNC_NAME = "cheap_grid_charge_hours"
 FILL_UP_PRICE_FRACTION = 0.3  # fill up to the max level only in the cheapest 30 % of the known hours
@@ -52,7 +55,8 @@ class ChargePlan:
                 if charging_plan[what_day]['trip_last_charging'].hour == timestamp.hour and charging_plan[what_day]['trip_last_charging'].minute != 0:
                     trip_minute = max(charging_plan[what_day]['trip_last_charging'].minute, trip_minute)
             if isinstance(charging_plan[what_day]['trip_homecoming'], datetime.datetime):
-                if charging_plan[what_day]['trip_homecoming'].hour == timestamp.hour and charging_plan[what_day]['trip_homecoming'].minute != 0:
+                # (the date too: a trip that departs today can come home days later, and its minutes say nothing about today)
+                if reset_time_to_hour(charging_plan[what_day]['trip_homecoming']) == reset_time_to_hour(timestamp) and charging_plan[what_day]['trip_homecoming'].minute != 0:
                     trip_minute = max(charging_plan[what_day]['trip_homecoming'].minute, trip_minute)
         except Exception as e:
             _LOGGER.error(f"timestamp:{timestamp} error:{e} {type(e)}")
@@ -63,6 +67,61 @@ class ChargePlan:
             )
 
         return timestamp.replace(minute=max(work_minute, trip_minute, timestamp.minute, 0))
+
+    @staticmethod
+    def shift_window(plan_day: dict) -> tuple[datetime.datetime, datetime.datetime]:
+        """(departure, homecoming) of a plan day's work. A homecoming before the departure (a night shift) is the next
+        morning's."""
+        start, end = plan_day['work_goto'], plan_day['work_homecoming']
+        return start, end + datetime.timedelta(days=1) if end < start else end
+
+    def shift_from_yesterday(self) -> tuple[datetime.datetime, datetime.datetime] | None:
+        """(departure, homecoming) of yesterday's night shift while it is still going on and the car is away. Yesterday is
+        no day of the plan. A car seen at home is not on it (no work that night) and can be charged."""
+        now = self.now()
+        yesterday = now.date() - datetime.timedelta(days=1)
+        name = WEEKDAYS[yesterday.weekday()]
+        if not self.workplan_charging_enabled() or self.switch_state(f"workday_{name}") != "on":
+            return None
+        departure, homecoming = self.effective_workday_times(name, yesterday)
+        if departure is None or homecoming is None or homecoming >= departure:
+            return None
+        home = datetime.datetime.combine(now.date(), homecoming.replace(second=0))
+        if now >= home or self.car_seen_home():
+            return None
+        return datetime.datetime.combine(yesterday, departure.replace(second=0)), home
+
+    def way_home_from_yesterday(self, charging_plan: dict) -> tuple[float, float]:
+        """(km, battery %) of the drive home still to come from yesterday's night shift, (0, 0) without one. The plan
+        starts today that much lower than the battery level now, and the graph shows it. Not in the last WAY_HOME_UNSURE
+        before the homecoming: the car may be driving then, and the level it reports may hold the drive already (taken
+        off twice, it tells of a departure the plan can't reach, and a notice is not taken back)."""
+        yesterdays = charging_plan.get('shift_from_yesterday')
+        if not yesterdays or self.now() >= yesterdays[1] - WAY_HOME_UNSURE:
+            return 0.0, 0.0
+        departure, homecoming = yesterdays
+        distance = self.get_entity_daily_distance(day_text=WEEKDAYS[departure.weekday()]) / 2
+        level = self.calc_distance_to_battery_level_for(distance, departure, homecoming)
+        return distance, min(level, max(self.battery_level(), 0.0))
+
+    def level_after_way_home(self, charging_plan: dict) -> float:
+        """The battery level the plan counts on: the level now, less what yesterday's night shift still has to drive."""
+        return self.battery_level() - self.way_home_from_yesterday(charging_plan)[1]
+
+    def car_at_work(self, charging_plan: dict, moment: datetime.datetime) -> bool:
+        """The car is at work at moment: on the shift of that day, of the day before (it ends the next morning) or on
+        yesterday's (shift_from_yesterday)."""
+        yesterdays = charging_plan.get('shift_from_yesterday')
+        if yesterdays and yesterdays[0] <= moment < yesterdays[1]:
+            return True
+        today = days_between(self.now(), moment)
+        for day in (today - 1, today):
+            plan_day = charging_plan.get(day) if day >= 0 else None
+            if plan_day and plan_day['workday']:
+                start, end = self.shift_window(plan_day)
+                if start <= moment < end:
+                    return True
+        return False
 
     def available_for_charging_prediction(self, charging_plan, timestamp: datetime.datetime, trip_datetime = None, trip_homecoming_datetime = None):
         sub_func_name = "available_for_charging_prediction"
@@ -76,11 +135,11 @@ class ChargePlan:
             if day < 0:
                 return working, on_trip
 
-            if charging_plan[day]['workday']:
-                working = in_between(timestamp, charging_plan[day]['work_goto'], charging_plan[day]['work_homecoming'])
+            working = self.car_at_work(charging_plan, timestamp)
 
             if trip_datetime:
                 on_trip = in_between(timestamp, trip_datetime, trip_homecoming_datetime)
+            on_trip = on_trip or self.away_on_remembered_trip(timestamp)
         except Exception as e:
             _LOGGER.error(f"timestamp:{timestamp} trip_datetime:{trip_datetime} trip_homecoming_datetime:{trip_homecoming_datetime} error:{e} {type(e)}")
             self.persistent_notification(
@@ -97,7 +156,10 @@ class ChargePlan:
         kwh_available = False
 
         try:
-            kwh = self.period_kwh_capacity(hour) - 1.0
+            # room while 1 kWh an hour of the period's length is left: for a whole hour as it was, for a quarter a quarter
+            # of it (1 kWh is more than some quarters hold, and a partly booked one could never be topped up)
+            slack = (self.price_period_end(hour) - hour).total_seconds() / 3600
+            kwh = self.period_kwh_capacity(hour) - slack
             if hour in chargeHours:
                 hour_in_chargeHours = True
                 if chargeHours[hour]['kWh'] < kwh:
@@ -121,9 +183,10 @@ class ChargePlan:
         """Charger capacity in the covered part of the price interval."""
         return self.period_charge_capacity(timestamp, battery_level)[0]
 
-    def period_charge_capacity(self, timestamp, battery_level=None, until=None):
-        """(kWh, kW) available in the covered part of a price interval, up to `until` (the departure) when it falls inside it."""
-        interval_end = self.price_period_end(timestamp)
+    def period_charge_capacity(self, timestamp, battery_level=None, until=None, period_end=None):
+        """(kWh, kW) available in the covered part of a price interval, up to `until` (the departure) when it falls inside it.
+        period_end: the interval's end when the caller has read it already (it is not free to read)."""
+        interval_end = period_end or self.price_period_end(timestamp)
         if until is not None and timestamp < until:
             interval_end = min(interval_end, until)
         start = self.charge_plan_start(timestamp)
@@ -138,6 +201,44 @@ class ChargePlan:
         )
         plan_kw = self.planning_kw_capacity(timestamp, battery_level, soc_end, base_kw)
         return plan_kw * duration_hours, plan_kw
+
+    def slots_for_the_charging_curve(
+        self, candidates: list, charge_hours: dict, soc_start: float, soc_end: float, until: datetime.datetime | None = None,
+    ) -> list:
+        """The first of candidates (price periods, in the planner's order of preference) that together reach soc_end. Each
+        gives what it really has left (the rest of the current period, the site's limit, the learned limit when that is
+        used, less what is booked in it), from the level the ones before it on the clock reach: a count of whole hours
+        would book too little."""
+        chosen: list = []
+        ends: dict = {}
+        target = min(soc_end, 100.0) - 0.05  # (0.05: the plan rounds to hundredths)
+
+        def gain(timestamp, level: float) -> tuple[float, float]:
+            """(what the period offers at this level in kWh, the percent its free part adds)"""
+            kwh, kw = self.period_charge_capacity(timestamp, level, until, period_end=ends[timestamp])
+            free = max(kwh - charge_hours.get(timestamp, {}).get("kWh", 0.0), 0.0)
+            return kwh, self.kwh_to_percentage(free, include_charging_loss=True, kw=kw)
+
+        # the most the chosen periods can reach: only when that is enough are they walked through in the order of the clock
+        # (every period added would otherwise walk all the others again: seconds with hundreds of them)
+        at_most = soc_start
+        for candidate in candidates:
+            ends[candidate] = self.price_period_end(candidate)
+            offered, added = gain(candidate, soc_start)
+            if offered <= 0.0:
+                continue  # load balancing gives nothing in it: nothing to book
+            chosen.append(candidate)
+            # a period gives most at one end of the levels it is charged across (limits usually fall on the way up)
+            at_most += max(added, gain(candidate, max(soc_start, min(soc_end, 100.0) - 1.0))[1])
+            if at_most < target:
+                continue
+            level = soc_start
+            for timestamp in sorted(chosen):
+                level += gain(timestamp, level)[1]
+            if level >= target:
+                break
+            at_most = level
+        return chosen
 
     def charge_plan_start(self, timestamp):
         return max(timestamp, naive_timestamp(self.now()))
@@ -401,6 +502,11 @@ class ChargePlan:
         """(start, end) of a planned trip: departure to homecoming, without a homecoming to the end of the departure day."""
         return plan_day["trip_goto"], plan_day["trip_homecoming"] or end_of_day(plan_day["trip_goto"])
 
+    @staticmethod
+    def expected_departure(as_set: datetime.datetime, goto: datetime.datetime, now: datetime.datetime) -> datetime.datetime:
+        """When the graph has the car leave: as set, but for a car still plugged in after it the moved departure (goto)."""
+        return goto if as_set <= now < goto else as_set
+
     def planned_driving(self, charging_plan, now):
         """The driving of every active rule for the dashboard chart, for the bars and the battery
         level alike, added up when more are active the same day: fill up's typical daily
@@ -410,6 +516,9 @@ class ChargePlan:
         trip_range = self.get_trip_range()
         typical_distance = self.get_entity_daily_distance() if self.fill_up_charging_enabled() else 0.0
         driving = []
+        if yesterdays := charging_plan.get("shift_from_yesterday"):
+            distance, level = self.way_home_from_yesterday(charging_plan)
+            driving.append({"start": yesterdays[0], "end": yesterdays[1], "km": distance, "battery_level": level, "away": True, "spread": False})
         for day in sorted(key for key in charging_plan if isinstance(key, int)):
             plan_day = charging_plan[day]
             start, end = max(plan_day["start_of_day"], now), plan_day["end_of_day"]
@@ -420,11 +529,17 @@ class ChargePlan:
                 driving.append({"start": start, "end": end, "km": typical_distance * part,
                                 "battery_level": level * part, "away": False, "spread": True})
             if plan_day["workday"]:
-                driving.append({"start": plan_day["work_departure"] or plan_day["work_goto"], "end": plan_day["work_homecoming"], "km": plan_day["work_range_needed"],
+                departure, homecoming = plan_day["work_departure"] or plan_day["work_goto"], plan_day["work_homecoming"]
+                if homecoming < departure:
+                    homecoming += datetime.timedelta(days=1)  # a night shift: home the next morning
+                if not plan_day["work_away"]:
+                    departure = self.expected_departure(departure, plan_day["work_goto"], now)
+                driving.append({"start": departure, "end": homecoming, "km": plan_day["work_range_needed"],
                                 "battery_level": plan_day["work_battery_level_needed"], "away": plan_day["work_away"], "spread": False})
             if plan_day["trip"]:
                 used = max(plan_day["trip_battery_level_needed"] + plan_day["trip_battery_level_above_max"] - self.get_min_trip_battery_level(), 0.0)
-                driving.append({"start": plan_day["trip_departure"] or plan_day["trip_goto"], "end": plan_day["trip_homecoming"] or end_of_day(plan_day["trip_goto"]),
+                departure = self.expected_departure(plan_day["trip_departure"] or plan_day["trip_goto"], plan_day["trip_goto"], now)
+                driving.append({"start": departure, "end": plan_day["trip_homecoming"] or end_of_day(plan_day["trip_goto"]),
                                 "km": trip_range or self.calc_battery_level_to_distance_for(used, *self.trip_drive_window(plan_day)), "battery_level": used, "away": False, "spread": False})
         return driving
 
@@ -440,7 +555,7 @@ class ChargePlan:
 
         def add(start, end, percentage):
             start = max(start, now)
-            if percentage and end > start:
+            if percentage and end > start and start < horizon:  # (the last night shift comes home after the graph)
                 changes.append((start, min(end, horizon), percentage))
 
         def drive(goto, homecoming, percentage, away=False):

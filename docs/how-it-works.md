@@ -182,6 +182,67 @@ history. This is a planning estimate only; the integration does not send a lower
 command to the charger. The [battery-level power analysis](dashboard-analysis.md#charging-power-by-battery-level) shows the learned
 bands.
 
+For every car, the part of a [trip](rules/trip.md) above the max recommended charge limit is booked in price periods
+(an hour or shorter) by what each can really give: what load balancing leaves, what is not booked already and, with the
+switch on, the learned limit. The periods just before the buffer (*Hours before departure*) are taken first, going back,
+and those inside the buffer only when they are needed: as many as the energy needs, never a period without a price and
+never before the car is home from an earlier day's work. For a trip after the same day's work, the periods between the
+homecoming and the departure come before any period before work, also those of the departure hour that end by the
+departure; the period the car comes home in counts only with the time at home. What does not fit there is charged
+before work, up to 100 % there if the trip needs it.
+
+#### Without a car integration
+
+The rules above need the car's own battery level. A virtual EV has only the level CJP counts from the charger's kWh
+meter, which is only as good as the level you entered. So its curve does not use that level. It is learned its own way:
+
+- **When it measures:** every planning interval, from the charger's power in the interval that just ended. Only while
+  CJP asked for full current (all configured phases at the maximum amps) and the charger reported charging, both since
+  2 minutes before the interval (the car's ramp), no reading was under 0.3 kW and no charger test ran. Charges from
+  before the integration measured them are not used, and neither are statistics.
+- **When a done counts:** a charger can report done without the car being full, for example a few seconds after the
+  start. A done counts only when the charger had been charging for at least a minute since it last started, the car
+  drew power (0.05 kW or more) for 5 minutes within the last 30 minutes, and the average over the last 5 such minutes
+  fits how the car usually ends a charge: within half and double the middle of the last 5 ends. Until 3 ends are known,
+  any such charging counts. The power is read from when the car last drew, so a charger that reports done some minutes
+  late counts too. A charger that flips in and out of charging in the last minute before done has that done rejected. A done that does not count teaches nothing
+  and does **not** set the virtual battery level to *Completed charging battery level*. When the power can't be read,
+  the level is set as before and nothing is learned. A car that ends its charges in very different ways (one that does
+  not slow down near full, finishing some charges at a low solar current and others at full power) can have some of its
+  dones rejected.
+- **Which level a measurement had:** it waits for such a done while CJP asks for charge. Then the car is at
+  *Completed charging battery level*, and each measurement's level is that level minus what the charger's kWh meter
+  counted after it (converted with the battery size and charging loss). So the entered level does not matter for what
+  is learned, also when it was far off or never entered. Nothing is learned from a charge that is unplugged before the
+  charger is done, or when the meter was behind (it counted under 70 % of what the later measurements drew). When the
+  meter starts over, the measurements before that are dropped. So are the measurements before a gap of more than
+  12 hours to the next one or to the done: an unplug may have been missed there. A measurement waits at most 72 hours.
+  Dones less than 12 hours apart count as one charge.
+- **What it relies on:** *Completed charging battery level* must be where the car really stops. The levels come out too
+  high if the car stops by itself earlier in a way that looks like its usual end, or if the kWh meter is behind when
+  the charger reports done. An error in the battery size or charging loss grows with the distance to the end: it is
+  small near full and larger far below.
+- **A limit per level:** a charge counts in a 10 % level where at least 10 minutes were measured, with its average
+  power there. A level gets its own limit after **3** such charges: the **lowest of the newest 5**. A throttled or cold
+  charge stops counting when 5 newer ones have measured that level; until then it also holds every level above it
+  (*Reset charging curve* forgets it at once). Taking all of a lower current than CJP asks for now is no limit of the
+  car.
+- **The car's own top power:** what 3 of its newest charges have reached. A level without its own limit has this. A charge counts for it only when its measurements reach at least 20 %
+  back from full (one that only tops up never shows the top), and only charges measured at the current CJP asks for
+  now: after you change the maximum current it is learned again. A higher level is never faster than a lower one. A
+  limit not learned in the level itself is marked ↘️.
+- **Safety margin:** the plan counts on **10 % less power** than measured, so it rather books a little too much
+  charging time.
+- **In the plan:** each level takes the time its own limit needs within a price interval (a time-weighted average).
+  The plan starts from the virtual level: when that is lower than the car's, it books more than the car needs.
+- **The slow charging notification** of a car without its integration is only sent when the power is clearly under
+  both the curve and the usual ends of its earlier charges, once the 90-100 % level has 3 charges of its own. A higher power
+  is one the car has somewhere on the way to full, and the entered level may be wrong.
+- **Whose charge:** a car charged with manual charging on is measured too, also a guest's car on this charger.
+- **Forgetting it:** turning the switch off stops the plan from using the limits. *Reset charging curve* (button, only
+  without a car integration) forgets the measurements and what was learned about how the car ends a charge.
+  Measurements are kept for 180 days.
+
 ### What a solar kWh costs
 
 Charging the car with solar is not free: the kWh could have been sold. So a solar kWh costs what it would

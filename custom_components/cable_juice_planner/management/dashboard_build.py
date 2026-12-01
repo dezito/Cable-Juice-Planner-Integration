@@ -75,7 +75,7 @@ PREHEAT_ENTITIES = (("switch", "trip_preheat"), ("number", "preheat_minutes_befo
 # analysis sections with only the car's data (sensor.cjp_analysis also exists without a car)
 EV_SECTIONS = (
     "@@section_drive_temperature@@", "@@section_departures@@", "@@section_learn_distance@@",
-    "@@section_capacity@@", "@@section_loss@@", "@@section_soc_power@@",
+    "@@section_capacity@@", "@@section_loss@@",
 )
 # What-if scenarios A, B and the no-solar plan replay the connections between recorded drives. Without a car integration
 # (virtual EV) no drive is ever recorded or derived, so they never give a result: left out of the view.
@@ -316,8 +316,8 @@ def _is_group_heading(item: Any) -> bool:
 
 
 def _starts_history(item: Any) -> bool:
-    """The History ends the last group: its section has the heading icon mdi:chart-line, or (when that heading was dropped as
-    empty) its graphs are sections without any heading."""
+    """The history graphs end the last group: they are sections without any heading (or, with a heading of their own, one
+    with the icon mdi:chart-line)."""
     if not isinstance(item, dict) or item.get("type") != "grid":
         return False
     cards = [card for card in item.get("cards") or () if isinstance(card, dict)]
@@ -326,7 +326,8 @@ def _starts_history(item: Any) -> bool:
 
 
 def _drop_empty_groups(node: Any) -> Any:
-    """In the analysis view: a group heading with no section below it (before the next group or the History) is removed."""
+    """In the analysis view: a group heading with no section below it (before the next group or the history graphs) is
+    removed."""
     if isinstance(node, list):
         return [_drop_empty_groups(item) for item in node]
     if not isinstance(node, dict):
@@ -465,6 +466,8 @@ def render_dashboard(
         # public charging needs the car's location: its card goes (also while the old entities are still registered)
         missing |= {f"binary_sensor.{own}_public_charging_session_done", f"number.{own}_public_charging_session_cost"}
     if not is_ev_configured(config):
+        # the wanted car limit is only published with a car integration (the entity is always created)
+        missing.add(f"sensor.{own}_charging_limit")
         template = _drop_sections(template, (*EV_SECTIONS, *EV_WHAT_IF_SECTIONS))
     if not config["solar"]["entity_ids"]["forecast_entity_id"]:
         template = _drop_block(template, "@@section_solar_check@@")
@@ -475,6 +478,12 @@ def render_dashboard(
     if abs(config["prices"].get("refund", 0.0)):
         # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
         texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]
+    if not is_ev_configured(config):
+        texts["dashboard.history_battery"] = texts["dashboard.history_battery_virtual"]
+        # the virtual EV's charging curve is learned its own way (engine/soc_power.py)
+        texts["dashboard.soc_power_explain"] = texts["dashboard.soc_power_virtual_explain"]
+        texts["dashboard.soc_power_samples"] = texts["dashboard.soc_power_samples_virtual"]
+        texts["dashboard.soc_power_tapers"] = texts["dashboard.soc_power_tapers_virtual"]
     template = _translate(_drop_empty_groups(_drop_empty_sections(_drop_empty_headings(_prune(template, missing)))), texts)
     return yaml.dump(template, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
 

@@ -34,5 +34,7 @@ The known hours are the published prices, the price forecast, and the hours CJP 
 - **Work plan:** when the work plan is also on, workdays follow the work plan and the other days the typical
   daily distance. Turn the work plan off on holiday, and optimal weekly charging covers every day.
 - **Cheap power:** with optimal weekly charging, the [cheap power](cheap-power.md) levels apply automatically.
+- **Work and trips:** nothing is booked in the hours the car is at [work](workplan.md#while-the-car-is-at-work)
+  according to the work plan, or on a [trip](trip.md).
 - **Full charge:** a [full charge](full-charge.md) is planned the same way, in the cheap hours.
 - The typical daily distance can be [learned from the odometer](../learn-distance.md).

@@ -30,6 +30,65 @@ class ControlEvents:
         if self.is_ev_configured():
             self.set_setting("trip_preheat", False)
 
+    # a trip's settings are reset two hours after its departure; the car is away until the homecoming all the same
+    def remember_trip_away(self) -> None:
+        """Before the reset of a trip that has left: keep when it departs and comes home."""
+        departure, homecoming = self.get_trip_date_time(), self.get_trip_homecoming_date_time()
+        if departure != reset_datetime() and homecoming != reset_datetime() and departure <= self.now() < homecoming:
+            self._set_trip_away({"departure": departure, "homecoming": homecoming, "left": False})
+
+    def _set_trip_away(self, trip: dict | None) -> None:
+        if trip != self.trip_away:
+            self.trip_away = trip
+            self.mark_dirty("runtime")
+        self._job_cache.pop("trip_away_counts", None)
+
+    def car_seen_home(self) -> bool:
+        """The car is home: by is_ev_home(), and a car without its integration also by the charger showing it plugged in.
+        That car is charged whatever a stale location says, so neither a remembered trip nor a night shift must stop it."""
+        if self.is_ev_home():
+            return True
+        if self.is_ev_configured() or self.other_ev_connected():
+            return False
+        status = self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], error_state="unavailable")
+        return status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS
+
+    def _location_says_away(self) -> bool:
+        """A configured location shows the car away (then a new departure is the trip's next leg, entered on the way)."""
+        return self.is_entity_configured(self.config["ev_car"]["entity_ids"]["location_entity_id"]) and not self.car_seen_home()
+
+    def update_trip_away(self) -> None:
+        """Before every plan: the remembered trip ends at its homecoming, or when the car is seen home after it was away."""
+        trip = self.trip_away
+        if not trip:
+            return
+        if self.now() >= trip["homecoming"]:
+            self._set_trip_away(None)
+            return
+        home = self.car_seen_home()
+        if not home and not trip["left"]:
+            self._set_trip_away({**trip, "left": True})
+        elif home and trip["left"]:
+            _LOGGER.info("The car is home again before the trip's homecoming %s: planned as at home", trip["homecoming"])
+            self._set_trip_away(None)
+
+    def away_on_remembered_trip(self, moment: datetime.datetime) -> bool:
+        """The car is away on the remembered trip at moment. One that has not left yet (or never does) counts as at home
+        while it is seen there."""
+        trip = self.trip_away
+        if not trip or not trip["departure"] <= moment < trip["homecoming"]:
+            return False
+        if "trip_away_counts" not in self._job_cache:
+            self._job_cache["trip_away_counts"] = self.now() < trip["homecoming"] and (trip["left"] or not self.car_seen_home())
+        return self._job_cache["trip_away_counts"]
+
+    def restore_trip_away(self, saved) -> None:
+        valid = (
+            isinstance(saved, dict) and isinstance(saved.get("departure"), datetime.datetime)
+            and isinstance(saved.get("homecoming"), datetime.datetime) and isinstance(saved.get("left"), bool)
+        )
+        self.trip_away = {key: saved[key] for key in ("departure", "homecoming", "left")} if valid else None
+
     def trips_changed(self, key: str, value) -> None:
         """state_trigger_ev_trips: trip percentage and range exclude each other."""
         if key == "trip_charge_procent":
@@ -44,6 +103,9 @@ class ControlEvents:
                 self.set_setting("trip_charge_procent", 0.0)
         elif key == "trip_date_time":
             value = value if value is not None else reset_datetime()
+            away = self.trip_away
+            if away and away["departure"] < value < away["homecoming"] and value > self.now() and not self._location_says_away():
+                self._set_trip_away(None)  # no new departure while still on the old trip: the car is back before it
             homecoming = self.get_trip_homecoming_date_time()
             if value != reset_datetime() and (homecoming == reset_datetime() or homecoming < value):
                 self.set_setting("trip_homecoming_date_time", self.end_of_day(value))
@@ -53,6 +115,7 @@ class ControlEvents:
             if value != reset_datetime() and (trip == reset_datetime() or trip > value):
                 self.set_setting("trip_date_time", value - datetime.timedelta(hours=1))
         elif key == "trip_reset":
+            self._set_trip_away(None)  # by the user: the trip is off, also one the plan still remembers
             self.trip_reset()
         self.last_trip_change_datetime = self.now()
         self.record_trip_days()
@@ -71,6 +134,7 @@ class ControlEvents:
             self.config["charger"]["charging_loss"] = runtime["charging_loss"]
         self.daily_odometer = {str(date): float(value) for date, value in (runtime.get("daily_odometer") or {}).items()}
         self.trip_days = {date for date in (runtime.get("trip_days") or []) if isinstance(date, str)}
+        self.restore_trip_away(runtime.get("trip_away"))
         self.restore_departure_notices(runtime.get("departure_notices"))
         self.restore_sent_notices(runtime.get("sent_notices"))
         plugged = runtime.get("charger_plugged")
@@ -185,6 +249,8 @@ class ControlEvents:
     def cron(self) -> None:
         """triggers_charge_if_needed (time trigger every cron_interval minutes)."""
         self.calc_kwh_price(self.now().minute, update_entities=True)
+        # before the cron changes the current or counts the virtual level on: it measures the interval that just ended
+        self.record_virtual_charge_power()
         self.charge_trigger()
 
     def charge_trigger(self, var_name: str | None = None, force: bool = False) -> None:
@@ -311,9 +377,16 @@ class ControlEvents:
         if not self.is_ev_home():
             return None
         if old_value in CHARGER_CHARGING_STATUS and value in CHARGER_COMPLETED_STATUS:
-            if not self.is_ev_configured() and self.current_charging_session["start"]:
-                self.stop_current_charging_session()
-                self.set_setting("battery_level", self.get_completed_battery_level())
+            # hour_end ends CJP's session at minute 59 until the next cron: done while CJP still asks for charge counts too
+            asked = self.charger_action == "charge" and not self.charger_hold_active()
+            if not self.is_ev_configured() and (self.current_charging_session["start"] or asked):
+                full, learn = self.judge_virtual_charge_done()
+                if learn:
+                    self.complete_virtual_charge_power()
+                if self.current_charging_session["start"]:
+                    self.stop_current_charging_session()
+                if full:
+                    self.set_setting("battery_level", self.get_completed_battery_level())
         return None
 
     def track_charger_plugged(self, status) -> None:
@@ -333,6 +406,7 @@ class ControlEvents:
         if plugged == self.charger_plugged or (not plugged and self._charger_restart_disabling()):
             return
         if self.charger_plugged and not plugged:
+            self.drop_virtual_charge_power()  # also an unplug across unavailable or a restart
             self.set_setting("allow_manual_charging_now", False)
             self.set_setting("allow_manual_charging_solar", False)
         self.charger_plugged = plugged

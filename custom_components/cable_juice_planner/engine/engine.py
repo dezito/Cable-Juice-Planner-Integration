@@ -159,6 +159,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         # the last known plugged state of the charger (track_charger_plugged); None: never known. Kept in the runtime state
         self.charger_plugged: bool | None = None
         self.current_charging_amps = [0, 0, 0]
+        # since when CJP has asked for full current, in memory only (a virtual EV's charging power is measured then)
+        self.full_current_since: datetime.datetime | None = None
         self.current_circuit_amps = [0, 0, 0]
         # damping of the solar phase switch (damp_solar_phases), in memory only: the phases of the last solar decision (0:
         # none), since when more have been wanted, and whether the running plan made a solar decision
@@ -185,6 +187,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.charging_loss_charging_completed = False
         self.daily_odometer: dict[str, float] = {}  # ISO date -> odometer at the end of the day
         self.trip_days: set[str] = set()  # ISO dates of the trips seen (engine/workplan.py)
+        # a trip whose settings are reset while the car is still on it: {departure, homecoming, left} (control/events.py)
+        self.trip_away: dict | None = None
         self.departure_notices: dict[str, str] = {}  # "<kind> <departure>" -> departure ISO of the sent notices (control/readiness.py)
         self.sent_notices: dict[str, str] = {}  # "<notice> <event>" -> ISO time it is forgotten (control/notices.py)
         self._notice_seen: dict[str, tuple] = {}  # load balancing limit -> (state, first seen), in memory (control/notices.py)
@@ -317,6 +321,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "charging_loss": self.config["charger"]["charging_loss"],
             "daily_odometer": dict(self.daily_odometer),
             "trip_days": sorted(self.trip_days),
+            "trip_away": dict(self.trip_away) if self.trip_away else None,
             "departure_notices": dict(self.departure_notices),
             "sent_notices": dict(self.sent_notices),
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,

@@ -1146,3 +1146,20 @@ async def test_economy_prefers_stromligning_over_energi_data_service(hass: HomeA
     prices = captured["prices"]
     assert prices[(hour - datetime.timedelta(hours=2)).timestamp()] == 1.0
     assert prices[(hour - datetime.timedelta(hours=5)).timestamp()] == 2.0
+
+
+async def test_the_reset_button_is_only_for_a_virtual_ev_and_forgets_the_curve(hass: HomeAssistant) -> None:
+    conftest.set_source_states(hass, ev=False)
+    options = {**conftest.MOCK_OPTIONS, "usable_battery_level_entity_id": "", "estimated_battery_range_entity_id": "", "odometer_entity_id": ""}
+    entry = conftest.make_entry(options=options)
+    await conftest.async_setup(hass, entry)
+    coordinator = entry.runtime_data
+    button = f"button.{OBJECT_PREFIX}_reset_charging_curve"
+    assert hass.states.get(button) is not None
+    assert hass.states.get(f"button.{OBJECT_PREFIX}_recalculate_charging_loss") is None
+
+    coordinator.engine.charging_loss_db["virtual_charge_end_kw"] = [0.4]
+    await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert coordinator.engine.charging_loss_db["virtual_charge_end_kw"] == []
+    await conftest.async_unload_and_join(hass, entry)

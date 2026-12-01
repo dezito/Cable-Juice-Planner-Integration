@@ -7,6 +7,7 @@ import logging
 from ....utils.helpers import days_between, in_between, reset_time_to_hour
 from ....prices.intervals import price_interval_at
 from ..charge_plan import FUNC_NAME
+from ...control.readiness import MIN_SHORTFALL_PERCENT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,6 +87,18 @@ class FutureScheduled:
         charging_sessions_id = self.add_charging_session_to_day(ctx, timestamp, what_day, battery_level_id)
         self.add_charging_to_days(ctx, day, what_day, charging_sessions_id, battery_level_added)
 
+    def _work_day_on_a_trip(self, ctx, day, departure) -> bool:
+        """A work day's departure while the car is away on a trip that left before it: nothing to charge, nothing to tell.
+        (A trip that departs at the same time is the day's own departure too.)"""
+        plan_day = ctx.charging_plan[day]
+        if departure != plan_day.get('work_goto'):
+            return False
+        if self.away_on_remembered_trip(departure):
+            return True
+        if not ctx.trip_date_time or ctx.trip_date_time >= departure:
+            return False
+        return self.available_for_charging_prediction(ctx.charging_plan, departure, ctx.trip_date_time, ctx.trip_homecoming_date_time)[1]
+
     def scheduled_planner(self, ctx, day):
         sub_sub_func_name = "scheduled_planner"
 
@@ -105,16 +118,46 @@ class FutureScheduled:
                 )
                 kwh_needed_today = max(self.kwh_needed_for_charging(work_battery_level_needed, sum(ctx.charging_plan[day]['battery_level_before_work'])), 0.0)
                 ctx.charging_plan[day]['work_kwh_needed'] = kwh_needed_today
-                kwh_needed_today += ctx.charging_plan[day]['trip_kwh_needed']
+                trip_after_work = bool(
+                    ctx.charging_plan[day]['workday'] and ctx.charging_plan[day]['trip']
+                    and ctx.charging_plan[day]['trip_goto'] > ctx.charging_plan[day]['work_homecoming'] > ctx.charging_plan[day]['work_goto']
+                )
+                if trip_after_work:
+                    # the trip's need counts from the level after the work day's drive, so a charge before work is in it
+                    # too: two needs, never added. work_left must come before work, trip_left is all that is to be charged
+                    work_left, trip_left = kwh_needed_today, ctx.charging_plan[day]['trip_kwh_needed']
+                    kwh_needed_today = max(work_left, trip_left)
+                else:
+                    kwh_needed_today += ctx.charging_plan[day]['trip_kwh_needed']
+                    work_left, trip_left = 0.0, kwh_needed_today
+
+                def after_work(timestamp):
+                    return trip_after_work and timestamp >= reset_time_to_hour(ctx.charging_plan[day]['work_homecoming'])
 
                 def departure_for(timestamp):
                     # a trip after the homecoming from work: the hours after the homecoming end at the trip, not at the earlier work departure
-                    if ctx.charging_plan[day]['workday'] and ctx.charging_plan[day]['trip'] and ctx.charging_plan[day]['trip_goto'] > ctx.charging_plan[day]['work_homecoming'] > ctx.charging_plan[day]['work_goto'] and timestamp >= reset_time_to_hour(ctx.charging_plan[day]['work_homecoming']):
+                    if after_work(timestamp):
                         return ctx.charging_plan[day]['trip_goto']
                     return next_departure
+
+                def needed_in(timestamp, work_comes_first):
+                    """What the period may take. work_comes_first: after the work day, leave out what the work day must still
+                    get before it (it counts for the trip too). Not in the last pass: that goes by the clock, so what is
+                    left for the work day when it reaches the hours after it can't be charged before work."""
+                    if not after_work(timestamp):
+                        return max(work_left, trip_left)
+                    return trip_left - (max(work_left, 0.0) if work_comes_first else 0.0)
+
+                def charged(timestamp, kwh):
+                    nonlocal work_left, trip_left, kwh_needed_today
+                    trip_left -= kwh
+                    if trip_after_work and timestamp < ctx.charging_plan[day]['work_goto']:
+                        work_left -= kwh
+                    kwh_needed_today = max(work_left, trip_left, 0.0)
+
                 #Workaround for cold weather
                 if kwh_needed_today <= max((self.config['ev_car']['battery_size'] / 100), 0.3):
-                    kwh_needed_today = 0.0
+                    kwh_needed_today = work_left = trip_left = 0.0
 
                 while_count = 0
                 while_loop = True
@@ -180,7 +223,11 @@ class FutureScheduled:
                                 #Workaround for cold battery percentage: ex. 90% normal temp = 89% cold temp
                                 continue'''
 
-                            kwh_needed_today, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, kwh_needed_today, ctx.totalCost, ctx.totalkWh, timestamp, price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id},                             max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'], until=departure_for(timestamp))
+                            needed = needed_in(timestamp, work_comes_first=True)
+                            if round(needed, 1) <= 0.0:
+                                continue
+                            left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, needed, ctx.totalCost, ctx.totalkWh, timestamp, price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id},                             max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'], until=departure_for(timestamp))
+                            charged(timestamp, needed - left)
 
                             if timestamp in ctx.chargeHours and battery_level_added:
                                 self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added)
@@ -197,14 +244,21 @@ class FutureScheduled:
                     trip_window = None
                     if ctx.charging_plan[day]['workday'] and ctx.charging_plan[day]['trip'] and ctx.charging_plan[day]['trip_goto'] > ctx.charging_plan[day]['work_homecoming'] > ctx.charging_plan[day]['work_goto']:
                         trip_window = (reset_time_to_hour(ctx.charging_plan[day]['work_homecoming']), reset_time_to_hour(ctx.charging_plan[day]['trip_goto']))
-                    for timestamp in sorted(ctx.grid_prices):
-                        in_trip_window = trip_window is not None and trip_window[0] <= timestamp < trip_window[1]
-                        if timestamp < ctx.current_hour or (timestamp >= departure_hour and not in_trip_window):
+                    for start in sorted(ctx.grid_prices):
+                        in_trip_window = trip_window is not None and trip_window[0] <= start < trip_window[1]
+                        if start < ctx.current_hour or (start >= departure_hour and not in_trip_window):
                             continue
-                        if in_trip_window:
-                            working, on_trip = self.available_for_charging_prediction(ctx.charging_plan, timestamp, ctx.trip_date_time, ctx.trip_homecoming_date_time)
-                            if working or on_trip:
-                                continue
+                        # booked from the homecoming when the car comes home in the period, as in the cheapest hours above
+                        price_interval = price_interval_at(ctx.grid_prices, start)
+                        timestamp = self.change_timestamp_with_minutes(ctx.charging_plan, start)
+                        if price_interval is not None and timestamp >= price_interval[1]:
+                            continue
+                        # never while the car is away, also on an earlier day than the departure's. The planned trip's own hours
+                        # before its departure are not away: a car still plugged in after it charges until the moved departure
+                        _, on_trip = self.available_for_charging_prediction(ctx.charging_plan, timestamp, ctx.trip_date_time, ctx.trip_homecoming_date_time)
+                        own_trip = ctx.charging_plan[day]['trip'] and timestamp < ctx.charging_plan[day]['trip_goto']
+                        if self.car_at_work(ctx.charging_plan, timestamp) or (on_trip and not own_trip) or self.away_on_remembered_trip(timestamp):
+                            continue
                         hour_in_chargeHours, kwh_available = self.kwh_available_in_hour(ctx.chargeHours, timestamp)
                         if hour_in_chargeHours and not kwh_available:
                             continue
@@ -214,23 +268,36 @@ class FutureScheduled:
                             continue
 
                         # the hour's own price (not the loop variable of the price search above, which is some other hour's price)
-                        hour_price = ctx.grid_prices[timestamp]
+                        hour_price = ctx.grid_prices[start]
 
                         battery_level_id, max_recommended_charge_limit_battery_level = self.what_battery_level(ctx, what_day, timestamp, hour_price, day)
                         if not battery_level_id:
                             continue
 
-                        if round(kwh_needed_today, 1) > 0.0 and self.kwh_to_percentage(kwh_needed_today, include_charging_loss = True) > 0.0:
+                        needed = needed_in(timestamp, work_comes_first=False)
+                        if round(needed, 1) > 0.0 and self.kwh_to_percentage(needed, include_charging_loss = True) > 0.0:
                             '''if round(sum(charging_plan[what_day][battery_level_id]), 0) >= self.get_max_recommended_charge_limit_battery_level() - 1.0:
                                 #Workaround for cold battery percentage: ex. 90% normal temp = 89% cold temp
                                 continue'''
-                            kwh_needed_today, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, kwh_needed_today, ctx.totalCost, ctx.totalkWh, timestamp, hour_price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id}, max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'])
+                            left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, needed, ctx.totalCost, ctx.totalkWh, timestamp, hour_price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id}, max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'])
+                            charged(timestamp, needed - left)
 
                             if timestamp in ctx.chargeHours and battery_level_added:
                                 self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added)
                     if round(kwh_needed_today, 1) > 0.0 and self.kwh_to_percentage(kwh_needed_today, include_charging_loss = True) > 0.0:
                         _LOGGER.warning(f"Battery level above max recommended charge limit {self.get_max_recommended_charge_limit_battery_level()}%, could not fullfill needed kWh for day {day}, left kwh_needed_today {kwh_needed_today}kWh")
-                        self.record_departure_shortfall(ctx, day, next_departure, kwh_needed_today)
+                        departure, missing = next_departure, kwh_needed_today
+                        if trip_after_work:
+                            # the work day first while its departure is still ahead (a notice for a passed one is never sent),
+                            # else what is missing is the trip's
+                            work_departure = ctx.charging_plan[day].get('work_departure') or ctx.charging_plan[day]['work_goto']
+                            if work_departure > self.now() and self.kwh_to_percentage(max(work_left, 0.0), include_charging_loss=True) >= MIN_SHORTFALL_PERCENT:
+                                missing = work_left
+                            else:
+                                departure, missing = ctx.charging_plan[day]['trip_goto'], trip_left
+                        if not self._work_day_on_a_trip(ctx, day, departure):
+                            self.record_departure_shortfall(ctx, day, departure, max(missing, 0.0))
+                self.record_need_beyond_full(ctx.charging_plan[day], lambda departure: self._work_day_on_a_trip(ctx, day, departure))
         except Exception as e:
             _LOGGER.error(f"Error in scheduled_planner day:{day}: {e} {type(e)}")
             self.persistent_notification(

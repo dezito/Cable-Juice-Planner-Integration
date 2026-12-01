@@ -2092,6 +2092,9 @@ views:
       - entity: switch.cjp_learn_soc_charge_power
         name:
           type: entity
+      - entity: button.cjp_reset_charging_curve
+        name:
+          type: entity
       grid_options: *id001
     - type: markdown
       card_mod: *id003
@@ -2107,7 +2110,7 @@ views:
         | @@soc_power_phases@@ | @@soc_power_soc@@ | @@soc_power_samples@@ | @@soc_power_tapers@@ | @@soc_power_observed@@ | @@soc_power_cap@@ |
         |:---:|:---:|---:|---:|---:|---:|
         {% for row in rows -%}
-        | {{ row.phases }} | {{ row.soc_start }}-{{ row.soc_end }} % | {{ row.sample_sessions }} | {{ row.sessions }} / {{ minimum }} | {{ (row.observed_kw ~ ' kW') if row.observed_kw is not none else '-' }} | {{ (row.cap_kw ~ ' kW' ~ (' 📊' if row.get('source') == 'statistics' else '')) if row.cap_kw is not none else '@@soc_power_no_cap@@' }} |
+        | {{ row.phases }} | {{ row.soc_start }}-{{ row.soc_end }} % | {{ row.sample_sessions }} | {{ row.sessions }} / {{ minimum }} | {{ (row.observed_kw ~ ' kW') if row.observed_kw is not none else '-' }} | {{ (row.cap_kw ~ ' kW' ~ (' 📊' if row.get('source') == 'statistics' else (' ↘️' if row.get('source') == 'carried' else ''))) if row.cap_kw is not none else '@@soc_power_no_cap@@' }} |
         {% endfor -%}
         {% else %}
         @@soc_power_no_data@@
@@ -2179,16 +2182,6 @@ views:
           const b = new Date(); b.setHours(0, 0, 0, 0);
           return (entity.attributes.bands || []).filter(r => r.phases === 3 && r.observed_kw !== null && r.observed_kw !== undefined).map(r => [b.getTime() + (r.soc_start + 5) * 3600000, r.observed_kw]);
       grid_options: *id001
-  - type: grid
-    cards:
-    - type: heading
-      heading: '@@section_history@@'
-      icon: mdi:chart-line
-    - type: markdown
-      content: "<details><summary>@@read_more@@</summary>\n\n@@history_explain@@\n\n</details>"
-      grid_options:
-        columns: full
-    column_span: 4
   - type: grid
     cards:
     - type: history-graph

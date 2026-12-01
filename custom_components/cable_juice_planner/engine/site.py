@@ -20,7 +20,7 @@ import datetime
 import logging
 
 from ..utils.helpers import hours_between, reset_datetime, reset_time_to_hour
-from .soc_power import planning_power_cap
+from .soc_power import planning_power_average, planning_power_cap
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,7 +87,11 @@ class Site:
             return base_kw
         site = self.hour_site_amps(hour)
         phases = site[1] if site is not None else int(self.config["charger"]["charging_phases"])
-        return planning_power_cap(self.soc_power_model, phases, soc_start, soc_end, base_kw)
+        return self.soc_power_clamp()(self.soc_power_model, phases, soc_start, soc_end, base_kw)
+
+    def soc_power_clamp(self):
+        """How the learned limits apply to an interval: a virtual EV's as a time-weighted average over its levels."""
+        return planning_power_cap if self.is_ev_configured() else planning_power_average
 
     # ------------------------------------------------------------------ #
     # Live limit

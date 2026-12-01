@@ -455,9 +455,9 @@ class Battery:
                 _LOGGER.error(err)
         return distance
 
-    def range_to_battery_level(self, extraRange=None, batteryBuffer=None, date=None, drive=None):  # noqa: N803 - names from ev.py
+    def range_to_battery_level(self, extraRange=None, batteryBuffer=None, date=None, drive=None, most=100.0):  # noqa: N803 - names from ev.py
         """drive: (start, end) of the planned drive, so the km/kWh at its forecast temperature counts (the planner's trip);
-        without it the learned km/kWh."""
+        without it the learned km/kWh. most: None gives the need as it is, also above what the battery holds."""
         min_range_in_battery_level = self.get_min_charge_limit_battery_level()
         extraRange = extraRange if extraRange is not None else self.get_entity_daily_distance(day_text=None, date=date)
         batteryBuffer = batteryBuffer if batteryBuffer is not None else self.get_min_daily_battery_level()
@@ -471,7 +471,7 @@ class Battery:
             min_range_in_battery_level = round_up(level) + batteryBuffer
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("Error calculating battery level - extraRange: %s, batteryBuffer: %s: %s", extraRange, batteryBuffer, err)
-        return min(min_range_in_battery_level, 100.0)
+        return min_range_in_battery_level if most is None else min(min_range_in_battery_level, most)
 
     def kwh_needed_for_charging(self, targetLevel=None, battery=None):  # noqa: N803
         targetLevel = targetLevel if targetLevel is not None else self.get_min_daily_battery_level()

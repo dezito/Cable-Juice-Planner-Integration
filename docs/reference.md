@@ -13,7 +13,7 @@ The settings from the dashboard are entities that are kept across restarts:
 | `time` | departure and arrival per workday |
 | `datetime` | the trip's departure and arrival |
 | `select` | forecast type, What-if Smart days |
-| `button` | force planning, reset trip, run what-if, run what-if settings, run what-if without solar, recalculate charging loss, export data, reset dashboard |
+| `button` | force planning, reset trip, run what-if, run what-if settings, run what-if without solar, recalculate charging loss (with a car integration), reset charging curve (without one), export data, reset dashboard |
 | `binary_sensor` | public charging session done (waiting for the price; with location) |
 
 If you click a setting, a short explanation is shown under **Attributes** (`description`

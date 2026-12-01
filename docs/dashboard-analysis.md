@@ -53,11 +53,12 @@ which the recorder has for its `purge_keep_days` – the longer, the more there 
 days). After that CJP saves the prices every hour itself.
 
 The page is organised in groups, each with its own heading: **Results and plan**, **Driving and learning**,
-**Forecasts** and **Car battery**, and last the **History**.
+**Forecasts** and **Car battery**, and last the [history graphs](#history), without a heading of their own.
 
 Without a car integration, *Driving and temperature*, *Ready at departure*, *Learned driving distance*,
-*Battery capacity*, *Charging loss per power* and *Charging power by battery level* are left out (the **Car battery**
-group with them), and *Forecast accuracy* shows only the house consumption.
+*Battery capacity* and *Charging loss per power* are left out (the **Car battery** group keeps only *Charging power by
+battery level*, learned [from finished charges](how-it-works.md#without-a-car-integration)), and *Forecast accuracy*
+shows only the house consumption.
 
 ### Economy
 
@@ -307,10 +308,16 @@ statistics give start values, marked 📊 in the table. They have no phase data,
 phase count is certain (a 1-phase charger, or above 3.8 kW on a 3-phase charger). Own measurements always win.
 The section sits below the charging-loss section.
 
+Without a car integration the same table and graph show the curve learned
+[from finished charges](how-it-works.md#without-a-car-integration), with the *Reset charging curve* button above the
+table. The columns are phases, level, charges measured there, how many count (the newest 5; 3 are needed), the typical
+power and the limit, which is 10 % under what was measured. A limit marked ↘️ was not learned in the level itself: it is
+the car's own top power or the limit of a lower level.
+
 ### History
 
-The battery level (and the simulated one when it is on), the charge limit, the driving efficiency and the
-solar charging over time.
+The battery level (and the simulated one when it is on), with a car integration the wanted charge limit, the driving
+efficiency and the solar charging over time.
 
 ## What-if
 

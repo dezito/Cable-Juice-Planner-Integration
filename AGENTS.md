@@ -462,13 +462,24 @@ place and extend them to new code:
   and plug-in sends a "does it match the car?" notification. Planning/control
   use `battery_level()`; history and measurements use `battery_level(real=True)`.
 - Departure notifications (`engine/control/readiness.py`): not ready (the planner's shortfall), plug in, and while
-  the plan charges `car_limit`, `car_stopped` (car integration only) and `slow` (also a virtual EV). `car_limit` is
+  the plan charges `car_limit`, `car_stopped` (car integration only) and `slow` (also a virtual EV, under its own rule
+  below). `car_limit` is
   also sent at plug-in when the charger automation has no `car_limit_actions` step (`car_limit_steps` False, read
   from `automations.yaml` by `coordinator/status_states.py`; None is not known and gives no notice), with the need
   capped at `_plan_cap()`. Each is sent once per departure (a work day by its date, a trip by its set time) and kept
   in the runtime state. Missing, unknown or stale data never gives a notification. HA's `last_reported` is no proof
   of a new car report (cloud integrations rewrite cached values): only the car's own last-update time or a changed
   value counts.
+- With a virtual EV the dashboard leaves out `sensor.<prefix>_charging_limit` (only published with a car integration;
+  the entity still exists) and titles the battery history graph `history_battery_virtual`.
+- Virtual EV charging curve (user decisions; own learner in `engine/soc_power.py`): learned only at full commanded
+  current, with levels counted back from a believed done, never from the counted level. A level has its own limit from
+  3 charges, the lowest of the newest 5; other levels get the car's top power, a higher level is never faster, and the
+  plan counts on 90 %. A done is believed (for learning and for setting the completed level) only when its end power
+  fits the learned usual end. A reset button clears the curve.
+- The `slow` departure notice of a virtual EV is only sent below both the learned curve and the car's usual ends, and
+  not before the 90–100 % level has 3 charges, because the entered level may be wrong. The power never changes the
+  virtual level.
 - More notifications (`engine/control/notices.py`): charger offline before a departure, cheap power while unplugged,
   manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from
   `_apply_site_limit`, never during a charger-test hold), battery full, charging loss rise. Each is sent once per event
@@ -914,6 +925,25 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   after it. That part is charged in the last hours before the departure
   regardless of price (to spare the battery's lifetime); a later feature may
   choose the cheapest hours instead, at the cost of the battery's lifetime.
+- For a trip after the same day's work, what does not fit between the work homecoming and the departure is charged
+  before work, up to 100 % if needed (user decision).
+- For a trip after the same day's work, the trip's need already includes what is charged before work, so the two needs
+  are never added; the work day's part must be charged before work.
+- Departure notice: the limit is the reason only when the need is above it, and the notice says by how much. The work
+  day is reported before the trip only while its departure is still ahead.
+- A trip's settings are reset 2 hours after departure, but the plan counts the car as away until the homecoming
+  (runtime key `trip_away`). It ends when the car is seen home after being away, by the reset button, or by a new
+  departure before the homecoming unless the location shows the car away. A car without a car integration that the
+  charger shows plugged in counts as home: a car at home must always be charged.
+- A departure that needs more than a full battery is also told when there are hours enough. This notice has its own
+  dedupe key, so a later shortfall of hours is still told.
+- A workday whose homecoming is earlier than its departure is a night shift: the car comes home the next morning.
+  Yesterday's shift counts only while the car is not seen home; a car without a car integration that the charger shows
+  plugged in counts as home. Every charge the planner books asks `car_at_work()`, cheap, fill-up and full-charge hours
+  included. The extension after a departure never runs past midnight. While the car is still on yesterday's shift, the
+  plan starts from the level less the drive home, except in the last hour before the homecoming.
+- The price period the car comes home in counts only the time at home. It is booked under the homecoming time, the same
+  key `change_timestamp_with_minutes()` gives; two different keys for one period book it twice.
 - Ultra cheap power is 25 % under the average of the 15 lowest known prices,
   also when the average is negative (then 25 % further below zero).
 - Negative prices obey the max recommended charge limit like positive prices.
