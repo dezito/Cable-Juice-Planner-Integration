@@ -14,7 +14,7 @@ from .test_dashboard import _own
 from .test_engine import OPTIONS
 
 TEXTS = TEMPLATE_DIR.parent / "texts"
-KEYS = ("axis_price", "axis_solar", "axis_battery", "axis_charging")
+KEYS = ("axis_price",)
 
 
 def _nodes(node):
@@ -56,7 +56,7 @@ def test_every_visible_axis_of_a_chart_with_several_axes_has_a_name() -> None:
     for chart in several:
         for axis in _visible(chart):
             title = _title(axis)
-            assert title and title["rotate"] == -90 and re.fullmatch(r"@@\w+@@", title["text"]), axis
+            assert title and title["rotate"] == -90 and re.fullmatch(r"@@\w+@@|%|kWh", title["text"]), axis
         assert all(_title(axis) is None for axis in chart["yaxis"] if axis not in _visible(chart))
 
 
@@ -87,6 +87,34 @@ def test_the_charts_keep_their_height() -> None:
     assert heights.count("300px") == 1  # the price chart
 
 
+def _series(chart, axis):
+    return [series for series in chart["series"] if series.get("yaxis_id") == axis["id"]]
+
+
+def test_an_axis_named_by_a_unit_shows_the_unit_of_its_series() -> None:
+    named = []
+    for chart in _charts():
+        shared = chart.get("all_series_config", {}).get("unit")
+        for axis in chart["yaxis"]:
+            title = _title(axis)
+            if title and title["text"] in ("kWh", "@@distance@@"):
+                assert {series.get("unit", shared) for series in _series(chart, axis)} == {title["text"]}, axis
+                named.append(axis["id"])
+    assert sorted(named) == ["charge", "distance", "solar"]
+
+
+def test_the_coloured_axis_names_have_the_colour_of_their_series() -> None:
+    """The names of the three axes of the battery chart have the colours of their curves."""
+    coloured = []
+    for chart in _charts():
+        for axis in chart["yaxis"]:
+            color = ((_title(axis) or {}).get("style") or {}).get("color")
+            if color:
+                assert {series["color"] for series in _series(chart, axis)} == {color}, axis
+                coloured.append(axis["id"])
+    assert sorted(coloured) == ["charge", "distance", "level"]
+
+
 def test_every_language_has_short_axis_names() -> None:
     files = sorted(TEXTS.glob("*.json"))
     assert len(files) == 6
@@ -115,4 +143,6 @@ def test_the_distance_axis_shows_the_same_unit_as_its_series(language: str, dist
         and any(axis.get("id") == "distance" for axis in n["yaxis"] if isinstance(axis, dict))
     )
     series = next(series["unit"] for series in chart["series"] if series.get("yaxis_id") == "distance")
-    assert _title(next(axis for axis in chart["yaxis"] if axis["id"] == "distance"))["text"] == series == unit
+    titles = {axis["id"]: _title(axis)["text"] for axis in chart["yaxis"]}
+    assert titles["distance"] == series == unit
+    assert titles["level"] == "%"  # the rendering fills in {placeholders} and leaves the percent sign alone

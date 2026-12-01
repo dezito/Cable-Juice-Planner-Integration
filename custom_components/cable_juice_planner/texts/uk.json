@@ -664,9 +664,6 @@
   },
   "dashboard": {
     "axis_price": "Ціна",
-    "axis_solar": "Сонце",
-    "axis_battery": "Батарея",
-    "axis_charging": "Заряд",
     "enforce_planning": "Примусове планування",
     "forecast": "Прогноз",
     "incl_taxes": "З податками",
