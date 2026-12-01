@@ -246,7 +246,9 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
    removes its databases, the state of its repairs and its dashboard.
    The load balancing entry has no data of its own.
 2. Delete the automations that control the charger, or switch them to other entities: they stop working without
-   Cable Juice Planner's entities.
+   Cable Juice Planner's entities. If you turned on *Set circuit limit to 0 A when stopped*, turn it off first and
+   let the charger be told to charge once, or set the circuit limit in your charger's own app or integration: the
+   circuit stays at 0 A otherwise.
 3. **HACS** → Cable Juice Planner → ⋮ → **Remove**, then restart Home Assistant.
 4. Optional: delete what is left in the config folder: `cable_juice_planner_backups/`, `cable_juice_planner_debug/`,
    `blueprints/automation/cable_juice_planner/` and `cable_juice_planner_<prefix>.log`.

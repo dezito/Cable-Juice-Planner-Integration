@@ -33,6 +33,7 @@ from custom_components.cable_juice_planner.management.health_checks import (
     ISSUE_BATTERY_FRACTION,
     ISSUE_BLUEPRINT,
     ISSUE_CHARGER_OUTSIDE_METER,
+    ISSUE_CIRCUIT_ZERO,
     ISSUE_CONSUMPTION_FROZEN,
     ISSUE_MISSING,
     ISSUE_NOT_FOLLOWING,
@@ -1970,6 +1971,31 @@ async def test_a_charger_set_to_its_own_meter_removes_the_repair_and_never_raise
 
     watcher.record_charger_meter(OUTSIDE)
     assert issue(hass, entry, ISSUE_CHARGER_OUTSIDE_METER) is None
+
+
+async def test_the_circuit_zero_repair_is_open_while_the_option_is_on_and_goes_when_it_is_off(hass, entry, automations, watchers) -> None:
+    """close_circuit_on_stop sets the circuit to 0 A at every stop, which is only right while the charger is alone on its
+    circuit. CJP cannot see a charger added later, so the repair stays while the option is on; off is the positive answer."""
+    off = await start(hass, make(hass, entry, automations, watchers))
+    assert issue(hass, entry, ISSUE_CIRCUIT_ZERO) is None
+    off.stop()
+
+    on = await start(hass, make(hass, entry, automations, watchers, close_circuit_on_stop=True))
+    found = issue(hass, entry, ISSUE_CIRCUIT_ZERO)
+    assert found is not None and found.is_fixable is False
+    assert found.translation_key == ISSUE_CIRCUIT_ZERO and found.translation_placeholders == {"prefix": "bm"}
+    await advance(hass, **SETTLE_ONE_HOUR)  # judged again every hour: it stays
+    assert issue(hass, entry, ISSUE_CIRCUIT_ZERO) is not None
+    on.stop()
+
+    await start(hass, make(hass, entry, automations, watchers, close_circuit_on_stop=False))  # the option was turned off
+    assert issue(hass, entry, ISSUE_CIRCUIT_ZERO) is None
+
+
+@pytest.mark.parametrize("value", [None, "yes", 1])
+async def test_only_an_explicit_true_raises_the_circuit_zero_repair(hass, entry, automations, watchers, value) -> None:
+    await start(hass, make(hass, entry, automations, watchers, close_circuit_on_stop=value))
+    assert issue(hass, entry, ISSUE_CIRCUIT_ZERO) is None
 
 
 @pytest.mark.parametrize(

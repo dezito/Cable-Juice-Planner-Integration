@@ -128,6 +128,7 @@ class CoordinatorLifecycle:
             status_entity=charger["status_entity_id"],
             consumption_entity=home["power_consumption_entity_id"],
             charger_in_house_meter=self.config["home"].get("charger_in_house_meter", True),
+            close_circuit_on_stop=self.config["charger"].get("close_circuit_on_stop") is True,
             action_sensor=f"sensor.{self.object_prefix}_charger_action",
             automations_path=self.hass.config.path(AUTOMATION_CONFIG_PATH),
             price_problems=self._price_unit_problems,

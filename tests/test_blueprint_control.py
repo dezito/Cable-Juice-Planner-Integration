@@ -241,6 +241,40 @@ async def test_master_sets_the_shared_circuit(hass: HomeAssistant, calls: list[s
     assert [int(circuits[0][f"p{i}"]) for i in (1, 2, 3)] == [32, 16, 16]
 
 
+async def test_a_stop_that_closes_the_circuit_sends_the_circuit_at_zero(hass: HomeAssistant, calls: list[str]) -> None:
+    """Close the circuit when stopped: the blueprint needs no change for it. A stop whose circuit goes to 0 A sends the
+    circuit on its own, and a stop after a charge sends it with the stop steps."""
+    circuits: list[dict[str, Any]] = []
+
+    def circuit(call: ServiceCall) -> None:
+        calls.append(call.service)
+        circuits.append(dict(call.data))
+
+    hass.services.async_remove("test", "circuit")
+    hass.services.async_register("test", "circuit", circuit)
+    _set_action(hass, "stop", circuit=[16, 16, 16])
+    circuit_action = [{"action": "test.circuit", "data": {f"p{i}": f"{{{{ circuit_phase_{i} }}}}" for i in (1, 2, 3)}}]
+    await _setup(hass, circuit_actions=circuit_action)
+    calls.clear()
+    circuits.clear()
+
+    # the option is turned on while the plan stops: only the circuit changes
+    _set_action(hass, "stop", circuit=[0, 0, 0])
+    await hass.async_block_till_done()
+    assert calls == ["circuit"]
+    assert [int(circuits[0][f"p{i}"]) for i in (1, 2, 3)] == [0, 0, 0]
+
+    # a charge opens the circuit before the start, and the stop after it closes it again
+    _set_action(hass, "charge", circuit=[16, 16, 16])
+    await hass.async_block_till_done()
+    calls.clear()
+    circuits.clear()
+    _set_action(hass, "stop", circuit=[0, 0, 0])
+    await hass.async_block_till_done()
+    assert "circuit" in calls
+    assert [int(circuits[-1][f"p{i}"]) for i in (1, 2, 3)] == [0, 0, 0]
+
+
 STATUS = "sensor.test_charger_status"
 
 

@@ -57,13 +57,15 @@
           "power_voltage": "Napięcie sieci",
           "charging_phases": "Fazy",
           "charging_max_amp": "Maks. prąd ładowania",
-          "charging_loss": "Straty ładowania"
+          "charging_loss": "Straty ładowania",
+          "close_circuit_on_stop": "Ustaw limit obwodu na 0 A przy zatrzymaniu"
         },
         "data_description": {
           "power_voltage": "Napięcie sieciowe",
           "charging_phases": "Liczba faz, którymi ładuje auto (1-3).",
           "charging_max_amp": "Maksymalny prąd ładowania (A)",
-          "charging_loss": "Straty ładowania w procentach (0 lub ujemne). -5 oznacza utratę 5 % energii."
+          "charging_loss": "Straty ładowania w procentach (0 lub ujemne). -5 oznacza utratę 5 % energii.",
+          "close_circuit_on_stop": "Tylko jeśli ta ładowarka jest sama na swoim obwodzie i żadna inna ładowarka nie dzieli limitu obwodu. Włączone: gdy plan się zatrzymuje, limit obwodu jest też ustawiany na 0 A (wymaga 'Set circuit current' w automatyzacji ładowarki). Easee przy każdym podłączeniu przywraca własny limit ładowarki do maksimum, ale nie limit obwodu, więc samochód, który sam zaczyna ładować po podłączeniu, już nie ładuje. Wyłączone (domyślnie): limit obwodu pozostaje na maksimum przy zatrzymaniu. Obwód połączony w sekcji Rozdział mocy nigdy nie jest tym zmieniany. Gdy Home Assistant nie działa, podłączony samochód nie ładuje, dopóki Home Assistant nie zacznie znowu działać. Wyłącz tę opcję przed usunięciem integracji lub jej automatyzacji, inaczej obwód pozostanie na 0 A."
         }
       },
       "load_balancing": {
@@ -799,13 +801,15 @@
           "power_voltage": "Napięcie sieci",
           "charging_phases": "Fazy",
           "charging_max_amp": "Maks. prąd ładowania",
-          "charging_loss": "Straty ładowania"
+          "charging_loss": "Straty ładowania",
+          "close_circuit_on_stop": "Ustaw limit obwodu na 0 A przy zatrzymaniu"
         },
         "data_description": {
           "power_voltage": "Napięcie sieciowe",
           "charging_phases": "Liczba faz, którymi ładuje auto (1-3).",
           "charging_max_amp": "Maksymalny prąd ładowania (A)",
-          "charging_loss": "Straty ładowania w procentach (0 lub ujemne). -5 oznacza utratę 5 % energii."
+          "charging_loss": "Straty ładowania w procentach (0 lub ujemne). -5 oznacza utratę 5 % energii.",
+          "close_circuit_on_stop": "Tylko jeśli ta ładowarka jest sama na swoim obwodzie i żadna inna ładowarka nie dzieli limitu obwodu. Włączone: gdy plan się zatrzymuje, limit obwodu jest też ustawiany na 0 A (wymaga 'Set circuit current' w automatyzacji ładowarki). Easee przy każdym podłączeniu przywraca własny limit ładowarki do maksimum, ale nie limit obwodu, więc samochód, który sam zaczyna ładować po podłączeniu, już nie ładuje. Wyłączone (domyślnie): limit obwodu pozostaje na maksimum przy zatrzymaniu. Obwód połączony w sekcji Rozdział mocy nigdy nie jest tym zmieniany. Gdy Home Assistant nie działa, podłączony samochód nie ładuje, dopóki Home Assistant nie zacznie znowu działać. Wyłącz tę opcję przed usunięciem integracji lub jej automatyzacji, inaczej obwód pozostanie na 0 A."
         }
       },
       "load_balancing": {
@@ -2157,7 +2161,11 @@
     },
     "charger_not_following": {
       "title": "Ładowarka nie stosowała się do planu {count} razy w ciągu {days} dni ({prefix})",
-      "description": "W ciągu ostatnich {days} dni ładowarka nie stosowała się do planu {count} razy. Ta naprawa pojawia się od {limit} razy. Próby ponownego uruchomienia ładowarki zakończyły się rezygnacją {gave_up} razy, a ładowarka ładowała bez reguły {no_rule} razy. Każde z tych zdarzeń miało własne powiadomienie.\n\nOstatnie zdarzenia (czas lokalny):\n{latest}\n\nSprawdź integrację ładowarki i samochodu (czy ładowarka raportuje stan i moc?) oraz inne aplikacje lub automatyzacje sterujące ładowarką albo samochodem: mogą ją zatrzymywać lub uruchamiać. Następnie uruchom test ładowarki: włącz **Przetestuj moją automatyzację ładowarki** w *Ustawieniach* na pulpicie. Naprawa znika sama, gdy w ciągu {days} dni zostanie mniej niż {limit} takich zdarzeń."
+      "description": "W ciągu ostatnich {days} dni ładowarka nie stosowała się do planu {count} razy. Ta naprawa pojawia się od {limit} razy. Próby ponownego uruchomienia ładowarki zakończyły się rezygnacją {gave_up} razy, a ładowarka ładowała bez reguły {no_rule} razy. Każde z tych zdarzeń miało własne powiadomienie.\n\nOstatnie zdarzenia (czas lokalny):\n{latest}\n\nJeśli stało się to zaraz po podłączeniu samochodu, ładowarka zaczęła ładować sama, a polecenie zatrzymania do niej nie dotarło: niektóre ładowarki, np. Easee, przy każdym podłączeniu przywracają własny limit prądu. Cable Juice Planner prosi o zatrzymanie przy każdym podłączeniu. Sprawdź, czy automatyzacja ładowarki wysyła zatrzymanie i prąd 0 A. Jeśli ładowarka jest sama na swoim obwodzie, możesz też włączyć **Ustaw limit obwodu na 0 A przy zatrzymaniu** w ustawieniach ładowarki samochodu.\n\nSprawdź integrację ładowarki i samochodu (czy ładowarka raportuje stan i moc?) oraz inne aplikacje lub automatyzacje sterujące ładowarką albo samochodem: mogą ją zatrzymywać lub uruchamiać. Następnie uruchom test ładowarki: włącz **Przetestuj moją automatyzację ładowarki** w *Ustawieniach* na pulpicie. Naprawa znika sama, gdy w ciągu {days} dni zostanie mniej niż {limit} takich zdarzeń."
+    },
+    "circuit_zero_on_stop": {
+      "title": "Limit obwodu jest ustawiany na 0 A, gdy samochód jest zatrzymany ({prefix})",
+      "description": "Opcja **Ustaw limit obwodu na 0 A przy zatrzymaniu** jest włączona dla {prefix}. Każde zatrzymanie ustawia wtedy też limit obwodu na 0 A, więc samochód, który sam zaczyna ładować po podłączeniu, nie może ładować.\n\nJest to prawidłowe tylko, gdy ładowarka jest sama na swoim obwodzie. Jeśli obwód dzieli teraz inna ładowarka (na przykład dodana później), nie dostaje prądu, gdy plan tego samochodu mówi stop, czyli przez większość doby. Sprawdź, czy na obwodzie nie ma innej ładowarki. Jeśli jest, wyłącz opcję albo połącz ładowarki w polu **Ładowarki w tym samym obwodzie** na stronie Rozdział mocy: połączony obwód nigdy nie jest zmieniany przez tę opcję. Cable Juice Planner nie widzi ładowarek, które nie są połączone.\n\nJeśli ładowarka naprawdę jest sama, wybierz **Ignoruj** przy tej naprawie. Zniknie sama po wyłączeniu opcji. Wyłącz opcję przed usunięciem integracji lub jej automatyzacji, inaczej obwód pozostanie na 0 A."
     }
   }
 }

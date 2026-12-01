@@ -66,6 +66,7 @@ class CoordinatorData:
             statistics={entity_id: list(rows) for entity_id, rows in self._statistics.items()},
             astral=observer,
             site=self.site.snapshot_for(self, now) if self.site is not None and self.entry.entry_id in self.site.members else None,
+            circuit_linked=self._circuit_linked(),
             car_limit_steps=getattr(self, "car_limit_steps", None),
             charger_amps_steps=getattr(self, "charger_amps_steps", None),
         )
@@ -86,6 +87,25 @@ class CoordinatorData:
             # where the rows were read from: Solcast is told by the platform cached at the start, which the registry may not repeat
             snapshot.solar_source = "solcast_solar" if solcast else self._solar_source()
         return snapshot
+
+    def _circuit_linked(self) -> bool:
+        """Whether the car's charger is on a circuit of the site options (other chargers may share it, also one without a car
+        here). Read from the site entry's options, not from the loaded site: a site that is off, reloading or not loaded yet must
+        not hide it. True when it cannot be told: the option close_circuit_on_stop then never closes the circuit."""
+        from ..const import CIRCUIT_ENTITY_KEYS, CONF_CIRCUITS, CONF_SITE, DOMAIN  # noqa: PLC0415
+        from ..site import charger_devices, circuit_of  # noqa: PLC0415
+
+        try:
+            site_entry = next((entry for entry in self.hass.config_entries.async_entries(DOMAIN) if entry.data.get(CONF_SITE)), None)
+            circuits = site_entry.options.get(CONF_CIRCUITS) if site_entry is not None else None
+            if not circuits:
+                return False
+            entity_ids = self.config["charger"]["entity_ids"]
+            own = charger_devices(self.hass, [entity_ids.get(key) or "" for key in CIRCUIT_ENTITY_KEYS])
+            return bool(circuit_of(circuits, own))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Could not tell whether the charger is on a circuit of the site", exc_info=True)
+            return True
 
     def _price_snapshot(self) -> dict:
         provider = self.price_provider

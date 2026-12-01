@@ -57,13 +57,15 @@
           "power_voltage": "Netzspannung",
           "charging_phases": "Phasen",
           "charging_max_amp": "Max. Ladestrom",
-          "charging_loss": "Ladeverlust"
+          "charging_loss": "Ladeverlust",
+          "close_circuit_on_stop": "Limit des Stromkreises bei Stopp auf 0 A setzen"
         },
         "data_description": {
           "power_voltage": "Netzspannung",
           "charging_phases": "Anzahl der Phasen, mit denen das Auto lädt (1-3).",
           "charging_max_amp": "Maximaler Ladestrom (A)",
-          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen."
+          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen.",
+          "close_circuit_on_stop": "Nur wenn diese Ladestation allein an ihrem Stromkreis hängt und keine andere Ladestation das Limit des Stromkreises teilt. An: Stoppt der Plan, wird das Limit des Stromkreises ebenfalls auf 0 A gesetzt (erfordert 'Set circuit current' in der Automation der Ladestation). Easee setzt das eigene Limit der Ladestation bei jedem Einstecken auf das Maximum zurück, nicht aber das des Stromkreises, sodass ein Auto, das beim Einstecken von selbst startet, nicht mehr lädt. Aus (Standard): Das Limit des Stromkreises bleibt bei einem Stopp auf dem Maximum. Ein Stromkreis, den Sie unter Lastverteilung verknüpft haben, wird dadurch nie verändert. Ist Home Assistant ausgefallen, lädt ein eingestecktes Auto erst wieder, wenn Home Assistant läuft. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A."
         }
       },
       "load_balancing": {
@@ -799,13 +801,15 @@
           "power_voltage": "Netzspannung",
           "charging_phases": "Phasen",
           "charging_max_amp": "Max. Ladestrom",
-          "charging_loss": "Ladeverlust"
+          "charging_loss": "Ladeverlust",
+          "close_circuit_on_stop": "Limit des Stromkreises bei Stopp auf 0 A setzen"
         },
         "data_description": {
           "power_voltage": "Netzspannung",
           "charging_phases": "Anzahl der Phasen, mit denen das Auto lädt (1-3).",
           "charging_max_amp": "Maximaler Ladestrom (A)",
-          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen."
+          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen.",
+          "close_circuit_on_stop": "Nur wenn diese Ladestation allein an ihrem Stromkreis hängt und keine andere Ladestation das Limit des Stromkreises teilt. An: Stoppt der Plan, wird das Limit des Stromkreises ebenfalls auf 0 A gesetzt (erfordert 'Set circuit current' in der Automation der Ladestation). Easee setzt das eigene Limit der Ladestation bei jedem Einstecken auf das Maximum zurück, nicht aber das des Stromkreises, sodass ein Auto, das beim Einstecken von selbst startet, nicht mehr lädt. Aus (Standard): Das Limit des Stromkreises bleibt bei einem Stopp auf dem Maximum. Ein Stromkreis, den Sie unter Lastverteilung verknüpft haben, wird dadurch nie verändert. Ist Home Assistant ausgefallen, lädt ein eingestecktes Auto erst wieder, wenn Home Assistant läuft. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A."
         }
       },
       "load_balancing": {
@@ -2157,7 +2161,11 @@
     },
     "charger_not_following": {
       "title": "Der Lader folgte dem Plan {count} Mal in {days} Tagen nicht ({prefix})",
-      "description": "In den letzten {days} Tagen folgte der Lader dem Plan {count} Mal nicht. Die Reparatur erscheint ab {limit} Mal. Die Neustarts des Laders haben {gave_up} Mal aufgegeben, und der Lader hat {no_rule} Mal ohne Regel geladen. Jedes davon hatte eine eigene Benachrichtigung.\n\nLetzte Ereignisse (Ortszeit):\n{latest}\n\nPrüfe die Integration von Lader und Auto (meldet der Lader Status und Leistung?) sowie andere Apps oder Automatisierungen, die Lader oder Auto steuern: sie können ihn stoppen oder starten. Führe dann den Ladertest aus: schalte **Meine Ladeautomation testen** unter *Einstellungen* auf dem Dashboard ein. Die Reparatur verschwindet von selbst, wenn innerhalb von {days} Tagen weniger als {limit} solche Ereignisse übrig sind."
+      "description": "In den letzten {days} Tagen folgte der Lader dem Plan {count} Mal nicht. Die Reparatur erscheint ab {limit} Mal. Die Neustarts des Laders haben {gave_up} Mal aufgegeben, und der Lader hat {no_rule} Mal ohne Regel geladen. Jedes davon hatte eine eigene Benachrichtigung.\n\nLetzte Ereignisse (Ortszeit):\n{latest}\n\nPassierte es direkt nach dem Einstecken eines Autos, hat die Ladestation von selbst zu laden begonnen und der Stopp ist nicht angekommen: manche Ladestationen, etwa Easee, setzen ihr eigenes Stromlimit bei jedem Einstecken zurück. Cable Juice Planner fordert bei jedem Einstecken einen Stopp an. Prüfen Sie, ob die Automation der Ladestation den Stopp und einen Strom von 0 A sendet. Hängt die Ladestation allein an ihrem Stromkreis, können Sie außerdem **Limit des Stromkreises bei Stopp auf 0 A setzen** in den Ladeeinstellungen des Autos einschalten.\n\nPrüfe die Integration von Lader und Auto (meldet der Lader Status und Leistung?) sowie andere Apps oder Automatisierungen, die Lader oder Auto steuern: sie können ihn stoppen oder starten. Führe dann den Ladertest aus: schalte **Meine Ladeautomation testen** unter *Einstellungen* auf dem Dashboard ein. Die Reparatur verschwindet von selbst, wenn innerhalb von {days} Tagen weniger als {limit} solche Ereignisse übrig sind."
+    },
+    "circuit_zero_on_stop": {
+      "title": "Das Limit des Stromkreises wird auf 0 A gesetzt, wenn das Auto gestoppt ist ({prefix})",
+      "description": "Die Option **Limit des Stromkreises bei Stopp auf 0 A setzen** ist für {prefix} eingeschaltet. Jeder Stopp setzt dann auch das Limit des Stromkreises auf 0 A, sodass ein Auto, das beim Einstecken von selbst startet, nicht laden kann.\n\nDas stimmt nur, solange die Ladestation allein an ihrem Stromkreis hängt. Teilt jetzt eine andere Ladestation den Stromkreis (zum Beispiel eine später hinzugefügte), bekommt sie keinen Strom, solange der Plan dieses Autos Stopp sagt, also den größten Teil des Tages. Prüfen Sie, dass keine andere Ladestation am Stromkreis hängt. Falls doch, schalten Sie die Option aus oder verknüpfen Sie die Ladestationen unter **Ladegeräte am selben Stromkreis** auf der Seite Lastverteilung: ein verknüpfter Stromkreis wird von dieser Option nie verändert. Cable Juice Planner kann Ladestationen, die nicht verknüpft sind, nicht sehen.\n\nWenn die Ladestation wirklich allein ist, wählen Sie **Ignorieren** bei dieser Reparatur. Sie verschwindet von selbst, wenn die Option ausgeschaltet wird. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A."
     }
   }
 }

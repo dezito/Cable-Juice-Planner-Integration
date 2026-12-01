@@ -195,6 +195,9 @@ charger entities have no device cannot be linked. A charger can be on one circui
   charger only charges on 1 phase is not switched and doesn't decide it.
 - In the [blueprint](charger-control.md#shared-circuit), fill in **Set circuit current** only in the automation
   of the car whose charger is the master; leave it empty in the others.
+- A linked circuit is never changed by
+  [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) (the option for
+  a charger that is alone on its circuit): its limit is the sum above.
 
 ## Sensors
 

@@ -869,6 +869,28 @@ async def test_circuit_with_one_loaded_car_is_no_circuit(circuit_site) -> None:
     assert site.circuit_members("a") == []
 
 
+async def test_the_snapshot_says_whether_the_charger_is_on_a_circuit_of_the_site_entry(hass: HomeAssistant) -> None:
+    """The option that closes a circuit at a stop never applies to a charger on a circuit of the site options. The answer
+    comes from the site entry's options (not from the loaded site), and is True when it cannot be told."""
+    from custom_components.cable_juice_planner.coordinator.data import CoordinatorData  # noqa: PLC0415
+
+    easee_a = register_charger(hass, "sensor.car_a_power", "Easee A")
+    register_charger(hass, "sensor.car_c_power", "Easee C")
+    car = lambda power: SimpleNamespace(hass=hass, config={"charger": {"entity_ids": {"charger_power_entity_id": power}}})  # noqa: E731
+    car_a, car_c, car_none = car("sensor.car_a_power"), car("sensor.car_c_power"), car("")
+    linked = lambda who: CoordinatorData._circuit_linked(who)  # noqa: E731
+
+    assert linked(car_a) is False  # no site entry
+    site = make_site_entry()
+    site.add_to_hass(hass)  # never set up: nothing is loaded
+    assert linked(car_a) is False  # a site without circuits
+    # a circuit with a charger that has no car here: the site would not count it, so it is linked all the same
+    hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: [[easee_a, "easee_without_a_car"]]})
+    assert (linked(car_a), linked(car_c), linked(car_none)) == (True, False, False)
+    with patch("custom_components.cable_juice_planner.site.charger_devices", side_effect=RuntimeError("registry")):
+        assert linked(car_c) is True  # cannot be told: never closed
+
+
 async def test_first_charging_car_on_the_circuit_decides_the_phases(circuit_site) -> None:
     site, cars = circuit_site
     now = dt_util.now().replace(tzinfo=None)

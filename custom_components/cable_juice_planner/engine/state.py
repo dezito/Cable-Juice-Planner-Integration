@@ -30,6 +30,9 @@ class Snapshot:
     solar_source: str | None = None
     astral: Any = None  # astral.Observer
     site: dict | None = None  # load balancing, see engine/site
+    # the car's charger is on a circuit of the site options, or that is not known: the circuit is never set to 0 A at a stop
+    # (read from the site entry's options by the coordinator, so it does not depend on the site being loaded)
+    circuit_linked: bool = True
     # whether the charger automation has steps that set the car's charge limit; None: not known (coordinator/status_states.py)
     car_limit_steps: bool | None = None
     # whether it has steps that set the charging current (None: not known)

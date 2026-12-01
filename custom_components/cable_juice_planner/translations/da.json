@@ -57,13 +57,15 @@
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
           "charging_max_amp": "Maks. ladestrøm",
-          "charging_loss": "Ladetab"
+          "charging_loss": "Ladetab",
+          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop"
         },
         "data_description": {
           "power_voltage": "Netspænding",
           "charging_phases": "Antal faser bilen lader med (1-3).",
           "charging_max_amp": "Maks. ladestrøm (A) for bilen",
-          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab."
+          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab.",
+          "close_circuit_on_stop": "Kun hvis denne lader står alene på sit kredsløb, uden andre ladere der deler kredsløbsgrænsen. Til: når planen stopper, sættes kredsløbsgrænsen også til 0 A (kræver 'Set circuit current' i laderens automation). Easee nulstiller laderens egen grænse til max ved hver tilslutning, men ikke kredsløbets, så en bil, der starter af sig selv ved tilslutning, ikke længere lader. Fra (standard): kredsløbsgrænsen står på max ved stop. Et kredsløb, du har koblet sammen under Lastfordeling, ændres aldrig af dette. Er Home Assistant nede, lader en tilsluttet bil først, når Home Assistant kører igen. Slå det fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A."
         }
       },
       "load_balancing": {
@@ -799,13 +801,15 @@
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
           "charging_max_amp": "Maks. ladestrøm",
-          "charging_loss": "Ladetab"
+          "charging_loss": "Ladetab",
+          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop"
         },
         "data_description": {
           "power_voltage": "Netspænding",
           "charging_phases": "Antal faser bilen lader med (1-3).",
           "charging_max_amp": "Maks. ladestrøm (A) for bilen",
-          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab."
+          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab.",
+          "close_circuit_on_stop": "Kun hvis denne lader står alene på sit kredsløb, uden andre ladere der deler kredsløbsgrænsen. Til: når planen stopper, sættes kredsløbsgrænsen også til 0 A (kræver 'Set circuit current' i laderens automation). Easee nulstiller laderens egen grænse til max ved hver tilslutning, men ikke kredsløbets, så en bil, der starter af sig selv ved tilslutning, ikke længere lader. Fra (standard): kredsløbsgrænsen står på max ved stop. Et kredsløb, du har koblet sammen under Lastfordeling, ændres aldrig af dette. Er Home Assistant nede, lader en tilsluttet bil først, når Home Assistant kører igen. Slå det fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A."
         }
       },
       "load_balancing": {
@@ -2157,7 +2161,11 @@
     },
     "charger_not_following": {
       "title": "Laderen fulgte ikke planen {count} gange inden for {days} dage ({prefix})",
-      "description": "De seneste {days} dage fulgte laderen ikke planen {count} gange. Reparationen vises ved {limit} gange eller flere. Genstarterne af laderen gav op {gave_up} gange, og laderen oplod uden regel {no_rule} gange. Hver af dem havde sin egen besked.\n\nSeneste hændelser (lokal tid):\n{latest}\n\nTjek integrationen af laderen og bilen (rapporterer laderen sin status og effekt?) og andre apps eller automatiseringer, der styrer laderen eller bilen: de kan stoppe eller starte den. Kør derefter ladertesten: slå **Test min laderautomation** til under *Indstillinger* på dashboardet. Reparationen forsvinder af sig selv, når der er færre end {limit} af disse hændelser inden for {days} dage."
+      "description": "De seneste {days} dage fulgte laderen ikke planen {count} gange. Reparationen vises ved {limit} gange eller flere. Genstarterne af laderen gav op {gave_up} gange, og laderen oplod uden regel {no_rule} gange. Hver af dem havde sin egen besked.\n\nSeneste hændelser (lokal tid):\n{latest}\n\nSkete det lige efter, at en bil blev sat til, startede laderen selv, og stoppet nåede ikke frem: nogle ladere, fx Easee, nulstiller deres egen strømgrænse ved hver tilslutning. Cable Juice Planner beder om stop ved hver tilslutning. Tjek, at laderens automation sender stop og en strøm på 0 A. Står laderen alene på sit kredsløb, kan du også slå **Sæt kredsløbsgrænsen til 0 A ved stop** til i bilens laderindstillinger.\n\nTjek integrationen af laderen og bilen (rapporterer laderen sin status og effekt?) og andre apps eller automatiseringer, der styrer laderen eller bilen: de kan stoppe eller starte den. Kør derefter ladertesten: slå **Test min laderautomation** til under *Indstillinger* på dashboardet. Reparationen forsvinder af sig selv, når der er færre end {limit} af disse hændelser inden for {days} dage."
+    },
+    "circuit_zero_on_stop": {
+      "title": "Kredsløbsgrænsen sættes til 0 A, når bilen er stoppet ({prefix})",
+      "description": "Valget **Sæt kredsløbsgrænsen til 0 A ved stop** er slået til for {prefix}. Hvert stop sætter så også kredsløbsgrænsen til 0 A, så en bil, der starter af sig selv ved tilslutning, ikke kan lade.\n\nDet er kun rigtigt, så længe laderen står alene på sit kredsløb. Deler en anden lader nu kredsløbet (fx en, der er kommet til senere), får den ingen strøm, mens denne bils plan siger stop, hvilket er det meste af døgnet. Tjek, at der ikke er andre ladere på kredsløbet. Er der det, så slå valget fra, eller kobl laderne sammen under **Ladere på samme kreds** på siden Lastfordeling: et sammenkoblet kredsløb ændres aldrig af dette valg. Cable Juice Planner kan ikke se ladere, der ikke er koblet sammen.\n\nStår laderen virkelig alene, så vælg **Ignorer** på denne reparation. Den forsvinder af sig selv, når valget slås fra. Slå valget fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A."
     }
   }
 }
