@@ -149,6 +149,7 @@ SELECTORS: dict[str, Any] = {
     "charging_max_amp": _number(6, 80, 1, "A"),
     # shown in % (0 or a loss), stored as a fraction (-5 % -> -0.05) like ev.py
     "charging_loss": _number(-50, 0, 0.1, "%"),
+    "close_circuit_on_stop": BOOLEAN,
     # load balancing (only shown when a site entry exists)
     "site_priority": _number(1, 10, 1),
     "site_phase_order": selector.SelectSelector(selector.SelectSelectorConfig(options=list(PHASE_ORDERS), mode=selector.SelectSelectorMode.DROPDOWN)),

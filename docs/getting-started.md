@@ -75,6 +75,7 @@ Forecast.Solar and Helios Forecast.
 | kWh meter | if the charger's kWh meter updates slowly (e.g. Easee), make a *Riemann sum integral* (left) of the power sensor and use it |
 | Voltage, phases, max. amps | e.g. 230 V (the default), 3 phases, 16 A: limits how many kWh fit in an hour. The voltage also turns the charger's power into amps for the [load balancing](load-balancing.md), and the [charger test](charger-control.md#test-your-charger-automation) tells you when the power shows another one. An entry still at 240 V, the default of earlier versions, gets a repair that sets 230 V when you submit it; ignore it if your grid really has 240 V |
 | Charging loss | in percent, 0 or negative: −5 means 5 % is lost. CJP can [measure it](charging-loss.md) |
+| Set circuit limit to 0 A when stopped | off by default. Turn it on only when this charger is alone on its circuit: a stop then sets the circuit limit to 0 A too, so a car that starts by itself on plug-in (Easee resets the charger's limit then) does not charge. See [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) |
 | Charger enabled, cable connected, CO₂ | optional. *Charger enabled* is a switch or sensor showing whether the charger is on, and the action sensor asks you to turn it on when it is off. *Cable connected* is only used when the charger has no status sensor. *CO₂* is an optional sensor for the CO₂ figures |
 
 ### EV (optional)

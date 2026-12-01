@@ -108,6 +108,7 @@ def snapshot(
     power: float = 0,
     settings: dict | None = None,
     site: dict | None = None,
+    circuit_linked: bool = False,
 ) -> Snapshot:
     tomorrow = now.date() + datetime.timedelta(days=1)
     price = {
@@ -140,6 +141,7 @@ def snapshot(
         price_data={"attributes": {"sensor.price": price}, "values": {}},
         astral=ASTRAL,
         site=site,
+        circuit_linked=circuit_linked,  # the real snapshot says True when it cannot tell; a car without a shared circuit is False
     )
 
 
@@ -3931,6 +3933,142 @@ def test_a_one_phase_chargers_open_circuit_has_one_phase(monkeypatch: pytest.Mon
     assert run(0, 3000) == [13, 0, 0]
     assert run(5, 3000, solar_charging=False) == [0, 0, 0]  # a surplus, but no rule that charges
     assert engine.current_circuit_amps == [16, 0, 0]
+
+
+# --- close the circuit at a stop: only when the user said the charger is alone on its circuit --------------------------
+# Easee resets the charger's own limit at every plug-in but not the circuit's: a closed circuit keeps a car that starts by
+# itself from charging. Off by default, so every stop above still leaves the circuit open.
+
+CLOSED_CIRCUIT = [0, 0, 0]
+CLOSE_CIRCUIT = {"close_circuit_on_stop": True}
+STOP_CASES = pytest.mark.parametrize(
+    ("settings", "car", "level"),
+    [
+        ({}, PLUGGED_IN, 40),
+        ({"solar_charging": True}, PLUGGED_IN, 95),
+        ({"solar_charging": True}, UNPLUGGED, 40),
+        ({"allow_manual_charging_solar": True}, UNPLUGGED, 40),
+        ({"allow_manual_charging_now": True}, UNPLUGGED, 40),
+    ],
+    ids=["every rule off", "battery at the max level", "solar, unplugged", "manual solar only, unplugged", "manual, unplugged"],
+)
+
+
+def _stop_with_a_surplus(
+    monkeypatch: pytest.MonkeyPatch, options: dict, settings: dict, car: dict, level: int, site: dict | None, linked: bool = False
+):
+    """The same stops as test_a_stop_with_a_solar_surplus_leaves_the_circuit_open, with the options given."""
+    engine, _ = _phase_run(monkeypatch, options)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(11, 0)), level=level, settings=settings, site=site, circuit_linked=linked, **car)
+    snap.states["sensor.solar"] = "5000"
+    monkeypatch.setattr(engine, "max_local_energy_available_remaining_period", lambda: (4140.0, 4140.0))
+    result = engine.run_job(snap, engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    assert (engine.charger_action, engine.current_charging_amps) == ("stop", [0, 0, 0])
+    return engine, result
+
+
+def test_closing_the_circuit_at_a_stop_is_off_by_default_and_on_the_charger_specs_page() -> None:
+    assert const.DEFAULT_CONFIG["charger"]["close_circuit_on_stop"] is False
+    assert const.OPTION_PATHS["close_circuit_on_stop"] == "charger.close_circuit_on_stop"
+    assert "close_circuit_on_stop" in const.FLOW_STEPS["charger_specs"]
+    # an entry stored before the option existed keeps the circuit open
+    assert const.build_config({})["charger"]["close_circuit_on_stop"] is False
+    assert const.build_config(CLOSE_CIRCUIT)["charger"]["close_circuit_on_stop"] is True
+
+
+@STOP_CASES
+@pytest.mark.parametrize("site", [None, ALL_FREE], ids=["no load balancing", "load balancing"])
+def test_a_stop_closes_the_circuit_when_the_charger_is_alone_on_it(
+    monkeypatch: pytest.MonkeyPatch, settings: dict, car: dict, level: int, site: dict | None
+) -> None:
+    engine, result = _stop_with_a_surplus(monkeypatch, CLOSE_CIRCUIT, settings, car, level, site)
+    assert engine.current_circuit_amps == CLOSED_CIRCUIT
+    assert [int(a) for a in _circuit_amps(result)] == CLOSED_CIRCUIT
+
+
+@STOP_CASES
+def test_a_charger_on_a_linked_circuit_is_never_closed_by_the_option(
+    monkeypatch: pytest.MonkeyPatch, settings: dict, car: dict, level: int
+) -> None:
+    """The site decides a linked circuit, and it may hold a charger that has no car here: it stays open. The site does not
+    have to be loaded for that: the snapshot's circuit_linked comes from the site entry's options."""
+    for site in (None, ALL_FREE):
+        engine, result = _stop_with_a_surplus(monkeypatch, CLOSE_CIRCUIT, settings, car, level, site, linked=True)
+        assert engine.current_circuit_amps == OPEN_CIRCUIT
+        assert [int(a) for a in _circuit_amps(result)] == OPEN_CIRCUIT
+
+
+def test_a_snapshot_that_cannot_tell_never_closes_the_circuit() -> None:
+    """A real snapshot says True when the coordinator cannot judge it, and so does an engine without a snapshot."""
+    assert Snapshot.__dataclass_fields__["circuit_linked"].default is True
+    engine = CJPEngine(const.build_config({**OPTIONS, **CLOSE_CIRCUIT}), "cjp_test", TEXTS)
+    assert engine._snap is None
+    assert engine._stop_circuit_amps() == engine._max_amps()
+
+
+@pytest.mark.parametrize("value", [False, "yes", 1, None], ids=["off", "text", "one", "none"])
+def test_only_an_explicit_true_closes_the_circuit(monkeypatch: pytest.MonkeyPatch, value) -> None:
+    engine, _ = _stop_with_a_surplus(monkeypatch, {"close_circuit_on_stop": value}, {}, PLUGGED_IN, 40, None)
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+
+
+def test_a_one_phase_charger_closes_its_circuit_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, run = _phase_run(monkeypatch, {**CLOSE_CIRCUIT, "charging_phases": 1.0})
+    assert run(0, 3000) == [13, 0, 0]
+    assert run(5, 3000, solar_charging=False) == [0, 0, 0]  # a surplus, but no rule that charges
+    assert engine.current_circuit_amps == CLOSED_CIRCUIT
+
+
+def test_a_charge_opens_a_closed_circuit_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The circuit is published with the charge (the blueprint sets it before it starts the charger), at the amps."""
+    engine, run = _phase_run(monkeypatch, CLOSE_CIRCUIT)
+    assert run(0, 3000) == [13, 0, 0]
+    assert run(5, 3000, solar_charging=False) == [0, 0, 0]
+    assert engine.current_circuit_amps == CLOSED_CIRCUIT
+    assert run(10, 3000) == [13, 0, 0]  # run() checks that the circuit is exactly the charger's amps
+    assert engine.current_circuit_amps == [13, 0, 0]
+    assert run(15, 0, allow_manual_charging_now=True) == [16, 16, 16]
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+
+
+def test_the_stop_of_the_charger_test_leaves_the_circuit_open_also_when_closing_is_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The test's stop step tests the charger's own stop: the circuit stays open (documented), like before the option."""
+    engine, _ = _phase_run(monkeypatch, CLOSE_CIRCUIT)
+    result = engine.run_job(_site_snapshot(ALL_FREE), engine.charger_test_hold, "stop", 0, 0, 120)
+    assert result.error is None, result.error
+    assert engine.current_charging_amps == [0, 0, 0]
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+
+
+def test_the_fail_safe_charges_at_max_with_the_circuit_open_also_when_closing_is_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The restarts gave up: CJP charges at full power whatever the plan says, and the circuit is open for it."""
+    engine, run = _phase_run(monkeypatch, CLOSE_CIRCUIT)
+    engine._charger_restart_gave_up = True
+    assert run(0, 3000) == [16, 16, 16]  # run() checks that the circuit is exactly these amps
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
+
+
+def test_charging_without_a_rule_closes_the_circuit_when_closing_is_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The case the option is for: the car charges by itself while the plan says stop (the forced stop is sent as well)."""
+    engine, run = _phase_run(monkeypatch, CLOSE_CIRCUIT)
+    monkeypatch.setattr(engine, "charging_without_rule", lambda: True)
+    assert run(0, 0, solar_charging=False) == [0, 0, 0]
+    assert engine.charger_action == "stop"
+    assert engine.current_circuit_amps == CLOSED_CIRCUIT
+
+
+def test_the_error_mode_charges_at_max_with_the_circuit_open_also_when_closing_is_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, _ = _phase_run(monkeypatch, CLOSE_CIRCUIT)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("the plan failed")
+
+    monkeypatch.setattr(engine, "cheap_grid_charge_hours", broken)
+    result = engine.run_job(_site_snapshot(ALL_FREE), engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    assert engine.charger_mode == "error" and engine.charger_action == "charge"
+    assert engine.current_circuit_amps == OPEN_CIRCUIT
 
 
 # --- solar: waiting before a stop and before the start after it (user decision: both) ------------------------------

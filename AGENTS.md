@@ -451,7 +451,7 @@ place and extend them to new code:
 - Manual charging and the charging loss measurement publish stop at 0 charger amps while the charger reports nothing
   plugged in. A planned solar hour publishes stop at 0 charger amps whenever the car is not ready (`ready_to_charge()`
   falsy, e.g. unplugged, own car away, or the status, enabled or car cable/port entity unavailable). The circuit stays
-  open.
+  open, except with `close_circuit_on_stop` (see Load balancing).
 - Without "Car charge limit" (`charging_limit_entity_id`) the dashboard and the
   help texts leave out `min_charge_limit_battery_level` (`hidden_settings()` in
   `const/config.py`; the entity still exists). `max_recommended_charge_limit_battery_level`
@@ -812,6 +812,19 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   it rises; 0 after a restart). Without it a car/charger that starts by itself
   on plug-in is never stopped (Easee resets its dynamic charger limit to max
   on every new session).
+- `close_circuit_on_stop` (option on the charger specifications page, per car, default False, only an explicit True
+  counts; user decision): the user says the charger is alone on its circuit, so every stop (the end of
+  `_charge_if_needed` with no charging amps: the plan, no rule, manual off, charging loss, a solar hour or a car that
+  is not ready) publishes the circuit limit as 0 A (`_stop_circuit_amps()` in `engine/control/actions.py`). Easee
+  resets the charger's own dynamic limit at every plug-in but not the circuit's (checked over a week of plug-ins), so a
+  car that starts by itself on plug-in is held until the plan asks for a charge. Never applied to a charger on a
+  circuit of the site options (`Snapshot.circuit_linked`, also when the other charger has no car here): the site
+  decides that circuit. It is read by the coordinator from the site entry's options (`_circuit_linked()` in
+  `coordinator/data.py`), never from the loaded site, so a site that is off or reloading does not hide it; it defaults to
+  True and is True when it cannot be told. The charger test's held stop, the error mode and the fail-safe keep the
+  circuit open; the restart of a charger that doesn't start closes it with its stop. The blueprint needs no change (its
+  stop branch already sets the circuit). Known cost: with Home Assistant down a plugged-in car does not charge, and the
+  circuit stays at 0 A if the option is left on when the integration is removed.
 - The restart of a charger that doesn't start (`is_charging`) publishes a
   plain stop at 0 A, or a disable with an enabled entity. That changes
   `decision` by itself, so it does not count `stop_request`.

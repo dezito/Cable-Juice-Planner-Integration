@@ -57,13 +57,15 @@
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
           "charging_max_amp": "Maks. ladestrøm",
-          "charging_loss": "Ladetab"
+          "charging_loss": "Ladetab",
+          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop"
         },
         "data_description": {
           "power_voltage": "Netspænding",
           "charging_phases": "Antal faser bilen lader med (1-3).",
           "charging_max_amp": "Maks. ladestrøm (A) for bilen",
-          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab."
+          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab.",
+          "close_circuit_on_stop": "Kun hvis denne lader står alene på sit kredsløb, uden andre ladere der deler kredsløbsgrænsen. Til: når planen stopper, sættes kredsløbsgrænsen også til 0 A (kræver 'Set circuit current' i laderens automation). Easee nulstiller laderens egen grænse til max ved hver tilslutning, men ikke kredsløbets, så en bil, der starter af sig selv ved tilslutning, ikke længere lader. Fra (standard): kredsløbsgrænsen står på max ved stop. Et kredsløb, du har koblet sammen under Lastfordeling, ændres aldrig af dette. Er Home Assistant nede, lader en tilsluttet bil først, når Home Assistant kører igen. Slå det fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A."
         }
       },
       "load_balancing": {
@@ -799,13 +801,15 @@
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
           "charging_max_amp": "Maks. ladestrøm",
-          "charging_loss": "Ladetab"
+          "charging_loss": "Ladetab",
+          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop"
         },
         "data_description": {
           "power_voltage": "Netspænding",
           "charging_phases": "Antal faser bilen lader med (1-3).",
           "charging_max_amp": "Maks. ladestrøm (A) for bilen",
-          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab."
+          "charging_loss": "Ladetab i procent (0 eller negativ). -5 betyder at 5 % af energien fra laderen går tabt. Kan beregnes automatisk med kontakten Beregn ladetab.",
+          "close_circuit_on_stop": "Kun hvis denne lader står alene på sit kredsløb, uden andre ladere der deler kredsløbsgrænsen. Til: når planen stopper, sættes kredsløbsgrænsen også til 0 A (kræver 'Set circuit current' i laderens automation). Easee nulstiller laderens egen grænse til max ved hver tilslutning, men ikke kredsløbets, så en bil, der starter af sig selv ved tilslutning, ikke længere lader. Fra (standard): kredsløbsgrænsen står på max ved stop. Et kredsløb, du har koblet sammen under Lastfordeling, ændres aldrig af dette. Er Home Assistant nede, lader en tilsluttet bil først, når Home Assistant kører igen. Slå det fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A."
         }
       },
       "load_balancing": {

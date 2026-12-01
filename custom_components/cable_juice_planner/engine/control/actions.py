@@ -237,6 +237,20 @@ class ControlActions:
         charger = self.config["charger"]
         return [charger["charging_max_amp"]] * int(charger["charging_phases"])
 
+    def _stop_circuit_amps(self) -> list:
+        """The circuit limit published with a stop: open (the max), or 0 A when the user said this charger is alone on its
+        circuit (option ``close_circuit_on_stop``, only an explicit True counts).
+
+        Easee resets the charger's own current limit at every plug-in, but not the circuit's, so a closed circuit keeps a car
+        that starts by itself from charging until the plan asks for it (a charge publishes the circuit again, before the start).
+        Never closed for a charger linked to others on a circuit of the load balancing: the site decides that circuit (the sum
+        of its cars), and a charger CJP has no car for may need it. Not known counts as linked (``Snapshot.circuit_linked``).
+        """
+        linked = True if self._snap is None else self._snap.circuit_linked
+        if self.config["charger"].get("close_circuit_on_stop") is not True or linked is not False:
+            return self._max_amps()
+        return [0.0] * int(self.config["charger"]["charging_phases"])
+
     def set_sensor_charging_amps(self, phase_1=0, phase_2=0, phase_3=0, watt=0.0) -> None:
         self.set_state("charger_phase_1_amps", phase_1)
         self.set_state("charger_phase_2_amps", phase_2)

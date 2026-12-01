@@ -57,13 +57,15 @@
           "power_voltage": "Netzspannung",
           "charging_phases": "Phasen",
           "charging_max_amp": "Max. Ladestrom",
-          "charging_loss": "Ladeverlust"
+          "charging_loss": "Ladeverlust",
+          "close_circuit_on_stop": "Limit des Stromkreises bei Stopp auf 0 A setzen"
         },
         "data_description": {
           "power_voltage": "Netzspannung",
           "charging_phases": "Anzahl der Phasen, mit denen das Auto lädt (1-3).",
           "charging_max_amp": "Maximaler Ladestrom (A)",
-          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen."
+          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen.",
+          "close_circuit_on_stop": "Nur wenn diese Ladestation allein an ihrem Stromkreis hängt und keine andere Ladestation das Limit des Stromkreises teilt. An: Stoppt der Plan, wird das Limit des Stromkreises ebenfalls auf 0 A gesetzt (erfordert 'Set circuit current' in der Automation der Ladestation). Easee setzt das eigene Limit der Ladestation bei jedem Einstecken auf das Maximum zurück, nicht aber das des Stromkreises, sodass ein Auto, das beim Einstecken von selbst startet, nicht mehr lädt. Aus (Standard): Das Limit des Stromkreises bleibt bei einem Stopp auf dem Maximum. Ein Stromkreis, den Sie unter Lastverteilung verknüpft haben, wird dadurch nie verändert. Ist Home Assistant ausgefallen, lädt ein eingestecktes Auto erst wieder, wenn Home Assistant läuft. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A."
         }
       },
       "load_balancing": {
@@ -799,13 +801,15 @@
           "power_voltage": "Netzspannung",
           "charging_phases": "Phasen",
           "charging_max_amp": "Max. Ladestrom",
-          "charging_loss": "Ladeverlust"
+          "charging_loss": "Ladeverlust",
+          "close_circuit_on_stop": "Limit des Stromkreises bei Stopp auf 0 A setzen"
         },
         "data_description": {
           "power_voltage": "Netzspannung",
           "charging_phases": "Anzahl der Phasen, mit denen das Auto lädt (1-3).",
           "charging_max_amp": "Maximaler Ladestrom (A)",
-          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen."
+          "charging_loss": "Ladeverlust in Prozent (0 oder negativ). -5 bedeutet, dass 5 % der Energie verloren gehen.",
+          "close_circuit_on_stop": "Nur wenn diese Ladestation allein an ihrem Stromkreis hängt und keine andere Ladestation das Limit des Stromkreises teilt. An: Stoppt der Plan, wird das Limit des Stromkreises ebenfalls auf 0 A gesetzt (erfordert 'Set circuit current' in der Automation der Ladestation). Easee setzt das eigene Limit der Ladestation bei jedem Einstecken auf das Maximum zurück, nicht aber das des Stromkreises, sodass ein Auto, das beim Einstecken von selbst startet, nicht mehr lädt. Aus (Standard): Das Limit des Stromkreises bleibt bei einem Stopp auf dem Maximum. Ein Stromkreis, den Sie unter Lastverteilung verknüpft haben, wird dadurch nie verändert. Ist Home Assistant ausgefallen, lädt ein eingestecktes Auto erst wieder, wenn Home Assistant läuft. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A."
         }
       },
       "load_balancing": {

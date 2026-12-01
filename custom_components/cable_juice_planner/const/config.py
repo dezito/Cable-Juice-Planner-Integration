@@ -36,6 +36,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "charging_phases": 3.0,
         "charging_max_amp": 16.0,
         "charging_loss": -0.05,
+        # the user says this charger is alone on its circuit: a stop then sets the circuit limit to 0 A as well (Easee resets
+        # the charger's own limit to max at every plug-in, but not the circuit's). Off: the circuit stays open at a stop
+        "close_circuit_on_stop": False,
     },
     "cron_interval": 5,
     "dashboard": True,
@@ -215,6 +218,7 @@ OPTION_PATHS: dict[str, str] = {
     "charging_phases": "charger.charging_phases",
     "charging_max_amp": "charger.charging_max_amp",
     "charging_loss": "charger.charging_loss",
+    "close_circuit_on_stop": "charger.close_circuit_on_stop",
     # ev
     "usable_battery_level_entity_id": "ev_car.entity_ids.usable_battery_level_entity_id",
     "simulate_battery_level_while_charging": "ev_car.simulate_battery_level_while_charging",
@@ -331,7 +335,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "enabled_entity_id",
         "cable_connected_entity_id",
     ],
-    "charger_specs": ["power_voltage", "charging_phases", "charging_max_amp", "charging_loss"],
+    "charger_specs": ["power_voltage", "charging_phases", "charging_max_amp", "charging_loss", "close_circuit_on_stop"],
     "load_balancing": ["site_priority", "site_phase_order", "charger_in_phase_meter"],
     "ev": [
         "usable_battery_level_entity_id",

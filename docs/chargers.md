@@ -157,6 +157,11 @@ If several chargers share one circuit, fill it in **only** in the automation of 
 master, as described under [Shared circuit](charger-control.md#shared-circuit). Add a *Wait between charger
 commands* of 2 to 5 seconds, because Easee goes through the cloud.
 
+**A car that charges by itself on plug-in.** Easee resets the charger's limit to its maximum at every plug-in, but
+not the circuit's. With a charger that is alone on its circuit, turn on
+[Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped): a stop then
+sets the circuit to 0 A as well, so the car does not charge until the plan asks for it.
+
 ## myenergi (zappi)
 
 [myenergi](https://github.com/CJNE/ha-myenergi) (HACS) has no setting for the current. The zappi is started and
