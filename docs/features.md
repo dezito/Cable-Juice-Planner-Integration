@@ -85,7 +85,7 @@
   *Notifications*
 - **More push notifications**, each with its own switch under *Notifications*: the charger does not respond before a
   departure, cheap power while the car is home and not plugged in, manual charging in one of the day's most
-  expensive hours, a monthly summary (kWh, cost and the saving compared with daily charging), load balancing that
+  expensive hours, a monthly summary (kWh, cost, the saving compared with daily charging and the charges that were not the usual ones: trip, manual, without a rule ...), load balancing that
   stopped or lowered the charging, a battery that has stood full for long, and a charging loss that rose against 3–6
   months back (and against the same months a year earlier, when they have enough measurements). Each is sent once per event, also across a restart
 - **[Charging loss](charging-loss.md)**

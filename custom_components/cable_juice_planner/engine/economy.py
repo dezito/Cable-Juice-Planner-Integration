@@ -184,6 +184,8 @@ class Economy:
             self.economy_db["sell_prices_history_version"] = SELL_PRICES_HISTORY_VERSION
         if not isinstance(self.economy_db.get("sell_tariff_days"), dict):
             self.economy_db.pop("sell_tariff_days", None)
+        # the month's charges that are not the plan's usual ones, counted from here (engine/history/deviations.py)
+        self.start_deviations_ledger()
 
     # connection windows ------------------------------------------------ #
 

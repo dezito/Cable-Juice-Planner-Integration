@@ -4,7 +4,8 @@
 - cheap charging (an ultra or very cheap price, or a price below 0) is planned soon, the car is home and not plugged in
   (``notify_cheap_power``);
 - manual charging is still on and charges in one of the day's most expensive hours (``notify_manual_expensive``);
-- the month's charging, cost and saving, once the month is over (``notify_monthly_summary``, from economy_update);
+- the month's charging, cost and saving, once the month is over, and the charges that were not the plan's usual ones
+  (trip, manual, without a rule ...) when the month was counted whole (``notify_monthly_summary``, from economy_update);
 - load balancing stopped or lowered the planned charging (``notify_site_limit``, from _apply_site_limit);
 - the car's battery has stood at 99 % or more for a long time (``notify_battery_full``);
 - the measured kWh per 1 % rose clearly against 3-6 months back, and against the same months a year earlier when they
@@ -21,6 +22,7 @@ import math
 
 from ...const import CHARGER_CHARGING_STATUS, CHARGER_READY_STATUS, ENTITY_UNAVAILABLE_STATES, price_decimals
 from ...prices.intervals import naive_timestamp, price_interval_at
+from ...utils.formatting import emoji_parse
 from ..loss import _outlier_segments
 from .readiness import DEPARTURE_NOTICE_HOURS, PLUG_IN_NOTICE_MINUTES, WORK, _for_departure
 
@@ -56,6 +58,8 @@ LOSS_MIN_BASE_SOC = 40.0
 LOSS_YEAR_MONTHS = (12, 13)
 # the monthly summary waits this many days for a connection of the last month that is not compared yet
 MONTHLY_WAIT_DAYS = 3
+# a kind of charge under this many kWh in the month is not told in the summary (it would show as 0 kWh)
+DEVIATION_MIN_KWH = 0.5
 # the full month names of ui.calendar.month_names (not strftime: it follows the system locale)
 MONTH_KEYS = ("january", "february", "march", "april", "may_full", "june", "july", "august", "september", "october", "november", "december")
 CHARGER_OFFLINE = "charger_offline"
@@ -286,11 +290,32 @@ class ControlNotices:
         lines = [t("ui.notify_more.monthly_summary", month=name, kwh=round(row["kwh"]), cost=f"{row['cost']:.2f}", valuta=valuta)]
         if row.get("unit_price") is not None:
             lines.append(t("ui.notify_more.monthly_unit_price", price=f"{row['unit_price']:.{price_decimals(self.config)}f}", valuta=valuta))
+        deviations = self._monthly_deviations(month, t, valuta)
+        if deviations:
+            lines.append(deviations)
         saving = row.get("saving_daily")
         if saving is not None:
             text = "monthly_saving" if saving >= 0 else "monthly_extra"
             lines.append(t(f"ui.notify_more.{text}", amount=f"{abs(saving):.2f}", valuta=valuta))
         self._send_notice("title_monthly_summary", "\n".join(lines), self.own_entity_id("sensor", "economy"))
+
+    def _monthly_deviations(self, month: str, t, valuta: str) -> str | None:
+        """The line of the charges that were not the plan's usual ones (engine/history/deviations.py): each kind with its icon,
+        the kWh and what it cost. Only for a month the counting saw from its first day, and only the kinds with at least
+        DEVIATION_MIN_KWH; None when there are none."""
+        deviations = self.deviations_of_month(month)
+        parts = []
+        for kind, slot in (deviations or {}).items():
+            kwh = slot.get("kwh")
+            if not isinstance(kwh, (int, float)) or not math.isfinite(kwh) or kwh < DEVIATION_MIN_KWH:
+                continue
+            cost = slot.get("cost")
+            cost = float(cost) if isinstance(cost, (int, float)) and math.isfinite(cost) else 0.0
+            parts.append(t(
+                "ui.notify_more.monthly_deviation_item",
+                emoji=emoji_parse({kind: True}), label=t(f"ui.notify_more.deviation_{kind}"), kwh=round(kwh), cost=f"{cost:.0f}", valuta=valuta,
+            ))
+        return t("ui.notify_more.monthly_deviations", list=", ".join(parts)) if parts else None
 
     # ------------------------------------------------------------------ #
     # load balancing (_apply_site_limit)

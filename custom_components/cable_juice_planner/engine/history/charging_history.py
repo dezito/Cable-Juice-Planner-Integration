@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from .combine import HistoryCombine
 from .cost import HistoryCost
+from .deviations import HistoryDeviations
 from .efficiency import HistoryEfficiency
 from .load import HistoryLoad
 from .recalculate import HistoryRecalculate
@@ -15,5 +16,5 @@ from .session import HistorySession
 from .unbooked import HistoryUnbooked
 
 
-class ChargingHistory(HistoryLoad, HistoryRecalculate, HistoryCombine, HistoryCost, HistoryEfficiency, HistorySession, HistoryUnbooked):
+class ChargingHistory(HistoryLoad, HistoryRecalculate, HistoryCombine, HistoryCost, HistoryEfficiency, HistorySession, HistoryUnbooked, HistoryDeviations):
     """Charging sessions, the charging history markdown and drive efficiency."""
