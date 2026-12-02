@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 from typing import Any
 from .base import WEEKDAYS
 
@@ -22,7 +23,6 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # solar charging waits before a stop for too little surplus (can buy grid power) and before the start after it; on by
     # default (user decision)
     "solar_start_stop_damping": {"default": True, "requires": "solar"},
-    "fill_up": {"default": False},
     "cheap_grid_charging": {"default": False},
     "learn_driving_distance": {"default": False, "requires": "ev"},
     "workplan_charging": {"default": False},
@@ -96,7 +96,25 @@ WHAT_IF_SETTING_KEYS = (
 )
 
 FORECAST_TYPE_OPTIONS = ["Average", "EMA (Exponential Moving Average)", "Trend"]
+# The charging method: how the plan fills the battery when no other rule (trip, solar, manual ...) needs it. The one source
+# of truth (the fill_up switch of the versions before it is gone: the migration in __init__.py). In the order of the
+# dashboard and the texts.
+CHARGING_METHOD_FREMSYNET = "fremsynet"  # the price forecasts over the coming days (the default, the plan before the methods)
+CHARGING_METHOD_SMART = "smart"  # to the maximum recommended level in the cheapest hours before the next departure
+CHARGING_METHOD_WEEKLY = "weekly"  # optimal weekly charging
+CHARGING_METHOD_ALWAYS = "always"  # charge whenever plugged in, to the max recommended level, whatever the price
+CHARGING_METHOD_OFF = "off"  # charge nothing (only the manual charging switches still charge)
+# the methods the plan books hours for; with the two others it books none (the control decides alone)
+PLANNING_METHODS = [CHARGING_METHOD_FREMSYNET, CHARGING_METHOD_SMART, CHARGING_METHOD_WEEKLY]
+CHARGING_METHODS = [*PLANNING_METHODS, CHARGING_METHOD_ALWAYS, CHARGING_METHOD_OFF]
+DEFAULT_CHARGING_METHOD = CHARGING_METHOD_FREMSYNET
+# Smart charges to the maximum recommended level before the next departure: the earliest of the work plan's and the trip's
+# departure and this local time of day (also the time the What-if's smart charger is ready by without a work plan)
+SMART_DEFAULT_DEPARTURE_TIME = datetime.time(7)
+# the select settings that are shown with the charging rules, not as configuration
+PRIMARY_SELECT_SETTINGS = ("charging_method",)
 SELECT_SETTINGS: dict[str, dict[str, Any]] = {
+    "charging_method": {"options": CHARGING_METHODS, "default": DEFAULT_CHARGING_METHOD},
     "forecast_type": {"options": FORECAST_TYPE_OPTIONS, "default": "EMA (Exponential Moving Average)"},
     # the days Scenario A charges "smart" on; the others are charged immediately in both calculations
     "what_if_day_selection": {"options": ["all", "work_plan", "monday_friday", "weekend", "selected"], "default": "all"},
@@ -172,6 +190,10 @@ SENSOR_DEFS: dict[str, tuple[str | None, str | None, str | None, str | None]] = 
 # template sensors that kept their state while PyScript reloaded)
 # entry.data: the last full charge of the removed datetime entity, read once at startup
 MIGRATED_LAST_FULL_CHARGE = "migrated_last_full_charge"
+# the charging method the removed fill_up switch gives (weekly when it was on): set by the migration, applied by the select once
+MIGRATED_CHARGING_METHOD = "migrated_charging_method"
+FILL_UP_REMOVED_ISSUE = "fill_up_removed"  # the switch was on: the method is weekly now
+FILL_UP_UNUSED_ISSUE = "fill_up_removed_used"  # it was off, but an automation uses it
 
 PERSISTENT_SENSOR_KEYS = (
     "kwh_charged_by_solar",

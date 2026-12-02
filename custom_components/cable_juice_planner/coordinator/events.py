@@ -16,10 +16,18 @@ from homeassistant.helpers.event import (
     async_track_time_change,
 )
 
-from ..const import CHARGING_LOSS_METER_TIMEOUT, NUMBER_SETTINGS, SIGNAL_HELP_VALUES_CHANGED, WHAT_IF_SETTING_KEYS, normalize_state
+from ..const import (
+    CHARGING_LOSS_METER_TIMEOUT,
+    CHARGING_METHODS,
+    DEFAULT_CHARGING_METHOD,
+    NUMBER_SETTINGS,
+    SIGNAL_HELP_VALUES_CHANGED,
+    WHAT_IF_SETTING_KEYS,
+    normalize_state,
+)
 from ..utils.formatting import format_charging_rule
 from ..utils.helpers import float_or_none
-from .constants import BATTERY_LEVEL_WAIT, CHARGE_TRIGGER_KEYS, PUBLIC_CHARGING_COST_DELAY, RULE_KEYS, SETTINGS_DEBOUNCE_SECONDS, TRIP_KEYS
+from .constants import BATTERY_LEVEL_WAIT, CHARGE_TRIGGER_KEYS, PUBLIC_CHARGING_COST_DELAY, SETTINGS_DEBOUNCE_SECONDS, TRIP_KEYS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -159,11 +167,13 @@ class CoordinatorEvents:
                 self._settings_debounce()
             self._settings_debounce = async_call_later(self.hass, SETTINGS_DEBOUNCE_SECONDS, self._settings_changed)
 
+    @callback
+    def async_initial_charging_method(self, restored: str | None) -> None:
+        """The charging method at start: the one the select restored (see select.py), else the default."""
+        self.async_set_setting("charging_method", restored if restored in CHARGING_METHODS else DEFAULT_CHARGING_METHOD, source="initial")
+
     def _setting_trigger(self, key: str, value: Any, old: Any) -> bool:
         """Run the PyScript state trigger of a setting. True if it already planned."""
-        if key in RULE_KEYS:
-            self._background(self.async_run_job("charging_rule_changed", key, value, include_forecast=True), "rule_changed")
-            return False
         if key in CHARGE_TRIGGER_KEYS:
             if key == "calculate_charging_loss":
                 self._background(self._async_charging_loss("switch", value), "charging_loss")

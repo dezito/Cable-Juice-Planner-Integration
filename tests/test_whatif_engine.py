@@ -11,7 +11,7 @@ from .test_engine import DAY, TZ
 LOCAL_START = 18  # plugged in at 18:00
 LOCAL_END = 7  # unplugged at 07:00 the next day
 # Fill up on: the planned departure of "smart" is 07:00 with it (the work plan's departure otherwise)
-PLAN = {"fill_up": True}
+PLAN = {"charging_method": "weekly"}
 
 
 def _seed(engine, days=range(1, 6), skip_price_day: int | None = None, public: bool = True, charge: bool = True) -> list[tuple[float, float]]:
@@ -340,7 +340,7 @@ def test_the_energy_cjp_bought_that_no_drive_explains_is_driving_in_all_three() 
     assert "energy_not_balanced" not in r["warnings"] and r["status"] == "ok" and r["difference"]["adjusted_cost"] is not None
 
 
-def test_the_planned_departure_is_the_work_plan_or_seven_with_fill_up_and_never_after_the_real_unplug() -> None:
+def test_the_planned_departure_is_the_work_plan_or_seven_with_smart_or_weekly_and_never_after_the_real_unplug() -> None:
     from custom_components.cable_juice_planner.engine.whatif.replay import Window
 
     thursday = {**PLAN, "workday_thursday": True, "workday_departure_thursday": datetime.time(5, 30)}
@@ -348,13 +348,16 @@ def test_the_planned_departure_is_the_work_plan_or_seven_with_fill_up_and_never_
     window = Window(_ts(DAY - datetime.timedelta(days=1), 18), _ts(DAY, 8))  # leaves Thursday 08:00
     deadline = engine.run_job(snap, engine._what_if_deadline, window).value  # noqa: SLF001
     assert deadline == _ts(DAY, 5) + 1800.0  # the work plan's departure on the day the car leaves
-    # a workday that is switched off: Fill up is 07:00 (inside this connection), without it the charger is told nothing
-    engine, snap = _engine(PLAN)
-    assert engine.run_job(snap, engine._what_if_deadline, window).value == _ts(DAY, 7)  # noqa: SLF001
-    engine, snap = _engine()
-    assert engine.run_job(snap, engine._what_if_deadline, window).value is None  # noqa: SLF001
+    # a workday that is switched off: Smart and the weekly method are 07:00 (inside this connection), Foresighted AI charging
+    # tells the charger nothing
+    for method in ("weekly", "smart"):
+        engine, snap = _engine({"charging_method": method})
+        assert engine.run_job(snap, engine._what_if_deadline, window).value == _ts(DAY, 7), method  # noqa: SLF001
+    for method in ("fremsynet", None):
+        engine, snap = _engine({} if method is None else {"charging_method": method})
+        assert engine.run_job(snap, engine._what_if_deadline, window).value is None, method  # noqa: SLF001
     # a connection that ends before the departure, or begins after it, has no deadline: the real unplug is the limit
-    engine, snap = _engine(PLAN)
+    engine, snap = _engine({"charging_method": "smart"})
     early = Window(_ts(DAY - datetime.timedelta(days=1), 18), _ts(DAY, 6))
     late = Window(_ts(DAY, 8), _ts(DAY, 17))
     assert engine.run_job(snap, engine._what_if_deadline, early).value is None  # noqa: SLF001

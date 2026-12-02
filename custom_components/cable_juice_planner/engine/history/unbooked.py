@@ -131,6 +131,8 @@ class HistoryUnbooked:
         solar_kwh = powerwall_kwh = 0.0
         charging_type: list = ["no_rule"]
         emoji = emoji_parse({"no_rule": True})
+        flags = None  # the flags of the hour of the entry it belongs to (a trip hour, a battery health hour ...), for the monthly summary
+        last_data = (last.get("charging_session") or {}).get("data") if isinstance(last.get("charging_session"), dict) else None
         public = "public_charging" in str(last.get("charging_type") or "") or bool(last.get("kWh_from_public"))
         if totals is None:
             # the power or a price could not be read: never the price of another hour, the highest of the window
@@ -158,6 +160,7 @@ class HistoryUnbooked:
                 powerwall_kwh = kwh * float(last.get("powerwall_kwh_of_local_energy") or 0.0) / last["kWh"]
             charging_type = self._types_of(last)
             emoji = last.get("emoji") or emoji
+            flags = last_data
             how = "as the tail of the last entry"
         else:
             if kwh > totals["ev_kwh"] * UNBOOKED_PLAUSIBLE_FACTOR + UNBOOKED_PLAUSIBLE_MARGIN:
@@ -171,6 +174,7 @@ class HistoryUnbooked:
                 # the charging goes on from the last entry: the stop reached the charger late. It is what that entry was
                 charging_type = self._types_of(last)
                 emoji = last.get("emoji") or emoji
+                flags = last_data
                 how += ", going on from the last entry"
         if not _finite(price):
             return self._unbooked_unexplained(last_key, meter, "no price")
@@ -208,7 +212,7 @@ class HistoryUnbooked:
         if odometer:
             entry["odometer"] = int(odometer)
         db[key] = entry
-        self.record_entry_deviation(key, entry)  # for the monthly summary (deviations.py)
+        self.record_entry_deviation(key, entry, flags)  # for the monthly summary (deviations.py)
         self._unbooked_judged = None
         self._unbooked_floor = None
         _LOGGER.info("Booked %.2f kWh that no session booked (%s) at %s: %.3f/kWh, %.2f", kwh, how, key, price, kwh * price)

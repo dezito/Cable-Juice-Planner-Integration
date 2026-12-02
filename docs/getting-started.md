@@ -404,11 +404,12 @@ for it at startup and notify you.
     charging, each kind with its icon, its kWh and what it cost, e.g. `Deviations: ⚠️ without a rule 69 kWh (216 kr),
     🔌 manual 12 kWh (28 kr), 🌍 trip 43 kWh (88 kr).` The kinds are ⚠️ without a rule (a planned hour without a rule, or
     a car or charger that charges by itself, see [Emojis](emojis.md)), 🔌 manual, ⛽ low battery (forced charging),
-    💯 battery health, 🌍 trip, 🤖 the charging loss measurement and ☠️ error. A charge is counted as one kind (the first
-    of the list that it carries), so they never add up to more than the month. The line is only there for a month that
-    CJP counted from its first day (the counting starts when this feature is installed, so the first line comes one
-    month later), only for kinds of at least 0.5 kWh, and the sums are those of the charges when they ended. Public
-    charging is not in it.
+    💯 battery health, 🌍 trip, 🤖 the charging loss measurement and ☠️ error. A charge is counted as one kind, the first
+    of ☠️ error, ⚠️, 🔌, ⛽, 💯, 🌍, 🤖 that it carries, so they never add up to more than the month. The line is only
+    there for a month that CJP counted from its first day: the counting starts when this feature is installed, so the
+    first whole month is the one after that (installed on 22 October: November, told at the start of December). Only
+    kinds of at least 0.5 kWh are shown, in whole kroner (two decimals in a currency worth more than a krone), and the
+    sums are those of the charges when they ended. Public charging is not in it.
   - **Load balancing limited the charging:** load balancing (the main fuse or the site limit) has stopped or lowered
     the charging of the plugged-in car for two check intervals and at least 10 minutes, each by itself (a kettle, or
     a short stop during a longer reduction, is no notice), with
@@ -445,10 +446,14 @@ Open the dashboard (`/cjp-<prefix>`) → **Settings**. All rules are off after t
 |---|---|
 | You drive to work on fixed days | [Work plan](rules/workplan.md): km, departure and homecoming per weekday |
 | No fixed pattern, or on holiday | [Optimal weekly charging](rules/weekly.md): the typical daily distance |
+| You just want the car full by the next departure at the lowest price | [Smart](rules/smart.md): to the max recommended level, in the cheapest hours |
 | Solar panels | also [Solar surplus charging](rules/solar.md) |
 
+The charging method is chosen under **Settings → Charging method**: [Foresighted AI charging](rules/foresighted-ai.md) (the
+default), [Smart](rules/smart.md) or [Optimal weekly charging](rules/weekly.md).
+
 Then set the battery levels: **min. daily battery level** (e.g. 30 %) and **max. recommended charge limit**
-(e.g. 90 %). If all rules are off, CJP does not charge.
+(e.g. 90 %). With every rule off, Foresighted AI charging still charges for the typical daily distance. To charge nothing, choose the charging method *Do not charge*.
 
 <p align="center">
   <img src="images/settings-battery-levels.png" alt="The Battery levels settings" width="380">

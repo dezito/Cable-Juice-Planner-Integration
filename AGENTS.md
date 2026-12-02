@@ -867,8 +867,12 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   `CHARGING_TYPES` among error, no_rule (also a planned hour without a rule: the planner flags it), manual, low_battery,
   battery_health, trip and charging_loss. The summary's line (`notices._monthly_deviations`; user decisions: icon, kWh and
   cost per kind, only whole months) is only sent for a month that begins after `since`, never from the middle of a month,
-  and only for kinds of at least 0.5 kWh. The sums are those of the charges when they ended: the hourly recalculation may
-  move an entry by a few cents afterwards. Public charging is in the month's data already and not counted here.
+  and only for kinds of at least 0.5 kWh (rounded half up; whole kroner, two decimals when `price_scale` is under 1). What
+  a session counted is kept on its entry (`deviation`, kept by `combine.py` like `booked_late`), so a session that is
+  opened again by `load.py` (a restart or reload in the same hour) and ends again changes the count by the difference.
+  The tail of an entry booked late takes the flags of the session it belongs to. The sums are those of the charges when
+  they ended: the hourly recalculation may move an entry by a few cents afterwards. Public charging is in the month's data
+  already and not counted here. The line never stops the summary (its own try).
 
 ### Charger test: charge limit step
 
@@ -910,6 +914,40 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 - The shown steps are `_judged(raw)`: they are judged again at the measured
   voltage from the raw steps after every step. `already_charging` is applied
   after the judging.
+
+### Charging methods and shadow plans
+
+- `select.charging_method` (`fremsynet`, `smart`, `weekly`, `always`, `off`) is the single source of truth for how the plan
+  charges. `always` and `off` are no planning methods: the plan books no hours and sends no departure notification
+  (`plan_disabled()`). With `always` a plugged in car charges at full current to the max recommended level (a planned trip can
+  raise it). With `off` nothing charges but manual charging and the charging loss measurement; the error mode (the calculation
+  failed) still charges at max.
+  `switch.fill_up` no longer exists: the migration to version 2.7 (`__init__.py`) removes it, and one that was on chooses
+  `weekly` and gives a repair. Read the method through `charging_method()`, `smart_charging_enabled()` and
+  `fill_up_charging_enabled()` (weekly). Smart and weekly are charging rules; the default method is one while
+  the typical daily distance is above 0, because it charges the days without work for it (`no_charging_modes_active()`).
+  Smart's departure on a work day is the work plan's, on a day without work 07:00, and an earlier trip counts. Every method can be used with the work plan. The typical daily distance is driven on every
+  day without work or trip in every method, and the solar forecast counts in every method.
+- "AI" in Foresighted AI charging is never translated. It means price forecasts and statistics from the user's own data:
+  no language model, nothing is sent out. Docs and Read more texts must say so.
+- Never build the plan of other settings on the engine itself: `build_charging_plan()` publishes states and the checks it
+  calls act on the car and the charger. Use `shadow_plan(settings)` (`engine/planner/shadow.py`), which runs on a clone, only
+  overrides real settings and mutes the log lines of the shared checks (`is_shadow`). A new
+  change of an object the clone shares with the engine is a leak: extend `tests/test_shadow_plan.py`.
+- The comparison under the departure plan (`engine/planner/comparison.py`) is a shadow run of the other method, made before
+  the live plan and only once per plan. It must never change the live plan, and a failure hides only that section. Its
+  totals are grid purchases only, so show kWh and price for both sides, not the cost alone, and say so when the other method
+  has no charging rule on (`ShadowPlan.no_charging_rules`) instead of showing its empty plan as a saving.
+- Smart plans only hours that have a price (published, then the provider's forecast, then the price database) and sends no
+  notification for its 07:00 pseudo-departure.
+- A charge with `always` is booked as its own kind `always`: not manual, not unplanned, no deviation.
+- Always charge: a charger's "done" counts as full only after current has been offered for max(2 x cron interval, 10 min);
+  the time restarts after a stop, a charger restart, a higher limit and a new plug-in.
+- Do not charge: `ready_to_charge()` neither enables the charger nor wakes the car; the wake-ups at plug-in and unplug stay.
+- Smart's own 07:00 is skipped only for a car plugged in after 07:00 minus "Hours before departure"; the plug-in time is
+  part of the plan hash.
+- Foresighted AI charging (user decision): today's typical-distance charge may wait until 06:00 tomorrow when the level
+  covers the rest of today's driving, also when the level is below the daily minimum until then.
 
 ### PyScript import
 

@@ -66,7 +66,7 @@ def _run(engine, snap, start=START):
 
 
 def test_the_history_is_laid_over_the_estimated_connections_before_the_measured_ones_and_they_are_marked() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     prepared, r = _run(engine, snap)
     assert r["status"] == "ok" and r["comparable"] is True, r
@@ -89,7 +89,7 @@ def test_the_history_is_laid_over_the_estimated_connections_before_the_measured_
 
 
 def test_a_year_made_of_estimated_connections_is_still_an_estimate() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     _, r = _run(engine, snap)
     assert r["annual"] is not None, (r["status"], r["windows"], r["comparable"], r["comparable_reason"], r["coverage"]["first_window"], r["coverage"]["last_window"])
@@ -105,7 +105,7 @@ def test_a_year_made_of_estimated_connections_is_still_an_estimate() -> None:
 
 
 def test_without_the_charging_history_the_estimated_connections_stop_where_it_stops_and_the_date_and_reason_are_kept() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     # the history reaches back to the connection 20 days back only: the older estimated ones are "before the history"
     _seed(engine, history_backs=(*MEASURED_BACKS, *range(16, 21)), marker_back=20)
     _, r = _run(engine, snap)
@@ -120,7 +120,7 @@ def test_without_the_charging_history_the_estimated_connections_stop_where_it_st
 
 
 def test_a_history_that_reaches_no_estimated_connection_keeps_only_the_measured_ones_and_says_why() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine, history_backs=MEASURED_BACKS, marker_back=max(MEASURED_BACKS))  # the history starts at noon of the oldest measured day
     _, r = _run(engine, snap)
     coverage = r["coverage"]
@@ -131,7 +131,7 @@ def test_a_history_that_reaches_no_estimated_connection_keeps_only_the_measured_
 
 
 def test_a_connection_in_the_middle_that_cannot_be_read_is_a_gap_and_the_estimates_before_it_are_still_compared() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     _session(engine, 8, cost=None)  # a measured connection in the middle has a missing cost
     _, r = _run(engine, snap)
@@ -146,7 +146,7 @@ def test_a_connection_in_the_middle_that_cannot_be_read_is_a_gap_and_the_estimat
 
 def test_much_charging_outside_the_estimated_connections_means_they_are_not_used() -> None:
     """That energy would be missing from CJP's column: CJP would look cheaper than it was."""
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     for back in OLDER_BACKS:  # charging at noon, when no estimated connection exists
         day = DAY - datetime.timedelta(days=back)
@@ -161,7 +161,7 @@ def test_much_charging_outside_the_estimated_connections_means_they_are_not_used
 
 
 def test_the_statistics_without_a_validated_estimate_say_so_and_the_measured_part_is_unchanged() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     engine.run_job(snap, engine.store_derived_windows, {"ev_hours": {}})  # no statistics
     prepared = engine.run_job(snap, engine.what_if_prepare)
@@ -173,7 +173,7 @@ def test_the_statistics_without_a_validated_estimate_say_so_and_the_measured_par
 
 
 def _work_plan() -> dict:
-    settings: dict = {"what_if_days": 40, "fill_up": True}
+    settings: dict = {"what_if_days": 40, "charging_method": "weekly"}
     for day in WEEKDAYS:
         settings.update({
             f"workday_{day}": True, f"workday_departure_{day}": datetime.time(7, 0), f"workday_homecoming_{day}": datetime.time(18, 0),
@@ -228,7 +228,7 @@ def test_a_measured_connection_that_is_not_compared_blocks_the_model_over_its_ti
 
 
 def test_estimated_connections_without_a_stored_price_say_that_and_not_that_nothing_exists() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     for back in OLDER_BACKS:  # no price is made up for a connection that is itself an estimate
         start, end = _evening(back)
@@ -242,7 +242,7 @@ def test_estimated_connections_without_a_stored_price_say_that_and_not_that_noth
 
 def test_one_estimated_connection_without_a_price_does_not_stop_the_older_ones() -> None:
     """The comparison goes as far back as the period asked for: a small gap in the prices is a gap, not the end."""
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     start, end = _evening(30)  # in the middle of the estimated connections
     engine.economy_db["prices"].pop(float(start + 3600 * 3), None)
@@ -258,7 +258,7 @@ def test_one_estimated_connection_without_a_price_does_not_stop_the_older_ones()
 
 def test_a_stretch_that_ends_with_an_estimated_connection_has_the_level_of_the_statistics_at_its_end() -> None:
     """The unplug time of an estimated connection is an estimate: a level read there would belong to the drive after it."""
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     _session(engine, max(MEASURED_BACKS), cost=None)  # the oldest measured connection cannot be read: the estimates end there
     engine.run_job(snap, engine.store_derived_windows, {"ev_hours": _statistics((*MEASURED_BACKS, *OLDER_BACKS))})

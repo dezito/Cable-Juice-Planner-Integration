@@ -639,12 +639,12 @@ views:
   - type: grid
     cards:
     - type: heading
-      heading: '@@section_fill_up@@'
+      heading: '@@section_charging_method@@'
       icon: mdi:brain
     - type: markdown
       content: |-
         {% set ns = namespace(help=none) %}
-        {% set ns.help = ns.help or state_attr('switch.cjp_fill_up', 'help') %}
+        {% set ns.help = ns.help or state_attr('select.cjp_charging_method', 'help') %}
         {% if ns.help %}<details><summary>@@read_more@@</summary>
 
         {{ ns.help }}
@@ -655,7 +655,7 @@ views:
       state_color: true
       show_header_toggle: false
       entities:
-      - entity: switch.cjp_fill_up
+      - entity: select.cjp_charging_method
         name:
           type: entity
       - entity: number.cjp_typical_daily_distance

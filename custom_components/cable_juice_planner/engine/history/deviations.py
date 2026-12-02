@@ -56,36 +56,63 @@ class HistoryDeviations:
         ledger = database.get("deviations")
         if not (isinstance(ledger, dict) and isinstance(ledger.get("months"), dict) and isinstance(ledger.get("since"), str)):
             database["deviations"] = {"since": self.now().replace(tzinfo=None).isoformat(), "months": {}}
+            self.mark_dirty("economy")
 
     def record_session_deviation(self, key: datetime.datetime, entry: dict) -> None:
-        """A session that ended: its entry of the charging history (the session holds its type and the flags of its hour)."""
+        """A session that ended: its entry of the charging history (the session holds its type and the flags of its hour).
+        What was counted is kept on the entry (``deviation``), so a session that is opened again (a restart or a reload in the
+        same hour continues the last session) and ends again changes the count by the difference, never counts twice."""
         try:
             session = entry.get("charging_session") if isinstance(entry.get("charging_session"), dict) else {}
             kind = deviation_kind(session.get("charging_type") or entry.get("charging_type"), session.get("data"))
-            self._record_deviation(key, kind, entry.get("kWh"), entry.get("cost"))
+            before = entry.get("deviation") if isinstance(entry.get("deviation"), dict) else None
+            counted = self._record_deviation(key, kind, entry.get("kWh"), entry.get("cost"), before)
+            if counted is None:
+                entry.pop("deviation", None)
+            else:
+                entry["deviation"] = counted
         except Exception as err:  # noqa: BLE001 - the monthly summary must never stop the charging history
             _LOGGER.warning("Could not count a charge for the monthly summary: %s %s", err, type(err))
 
-    def record_entry_deviation(self, key: datetime.datetime, entry: dict) -> None:
-        """An entry booked after the fact (unbooked.py): its types are those of the entry it belongs to, or charging without a rule."""
+    def record_entry_deviation(self, key: datetime.datetime, entry: dict, flags: dict | None = None) -> None:
+        """An entry booked after the fact (unbooked.py): its types are those of the entry it belongs to (``flags``: the flags of
+        that entry's session, when it takes its type), or charging without a rule."""
         try:
-            self._record_deviation(key, deviation_kind(entry.get("charging_type")), entry.get("kWh"), entry.get("cost"))
+            self._record_deviation(key, deviation_kind(entry.get("charging_type"), flags), entry.get("kWh"), entry.get("cost"))
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not count a charge for the monthly summary: %s %s", err, type(err))
 
-    def _record_deviation(self, key: datetime.datetime, kind: str | None, kwh, cost) -> None:
+    def _record_deviation(self, key: datetime.datetime, kind: str | None, kwh, cost, before: dict | None = None) -> dict | None:
+        """Count a charge in the month of its key; ``before`` is what the same charge counted earlier (taken off first).
+        Returns what is counted now ({kind, kwh, cost}), None when it is not a deviation."""
         database = getattr(self, "economy_db", None)
-        if kind is None or not isinstance(database, dict) or not isinstance(key, datetime.datetime) or not _finite(kwh) or kwh <= 0.0:
-            return
+        if not isinstance(database, dict) or not isinstance(key, datetime.datetime):
+            return None
         self.start_deviations_ledger()
         months = database["deviations"]["months"]
-        slot = months.setdefault(key.strftime("%Y-%m"), {}).setdefault(kind, {"kwh": 0.0, "cost": 0.0, "sessions": 0})
-        slot["kwh"] = round(slot["kwh"] + float(kwh), 3)
-        slot["cost"] = round(slot["cost"] + (float(cost) if _finite(cost) else 0.0), 3)
-        slot["sessions"] += 1
-        for month in sorted(months)[:-DEVIATION_MONTHS]:
-            del months[month]
+        month = key.strftime("%Y-%m")
+        if before is not None and before.get("kind") in DEVIATION_KINDS and _finite(before.get("kwh")):
+            self._add_deviation(months, month, before["kind"], -float(before["kwh"]), -float(before["cost"]) if _finite(before.get("cost")) else 0.0, -1)
+        if kind is None or not _finite(kwh) or kwh <= 0.0:
+            counted = None
+        else:
+            cost = float(cost) if _finite(cost) else 0.0
+            self._add_deviation(months, month, kind, float(kwh), cost, 1)
+            counted = {"kind": kind, "kwh": round(float(kwh), 3), "cost": round(cost, 3)}
+        for old in sorted(months)[:-DEVIATION_MONTHS]:
+            del months[old]
         self.mark_dirty("economy")
+        return counted
+
+    @staticmethod
+    def _add_deviation(months: dict, month: str, kind: str, kwh: float, cost: float, sessions: int) -> None:
+        by_kind = months.setdefault(month, {})
+        slot = by_kind.setdefault(kind, {"kwh": 0.0, "cost": 0.0, "sessions": 0})
+        slot["kwh"] = max(round(slot["kwh"] + kwh, 3), 0.0)
+        slot["cost"] = round(slot["cost"] + cost, 3)
+        slot["sessions"] = max(slot["sessions"] + sessions, 0)
+        if slot["sessions"] == 0 and slot["kwh"] == 0.0:
+            del by_kind[kind]
 
     def deviations_of_month(self, month: str) -> dict[str, dict] | None:
         """The charges of a month by kind ({} when there were none), in the order of DEVIATION_KINDS. None when the counting did
@@ -100,5 +127,6 @@ class HistoryDeviations:
             return None
         if since > first_day:
             return None
-        found = ledger["months"].get(month) or {}
+        found = ledger["months"].get(month)
+        found = found if isinstance(found, dict) else {}
         return {kind: found[kind] for kind in DEVIATION_KINDS if isinstance(found.get(kind), dict)}

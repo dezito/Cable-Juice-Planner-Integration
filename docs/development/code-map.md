@@ -11,7 +11,9 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── engine/                              Charging plans, calculations, and current actions
 │   ├── engine.py / planning.py          Calculation orchestration
 │   ├── planner/                         Charge plan and price-level decisions
-│   │   └── future/                      Departure, scheduled, solar, and unscheduled plans
+│   │   ├── comparison.py                The comparison under the departure plan: the shadow plan of the other charging method, its totals against the live plan, the price source of each hour (forecast, price history) and the markdown
+│   │   ├── shadow.py                    A shadow plan: the plan other settings would give, run on a clone of the engine (nothing is published or changed)
+│   │   └── future/                      Departure, scheduled, Smart (smart.py: the cheapest hours before the next departure), solar, and unscheduled plans
 │   ├── control/                         Current charger actions, schedule, triggers, preheat, and charging-loss measurement
 │   │   ├── readiness.py                 Departure notifications: not ready (the shortfall scheduled_planner records; while charging the car's limit, a car that stops, slow charging; the car's limit at plug-in when the automation has no limit step: `car_limit_steps` from `coordinator/status_states.py`), plug in; sent once per departure (runtime state)
 │   │   ├── notices.py                   More notifications: charger offline before a departure, cheap power unplugged, manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from `_apply_site_limit`), battery full, charging loss rise; sent once per event (`sent_notices`, runtime state)
@@ -55,6 +57,12 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 tests/                                   Pytest suite
 ├── conftest.py                          Shared fixtures and simulated HA entities
 ├── test_engine.py / test_economy.py     Engine and cost/economy behavior
+├── test_shadow_plan.py                  The shadow plan: the same plan as a real run with those settings, and no trace on the engine, the job result or what the job publishes
+├── test_charging_method.py              The charging method select: start from an older version with the removed fill_up switch (the repair), backup or PyScript helper, every method with the work plan, what the engine reads
+├── test_charging_always_off.py          The methods Always charge and Do not charge: no planned hours or notifications, the control, manual charging
+├── test_typical_distance.py             The typical daily distance in every method (days without work, a trip, today), the drive before a work day, a trip charged to its target, the solar forecast in every method
+├── test_method_comparison.py            The comparison under the departure plan: which method is shown, the numbers of both sides, the price marks, a shadow plan that fails, the log of a shadow plan, the texts in every language
+├── test_smart_charging.py               The Smart method: the deadline (work, trip, 07:00), the buffer, the hours it books, the car away, price forecast, clock changes
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
 ├── test_analysis.py / test_config_flow.py      Analysis and setup/options
 ├── test_init.py / test_backup.py / test_debug_export.py  Lifecycle and persistence

@@ -12,9 +12,15 @@ Settings for typical setups.
 
 ## No fixed pattern, or on holiday
 
-- Work plan off, [optimal weekly charging](rules/weekly.md) on, with a typical daily distance a little above
-  a normal day.
+- Work plan off, [optimal weekly charging](rules/weekly.md) chosen as the charging method, with a typical daily distance
+  a little above a normal day.
 - The car is always ready for a normal day, and filled up in the week's cheapest hours.
+
+## Always full in the morning
+
+- Choose [Smart](rules/smart.md) as the charging method: the car is charged to the max recommended level in the
+  cheapest hours before the next departure (07:00 without a work plan).
+- It costs more energy than only charging what is needed: see the comparison under the departure plan on the dashboard.
 
 ## Without a car integration (virtual EV)
 

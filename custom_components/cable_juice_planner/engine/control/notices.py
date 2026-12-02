@@ -20,7 +20,7 @@ import datetime
 import logging
 import math
 
-from ...const import CHARGER_CHARGING_STATUS, CHARGER_READY_STATUS, ENTITY_UNAVAILABLE_STATES, price_decimals
+from ...const import CHARGER_CHARGING_STATUS, CHARGER_READY_STATUS, ENTITY_UNAVAILABLE_STATES, price_decimals, price_scale
 from ...prices.intervals import naive_timestamp, price_interval_at
 from ...utils.formatting import emoji_parse
 from ..loss import _outlier_segments
@@ -290,7 +290,11 @@ class ControlNotices:
         lines = [t("ui.notify_more.monthly_summary", month=name, kwh=round(row["kwh"]), cost=f"{row['cost']:.2f}", valuta=valuta)]
         if row.get("unit_price") is not None:
             lines.append(t("ui.notify_more.monthly_unit_price", price=f"{row['unit_price']:.{price_decimals(self.config)}f}", valuta=valuta))
-        deviations = self._monthly_deviations(month, t, valuta)
+        try:  # only a line of the summary: never the reason the month is not told
+            deviations = self._monthly_deviations(month, t, valuta)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not tell the charges that were not the usual ones in the monthly summary: %s %s", err, type(err))
+            deviations = None
         if deviations:
             lines.append(deviations)
         saving = row.get("saving_daily")
@@ -304,16 +308,19 @@ class ControlNotices:
         the kWh and what it cost. Only for a month the counting saw from its first day, and only the kinds with at least
         DEVIATION_MIN_KWH; None when there are none."""
         deviations = self.deviations_of_month(month)
+        # whole kroner; a currency worth more than a krone (EUR, GBP: price_scale under 1) gets 2 decimals, or a small kind shows as 0
+        decimals = 0 if price_scale(self.config) >= 1.0 else 2
         parts = []
         for kind, slot in (deviations or {}).items():
             kwh = slot.get("kwh")
-            if not isinstance(kwh, (int, float)) or not math.isfinite(kwh) or kwh < DEVIATION_MIN_KWH:
+            if not isinstance(kwh, (int, float)) or isinstance(kwh, bool) or not math.isfinite(kwh) or kwh < DEVIATION_MIN_KWH:
                 continue
             cost = slot.get("cost")
-            cost = float(cost) if isinstance(cost, (int, float)) and math.isfinite(cost) else 0.0
+            cost = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) and math.isfinite(cost) else 0.0
             parts.append(t(
                 "ui.notify_more.monthly_deviation_item",
-                emoji=emoji_parse({kind: True}), label=t(f"ui.notify_more.deviation_{kind}"), kwh=round(kwh), cost=f"{cost:.0f}", valuta=valuta,
+                emoji=emoji_parse({kind: True}), label=t(f"ui.notify_more.deviation_{kind}"), kwh=math.floor(kwh + 0.5),
+                cost=f"{cost:.{decimals}f}", valuta=valuta,
             ))
         return t("ui.notify_more.monthly_deviations", list=", ".join(parts)) if parts else None
 

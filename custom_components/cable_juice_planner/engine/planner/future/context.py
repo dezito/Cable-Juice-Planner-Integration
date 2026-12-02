@@ -11,7 +11,6 @@ class FutureContext:
 
     battery_expenses: Any
     chargeHours: Any
-    charge_hours_alternative: Any
     charging_plan: Any
     cheap_average_price: Any
     current_hour: Any
@@ -40,3 +39,4 @@ class FutureContext:
     unused_solar_cost: Any = None
     unused_solar_kwh: Any = None
     very_cheap_max_battery_level: Any = None
+    smart_window_start: Any = None  # the departure the last Smart pass charged to: the next one starts there

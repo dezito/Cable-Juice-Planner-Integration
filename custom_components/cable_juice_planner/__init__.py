@@ -8,6 +8,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
@@ -15,9 +16,11 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.restore_state import async_get as async_get_restore_data
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
+from .management.automation_inputs import automations_using_entity
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
 from .const import (
     CONF_ENTITY_PREFIX,
@@ -32,7 +35,17 @@ from .const import (
     SERVICE_IMPORT_DATA,
 )
 from .coordinator import CJPCoordinator
-from .const import MIGRATED_LAST_FULL_CHARGE, normalize_prefix, strip_removed_options, upgrade_options
+from .const import (
+    CHARGING_METHOD_WEEKLY,
+    FILL_UP_REMOVED_ISSUE,
+    FILL_UP_UNUSED_ISSUE,
+    MIGRATED_CHARGING_METHOD,
+    MIGRATED_LAST_FULL_CHARGE,
+    normalize_prefix,
+    object_prefix,
+    strip_removed_options,
+    upgrade_options,
+)
 from .management.blueprint_install import async_install_blueprints
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard
 from .management.dependency_checks import remove_issues
@@ -202,6 +215,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     entry.runtime_data = coordinator
     await coordinator.async_setup()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if MIGRATED_CHARGING_METHOD in entry.data:
+        # the select has applied it: it is a start value, not a setting (the method is the select's own state from now on).
+        # The select's state is written now, not at the next dump of the restore states (15 minutes: a power cut before it
+        # would start the default method with a repair that says weekly). Before the update listener, so it does not reload
+        if dump_states := getattr(async_get_restore_data(hass), "async_dump_states", None):
+            await dump_states()
+        hass.config_entries.async_update_entry(entry, data={key: value for key, value in entry.data.items() if key != MIGRATED_CHARGING_METHOD})
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     # checked on every setup: a changed voltage reloads the entry (management/voltage_issue.py)
     async_check_voltage(hass, entry)
@@ -236,7 +256,46 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _async_migrate_renamed_charger_power(hass, entry)
     if entry.version == 2 and entry.minor_version < 6:
         _async_migrate_removed_co2(hass, entry)
+    if entry.version == 2 and entry.minor_version < 7:
+        await _async_migrate_removed_fill_up(hass, entry)
     return True
+
+
+async def _async_migrate_removed_fill_up(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Version 2.7: the fill_up switch is gone, Optimal weekly charging is a charging method (select). A switch that was on
+    gives the method weekly (kept in the entry until the select has applied it). A repair says what changed, for the automations
+    and dashboards that used the switch: when it was on, and also when an automation in automations.yaml mentions it, on or off
+    (the repair lists them). The stored state is read before the entity is removed."""
+    data = dict(entry.data)
+    ent_reg = er.async_get(hass)
+    if entity_id := ent_reg.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_fill_up"):
+        stored = async_get_stored_state(hass, entity_id)
+        state = hass.states.get(entity_id)
+        was_on = (stored.state.state if stored else state.state if state else None) == "on"
+        if was_on:
+            data[MIGRATED_CHARGING_METHOD] = CHARGING_METHOD_WEEKLY
+        # (also by the registry id: the device-based steps of the automation editor keep that instead of the entity id)
+        used_by = await hass.async_add_executor_job(
+            automations_using_entity, hass.config.path(AUTOMATION_CONFIG_PATH), entity_id, ent_reg.async_get(entity_id).id
+        )
+        if was_on or used_by:
+            select_id = f"select.{object_prefix(entry.data.get(CONF_ENTITY_PREFIX))}_charging_method"
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}",
+                is_fixable=False,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=FILL_UP_REMOVED_ISSUE if was_on else FILL_UP_UNUSED_ISSUE,
+                translation_placeholders={
+                    "car": entry.title, "switch": entity_id, "select": select_id,
+                    "automations": "\n" + "\n".join(f"- {name}" for name in used_by) if used_by else "-",
+                },
+            )
+        ent_reg.async_remove(entity_id)
+    hass.config_entries.async_update_entry(entry, data=data, minor_version=7)
+    _LOGGER.info("Migrated Cable Juice Planner entry %s to version 2.7 (fill_up switch removed, method %s)", entry.title, data.get(MIGRATED_CHARGING_METHOD))
 
 
 @callback
@@ -341,6 +400,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
 
     async_dismiss_card_notification(hass, entry)
     remove_issues(hass, entry.entry_id)
+    ir.async_delete_issue(hass, DOMAIN, f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}")
     async_remove_voltage_issue(hass, entry.entry_id)
     try:
         await async_remove_health_store(hass, entry.entry_id)

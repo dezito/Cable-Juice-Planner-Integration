@@ -125,7 +125,7 @@ class Window:
     derived: bool = False  # estimated (from the battery level statistics, see derive.py, or modelled from the work plan), not measured
     modelled: bool = False  # of those: modelled from the work plan (see modelled.py)
     deadline: float | None = None
-    """The planned departure inside the connection (the work plan, or 07:00 with Fill up): the modelled "smart" charges
+    """The planned departure inside the connection (the work plan, or 07:00 with Smart or Optimal weekly charging): the modelled "smart" charges
     before it, like a charger that is told a departure time and does not know when the car really leaves."""
 
 

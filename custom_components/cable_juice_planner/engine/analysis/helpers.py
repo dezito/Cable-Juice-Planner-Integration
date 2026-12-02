@@ -21,7 +21,7 @@ ANALYSIS_MIN_KM = 5.0
 ANALYSIS_MIN_PERCENT = 2.0
 
 
-CHARGING_KINDS = ("planned", "local_energy", "manual", "low_battery")  # the rest counts as "other"
+CHARGING_KINDS = ("planned", "local_energy", "manual", "low_battery", "always")  # the rest counts as "other"
 
 
 PRICE_FORECAST_DAYS = 7  # days ahead a price forecast is recorded for

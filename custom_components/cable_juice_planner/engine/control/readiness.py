@@ -81,6 +81,8 @@ class ControlReadiness:
 
     def record_departure_shortfall(self, ctx, day: int, departure: datetime.datetime, kwh_missing: float) -> None:
         """scheduled_planner: every hour up to the departure is used and kWh are still missing."""
+        if self.plan_disabled():  # Always charge and Do not charge: no plan, nothing to tell about a departure
+            return
         plan_day = ctx.charging_plan[day]
         if departure is None:
             return
@@ -116,6 +118,8 @@ class ControlReadiness:
         """scheduled_planner: a departure that needs more than a full battery is told also when there are hours enough to
         fill it (a shortfall of the hours is kept: its notice says both). Each departure by its own need: work and a trip
         added together may be covered by charging in between. away(departure): the car is on a trip then."""
+        if self.plan_disabled():  # Always charge and Do not charge: no plan, nothing to tell about a departure
+            return
         shortfall = plan_day.get("departure_shortfall")
         if shortfall and shortfall["missing"] >= MIN_SHORTFALL_PERCENT:
             return
@@ -207,6 +211,8 @@ class ControlReadiness:
             _LOGGER.exception("Departure readiness notification failed")
 
     def _notify_departure_readiness(self) -> None:
+        if self.plan_disabled():  # Always charge and Do not charge: no plan, nothing to tell about a departure
+            return
         now = self.now()
         self._forget_departure_notices(now)
         if not self.config.get("notification", {}).get("departure_readiness", True):

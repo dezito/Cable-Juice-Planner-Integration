@@ -38,7 +38,7 @@ learned one. The learned km/kWh stays the base.
   |---|---|
   | Work Plan | departure to homecoming of the workday (a homecoming at or before the departure is the next morning: a night shift) |
   | Trip | the trip's departure to its homecoming (or the end of the departure day) |
-  | Optimal weekly charging, the typical daily distance | the day's driving hours 06:00–22:00, today what is left of them (the line is fitted on drives by day, and the night would make the day colder than the driving) |
+  | The typical daily distance (every charging method) | the day's driving hours 06:00–22:00, today what is left of them (the line is fitted on drives by day, and the night would make the day colder than the driving) |
 
 - **Limits:** the plan never uses **more** km/kWh than the learned value, so a warm forecast never lowers the
   charging, and never less than **half** of it.

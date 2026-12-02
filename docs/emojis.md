@@ -30,12 +30,18 @@ always means the same rule.
 | 🌤️ | Max. charge level reached – the rest is solar surplus | [Solar surplus charging](rules/solar.md) |
 | 🛢️ | Charging from the home battery | [Home battery](rules/solar.md#home-battery) |
 | 📈 | Optimal weekly charging | [Optimal weekly charging](rules/weekly.md) |
+| 🚙 | Foresighted AI charging: for the typical daily distance of a day without work | [Foresighted AI charging](rules/foresighted-ai.md) |
+| 🎯 | Smart: charged to the max recommended level before the next departure | [Smart](rules/smart.md) |
 | 💵 | Very cheap power – charged to *charge level for very cheap electricity* | [Cheap power](rules/cheap-power.md) |
 | 💶 | Ultra cheap power – charged to *charge level for ultra cheap electricity* | [Cheap power](rules/cheap-power.md) |
 | 💯 | Recommended full charge (battery health) | [Full charge](rules/full-charge.md) |
 | 🔌 | Manual charging | [Manual charging](rules/manual-forced.md#-manual-charging) |
+| 🔛 | Charging with the method Always charge | [Always charge](rules/foresighted-ai.md#always-charge-and-do-not-charge) |
 | ⛽ | Forced charging below the daily battery target | [Forced charging](rules/manual-forced.md#-forced-charging-below-the-daily-battery-level) |
 | 🧾 | Public charging | [Public charging](public-charging.md) |
+| 🔮 | An hour in the comparison under the departure plan priced by the price provider's forecast | [Foresighted AI charging](rules/foresighted-ai.md#the-comparison-under-the-departure-plan) |
+| ❓ | An hour in that comparison whose price has no known source (never shown as a published price) | [Foresighted AI charging](rules/foresighted-ai.md#the-comparison-under-the-departure-plan) |
+| 🗄️ | An hour in that comparison priced from CJP's own price history | [Foresighted AI charging](rules/foresighted-ai.md#the-comparison-under-the-departure-plan) |
 | 🤖 | Charging loss calculation | [Charging loss](charging-loss.md#one-time-measurement) |
 
 ## Work plan

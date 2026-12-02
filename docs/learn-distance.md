@@ -4,8 +4,8 @@
 
 The switch controls whether learned distances are used; odometer-based suggestions are still
 calculated and shown when it is off. With it on, *Work plan* uses the learned distance for a
-weekday only while that work plan is active, and *Optimal weekly charging* uses the learned
-typical daily distance only while that rule is active.
+weekday only while that work plan is active, and every charging method uses the learned
+typical daily distance on the days without work.
 
 Instead of guessing the km per workday, CJP can learn them from the odometer.
 
@@ -22,7 +22,7 @@ Instead of guessing the km per workday, CJP can learn them from the odometer.
   | Number | Suggestion | Why |
   |---|---|---|
   | *km needed* per workday (work plan) | the **median** of that weekday | one long trip doesn't move it |
-  | *Typical daily distance* (optimal weekly charging) | the **75th percentile** of all days | a buffer above a normal day |
+  | *Typical daily distance* (every charging method) | the **75th percentile** of all days | a buffer above a normal day |
 
 - The suggestions are rounded up to 5 km and are always shown as the `learned_distance` attribute of the
   number entities – also with the switch off.

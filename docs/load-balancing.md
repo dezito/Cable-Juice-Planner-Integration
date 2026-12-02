@@ -33,6 +33,9 @@ overloaded phase limits the last car at once.
 
 - **Order:** the cars are ordered by priority. A car below the daily minimum, or with a trip within *Trip
   soon*, goes first.
+- **Always charge** (the [charging method](rules/foresighted-ai.md#always-charge-and-do-not-charge)): the car asks for
+  full current while it is plugged in and not full, within the same limits and priority. It books no hours, so it
+  reserves nothing ahead for the cars behind it; the live limit still holds for all of them.
 - **Planning:** each car gets a capacity per hour: the fuse minus the margin, minus the house's expected
   consumption (the average of the same hour over the last week, only with phase sensors), minus what the cars
   ahead have reserved. If there isn't room for full current, the car charges with fewer amps, and the rest

@@ -5,7 +5,7 @@ A connection window runs from plugging in to unplugging at home. The energy char
 the same kWh charged
 
 - at the window's average price,
-- like most smart chargers ("daily charging", alternate_charging_planner): in the cheapest
+- like most smart chargers ("daily charging"): in the cheapest
   hours until the next departure, without moving it to a cheaper night or using solar,
 - at the lowest possible price: the cheapest hours of the whole window,
 
@@ -196,6 +196,19 @@ class Economy:
             return
         windows.append({"start": self._economy_ts(self.now()), "end": None})
         self.mark_dirty("economy")
+
+    def open_connection_start(self) -> float | None:
+        """When the car now plugged in at home was plugged in (the open connection window), None when no plug-in has been seen."""
+        windows = self.economy_db.get("windows") or []
+        last = windows[-1] if windows else None
+        if not isinstance(last, dict) or last.get("end") is not None or not isinstance(last.get("start"), (int, float)):
+            return None
+        return last["start"]
+
+    def plugged_in_since(self, moment: datetime.datetime) -> bool:
+        """Whether the car now plugged in at home was plugged in at or after moment."""
+        start = self.open_connection_start()
+        return start is not None and start >= self._economy_ts(moment)
 
     def economy_unplugged(self) -> None:
         windows = self.economy_db["windows"]

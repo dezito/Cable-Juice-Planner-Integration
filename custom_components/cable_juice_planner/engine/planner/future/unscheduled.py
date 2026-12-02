@@ -14,25 +14,58 @@ _LOGGER = logging.getLogger(__name__)
 class FutureUnscheduled:
     """Cheap hours, fill up and the recommended full charge."""
 
+    def typical_floor_until(self, ctx, day, day_until: datetime.datetime) -> datetime.datetime:
+        """The last hour the typical daily distance (Foresighted AI charging) of `day` may be charged in. Today's may wait for
+        the cheaper hours of the night when the car's level covers what is left of today's driving: it is then charged for
+        tomorrow's, so up to when that starts (or to an earlier work or trip departure tomorrow). Only from when today's
+        driving begins: before it (00:05) the coming night is already today's, and waiting would move the charge a day on, night
+        after night."""
+        today = ctx.charging_plan[0]
+        if day != 0 or self.now() < self.day_drive_window(today, None)[0] or self.battery_level() < today['offday_battery_level_needed']:
+            return day_until
+        tomorrow = ctx.charging_plan[1]
+        until = self.day_drive_window(tomorrow, self.now())[0] - datetime.timedelta(hours=1)
+        for planned, departure in (('workday', 'work_goto'), ('trip', 'trip_goto')):
+            if tomorrow[planned] and tomorrow[departure]:
+                until = min(until, self.last_charging_hour(tomorrow[departure]))
+        return max(day_until, until)
+
+    def before_the_drive_first(self, ctx, day, candidates: list) -> list:
+        """The order today's typical distance is booked in: before today's driving begins, with a level that does not cover it,
+        the hours before the driving come first (each group by price), so a cheaper noon does not take the charge the morning's
+        drive needs."""
+        today = ctx.charging_plan[0]
+        drive_start = self.day_drive_window(today, None)[0]
+        if day != 0 or self.now() >= drive_start or self.battery_level() >= today['offday_battery_level_needed']:
+            return candidates
+        return sorted(candidates, key=lambda item: item[0] >= drive_start)
+
     def unscheduled_planner(self, ctx, day):
 
         try:
             need_recommended_full_charge = ctx.days_need_between_recommended_full_charge != 0 and ctx.days_since_last_fully_charged > ctx.days_need_between_recommended_full_charge and day == 1
 
             if need_recommended_full_charge:
-                _LOGGER.info(f"Days since last fully charged: {ctx.days_since_last_fully_charged}. Need full charge: {need_recommended_full_charge}")
+                if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                    _LOGGER.info(f"Days since last fully charged: {ctx.days_since_last_fully_charged}. Need full charge: {need_recommended_full_charge}")
             fill_up = self.fill_up_charging_enabled()
             cheap_grid_charging = self.cheap_grid_charging_enabled()
+            # Foresighted AI charging too charges a day without work for its typical daily distance (weekly charging does it
+            # with its floor, Smart charges to the max before the next departure)
+            typical_floor = bool(
+                not fill_up and not self.smart_charging_enabled() and ctx.charging_plan[day]['offday'] and ctx.charging_plan[day]['offday_battery_level_needed'] > 0.0
+            )
 
-            if fill_up or need_recommended_full_charge or cheap_grid_charging:
+            if fill_up or typical_floor or need_recommended_full_charge or cheap_grid_charging:
                 midnight_battery_level = sum(ctx.charging_plan[day]['battery_level_at_midnight'])
 
                 # fill up: the floor (the day's driving + min daily level) in the cheapest hours,
                 # the rest up to the max recommended level only in the cheap hours of the week
                 fill_up_floor_kwh = 0.0
                 fill_up_top_kwh = 0.0
-                if fill_up:
+                if fill_up or typical_floor:
                     fill_up_floor_kwh = self.kwh_needed_for_charging(ctx.charging_plan[day]['offday_battery_level_needed'] + self.get_min_daily_battery_level(), midnight_battery_level)
+                if fill_up:
                     fill_up_top_kwh = self.kwh_needed_for_charging(self.get_max_recommended_charge_limit_battery_level(), midnight_battery_level)
 
                 full_charge_kwh = 0.0
@@ -43,7 +76,8 @@ class FutureUnscheduled:
                 if need_recommended_full_charge and not waiting_for_full_charge_at_99:
                     # from the day's own level (after the earlier days' charging and driving)
                     full_charge_kwh = self.kwh_needed_for_charging(100.0, midnight_battery_level)
-                    _LOGGER.info(f"Needed for full charge: {round(full_charge_kwh,1)}kWh")
+                    if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                        _LOGGER.info(f"Needed for full charge: {round(full_charge_kwh,1)}kWh")
 
                 if cheap_grid_charging:
                     # after the scheduled planner, so its charging counts
@@ -56,9 +90,15 @@ class FutureUnscheduled:
                     return max(fill_up_floor_kwh, fill_up_top_kwh, full_charge_kwh, very_cheap_kwh_needed_today, ultra_cheap_kwh_needed_today)
 
                 if kwh_still_needed() > 0.0:
-                    for timestamp, price in ctx.sorted_by_cheapest_price:
+                    day_until = ctx.last_charging + datetime.timedelta(hours=1)
+                    floor_until = self.typical_floor_until(ctx, day, day_until) if typical_floor else day_until
+                    candidates = self.before_the_drive_first(ctx, day, ctx.sorted_by_cheapest_price) if typical_floor else ctx.sorted_by_cheapest_price
+                    for timestamp, price in candidates:
 
-                        if not in_between(timestamp, ctx.current_hour, ctx.last_charging + datetime.timedelta(hours=1)):
+                        if not in_between(timestamp, ctx.current_hour, floor_until):
+                            continue
+                        floor_only = timestamp > day_until  # past the day's own hours: nothing but the typical distance
+                        if floor_only and fill_up_floor_kwh <= 0.01:
                             continue
 
                         price_interval = price_interval_at(ctx.grid_prices, timestamp)
@@ -111,12 +151,12 @@ class FutureUnscheduled:
                             # the other rules stay below the max recommended level
                             max_recommended_charge_limit_battery_level = min(max_recommended_charge_limit_battery_level, self.get_max_recommended_charge_limit_battery_level())
 
-                        if full_charge_allowed:
+                        if full_charge_allowed and not floor_only:
                             kwh_needed = full_charge_kwh
                             hour_rules = ["battery_health"]
                         elif fill_up_floor_kwh > 0.01:
                             kwh_needed = fill_up_floor_kwh
-                            hour_rules = ["fill_up"]
+                            hour_rules = ["fill_up"] if fill_up else ["typical_distance"]
                         elif fill_up_top_kwh > 0.01 and self.fill_up_cheap_enough(ctx.fill_up_price_limits, ctx.grid_prices, timestamp, price):
                             kwh_needed = fill_up_top_kwh
                             hour_rules = ["fill_up"]

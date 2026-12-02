@@ -53,7 +53,7 @@ async def test_a_result_is_shown_with_the_three_columns_months_and_assumptions(h
     attributes = _result()
     out = await _render(hass, "da", attributes)
     for expected in (
-        "Seneste resultat", "| CJP |", "Smart", "Opladning med det samme", "Justeret forskel", "Ladeomkostning",
+        "Seneste resultat", "| CJP |", "Prisoptimeret opladning", "Opladning med det samme", "Justeret forskel", "Ladeomkostning",
         "Pr. måned", "Dækning", "5 / 5", "bagklogskab", "CJP-prisen er det, CJP har bogført", "For få dage",
         "batteriniveau ved sidste frakobling",
     ):
@@ -69,10 +69,10 @@ async def test_the_table_has_the_three_calculations_and_the_differences_and_none
     attributes = _result()
     r = attributes["result"]
     out = await _render(hass, "en", attributes)
-    assert "| CJP | Smart | Charging at once |" in out and "(recorded)" not in out
+    assert "| CJP | Price-optimized charging | Charging at once |" in out and "(recorded)" not in out
     for name in ("cjp", "smart", "asap"):
         assert f"{r[name]['cost']:.2f} $" in out
-    assert "Maximum recommended level" not in out and "Level charged to" in out and "Days with Smart" in out
+    assert "Maximum recommended level" not in out and "Level charged to" in out and "Days with price-optimized charging" in out
     assert not any("(live setting)" in line or "(entered)" in line for line in out.splitlines() if line.startswith("|"))  # no note on where the target came from
     # rows and notes that are not in the table: targets met, what is missing to the target, energy from the charger, charging loss,
     # driving not covered, lowest and final level
@@ -82,7 +82,7 @@ async def test_the_table_has_the_three_calculations_and_the_differences_and_none
     ):
         assert gone not in out, gone
     # the three differences, each with the battery level adjustment
-    for label in ("Charging at once &minus; CJP", "Smart &minus; CJP", "Smart &minus; Charging at once"):
+    for label in ("Charging at once &minus; CJP", "Price-optimized charging &minus; CJP", "Price-optimized charging &minus; Charging at once"):
         assert f"**{label}:**" in out, label
     assert f'{0 - r["differences"]["cjp_asap"]["adjusted_cost"]:.2f}' in out and f'{0 - r["differences"]["cjp_smart"]["adjusted_cost"]:.2f}' in out  # money with two decimals, the other minus CJP
     # the levels at both ends are in the heading; the energy line under the table is gone
@@ -110,7 +110,7 @@ async def test_the_price_per_kwh_is_a_row_and_the_line_with_cjps_kwh_at_the_pric
     assert "| Price per kWh | " in out and f"{unit['cjp']:.2f} $/kWh" in out
     row = next(item for item in out.splitlines() if item.startswith("| Price per kWh |"))
     assert row.endswith(f"| {unit['smart'] - unit['cjp']:.2f} $/kWh | {unit['asap'] - unit['cjp']:.2f} $/kWh |")  # each minus CJP: positive, CJP bought cheaper
-    assert "CJP kWh at the price per kWh of Smart and charging at once" not in out and "The price per kWh says when the energy was bought" not in out
+    assert "CJP kWh at the price per kWh of price-optimized charging and charging at once" not in out and "The price per kWh says when the energy was bought" not in out
     # a calculation that bought nothing has no price: dashes, never "None"
     none = copy.deepcopy(attributes)
     none["result"]["unit_prices"].update(cjp=None, smart=None, smart_at_cjp_kwh=None, cjp_vs_smart=None)
@@ -187,7 +187,7 @@ async def test_the_month_rows_form_one_markdown_table_without_blank_lines_betwee
     # header, separator and every row follow each other directly (a blank line would end the table)
     assert "\n\n" not in block and block.count("\n") == len(rows) + 1
     assert all(line.count("|") == block.splitlines()[0].count("|") for line in block.splitlines())
-    assert "Smart vs CJP" in block and "Charging at once vs CJP" in block
+    assert "Price-optimized charging vs CJP" in block and "Charging at once vs CJP" in block
 
 
 async def test_the_notes_and_the_differences_are_paragraphs_below_the_table_not_table_rows(hass: HomeAssistant) -> None:
@@ -217,7 +217,7 @@ def test_every_chart_is_hidden_when_its_sensor_says_it_has_no_points() -> None:
     prefix = "sensor.cjp_tesla_"
     expected = {
         "Cost per month": ("what_if", "chart_cost_points"),
-        "Difference per month: Smart and charging at once against CJP (positive: CJP cheaper)": ("what_if", "chart_difference_points"),
+        "Difference per month: price-optimized charging and charging at once against CJP (positive: CJP cheaper)": ("what_if", "chart_difference_points"),
         "Cumulative saving of CJP per month": ("what_if", "chart_difference_points"),
         "Current and alternative settings: cost per month": ("what_if_settings", "chart_cost_points"),
         "Cumulative difference per month (alternative - current)": ("what_if_settings", "chart_difference_points"),
@@ -248,9 +248,9 @@ def test_the_what_if_view_has_monthly_charts_read_from_the_result_sensors() -> N
     what_if, settings, no_solar, solar = (f"sensor.cjp_tesla_what_if{suffix}" for suffix in ("", "_settings", "_no_solar", "_solar"))
     # (title, type, series entities, series names) in the order of the view: the scenarios in turn
     assert [(c["header"]["title"], c["all_series_config"]["type"], {s["entity"] for s in c["series"]}, [s["name"] for s in c["series"]]) for c in charts] == [
-        ("Cost per month", "column", {what_if}, ["CJP", "Smart", "Charging at once"]),
-        ("Difference per month: Smart and charging at once against CJP (positive: CJP cheaper)", "column", {what_if}, ["Smart vs CJP", "Charging at once vs CJP"]),
-        ("Cumulative saving of CJP per month", "line", {what_if}, ["Saving of CJP vs Charging at once", "Saving of CJP vs Smart"]),
+        ("Cost per month", "column", {what_if}, ["CJP", "Price-optimized charging", "Charging at once"]),
+        ("Difference per month: price-optimized charging and charging at once against CJP (positive: CJP cheaper)", "column", {what_if}, ["Price-optimized charging vs CJP", "Charging at once vs CJP"]),
+        ("Cumulative saving of CJP per month", "line", {what_if}, ["Saving of CJP vs Charging at once", "Saving of CJP vs price-optimized charging"]),
         ("Current and alternative settings: cost per month", "column", {settings}, ["Current settings", "Alternative"]),
         ("Cumulative difference per month (alternative - current)", "line", {settings}, ["Difference"]),
         ("Without solar and CJP: cost per month", "column", {no_solar}, ["Current settings, from the grid (no solar)", "CJP"]),
@@ -317,7 +317,7 @@ async def test_not_comparable_shows_no_difference_and_why(hass: HomeAssistant) -
     assert out.count("The three calculations do not deliver the same, so the cost differences marked ≈ are only an indication") == 1  # the alert only: not repeated under the month table
     assert "*The three calculations do not deliver the same" not in out
     assert "different amount of driving" in out  # and why, right there
-    assert "The ≈ values are the CJP kWh at the price per kWh of Smart and of charging at once" in out
+    assert "The ≈ values are the CJP kWh at the price per kWh of price-optimized charging and of charging at once" in out
     assert "energy and loss" not in out  # the table has no energy or loss rows to compare
     unit = result["unit_prices"]
     lines = out.splitlines()
@@ -364,7 +364,7 @@ async def test_what_if_card_assumptions_list_everything_not_modelled(hass: HomeA
     out = await _render(hass, "en", _result())
     for text in (
         "The CJP cost is what CJP booked",
-        "Smart knows every price of the connection in advance (hindsight)", "added as driving in all three",
+        "Price-optimized charging knows every price of the connection in advance (hindsight)", "added as driving in all three",
     ):
         assert text in out, text
     for gone in ("CJP column: what CJP actually charged", "House and site limits are not replayed", "Standby drain while parked"):
@@ -419,7 +419,7 @@ async def test_estimated_connections_are_marked_with_their_count_the_date_they_s
     # the months and the estimated part on their own
     assert "| 5 (3 ESTIMATE) |" in out
     assert "Of this, estimated (battery level statistics or the work plan) (**ESTIMATE**): 3 connections (1 of which modelled from the work plan), 2023-07-22 &ndash; 2023-11-03" in out
-    assert re.search(r"CJP 11\.50 \S+ \(40\.0 kWh\) &middot; Smart 14\.25 \S+ &middot; Charging at once 20\.75 ", out)
+    assert re.search(r"CJP 11\.50 \S+ \(40\.0 kWh\) &middot; Price-optimized charging 14\.25 \S+ &middot; Charging at once 20\.75 ", out)
     assert "None" not in out and "Undefined" not in out and "@@" not in out
     # without any estimated connection none of it is shown
     plain = await _render(hass, "en", _result())

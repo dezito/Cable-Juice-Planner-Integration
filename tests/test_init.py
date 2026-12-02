@@ -138,16 +138,19 @@ async def test_setup_creates_entities(hass: HomeAssistant, loaded_entry) -> None
 
 
 async def test_no_charging_mode_does_not_charge(hass: HomeAssistant, loaded_entry) -> None:
-    """With every charging rule off nothing is charged (⛔ no charging rules active)."""
+    """With every charging rule off, and no typical daily distance (Foresighted AI charging charges for it), nothing is charged
+    (⛔ no charging rules active)."""
+    await hass.services.async_call("number", "set_value", {"entity_id": f"number.{OBJECT_PREFIX}_typical_daily_distance", "value": 0}, blocking=True)
+    await async_advance(hass, 6)
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert _state(hass, "sensor", "charger_action") == "stop"
     assert _state(hass, "sensor", "current_charging_rule").startswith("⛔")
     assert _state(hass, "sensor", "charger_phase_1_amps") == "0"
 
 
-async def test_fill_up_stops_charging_when_unplugged(hass: HomeAssistant, loaded_entry) -> None:
-    await hass.services.async_call("switch", "turn_on", {"entity_id": f"switch.{OBJECT_PREFIX}_fill_up"}, blocking=True)
+async def test_weekly_charging_stops_charging_when_unplugged(hass: HomeAssistant, loaded_entry) -> None:
+    await hass.services.async_call("select", "select_option", {"entity_id": f"select.{OBJECT_PREFIX}_charging_method", "option": "weekly"}, blocking=True)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert loaded_entry.runtime_data.last_job["job"] == "charging_rule_changed"
     # the new plan follows after the 5 s settings debounce
     await async_advance(hass, 6)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -156,13 +159,18 @@ async def test_fill_up_stops_charging_when_unplugged(hass: HomeAssistant, loaded
     assert _state(hass, "sensor", "charger_phase_1_amps") == "0"
 
 
-async def test_fill_up_and_workplan_exclude_each_other(hass: HomeAssistant, loaded_entry) -> None:
-    await hass.services.async_call("switch", "turn_on", {"entity_id": f"switch.{OBJECT_PREFIX}_fill_up"}, blocking=True)
-    await hass.async_block_till_done(wait_background_tasks=True)
+async def test_every_charging_method_can_be_used_with_the_work_plan(hass: HomeAssistant, loaded_entry) -> None:
+    """No method excludes the work plan (weekly charging did): neither is turned off, and nothing is notified about a conflict."""
+    await hass.services.async_call("switch", "turn_on", {"entity_id": f"switch.{OBJECT_PREFIX}_workplan_charging"}, blocking=True)
+    for method in ("weekly", "smart", "fremsynet", "weekly"):
+        await hass.services.async_call("select", "select_option", {"entity_id": f"select.{OBJECT_PREFIX}_charging_method", "option": method}, blocking=True)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert _state(hass, "select", "charging_method") == method
+        assert _state(hass, "switch", "workplan_charging") == "on"
     await hass.services.async_call("switch", "turn_on", {"entity_id": f"switch.{OBJECT_PREFIX}_workplan_charging"}, blocking=True)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert _state(hass, "switch", "workplan_charging") == "on"
-    assert _state(hass, "switch", "fill_up") == "off"
+    assert _state(hass, "select", "charging_method") == "weekly" and _state(hass, "switch", "workplan_charging") == "on"
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_fill_up") is None, "the fill_up switch is gone"
 
 
 async def test_number_setting_debounces_recalculation(hass: HomeAssistant, loaded_entry) -> None:
@@ -530,7 +538,7 @@ async def test_removing_solar_removes_the_solar_switches_and_sensors(hass: HomeA
         assert hass.states.get(f"{platform}.{OBJECT_PREFIX}_{key}") is None, key
     assert ent_reg.async_get(f"sensor.{OBJECT_PREFIX}_kwh_charged_by_solar") is not None
     # the other switches stay
-    assert hass.states.get(f"switch.{OBJECT_PREFIX}_fill_up") is not None
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_workplan_charging") is not None
     # the generated dashboard, built from what exists, shows nothing of what was removed
     existing = set(hass.states.async_entity_ids())
     existing.update(entity.entity_id for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id))
@@ -642,7 +650,7 @@ async def test_migration_moves_solar_sell_price_to_options(hass: HomeAssistant, 
     set_source_states(hass)
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert mock_entry.minor_version == 6  # and on through the later migrations
+    assert mock_entry.minor_version == 7  # and on through the later migrations
     assert mock_entry.options["solar_sell_fixed_price"] == 0.85
     assert mock_entry.runtime_data.config["solar"]["production_price"] == 0.85
     assert all(ent_reg.async_get(entity_id) is None for entity_id in removed.values())
@@ -659,7 +667,7 @@ async def test_migration_moves_last_full_charge_to_the_sensor(hass: HomeAssistan
     set_source_states(hass)
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert mock_entry.minor_version == 6
+    assert mock_entry.minor_version == 7
     assert ent_reg.async_get(old) is None
     sensor = hass.states.get(f"sensor.{OBJECT_PREFIX}_last_full_charge")
     assert sensor is not None and dt_util.parse_datetime(sensor.state) == dt_util.parse_datetime("2026-10-14T08:00:00+00:00")
@@ -675,7 +683,7 @@ async def test_migration_drops_the_removed_testing_mode(hass: HomeAssistant, moc
     set_source_states(hass)
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert mock_entry.minor_version == 6
+    assert mock_entry.minor_version == 7
     assert "testing_mode" not in mock_entry.options
     assert mock_entry.options["battery_size"] == options["battery_size"]
     await async_unload_and_join(hass, mock_entry)
@@ -690,7 +698,7 @@ async def test_migration_renames_the_charger_power_option(hass: HomeAssistant, m
     set_source_states(hass)
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert mock_entry.minor_version == 6
+    assert mock_entry.minor_version == 7
     assert "power_consumtion_entity_id" not in mock_entry.options
     assert mock_entry.options["charger_power_entity_id"] == "sensor.charger_power"
     assert mock_entry.options["power_consumption_entity_id"] == options["power_consumption_entity_id"]  # the house sensor stays
@@ -708,7 +716,7 @@ async def test_migration_removes_the_co2_option_and_the_co2_sensor(hass: HomeAss
     set_source_states(hass)
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert mock_entry.minor_version == 6
+    assert mock_entry.minor_version == 7
     assert "co2_entity_id" not in mock_entry.options and mock_entry.options["battery_size"] == options["battery_size"]
     assert ent_reg.async_get(old) is None and hass.states.get(old) is None
     assert hass.states.get(f"sensor.{OBJECT_PREFIX}_co2_emitted") is None
@@ -742,7 +750,7 @@ async def test_migration_of_the_site_entry_drops_the_removed_testing_mode(hass: 
     hass.config_entries.async_update_entry(site, minor_version=3)
     assert await hass.config_entries.async_setup(site.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert site.minor_version == 6
+    assert site.minor_version == 7
     assert "testing_mode" not in site.options
     assert site.options["fuse_l1"] == SITE_DEFAULTS["fuse_l1"]
     await hass.config_entries.async_unload(site.entry_id)

@@ -18,7 +18,9 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 | Page | Content |
 |---|---|
 | [Work plan](rules/workplan.md) | km, departure, homecoming and preheating per weekday |
-| [Optimal weekly charging](rules/weekly.md) | without a work plan: the daily need, the rest in the week's cheapest hours |
+| [Foresighted AI charging](rules/foresighted-ai.md) | the default charging method: what the rules need, in the cheapest hours before each departure |
+| [Smart](rules/smart.md) | charge to the max recommended level in the cheapest hours before the next departure |
+| [Optimal weekly charging](rules/weekly.md) | the daily need every day, the rest in the week's cheapest hours (with or without a work plan) |
 | [Trip](rules/trip.md) | charge to a percentage or a number of km before a departure |
 | [Solar surplus charging](rules/solar.md) | charging with the surplus, 1/3 phase switching, the home battery |
 | [Cheap power](rules/cheap-power.md) | charge higher when the power is cheap or very cheap |

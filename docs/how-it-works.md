@@ -21,8 +21,17 @@ each departure.
 
 - **Work plan:** the km per workday, converted to battery % with the car's real consumption, plus the
   **min. daily battery level** at homecoming. See [Work plan](rules/workplan.md).
-- **Without a work plan:** the **typical daily distance** every day. See [Optimal weekly charging](rules/weekly.md).
+- **Days without work (every day without a work plan):** the **typical daily distance**, in every charging method. See
+  [Smart](rules/smart.md) and [Optimal weekly charging](rules/weekly.md).
 - **Trips:** a percentage or a number of km. See [Trip](rules/trip.md).
+
+### The charging method
+
+The *Charging method* (**Settings → Charging method**) decides how the plan charges:
+[Foresighted AI charging](rules/foresighted-ai.md) (the default: what the rules need, in the cheapest hours before each
+departure), [Smart](rules/smart.md) (to the max recommended level before the next departure) or
+[Optimal weekly charging](rules/weekly.md) (the daily need every day, the rest in the week's cheapest hours). The
+departure plan on the dashboard compares it with another method as an estimate.
 
 ### Real consumption
 

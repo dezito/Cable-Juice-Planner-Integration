@@ -11,7 +11,8 @@ Check in this order:
   status is one CJP knows (`awaiting_start`, `ready_to_charge`, `charging` …).
 - **Is this a planned hour?** The plan charges in the cheapest hours before the departure – not necessarily now.
 - **Is the car already above what the rules need?** E.g. the work plan only charges what the next workday
-  needs, optimal weekly charging only tops up in the week's cheapest hours.
+  needs, optimal weekly charging only tops up in the week's cheapest hours, and Smart charges to the max recommended level
+  in the cheapest hours before the next departure.
 - **Solar:** the surplus may be too small for the min. current (6 A on 1 phase), or the home battery is below
   *Charge EV after home battery minimum level*, or it is one of the 4 expensive hours where the surplus is sold.
 - **Is the action `charge`, but the car doesn't charge?** Then it is the automation: check the blueprint's

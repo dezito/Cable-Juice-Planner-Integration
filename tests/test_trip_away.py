@@ -134,7 +134,7 @@ def test_the_remembered_trip_survives_a_restart() -> None:
 @pytest.mark.parametrize("quarters", [False, True])
 def test_cheap_and_fill_up_charging_is_not_booked_while_the_car_is_away(quarters: bool) -> None:
     """The unplanned charging (fill up, cheap hours) follows the trip too, while it is planned and after its reset."""
-    trip = _Trip(workplan_charging=False, fill_up=True, trip_charge_procent=60.0)
+    trip = _Trip(workplan_charging=False, charging_method="weekly", trip_charge_procent=60.0)
     for now, car, location in [(_clock(1), PLUGGED_IN, "home"), (_clock(20, 5), AWAY, "not_home")]:
         snap = trip._snap(now, car, location)
         if quarters:
@@ -210,3 +210,13 @@ def test_home_hours_before_the_homecoming_entered(options: dict, location: str |
     if not ends:
         trip.plan(_clock(18, 20), car=PLUGGED_IN, location=None)
         assert trip.engine.trip_away is None and trip.booked(_clock(18), _clock(23, 59))
+
+
+@pytest.mark.parametrize("method", ["smart", "weekly"])
+def test_smart_and_weekly_charging_are_not_booked_while_the_car_is_away_on_a_remembered_trip(method: str) -> None:
+    """The trip's settings are reset after the departure, the plan remembers that the car is away: no method charges for it
+    before the homecoming."""
+    trip = _Trip(workplan_charging=False, charging_method=method, trip_charge_procent=60.0)
+    trip.plan(_clock(20, 5))
+    assert trip.engine.trip_away is not None
+    assert not trip.booked(_clock(21), BACK), method

@@ -25,9 +25,6 @@
       "solar_start_stop_damping": {
         "default": "mdi:timer-sand"
       },
-      "fill_up": {
-        "default": "mdi:brain"
-      },
       "workplan_charging": {
         "default": "mdi:brain"
       },
@@ -215,6 +212,9 @@
       }
     },
     "select": {
+      "charging_method": {
+        "default": "mdi:ev-station"
+      },
       "forecast_type": {
         "default": "mdi:form-select"
       },

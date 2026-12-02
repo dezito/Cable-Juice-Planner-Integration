@@ -20,7 +20,7 @@ from copy import deepcopy
 from dataclasses import replace
 from typing import Any
 
-from ...const import WEEKDAYS, price_scale
+from ...const import SMART_DEFAULT_DEPARTURE_TIME, WEEKDAYS, price_scale
 from ..economy import ECONOMY_WINDOW_SETTLE
 from .derive import derive_windows
 from .inputs import build_replay_input, loss_factor_from_table, power_cap_from_model
@@ -45,7 +45,8 @@ def _hours_of(window: Any):
         hour += 3600.0
 ANNUAL_MIN_DAYS = 30  # under this a year is not estimated: the connections say too little about a year
 ANNUAL_MEASURED_DAYS = 360  # from this the connections cover a year and the figure is the last year, not an estimate
-DEFAULT_DEPARTURE_SECONDS = 7 * 3600  # with Fill up the car is taken to leave at 07:00 (like the planner assumes)
+# with Smart or weekly charging the car is taken to leave at 07:00 (like the planner assumes)
+DEFAULT_DEPARTURE_SECONDS = SMART_DEFAULT_DEPARTURE_TIME.hour * 3600 + SMART_DEFAULT_DEPARTURE_TIME.minute * 60
 WHAT_IF_DAYS = (7, 365)  # the shortest, and the lowest the longest can be (see what_if_max_days: the days kept, 403 by default)
 WHAT_IF_DEFAULT_DAYS = 30
 WHAT_IF_WINDOW_ROWS = 60  # the newest connection windows kept in the result for the dashboard
@@ -409,7 +410,7 @@ class WhatIf:
 
     def _what_if_deadline(self, window: Any) -> float | None:
         """The planned departure inside a connection, for the charger "smart" stands for: the work plan's departure of the
-        day the car leaves when that is a workday, else 07:00 with Fill up on. None: it is told no departure (or the car came
+        day the car leaves when that is a workday, else 07:00 with Smart or Optimal weekly charging on. None: it is told no departure (or the car came
         after it, or it leaves at the real unplug first) and may use the whole connection."""
         tz = self._snap.tz
         end = datetime.datetime.fromtimestamp(window.end, tz)
@@ -417,7 +418,7 @@ class WhatIf:
         seconds = None
         if plan and plan.get("workday") and "departure" in plan:
             seconds = plan["departure"]
-        elif self.switch_state("fill_up", error_state="off") == "on":
+        elif self.fill_up_charging_enabled() or self.smart_charging_enabled():
             seconds = DEFAULT_DEPARTURE_SECONDS
         if seconds is None:
             return None

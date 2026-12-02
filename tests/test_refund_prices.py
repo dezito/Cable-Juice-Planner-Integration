@@ -39,7 +39,7 @@ def _run(engine: CJPEngine, func, *args, now: datetime.datetime = NOW):
 
 def _one_cheaper_hour(now: datetime.datetime):
     """Every hour costs 1.60, but 05:00 today 1.30 (no forecast after tomorrow)."""
-    snap = snapshot(now, level=20, settings={"cheap_grid_charging": True}, **PLUGGED_IN)
+    snap = snapshot(now, level=20, settings={"cheap_grid_charging": True, "typical_daily_distance": 0.0}, **PLUGGED_IN)
     attributes = snap.price_data["attributes"]["sensor.price"]
     for key in ("raw_today", "raw_tomorrow"):
         for row in attributes[key]:
@@ -67,7 +67,7 @@ def test_ultra_cheap_is_judged_on_what_is_paid(refund: float, ultra: bool) -> No
 def test_a_price_of_0_with_a_refund_of_1_costs_minus_1_in_the_plan_the_chart_and_the_booking() -> None:
     """Never rounded up to 0: the plan, its cost, the price chart and what the charging is booked at are all -1.00."""
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
-    snap = snapshot(now, level=20, settings={"cheap_grid_charging": True}, **PLUGGED_IN)
+    snap = snapshot(now, level=20, settings={"cheap_grid_charging": True, "typical_daily_distance": 0.0}, **PLUGGED_IN)
     attributes = snap.price_data["attributes"]["sensor.price"]
     for key in ("raw_today", "raw_tomorrow", "forecast"):
         for row in attributes[key]:

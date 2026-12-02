@@ -173,8 +173,9 @@ def _circuit_amps(result) -> list:
 
 @pytest.mark.parametrize("status", ["awaiting_start", "disconnected"])
 def test_no_charging_mode_does_not_charge(status: str) -> None:
-    """Every charging rule off: nothing is charged, whether a car is plugged in or not."""
-    engine, result = run(3, status=status, port="on")
+    """Every charging rule off (and no typical daily distance, which Foresighted AI charging charges for): nothing is charged,
+    whether a car is plugged in or not."""
+    engine, result = run(3, status=status, port="on", settings={"typical_daily_distance": 0.0})
     assert engine.charger_action == "stop"
     assert _charger_amps(result) == [0, 0, 0]
     assert min(_circuit_amps(result)) > 0, "the plan's stop leaves the circuit open"
@@ -193,7 +194,7 @@ def test_no_charging_mode_does_not_charge_after_the_restarts_gave_up() -> None:
     """The fail-safe after the restarts gave up charges whatever the plan says, but not with every rule turned off."""
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
-    snap = snapshot(now, **PLUGGED_IN)
+    snap = snapshot(now, settings={"typical_daily_distance": 0.0}, **PLUGGED_IN)
     assert engine.run_job(snap, engine.startup, {}).error is None
     engine._charger_restart_gave_up = True
     result = engine.run_job(snap, engine.charge_if_needed, True)
@@ -203,7 +204,7 @@ def test_no_charging_mode_does_not_charge_after_the_restarts_gave_up() -> None:
 
 
 def test_unplugged_stops() -> None:
-    engine, result = run(3, settings={"fill_up": True})
+    engine, result = run(3, settings={"charging_method": "weekly"})
     assert engine.charger_action == "stop"
     assert result.states["charger_phase_1_amps"] == 0
 
@@ -219,7 +220,7 @@ def test_planned_solar_hour_when_not_ready_stops(monkeypatch: pytest.MonkeyPatch
     now = datetime.datetime.combine(DAY, datetime.time(12, 30))
     hour = now.replace(minute=0)
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
-    snap = snapshot(now, settings={"fill_up": True}, status=status)
+    snap = snapshot(now, settings={"charging_method": "weekly"}, status=status)
     snap.states["device_tracker.ev"] = location
     assert engine.run_job(snap, engine.startup, {}).error is None
     engine.charge_hours = {hour: {"Price": 1.0, "Cost": 1.0, "kWh": 3.0, "battery_level": 10.0, "ChargingAmps": 16}}
@@ -239,7 +240,7 @@ def test_planned_solar_hour_when_not_ready_stops(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.parametrize("hour", [3, 12, 18])
 def test_fill_up_only_charges_in_planned_hours(hour: int) -> None:
-    engine, result = run(hour, settings={"fill_up": True}, **PLUGGED_IN)
+    engine, result = run(hour, settings={"charging_method": "weekly"}, **PLUGGED_IN)
     hours = charge_hours(engine)
     assert hours, "fill up from 40 % should plan charging hours"
     assert not [ts for ts in hours if ts.hour in EXPENSIVE_HOURS]
@@ -249,14 +250,14 @@ def test_fill_up_only_charges_in_planned_hours(hour: int) -> None:
 
 def test_fill_up_plans_the_cheapest_night() -> None:
     """Tomorrow's night (base 0.8) is cheaper than the rest of tonight (base 1.0)."""
-    engine, _ = run(3, settings={"fill_up": True}, **PLUGGED_IN)
+    engine, _ = run(3, settings={"charging_method": "weekly"}, **PLUGGED_IN)
     first = charge_hours(engine)[0]
     assert first.date() == DAY + datetime.timedelta(days=1)
     assert first.hour < 7
 
 
 def test_low_battery_charges_unless_expensive() -> None:
-    settings = {"fill_up": True, "forced_charging_daily_battery_level": True}
+    settings = {"charging_method": "weekly", "forced_charging_daily_battery_level": True}
     engine, result = run(12, level=10, settings=settings, **PLUGGED_IN)
     assert engine.charger_action == "charge"
     assert result.states["charging_limit"] == pytest.approx(90.0)
@@ -275,7 +276,7 @@ def test_charging_without_rule_asks_for_stop_again(monkeypatch: pytest.MonkeyPat
     from custom_components.cable_juice_planner.sensor import charger_decision
 
     monkeypatch.setattr(History, "get_average_value", lambda self, *args, **kwargs: 3000.0)
-    kwargs = {"level": 80, "settings": {"fill_up": True}, "status": "charging", "port": "on", "power": 3000}
+    kwargs = {"level": 80, "settings": {"charging_method": "weekly"}, "status": "charging", "port": "on", "power": 3000}
     engine, result = run(18, **kwargs)
     assert engine.charger_action == "stop"
     now = datetime.datetime.combine(DAY, datetime.time(18, 35))
@@ -304,7 +305,7 @@ def _no_rule_engine(monkeypatch: pytest.MonkeyPatch, start: datetime.datetime) -
     from custom_components.cable_juice_planner.engine.history.history import History
 
     monkeypatch.setattr(History, "get_average_value", lambda self, *args, **kwargs: 3000.0)
-    kwargs = {"level": 80, "status": "charging", "port": "on", "power": 3000}
+    kwargs = {"level": 80, "status": "charging", "port": "on", "power": 3000, "settings": {"typical_daily_distance": 0.0}}
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
     assert engine.run_job(snapshot(start, **kwargs), engine.startup, {}).error is None
     return engine, kwargs
@@ -740,7 +741,16 @@ def test_battery_forecast_follows_the_plan_hour_by_hour() -> None:
         for key in ("time", "end"):
             time = datetime.datetime.fromisoformat(entry[key])
             assert time < times[0] or time in flow
-    assert [(d["time"], d["end"]) for d in plan["distance_forecast"]] == [(friday["work_goto"].isoformat(), friday["work_homecoming"].isoformat())]
+    # the work day's drive, and the typical daily distance on every day without work (today only what is left of it)
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    expected = []
+    for day in range(8):
+        plan_day = engine.charging_plan[day]
+        if plan_day["workday"]:
+            expected.append((plan_day["work_goto"].isoformat(), plan_day["work_homecoming"].isoformat()))
+        else:
+            expected.append((max(plan_day["start_of_day"], now).isoformat(), plan_day["end_of_day"].isoformat()))
+    assert [(d["time"], d["end"]) for d in plan["distance_forecast"]] == expected
 
 
 TRIP_GOTO = datetime.datetime.combine(DAY + datetime.timedelta(days=1), datetime.time(9))
@@ -757,24 +767,35 @@ def test_battery_forecast_shows_charging_for_a_trip_tomorrow(trip: dict) -> None
     used = plan_day["trip_battery_level_needed"] + plan_day["trip_battery_level_above_max"] - engine.get_min_trip_battery_level()
     assert used > 0.0
     # charged up to the trip before leaving, not only at the end of the day
-    assert flow[TRIP_GOTO] == pytest.approx(min(plan_day["trip_battery_level_needed"] + plan_day["trip_battery_level_above_max"], 100.0), abs=1.0)
+    # (not exactly: a day without work after the trip can have its charge planned in a cheaper night before it)
+    assert flow[TRIP_GOTO] >= min(plan_day["trip_battery_level_needed"] + plan_day["trip_battery_level_above_max"], 100.0) - 1.0
     assert flow[TRIP_GOTO] > 30.0
     _assert_drive_halves(flow, TRIP_GOTO, TRIP_HOMECOMING, used)
     # the bar: the trip's distance, also for a trip set as a battery level
     km = trip.get("trip_range_needed") or round(engine.calc_battery_level_to_distance(used), 0)
-    assert result.attributes["current_charging_rule"]["distance_forecast"] == [{"time": TRIP_GOTO.isoformat(), "end": TRIP_HOMECOMING.isoformat(), "km": km}]
+    # the trip, and the typical daily distance on the days without work or trip (today only what is left of it)
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    expected = []
+    for day in range(8):
+        day_plan = engine.charging_plan[day]
+        if day_plan["trip"]:
+            expected.append({"time": TRIP_GOTO.isoformat(), "end": TRIP_HOMECOMING.isoformat(), "km": km})
+        else:
+            part = (day_plan["end_of_day"] - max(day_plan["start_of_day"], now)) / (day_plan["end_of_day"] - day_plan["start_of_day"])
+            expected.append({"time": max(day_plan["start_of_day"], now).isoformat(), "end": day_plan["end_of_day"].isoformat(), "km": round(50.0 * part, 0)})
+    assert result.attributes["current_charging_rule"]["distance_forecast"] == expected
 
 
-@pytest.mark.parametrize("fill_up", [True, False])
+@pytest.mark.parametrize("method", const.PLANNING_METHODS)
 @pytest.mark.parametrize("trip_day", [1, 3])
-def test_planned_driving_shows_every_active_rule(fill_up: bool, trip_day: int) -> None:
-    """Every active rule, added up on the same day: fill up's typical daily distance over each day
-    (today only the part that is left), the work plan and the trip (on a day off or a workday)."""
+def test_planned_driving_shows_every_active_rule(method: str, trip_day: int) -> None:
+    """Every active rule, added up on the same day: the typical daily distance over each day without work or trip (today only
+    the part that is left), the work plan and the trip (on a day off or a workday). Every charging method, with the work plan."""
     trip_goto = TRIP_GOTO + datetime.timedelta(days=trip_day - 1)
     trip_homecoming = TRIP_HOMECOMING + datetime.timedelta(days=trip_day - 1)
     settings = {
         "trip_date_time": trip_goto, "trip_homecoming_date_time": trip_homecoming, "trip_range_needed": 300.0,
-        "typical_daily_distance": 40.0, "fill_up": fill_up,
+        "typical_daily_distance": 40.0, "charging_method": method,
         "workplan_charging": True, "workday_saturday": True, "workday_distance_needed_saturday": 100.0,
         "workday_sunday": True, "workday_distance_needed_sunday": 60.0,
     }
@@ -785,7 +806,7 @@ def test_planned_driving_shows_every_active_rule(fill_up: bool, trip_day: int) -
     expected = []
     for day in range(8):  # Thursday to Thursday, Saturday and Sunday are workdays
         plan_day = engine.charging_plan[day]
-        if fill_up:
+        if not plan_day["workday"] and not plan_day["trip"]:  # (a work day and a trip's day are driven by their own distance)
             expected.append({"time": max(plan_day["start_of_day"], now).isoformat(), "end": plan_day["end_of_day"].isoformat(), "km": round(40.0 * (part if day == 0 else 1.0), 0)})
         if day in (2, 3):
             expected.append({"time": plan_day["work_goto"].isoformat(), "end": plan_day["work_homecoming"].isoformat(), "km": 100.0 if day == 2 else 60.0})
@@ -794,7 +815,7 @@ def test_planned_driving_shows_every_active_rule(fill_up: bool, trip_day: int) -
     assert result.attributes["current_charging_rule"]["distance_forecast"] == expected
     # the battery level drives today's part before tonight's charging
     flow = _forecast(result)
-    assert flow[engine.charging_plan[1]["start_of_day"]] == pytest.approx(30.0 - (engine.calc_distance_to_battery_level(40.0) * part if fill_up else 0.0), abs=0.1)
+    assert flow[engine.charging_plan[1]["start_of_day"]] == pytest.approx(30.0 - engine.calc_distance_to_battery_level(40.0) * part, abs=0.1)
 
 
 @pytest.mark.parametrize("hour", [6, 12])
@@ -832,9 +853,9 @@ def test_site_without_capacity_waits() -> None:
 
 def test_site_urgent_when_under_daily_minimum() -> None:
     site = {"live": [16.0, 16.0, 16.0], "hour_capacity": {}, "urgent_hours": 12.0}
-    _, result = run(12, level=10, settings={"fill_up": True}, site=site, **PLUGGED_IN)
+    _, result = run(12, level=10, settings={"charging_method": "weekly"}, site=site, **PLUGGED_IN)
     assert result.site["urgent"] is True
-    _, result = run(12, level=60, settings={"fill_up": True}, site=site, **PLUGGED_IN)
+    _, result = run(12, level=60, settings={"charging_method": "weekly"}, site=site, **PLUGGED_IN)
     assert result.site["urgent"] is False
 
 
@@ -1057,7 +1078,7 @@ def test_charging_loss_charges_to_the_car_limit() -> None:
 
 def test_cheap_grid_charging_alone_charges_to_the_cheap_levels() -> None:
     """Only "charge on cheap power": cheap hours up to the very/ultra cheap level, nothing else."""
-    settings = {"cheap_grid_charging": True, "very_cheap_grid_charging_max_battery_level": 70.0, "ultra_cheap_grid_charging_max_battery_level": 80.0}
+    settings = {"cheap_grid_charging": True, "very_cheap_grid_charging_max_battery_level": 70.0, "ultra_cheap_grid_charging_max_battery_level": 80.0, "typical_daily_distance": 0.0}
     engine, result = run(12, settings=settings, **PLUGGED_IN)
     hours = charge_hours(engine)
     assert hours, "cheap hours should be planned from 40 %"
@@ -1074,7 +1095,7 @@ def test_cheap_grid_charging_alone_charges_to_the_cheap_levels() -> None:
 
 def test_cheap_rules_do_not_stick_to_later_hours() -> None:
     """The price rules of one hour used to leak into every later fill up hour."""
-    engine, _ = run(3, settings={"fill_up": True}, **PLUGGED_IN)
+    engine, _ = run(3, settings={"charging_method": "weekly"}, **PLUGGED_IN)
     prices = sorted(engine.get_grid_prices().values())[: engine.config["database"]["kwh_avg_prices_db_data_to_save"]]
     very_cheap = round(sum(prices) / len(prices), 3)
     for ts in charge_hours(engine):
@@ -1194,7 +1215,7 @@ def test_distance_backfill_fills_only_the_missing_days() -> None:
 
 def test_fill_up_fills_to_max_in_the_cheapest_night_and_keeps_the_floor() -> None:
     """40 %: tonight only the floor would be needed, the cheap night tomorrow fills up to 90 %."""
-    engine, _ = run(3, settings={"fill_up": True}, **PLUGGED_IN)
+    engine, _ = run(3, settings={"charging_method": "weekly"}, **PLUGGED_IN)
     plan = engine.charging_plan
     tomorrow_night = [ts for ts in charge_hours(engine) if ts.date() == DAY + datetime.timedelta(days=1) and ts.hour < 7]
     assert tomorrow_night
@@ -1208,7 +1229,7 @@ def test_fill_up_fills_to_max_in_the_cheapest_night_and_keeps_the_floor() -> Non
 def test_fill_up_follows_the_prices_not_the_clock() -> None:
     """Solar days: tomorrow's cheapest hours are at noon, not at night."""
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
-    snap = snapshot(now, settings={"fill_up": True}, **PLUGGED_IN)
+    snap = snapshot(now, settings={"charging_method": "weekly"}, **PLUGGED_IN)
     price = snap.attributes["sensor.price"]
     for row in price["raw_tomorrow"]:
         hour = datetime.datetime.fromisoformat(row["hour"]).hour
@@ -1228,7 +1249,7 @@ def test_fill_up_follows_the_prices_not_the_clock() -> None:
 def test_full_charge_recommended_charges_to_100() -> None:
     """Every 7 days, last full charge 10 days ago: tomorrow's plan reaches 100 %, above the max recommended 90 %."""
     last = datetime.datetime.combine(DAY - datetime.timedelta(days=10), datetime.time(8, 0))
-    engine, _ = run(12, {"runtime": {"sensors": {"last_full_charge": last}}}, settings={"full_charge_recommended": 7.0}, **PLUGGED_IN)
+    engine, _ = run(12, {"runtime": {"sensors": {"last_full_charge": last}}}, settings={"full_charge_recommended": 7.0, "typical_daily_distance": 0.0}, **PLUGGED_IN)
     hours = charge_hours(engine)
     assert hours and all("battery_health" in engine.charge_hours[ts] for ts in hours)
     assert 40 + engine.charge_hours["total_procent"] == pytest.approx(100, abs=0.5)
@@ -1236,7 +1257,7 @@ def test_full_charge_recommended_charges_to_100() -> None:
 
 def test_full_charge_not_needed_after_a_recent_one() -> None:
     last = datetime.datetime.combine(DAY - datetime.timedelta(days=2), datetime.time(8, 0))
-    engine, _ = run(12, {"runtime": {"sensors": {"last_full_charge": last}}}, settings={"full_charge_recommended": 7.0}, **PLUGGED_IN)
+    engine, _ = run(12, {"runtime": {"sensors": {"last_full_charge": last}}}, settings={"full_charge_recommended": 7.0, "typical_daily_distance": 0.0}, **PLUGGED_IN)
     assert not [ts for ts in charge_hours(engine) if "battery_health" in engine.charge_hours[ts]]
 
 
@@ -1761,6 +1782,7 @@ def _workday_engine(
         "workday_thursday": True,
         "workday_departure_thursday": departure,
         "workday_distance_needed_thursday": km,
+        "typical_daily_distance": 0.0,  # (the days without work are driven by their own tests)
         **(settings or {}),
     }
     snap = snapshot(now, level=level, settings=settings, **PLUGGED_IN)
@@ -2466,6 +2488,7 @@ def _cheap_power_engine(tomorrow: dict[int, float], very: float = 40.0, ultra: f
         "very_cheap_grid_charging_max_battery_level": very,
         "ultra_cheap_grid_charging_max_battery_level": ultra,
         "max_recommended_charge_limit_battery_level": 100.0,
+        "typical_daily_distance": 0.0,
     }
     snap = snapshot(now, level=10, settings=settings, **PLUGGED_IN)
     attributes = snap.price_data["attributes"]["sensor.price"]
@@ -2678,7 +2701,7 @@ def test_a_good_battery_level_is_used_as_it_is() -> None:
 def test_prices_that_are_not_finite_numbers_are_never_planned(bad: float) -> None:
     """nan/inf rows are dropped like missing hours (no price history here): not planned at all, and no nan/inf in the plan."""
     now = datetime.datetime.combine(DAY, datetime.time(12, 30))
-    snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})
+    snap = snapshot(now, **PLUGGED_IN, settings={"charging_method": "weekly"})
     attributes = snap.price_data["attributes"]["sensor.price"]
     for row in attributes["raw_tomorrow"]:
         if int(row["hour"][11:13]) in (1, 2, 3):
@@ -3474,7 +3497,7 @@ def test_a_public_charge_never_overwrites_a_history_entry_at_the_same_time() -> 
 def test_an_autumn_night_with_25_price_rows_is_planned_with_one_price_for_the_repeated_hour() -> None:
     """The clock repeats 02:00 once a year: both rows share one naive key, one of them is used and nothing breaks."""
     now = datetime.datetime.combine(DAY, datetime.time(12, 30))
-    snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})
+    snap = snapshot(now, **PLUGGED_IN, settings={"charging_method": "weekly"})
     rows = snap.price_data["attributes"]["sensor.price"]["raw_tomorrow"]
     stamp = [row["hour"] for row in rows if row["hour"][11:13] == "02"][0]
     rows.insert(3, {"hour": stamp, "price": 0.123})
@@ -3669,7 +3692,7 @@ def _phase_run(monkeypatch: pytest.MonkeyPatch, options: dict | None = None, fie
 
     def snap(minute, settings: dict, site: dict | None = None):
         now = minute if isinstance(minute, datetime.datetime) else start + datetime.timedelta(minutes=minute)
-        result = snapshot(now, settings={"solar_charging": True, **settings}, site=site, **PLUGGED_IN)
+        result = snapshot(now, settings={"solar_charging": True, "typical_daily_distance": 0.0, **settings}, site=site, **PLUGGED_IN)
         result.states["sensor.solar"] = "5000"
         for name, value in (fields or {}).items():
             setattr(result, name, value)
@@ -4433,7 +4456,7 @@ def test_the_charging_steps_explain_the_start_and_stop_wait() -> None:
 
 def _engine_with_a_price_sensor_in_ct(history: bool):
     now = datetime.datetime.combine(DAY, datetime.time(12, 30))
-    snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})
+    snap = snapshot(now, **PLUGGED_IN, settings={"charging_method": "weekly"})
     snap.price_data["attributes"]["sensor.price"]["unit_of_measurement"] = "øre/kWh"
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
     assert engine.run_job(snap, engine.startup, {"kwh_avg_prices": _price_history()} if history else {}).error is None
@@ -4463,7 +4486,7 @@ def test_the_booking_at_a_history_price_does_not_take_the_refund_off_twice() -> 
     expected = {}
     for refund in (0.0, 0.5):
         now = datetime.datetime.combine(DAY, datetime.time(12, 30))
-        snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})
+        snap = snapshot(now, **PLUGGED_IN, settings={"charging_method": "weekly"})
         snap.price_data["attributes"]["sensor.price"]["unit_of_measurement"] = "øre/kWh"
         engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)
         assert engine.run_job(snap, engine.startup, {"kwh_avg_prices": _price_history()}).error is None
@@ -4478,7 +4501,7 @@ def test_the_booking_at_an_hour_filled_from_the_history_costs_the_price_less_the
     """Online prices that only start later today: the hour of now comes from the history (source "database", not offline)."""
     for refund in (0.0, 0.5):
         now = datetime.datetime.combine(DAY, datetime.time(12, 30))
-        snap = snapshot(now, **PLUGGED_IN, settings={"fill_up": True})
+        snap = snapshot(now, **PLUGGED_IN, settings={"charging_method": "weekly"})
         attributes = snap.price_data["attributes"]["sensor.price"]
         attributes["raw_today"] = [row for row in attributes["raw_today"] if int(row["hour"][11:13]) > 13]
         engine = CJPEngine(const.build_config({**OPTIONS, "refund": refund}), "cjp_test", TEXTS)

@@ -30,7 +30,8 @@ For each workday CJP calculates:
 
 and compares it with the expected level at departure. What is missing is charged in the **cheapest hours
 from now until the last charging hour before departure** – solar surplus first, if solar charging is on.
-Days off use the [typical daily distance](weekly.md) if *Optimal weekly charging* is on.
+Days off use the [typical daily distance](smart.md#days-without-work), whatever the charging method is, and every
+[charging method](foresighted-ai.md#choose-a-method) can be used with the work plan.
 
 **Example:** Thursday is a workday with 60 km, departure 07:00. The car uses 18 kWh/100 km in a 75 kWh
 battery, so 60 km ≈ 14 %. With 30 % daily minimum the car needs 44 % at departure. It has 35 % tonight, so
