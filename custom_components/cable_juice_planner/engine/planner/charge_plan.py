@@ -22,15 +22,18 @@ FORECAST_DRIVE_TIME = datetime.timedelta(minutes=30)  # dashboard chart only: on
 class ChargePlan:
     """Helpers of the charging plan: hours, limits, prices and warnings."""
 
+    def departure_buffer_hours(self) -> int:
+        """Hours before departure: charging is done this long before a departure (2 when it is no number)."""
+        buffer = self.config['ev_car']['last_charging_hour_before_departure_buffer']
+        return max(int(buffer), 0) if isinstance(buffer, (float, int)) and not isinstance(buffer, bool) else 2
+
     def last_charging_hour(self, departure: datetime.datetime) -> datetime.datetime:
         """The last hour a departure is charged in: charging is done `last_charging_hour_before_departure_buffer`
         hours before the departure, so it is the hour that ends then (07:00 and 2 hours: the 04:00 hour, done at 05:00).
 
         Never before the current hour: the car is already inside the buffer, and what is missing is charged from now on
         (a window that ends before it starts would wrap around midnight in in_between() and match nearly every hour)."""
-        buffer = self.config['ev_car']['last_charging_hour_before_departure_buffer']
-        hours = int(buffer) if isinstance(buffer, (float, int)) and not isinstance(buffer, bool) else 2
-        last = reset_time_to_hour(departure - datetime.timedelta(hours=max(hours, 0))) - datetime.timedelta(hours=1)
+        last = reset_time_to_hour(departure - datetime.timedelta(hours=self.departure_buffer_hours())) - datetime.timedelta(hours=1)
         return max(last, self.current_hour())
 
     def change_timestamp_with_minutes(self, charging_plan, timestamp: datetime.datetime):
@@ -296,6 +299,9 @@ class ChargePlan:
     def add_to_charge_hours(self, chargeHours, charging_plan, kwhNeeded, totalCost, totalkWh, hour, price, very_cheap_price, ultra_cheap_price, kwh_available, battery_level = None, check_max_charging_plan = None, max_recommended_battery_level = None, rules = None, until = None):
         sub_func_name = "add_to_charge_hours"
 
+        if self.plan_disabled():  # Always charge and Do not charge: nothing is planned, whatever rule asks
+            return [kwhNeeded, totalCost, totalkWh, 0.0, 0.0]
+
         # a copy: the price rules of this hour must not stick to the caller's list
         rules = list(rules or [])
 
@@ -384,7 +390,8 @@ class ChargePlan:
                     if rule not in chargeHours[hour]:
                         chargeHours[hour][rule] = True
 
-                _LOGGER.info(f"Adding {hour} {price} valuta/kWh {chargeHours[hour]['battery_level']}% {chargeHours[hour]['kWh']}kWh with keys {rules}")
+                if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                    _LOGGER.info(f"Adding {hour} {price} valuta/kWh {chargeHours[hour]['battery_level']}% {chargeHours[hour]['kWh']}kWh with keys {rules}")
         except Exception as e:
             _LOGGER.error(f"Error adding to charge hours kwhNeeded:{kwhNeeded} totalCost:{totalCost} totalkWh:{totalkWh} hour:{hour} price:{price} very_cheap_price:{very_cheap_price} ultra_cheap_price:{ultra_cheap_price} kwh_available:{kwh_available} battery_level:{battery_level} check_max_charging_plan:{check_max_charging_plan} max_recommended_battery_level:{max_recommended_battery_level} rules:{rules} error:{e} {type(e)}")
             self.persistent_notification(
@@ -458,7 +465,8 @@ class ChargePlan:
                 solar_percentage_added = min(battery_level_added, solar_percentage_prediction)
                 solar_kwh_added = self.percentage_to_kwh(solar_percentage_added, include_charging_loss=True)
 
-                _LOGGER.info(f"Added {timestamp} charging, removing solar prediction {solar_kwh_added}kWh {solar_percentage_added}% from day {day}")
+                if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                    _LOGGER.info(f"Added {timestamp} charging, removing solar prediction {solar_kwh_added}kWh {solar_percentage_added}% from day {day}")
 
                 charging_plan[day]['solar_prediction'].append(-abs(solar_percentage_added))
                 charging_plan[day]['solar_kwh_prediction'].append(-abs(solar_kwh_added))
@@ -492,7 +500,7 @@ class ChargePlan:
 
     @staticmethod
     def day_drive_window(plan_day, now) -> tuple:
-        """(start, end) of a day's spread driving (fill up's typical daily distance) for its km/kWh at the forecast
+        """(start, end) of a day's spread driving (the typical daily distance) for its km/kWh at the forecast
         temperature: the daytime driving hours, today only what is left of them; the same window in the plan and in the
         planned driving (which still spreads the km over the whole day)."""
         return temperature_efficiency.day_drive_window(plan_day["start_of_day"], now)
@@ -507,14 +515,29 @@ class ChargePlan:
         """When the graph has the car leave: as set, but for a car still plugged in after it the moved departure (goto)."""
         return goto if as_set <= now < goto else as_set
 
+    def drives_typical_distance(self, plan_day, day_text, trip_date_time, trip_homecoming_date_time) -> bool:
+        """Whether the plan drives the typical daily distance on this day: a day without work or trip, in every charging method.
+        Not a work plan day, also when its departure has passed and the car is home (the work drove it: today is not a day
+        without work from the afternoon on), and not a day the car is away on a trip (planned, from the departure to the
+        homecoming, or remembered), which has its own level."""
+        if plan_day["workday"]:
+            return False
+        if self.workplan_charging_enabled() and self.switch_state(f"workday_{day_text}") == "on":
+            return False
+        start, end = plan_day["start_of_day"], plan_day["end_of_day"]
+        if trip_date_time and trip_homecoming_date_time and trip_date_time < end and trip_homecoming_date_time > start:
+            return False
+        away = self.trip_away
+        return not (away and away["departure"] < end and away["homecoming"] > start and self.away_on_remembered_trip(max(away["departure"], start)))
+
     def planned_driving(self, charging_plan, now):
         """The driving of every active rule for the dashboard chart, for the bars and the battery
-        level alike, added up when more are active the same day: fill up's typical daily
-        distance spread over the day (today only the part that is left), the work plan and the
+        level alike, added up when more are active the same day: the typical daily
+        distance of the days without work spread over the day (today only the part that is left), the work plan and the
         trip from departure to homecoming (a trip set as a battery level is shown as the
         distance of that level)."""
         trip_range = self.get_trip_range()
-        typical_distance = self.get_entity_daily_distance() if self.fill_up_charging_enabled() else 0.0
+        typical_distance = self.get_entity_daily_distance()
         driving = []
         if yesterdays := charging_plan.get("shift_from_yesterday"):
             distance, level = self.way_home_from_yesterday(charging_plan)
@@ -522,7 +545,8 @@ class ChargePlan:
         for day in sorted(key for key in charging_plan if isinstance(key, int)):
             plan_day = charging_plan[day]
             start, end = max(plan_day["start_of_day"], now), plan_day["end_of_day"]
-            if typical_distance > 0.0 and end > start:
+            # (the days the plan drives it on: not a work day, which is driven by its own distance, and not a trip's)
+            if typical_distance > 0.0 and end > start and plan_day["offday"]:
                 part = (end - start) / (end - plan_day["start_of_day"])
                 # the km/kWh of the driving hours (the same window as the plan's), spread over the whole day as before
                 level = self.calc_distance_to_battery_level_for(typical_distance, *self.day_drive_window(plan_day, now))

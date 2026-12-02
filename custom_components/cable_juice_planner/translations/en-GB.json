@@ -1513,9 +1513,6 @@
       "solar_start_stop_damping": {
         "name": "Limit solar starts and stops"
       },
-      "fill_up": {
-        "name": "Optimal weekly charging (no work plan)"
-      },
       "workplan_charging": {
         "name": "Work plan charging"
       },
@@ -1706,11 +1703,21 @@
       }
     },
     "select": {
+      "charging_method": {
+        "name": "Charging method",
+        "state": {
+          "fremsynet": "Foresighted AI charging",
+          "smart": "Smart",
+          "weekly": "Optimal weekly charging",
+          "always": "Always charge",
+          "off": "Do not charge"
+        }
+      },
       "forecast_type": {
         "name": "Select forecast type"
       },
       "what_if_day_selection": {
-        "name": "What-if Smart days",
+        "name": "What-if price-optimised charging days",
         "state": {
           "all": "All days",
           "work_plan": "Work plan days",
@@ -2077,6 +2084,14 @@
     }
   },
   "issues": {
+    "fill_up_removed": {
+      "title": "The Fill up switch has been replaced by a charging method",
+      "description": "The switch **{switch}** (Optimal weekly charging) of {car} was on when Cable Juice Planner was updated. Optimal weekly charging is now a charging method, and the switch is removed. The charging method **{select}** has been set to *Optimal weekly charging*, so the charging is the same as before.\n\nAutomations in `automations.yaml` that use the switch: {automations}\n\nAutomations, scripts, scenes and dashboards that used `{switch}` must use `select.select_option` on `{select}` instead (option `weekly`; the other options are `fremsynet` for Foresighted AI charging, `smart`, `always` for Always charge and `off` for Do not charge).\n\nThe repair stays until you ignore it."
+    },
+    "fill_up_removed_used": {
+      "title": "The Fill up switch has been removed, and an automation uses it",
+      "description": "The switch **{switch}** (Optimal weekly charging) of {car} has been removed: Optimal weekly charging is now a charging method, the select **{select}**. The switch was off, so the charging method is unchanged (*Foresighted AI charging*).\n\nAutomations in `automations.yaml` that use the switch: {automations}\n\nThey, and any script, scene or dashboard that uses `{switch}`, must use `select.select_option` on `{select}` instead (option `weekly`; the other options are `fremsynet` for Foresighted AI charging, `smart`, `always` for Always charge and `off` for Do not charge).\n\nThe repair stays until you ignore it."
+    },
     "blueprint_single_entity_inputs": {
       "title": "Select the entities in the charger control automations again",
       "description": "These automations use the blueprint **Cable Juice Planner - charger control** with a single entity in *Status or \"charging\" entities* / *Charging power*:\n\n{automations}\n\nThey still work. These fields take several entities now, and the automation editor shows a single entity there as empty, so saving the automation without selecting it again removes it. Open each automation, select the entities again and save.\n\nThe repair disappears when no automation has a single entity left."

@@ -108,6 +108,39 @@ def test_the_plans_usual_charging_is_not_counted_and_the_sums_add_up_per_kind() 
     assert engine.economy_db["deviations"]["months"]["2026-10"]["trip"]["kwh"] == pytest.approx(6.0)
 
 
+def test_a_session_that_is_opened_again_and_ends_again_is_counted_once() -> None:
+    """A restart or a reload in the same hour continues the last session (load.py): it ends again with more kWh. The month
+    holds the session once, with the kWh it ended with, not both of its ends."""
+    engine = _engine()
+    engine.economy_db["deviations"]["since"] = EARLIER
+    start = datetime.datetime.combine(DAY, datetime.time(13, 0))
+    trip = {"Price": 1.5, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "trip": True}
+    _charge(engine, trip, "planned", start, 100.0, 105.0)
+    [(key, entry)] = engine.charging_history_db.items()
+    assert entry["deviation"]["kind"] == "trip" and engine.deviations_of_month("2026-10")["trip"]["kwh"] == pytest.approx(5.0)
+    # what load.py does at the start: the newest entry of the current hour is the current session again
+    engine.current_charging_session = entry["charging_session"]
+    entry["ended"] = ">"
+    snap = snapshot(start + datetime.timedelta(hours=1, minutes=30), **PLUGGED_IN)
+    snap.states[METER] = "108.0"
+    assert engine.run_job(snap, engine.charging_history, None, "").error is None
+    found = engine.deviations_of_month("2026-10")["trip"]
+    assert found["kwh"] == pytest.approx(8.0) and found["sessions"] == 1
+    assert engine.charging_history_db[key]["deviation"]["kwh"] == pytest.approx(8.0)  # kept by the rebuild of the history
+
+
+def test_a_session_that_is_counted_again_as_another_kind_moves_between_the_kinds() -> None:
+    engine = _engine()
+    engine.economy_db["deviations"]["since"] = EARLIER
+    key = datetime.datetime.combine(DAY, datetime.time(13, 0))
+    entry = {"kWh": 4.0, "cost": 8.0, "charging_session": {"charging_type": "planned", "data": {"trip": True}}}
+    engine.record_session_deviation(key, entry)
+    entry["charging_session"]["data"] = {"manual": True}
+    entry["kWh"], entry["cost"] = 6.0, 9.0
+    engine.record_session_deviation(key, entry)
+    assert engine.deviations_of_month("2026-10") == {"manual": {"kwh": 6.0, "cost": 9.0, "sessions": 1}}
+
+
 def test_a_session_too_short_to_keep_is_not_counted() -> None:
     """A session under 0.1 kWh is removed from the history: it is not a charge of the month either."""
     engine = _engine()
@@ -126,6 +159,9 @@ def test_an_entry_booked_after_the_fact_is_counted_by_its_types() -> None:
     engine.record_entry_deviation(key, {"kWh": 0.5, "cost": 1.0, "charging_type": ["manual"]})  # the tail of a manual charge
     found = engine.deviations_of_month("2026-10")
     assert {kind: slot["kwh"] for kind, slot in found.items()} == {"no_rule": pytest.approx(2.2), "manual": pytest.approx(0.5)}
+    # the tail of a trip hour: its type is "planned", the trip is in the flags of the hour of the entry it belongs to
+    engine.record_entry_deviation(key, {"kWh": 1.5, "cost": 3.0, "charging_type": ["planned"]}, {"trip": True, "first_workday_preparation": True})
+    assert engine.deviations_of_month("2026-10")["trip"]["kwh"] == pytest.approx(1.5)
 
 
 @pytest.mark.parametrize("entry", [
@@ -227,6 +263,32 @@ def test_no_line_for_a_month_that_was_not_counted_whole_or_had_no_such_charges(l
     [notice] = car.titled(MONTHLY)
     assert len(notice["message"].split("\n")) == 3  # the month, the average price, the saving
     assert TEXTS["ui.notify_more.monthly_deviations"].split("{")[0] not in notice["message"]
+
+
+def test_half_a_kwh_is_told_as_one_not_as_zero() -> None:
+    now = datetime.datetime.combine(NOVEMBER, datetime.time(12, 30))
+    car = Car(now)
+    _monthly_with(car, now, {"since": EARLIER, "months": {"2026-10": {"manual": {"kwh": 0.5, "cost": 1.0, "sessions": 1}}}})
+    [notice] = car.titled(MONTHLY)
+    assert " 1 kWh " in notice["message"].split("\n")[2] and " 0 kWh " not in notice["message"]
+
+
+def test_a_currency_worth_more_than_a_krone_shows_the_cost_with_two_decimals() -> None:
+    now = datetime.datetime.combine(NOVEMBER, datetime.time(12, 30))
+    car = Car(now)
+    car.engine.config["prices"]["price_scale"] = 0.134
+    _monthly_with(car, now, {"since": EARLIER, "months": {"2026-10": {"manual": {"kwh": 12.0, "cost": 3.84, "sessions": 1}}}})
+    [notice] = car.titled(MONTHLY)
+    assert "(3.84 " in notice["message"].split("\n")[2]
+
+
+@pytest.mark.parametrize("months", [{"2026-10": ["x"]}, {"2026-10": {"manual": "x"}}, {"2026-10": {"manual": {"kwh": "x", "cost": 1.0}}}, {"2026-10": 5}])
+def test_a_damaged_ledger_never_stops_the_monthly_summary(months) -> None:
+    now = datetime.datetime.combine(NOVEMBER, datetime.time(12, 30))
+    car = Car(now)
+    _monthly_with(car, now, {"since": EARLIER, "months": months})
+    [notice] = car.titled(MONTHLY)
+    assert len(notice["message"].split("\n")) == 3  # the summary without the line of deviations
 
 
 def test_every_language_has_the_texts_with_the_same_placeholders() -> None:

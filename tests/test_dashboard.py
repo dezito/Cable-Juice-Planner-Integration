@@ -118,7 +118,8 @@ def test_dashboard_for_a_car_without_solar() -> None:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.price"}
     text = render_dashboard(config, "tesla", "entry1", existing)
     assert "@@" not in text
-    assert "cjp_tesla_fill_up" in text and "switch.cjp_fill_up" not in text
+    assert "cjp_tesla_charging_method" in text and "select.cjp_charging_method" not in text
+    assert "fill_up" not in text, "the fill_up switch is gone and is not on the dashboard"
     assert "sensor.ev_battery_level" in text
     dashboard = yaml.safe_load(text)
     assert [view["title"] for view in dashboard["views"]] == ["Oversigt", "Indstillinger", "Analyse", "What-if"]
@@ -139,7 +140,7 @@ def test_currency_follows_home_assistant() -> None:
     texts = load_texts("en", "DKK")
     assert (texts["ui.common.valuta"], texts["ui.common.valuta_kwh"], texts["ui.common.valuta_distance"]) == ("kr", "kr/kWh", "kr/mi")
     assert load_texts("da", "EUR")["ui.common.valuta_distance"] == "€/km"
-    assert "{alternative_cost}€ {alternative_per_kwh}€/kWh" in load_texts("da", "EUR")["ui.cheap_grid_charge_hours.departure_plan.estimated_daily_charging"]
+    assert "{other_cost}€ ({other_per_kwh}€/kWh)" in load_texts("da", "EUR")["ui.cheap_grid_charge_hours.departure_plan.comparison_summary"]
     config = const.build_config({**OPTIONS, "language": "da"})
     text = render_dashboard(config, "tesla", "entry1", _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.price"}, "EUR")
     assert "€/kWh" in text and "kr/kWh" not in text and "{valuta" not in text
@@ -220,7 +221,8 @@ def test_dashboard_layout() -> None:
     # manual and forced charging are only on the overview
     assert not {"switch.cjp_tesla_allow_manual_charging_now", "switch.cjp_tesla_forced_charging_daily_battery_level"} & set(settings_ids)
     assert settings_ids.count("switch.cjp_tesla_workplan_charging") == 1
-    assert settings_ids.count("switch.cjp_tesla_fill_up") == 1
+    assert settings_ids.count("select.cjp_tesla_charging_method") == 1
+    assert "switch.cjp_tesla_fill_up" not in settings_ids  # (the removed switch)
     # manual charging also on the overview, with a description
     overview_ids = [row["entity"] for card in _cards(overview) if card.get("type") == "entities" for row in card["entities"] if "entity" in row]
     assert {"switch.cjp_tesla_allow_manual_charging_now", "switch.cjp_tesla_allow_manual_charging_solar"} <= set(overview_ids)
@@ -463,7 +465,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     ]
     assert layout == [
         (2, ["workplan"]),
-        (1, ["fill_up", "cheap", "solar", "full_charge"]),
+        (1, ["charging_method", "cheap", "solar", "full_charge"]),
         (1, ["battery_levels", "powerwall", "charging_loss", "virtual_ev", "advanced"]),
         (1, ["charger_test", "price_check", "solar_check", "problem"]),
     ]
@@ -699,7 +701,7 @@ def test_entity_help_uses_current_number_states(hass: HomeAssistant) -> None:
 
 async def test_entity_help_updates_when_number_state_changes(hass: HomeAssistant, loaded_entry) -> None:
     entity_id = "number.cjp_test_min_daily_battery_level"
-    help_entity_id = "switch.cjp_test_fill_up"
+    help_entity_id = "select.cjp_test_charging_method"
 
     for value in (41, 47):
         await hass.services.async_call(
@@ -917,7 +919,7 @@ def test_what_if_view_holds_the_subscription_comparison() -> None:
     view = yaml.safe_load(text)["views"][3]
     assert view["path"] == "what-if" and view["title"] == "What-if" and view["icon"] == "mdi:flask-outline"
     headings = [c["heading"] for c in _cards(view) if c.get("type") == "heading"]
-    assert headings == ["CJP mod Smart og opladning med det samme", "Reserve og maksimalt niveau", "Uden sol: planlagt fra nettet", "Bilens solenergi erstattet af nettet", "Fast månedlig ladepris"]
+    assert headings == ["CJP mod prisoptimeret opladning og opladning med det samme", "Reserve og maksimalt niveau", "Uden sol: planlagt fra nettet", "Bilens solenergi erstattet af nettet", "Fast månedlig ladepris"]
     entities = [row["entity"] for c in _cards(view) if c.get("type") == "entities" for row in c["entities"]]
     assert entities == [
         "number.cjp_tesla_what_if_days", "number.cjp_tesla_what_if_max_recommended_battery_level",

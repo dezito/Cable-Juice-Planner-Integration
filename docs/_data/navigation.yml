@@ -19,6 +19,10 @@
   pages:
     - title: "Work plan"
       url: "/rules/workplan.html"
+    - title: "Foresighted AI charging"
+      url: "/rules/foresighted-ai.html"
+    - title: "Smart"
+      url: "/rules/smart.html"
     - title: "Optimal weekly charging"
       url: "/rules/weekly.html"
     - title: "Trip"

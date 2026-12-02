@@ -28,6 +28,7 @@ PyScript files but never changes them, and stores its own data in `.storage`.
 |---|---|
 | `ev_config.yaml` | Setup / **Configure** in the UI |
 | `input_boolean.ev_*` | `switch.cjp_*` |
+| `input_boolean.ev_fill_up` | The charging method `select.cjp_charging_method`: on becomes Optimal weekly charging, off the default method (Foresighted AI charging). The switch `switch.cjp_fill_up` of the versions before the methods is gone: when CJP is updated from one with the switch on, the method is set to Optimal weekly charging and a repair tells you to change the automations and dashboards that used the switch. The repair also comes, with the method unchanged, when the switch was off but an automation in `automations.yaml` mentions it, and it lists those automations |
 | `input_number.ev_*` | `number.cjp_*` |
 | `input_datetime.ev_workday_*` | `time.cjp_*` |
 | `input_datetime.ev_trip_*` | `datetime.cjp_*` |

@@ -321,7 +321,7 @@ def _used(result, start: str) -> dict:
     return next(d for d in result.attributes["km_per_kwh"]["temperature_adjustment"]["drives_used"] if d["start"] == start)
 
 
-FILL_UP = {"fill_up": True, "typical_daily_distance": 40.0}
+FILL_UP = {"charging_method": "weekly", "typical_daily_distance": 40.0}
 
 
 def test_optimal_weekly_charging_plans_the_day_at_its_daytime_temperature() -> None:
@@ -394,7 +394,7 @@ def test_only_the_planner_reads_the_temperature_adjusted_km_per_kwh() -> None:
     engine_dir = Path(__file__).resolve().parent.parent / "custom_components" / "cable_juice_planner" / "engine"
     pattern = re.compile(r"distance_per_percentage_for\(|calc_\w+_for\(|temperature_km_kwh\(|\bdrive=")
     readers = sorted(path.relative_to(engine_dir).as_posix() for path in engine_dir.rglob("*.py") if pattern.search(path.read_text(encoding="utf-8")))
-    assert readers == ["battery.py", "planner/charge_plan.py", "planner/future/alternate.py", "planner/planner.py"]
+    assert readers == ["battery.py", "planner/charge_plan.py", "planner/planner.py"]
 
 
 # --- the dashboard -------------------------------------------------------------------------------------------------

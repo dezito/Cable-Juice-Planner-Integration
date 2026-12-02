@@ -1,6 +1,6 @@
 # 📅 Optimal weekly charging
 
-**Switch:** *Optimal weekly charging (no Work Plan)* (`switch.cjp_<prefix>_fill_up`) · **Number:** *Typical daily distance (Non-workday)* (default 50 km)
+**Select:** *Charging method* (`select.cjp_<prefix>_charging_method`) = *Optimal weekly charging* · **Number:** *Typical daily distance (Non-workday)* (default 50 km)
 
 Without a fixed pattern – or on holiday – CJP keeps the car ready for a normal day and fills it up when the
 power is cheapest during the week.
@@ -31,8 +31,9 @@ The known hours are the published prices, the price forecast, and the hours CJP 
 
 ## Together with other rules
 
-- **Work plan:** when the work plan is also on, workdays follow the work plan and the other days the typical
-  daily distance. Turn the work plan off on holiday, and optimal weekly charging covers every day.
+- **Work plan:** can be used together with optimal weekly charging: the work days are charged by the [work plan](workplan.md),
+  and weekly charging also keeps the car above the daily minimum every night and fills it up in the week's cheapest hours.
+  Without the work plan (on holiday, or no fixed pattern) it covers every day.
 - **Cheap power:** with optimal weekly charging, the [cheap power](cheap-power.md) levels apply automatically.
 - **Work and trips:** nothing is booked in the hours the car is at [work](workplan.md#while-the-car-is-at-work)
   according to the work plan, or on a [trip](trip.md).

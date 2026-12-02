@@ -54,7 +54,7 @@ def _seed(engine) -> None:
 
 
 def test_the_statistics_become_older_connections_after_being_checked_against_the_measured_ones() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     stored = engine.run_job(snap, engine.store_derived_windows, {"ev_hours": _statistics((*MEASURED_BACKS, *OLDER_BACKS))})
     assert stored.error is None, stored.error
@@ -73,7 +73,7 @@ def test_the_statistics_become_older_connections_after_being_checked_against_the
 def test_without_a_charging_history_scenario_a_has_no_record_of_what_cjp_charged_in_the_estimated_connections() -> None:
     """Scenario A takes estimated and modelled older connections only where CJP's charging history reaches them (see
     test_whatif_estimated_cjp.py): this install has no history, so there is nothing to compare and nothing is estimated."""
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed(engine)
     engine.run_job(snap, engine.store_derived_windows, {"ev_hours": _statistics((*MEASURED_BACKS, *OLDER_BACKS))})
     assert engine.economy_db["derived_windows"]["status"] == "ok"

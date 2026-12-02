@@ -188,9 +188,12 @@ class HistoryCombine:
                         combined_db[started]["charging_type"] = charging_type
                     if charging_session:
                         combined_db[started]["charging_session"] = charging_session
-                    if data.get("booked_late") and started == when:
-                        # booked after the fact at the price of its own intervals (unbooked.py): kept until it is merged by day
-                        combined_db[started]["booked_late"] = True
+                    if started == when:
+                        # kept until it is merged by day: booked after the fact at the price of its own intervals (unbooked.py),
+                        # and what the monthly summary counted of the session (deviations.py)
+                        for marker in ("booked_late", "deviation"):
+                            if data.get(marker):
+                                combined_db[started][marker] = data[marker]
 
                     if current_history_bytes_size < max_history_bytes_size:
                         if add_header:
@@ -584,7 +587,10 @@ class HistoryCombine:
                 update_entity = True
             else:
                 solar = f"{emoji_parse({'solar': True})}"
-                updating = (solar, f"{emoji_parse({'manual': True, 'solar': True})}", f"{emoji_parse({'manual': True})}")
+                updating = (
+                    solar, f"{emoji_parse({'manual': True, 'solar': True})}", f"{emoji_parse({'manual': True})}",
+                    f"{emoji_parse({'always': True, 'solar': True})}", f"{emoji_parse({'always': True})}",
+                )
                 for i, when in enumerate(sorted(db.keys(), reverse=True)):
                     if i > 3:
                         break

@@ -23,6 +23,8 @@ class Planning:
             "BATTERY_LEVEL": self.battery_level(),
             "FULL_CHARGE_99_WAITING": self.full_charge_99_since is not None,
             "BATTERY_LEVEL_EXPENSES": self.battery_level_expenses,
+            # Smart's 07:00 asks when the car was plugged in (smart_departure): a plug-in then changes nothing else here
+            "CONNECTED_SINCE": self.open_connection_start() if self.smart_charging_enabled() else None,
             "SETTINGS": (
                 self.is_ev_home(),
                 # also by the charger for a car without its integration: a remembered trip and a night shift ask it, and a
@@ -48,7 +50,7 @@ class Planning:
                 self.get_public_charging_session_done(),
                 self.number_state("full_charge_recommended", error_state=0.0),
                 self.is_trip_planned(),
-                self.fill_up_charging_enabled(),
+                self.charging_method(),
                 self.workplan_charging_enabled(),
                 self.solar_charging_enabled(),
                 self.manual_charging_enabled(),

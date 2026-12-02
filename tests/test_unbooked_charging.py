@@ -264,7 +264,7 @@ def test_a_session_that_starts_takes_over_from_the_booked_entry(monkeypatch) -> 
 
 def test_the_cron_and_the_unplug_book_it(monkeypatch) -> None:
     engine = _engine(monkeypatch)
-    snap = snapshot(NOW, **PLUGGED_IN)
+    snap = snapshot(NOW, settings={"typical_daily_distance": 0.0}, **PLUGGED_IN)
     snap.states[METER] = str(LAST_END_METER + 2.208)
     assert engine.run_job(snap, engine.charge_if_needed, True).error is None
     assert len(_new_entries(engine)) == 1

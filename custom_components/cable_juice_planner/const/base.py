@@ -283,6 +283,8 @@ CHARGING_TYPES = {
     "error": {"priority": 1, "emoji": "☠️", "group": "status"},
     "no_rule": {"priority": 2, "emoji": "⚠️", "group": "status"},
     "manual": {"priority": 3, "emoji": "🔌", "group": "charge"},
+    # the charging method Always charge: chosen by the user, so neither manual charging nor a deviation
+    "always": {"priority": 3.5, "emoji": "🔛", "group": "charge"},
     "low_battery": {"priority": 4, "emoji": "⛽", "group": "charge"},
     "battery_health": {"priority": 5, "emoji": "💯", "group": "charge"},
     "trip": {"priority": 6, "emoji": "🌍", "group": "drive"},
@@ -296,6 +298,9 @@ CHARGING_TYPES = {
     "seventh_workday_preparation": {"priority": 7.6, "emoji": "7️⃣", "group": "workday"},
     "eighth_workday_preparation": {"priority": 7.7, "emoji": "8️⃣", "group": "workday"},
     "fill_up": {"priority": 8, "emoji": "📈", "group": "charge"},
+    # Foresighted AI charging: the typical daily distance of a day without work
+    "typical_distance": {"priority": 8.2, "emoji": "🚙", "group": "charge"},
+    "smart": {"priority": 8.5, "emoji": "🎯", "group": "charge"},
     "under_min_avg_price": {"priority": 9.0, "emoji": "💵", "entity_name": "charge_very_cheap_battery_level", "group": "charge"},
     "half_min_avg_price": {"priority": 9.1, "emoji": "💶", "entity_name": "charge_ultra_cheap_battery_level", "group": "charge"},
     "grid_charging": {"priority": 10, "emoji": "⚡", "group": "charge"},

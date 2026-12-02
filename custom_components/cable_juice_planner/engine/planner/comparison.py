@@ -1,0 +1,217 @@
+"""The comparison under the departure plan: what the other charging method would plan (a shadow run, see shadow.py)."""
+from __future__ import annotations
+
+import datetime
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from ...prices.intervals import price_interval_at
+from ...utils.formatting import emoji_parse
+from .shadow import ShadowPlan
+
+_LOGGER = logging.getLogger(__name__)
+
+# The method the plan is compared with: the one the user is not on. Smart and the weekly method are shown against Foresighted
+# AI charging (the default); Foresighted AI charging against Smart, the other method that charges every day.
+OTHER_METHOD = {"fremsynet": "smart", "smart": "fremsynet", "weekly": "fremsynet"}
+
+# below this neither plan charges anything worth a comparison
+MIN_KWH = 0.05
+
+MARK_FORECAST = "🔮"  # the hour is priced by the price provider's forecast (the published prices do not reach that far yet)
+MARK_DATABASE = "🗄️"  # the hour has no price from the provider at all and is priced from the price history
+MARK_UNKNOWN = "❓"  # the price cache does not say where the hour's price is from: never shown as a published price
+FORECAST = "forecast"
+DATABASE = "database"
+UNKNOWN = "unknown"
+
+
+def price_source_kind(timestamp: datetime.datetime, prices: Mapping[datetime.datetime, float], sources: Mapping[Any, str]) -> str:
+    """What priced the hour at `timestamp`: FORECAST, DATABASE, "" (a published price) or UNKNOWN (the cache has no source for the
+    hour: it is not taken for a published price). A planned hour can start inside its price interval (the minute of a departure),
+    so the interval that covers it is looked up first."""
+    interval = price_interval_at(dict(prices), timestamp)
+    source = sources.get(interval[0] if interval else timestamp)
+    if source is None:
+        return UNKNOWN
+    source = str(source)
+    if source.endswith(":forecast"):
+        return FORECAST
+    if source in ("database", "offline"):
+        return DATABASE
+    return ""
+
+
+@dataclass(frozen=True)
+class ComparedHour:
+    """One hour of the other plan."""
+
+    timestamp: datetime.datetime
+    emoji: str
+    percentage: float
+    kwh: float
+    price: float
+    cost: float
+    source: str  # FORECAST, DATABASE or ""
+
+
+@dataclass(frozen=True)
+class MethodComparison:
+    """The plan of the live method against the plan of `method`, from the same prices, battery level and forecasts. The totals
+    are the grid purchases the plans book: solar and the home battery are not in them, and the plans may charge different
+    amounts (the days without work or a trip are driven by Smart and the weekly method only), so each side's kWh and cost are
+    shown, not only the cost. A method with no charging rule on does not charge: that is told, never shown as a saving."""
+
+    method: str
+    until: datetime.date  # the last day of the plan
+    kwh: float
+    cost: float
+    no_rules: bool  # the other method would not charge at all: no rule is on with it (the plan is empty, not cheap)
+    live_kwh: float
+    live_cost: float
+    hours: tuple[ComparedHour, ...]
+
+    @staticmethod
+    def per_kwh(cost: float, kwh: float) -> float:
+        return cost / kwh if kwh > 0.0 else 0.0
+
+    def _hours_priced_by(self, source: str) -> int:
+        """The clock hours (not the price periods: 15 minute prices make four of them an hour) priced from `source`."""
+        return len({hour.timestamp.replace(minute=0, second=0, microsecond=0) for hour in self.hours if hour.source == source})
+
+    @property
+    def forecast_hours(self) -> int:
+        return self._hours_priced_by(FORECAST)
+
+    @property
+    def database_hours(self) -> int:
+        return self._hours_priced_by(DATABASE)
+
+    @property
+    def unknown_hours(self) -> int:
+        return self._hours_priced_by(UNKNOWN)
+
+
+def _totals(charge_hours: Mapping[Any, Any]) -> tuple[float, float]:
+    return float(charge_hours.get("total_kwh") or 0.0), float(charge_hours.get("total_cost") or 0.0)
+
+
+class PlannerComparison:
+    """The comparison of the live method with the other one."""
+
+    def comparison_plan(self) -> ShadowPlan | None:
+        """The plan of the other method (a shadow run: nothing is published or changed), None when there is none to make or it
+        failed: the comparison is an extra, the live plan never depends on it. Run before the live plan, which changes what the
+        checks of the car and the charger see."""
+        if self.is_shadow:
+            return None
+        other = OTHER_METHOD.get(self.charging_method())
+        if other is None:
+            return None
+        try:
+            return self.shadow_plan({"charging_method": other})
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The comparison with the %s method could not be planned: %s %s", other, err, type(err))
+            return None
+
+    def method_comparison(self, charge_hours, charging_plan, other: ShadowPlan | None, grid_prices) -> MethodComparison | None:
+        """The live plan against `other`, None when there is nothing to compare: no other plan, or neither plan charges."""
+        if other is None:
+            return None
+        try:
+            live_kwh, live_cost = _totals(charge_hours)
+            kwh, cost = _totals(other.charge_hours)
+            if live_kwh <= MIN_KWH and (kwh <= MIN_KWH or other.no_charging_rules):
+                return None
+            sources = self.grid_price_cache.get("sources") or {}
+            hours = tuple(
+                ComparedHour(
+                    timestamp=timestamp,
+                    emoji=emoji_parse(value),
+                    percentage=float(value.get("battery_level", self.kwh_to_percentage(value["kWh"], include_charging_loss=True))),
+                    kwh=float(value["kWh"]),
+                    price=float(value["Price"]),
+                    cost=float(value["Cost"]),
+                    source=price_source_kind(timestamp, grid_prices, sources),
+                )
+                for timestamp, value in sorted(
+                    ((key, hour) for key, hour in other.charge_hours.items() if isinstance(key, datetime.datetime)), key=lambda item: item[0]
+                )
+            )
+            last_day = max((day for day in charging_plan if isinstance(day, int)), default=0)
+            return MethodComparison(
+                method=OTHER_METHOD[self.charging_method()],
+                until=charging_plan[last_day]["start_of_day"].date(),
+                kwh=kwh,
+                cost=cost,
+                no_rules=other.no_charging_rules,
+                live_kwh=live_kwh,
+                live_cost=live_cost,
+                hours=hours,
+            )
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The comparison of the charging methods could not be made: %s %s", err, type(err))
+            return None
+
+    def method_comparison_overview(self, charge_hours, charging_plan, other: ShadowPlan | None, grid_prices) -> list[str]:
+        """The markdown of the comparison, a section under the departure plan: nothing when there is nothing to compare or it
+        could not be made (the rest of the overview does not depend on it)."""
+        try:
+            comparison = self.method_comparison(charge_hours, charging_plan, other, grid_prices)
+            return self._comparison_lines(comparison) if comparison is not None else []
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("The comparison of the charging methods could not be shown: %s %s", err, type(err))
+            return []
+
+    @staticmethod
+    def _per_kwh_text(cost: float, kwh: float) -> str:
+        """The price per kWh, a dash when nothing is charged (0.00 would read as free power)."""
+        return f"{cost / kwh:.2f}" if kwh > 0.0 else "–"
+
+    def _comparison_lines(self, comparison: MethodComparison) -> list[str]:
+        t = self.t
+        base = "ui.cheap_grid_charge_hours.departure_plan"
+        if comparison.no_rules:
+            summary = t(f"{base}.comparison_no_rules", method=t(f"{base}.method.{comparison.method}"))
+            return ["<details>", f"<summary>{summary}</summary>\n", "</details>\n"]
+        fmt = {
+            "method": t(f"{base}.method.{comparison.method}"),
+            "kwh": f"{comparison.live_kwh:.1f}",
+            "cost": f"{comparison.live_cost:.2f}",
+            "per_kwh": self._per_kwh_text(comparison.live_cost, comparison.live_kwh),
+            "other_kwh": f"{comparison.kwh:.1f}",
+            "other_cost": f"{comparison.cost:.2f}",
+            "other_per_kwh": self._per_kwh_text(comparison.cost, comparison.kwh),
+            "difference_kwh": f"{comparison.kwh - comparison.live_kwh:+.1f}",
+            "difference_cost": f"{comparison.cost - comparison.live_cost:+.2f}",
+        }
+        notes = [t(f"{base}.comparison_note", until=comparison.until.strftime("%d/%m"))]
+        marks = []
+        if comparison.forecast_hours:
+            marks.append(f"{MARK_FORECAST} {t(f'{base}.comparison_forecast_hours', hours=comparison.forecast_hours)}")
+        if comparison.database_hours:
+            marks.append(f"{MARK_DATABASE} {t(f'{base}.comparison_database_hours', hours=comparison.database_hours)}")
+        if comparison.unknown_hours:
+            marks.append(f"{MARK_UNKNOWN} {t(f'{base}.comparison_unknown_hours', hours=comparison.unknown_hours)}")
+
+        lines = ["<details>", f"<summary>{t(f'{base}.comparison_summary', **fmt)}</summary>\n"]
+        lines.append(f"### {t(f'{base}.comparison_plan', method=fmt['method'])} ###")
+        lines.append(f"|  | {t('ui.common.time')} | % | kWh | {t('ui.common.valuta_kwh')} | {t('ui.common.price')} |")
+        lines.append("|---:|:---:|---:|---:|:---:|---:|")
+        for hour in comparison.hours:
+            mark = {FORECAST: MARK_FORECAST, DATABASE: MARK_DATABASE, UNKNOWN: MARK_UNKNOWN}.get(hour.source, "")
+            lines.append(
+                f"| {hour.emoji} | **{hour.timestamp.strftime('%d/%m %H:%M')}**{mark} | **{int(round(hour.percentage, 0))}** | "
+                f"**{hour.kwh:.2f}** | **{hour.price:.2f}** | **{hour.cost:.2f}** |"
+            )
+        lines.append(
+            f"\n**{t('ui.common.total')} {comparison.kwh:.1f}kWh {comparison.cost:.2f}{t('ui.common.valuta')} "
+            f"{self._per_kwh_text(comparison.cost, comparison.kwh)}{t('ui.common.valuta_kwh')}**"
+        )
+        lines.append(f"\n{' '.join(notes)}")
+        if marks:
+            lines.append(f"\n{' · '.join(marks)}")
+        lines.append("</details>\n")
+        return lines

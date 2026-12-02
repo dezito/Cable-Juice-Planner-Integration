@@ -31,6 +31,12 @@ import astral.sun
 
 from ..utils.codec import encode
 from ..const import (
+    CHARGING_METHOD_OFF,
+    CHARGING_METHOD_SMART,
+    CHARGING_METHOD_WEEKLY,
+    CHARGING_METHODS,
+    DEFAULT_CHARGING_METHOD,
+    PLANNING_METHODS,
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
@@ -481,7 +487,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.notify_history = {until: text for until, text in self.notify_history.items() if until > now}
         key = f"{title} {message}"
         if key in self.notify_history.values() and not always:
-            _LOGGER.warning("Notify message not send, because its already been send in the last hour: '%s'", key)
+            if not self.is_shadow:
+                _LOGGER.warning("Notify message not send, because its already been send in the last hour: '%s'", key)
             return
         if self._out is not None:
             self._out.mobile_notifications.append({"message": message, "title": title, "data": dict(data or {})})
@@ -491,7 +498,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
 
     def fire_ev_request(self, request: str, **data) -> None:
         if self._out is not None:
-            _LOGGER.info("EV request: %s %s", request, data or "")
+            if not self.is_shadow:
+                _LOGGER.info("EV request: %s %s", request, data or "")
             self._out.events.append((request, data))
 
     # ------------------------------------------------------------------ #
@@ -681,8 +689,21 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             _LOGGER.warning("Cant get daily distance, using config data %s: %s", fallback, err)
             return fallback
 
+    def charging_method(self) -> str:
+        """The charging method (charging_method select), the default one when it is missing or not one of the methods."""
+        method = self._snap.settings.get("charging_method") if self._snap is not None else None
+        return method if method in CHARGING_METHODS else DEFAULT_CHARGING_METHOD
+
     def fill_up_charging_enabled(self):
-        return True if self.switch_state("fill_up") == "on" else None
+        """Optimal weekly charging (the charging method)."""
+        return True if self.charging_method() == CHARGING_METHOD_WEEKLY else None
+
+    def smart_charging_enabled(self):
+        return True if self.charging_method() == CHARGING_METHOD_SMART else None
+
+    def plan_disabled(self) -> bool:
+        """Always charge and Do not charge: the plan books no hours and sends no notification about a departure."""
+        return self.charging_method() not in PLANNING_METHODS
 
     def cheap_grid_charging_enabled(self):
         return True if self.switch_state("cheap_grid_charging") == "on" else None
@@ -703,11 +724,16 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         return self.switch_state("calculate_charging_loss", error_state="off") == "on"
 
     def no_charging_modes_active(self) -> bool:
+        if self.charging_method() == CHARGING_METHOD_OFF:
+            # Do not charge: no rule counts; only what the user starts by hand (manual charging, the loss measurement)
+            return not (self.manual_charging_enabled() or self.manual_charging_solar_enabled() or self.is_calculating_charging_loss())
         return not (
             self.is_trip_planned()
             or self.solar_charging_enabled()
             or self.workplan_charging_enabled()
-            or self.fill_up_charging_enabled()
+            or self.charging_method() != DEFAULT_CHARGING_METHOD  # smart and weekly are rules
+            # the default method charges for the typical daily distance of the days without work (0: it is no rule of its own)
+            or self.get_entity_daily_distance() > 0.0
             or self.cheap_grid_charging_enabled()
             or self.switch_state("forced_charging_daily_battery_level", error_state="off") == "on"
             or self.number_state("full_charge_recommended", error_state=0.0) > 0.0

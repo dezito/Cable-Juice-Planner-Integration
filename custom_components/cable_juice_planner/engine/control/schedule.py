@@ -7,6 +7,8 @@ import logging
 from ...const import (
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
+    CHARGING_METHOD_ALWAYS,
+    CHARGING_METHOD_OFF,
     CHARGER_HELD_STATUS,
     CHARGER_NOT_READY_STATUS,
     CHARGER_READY_STATUS,
@@ -33,6 +35,45 @@ NOT_FOLLOWING_AFTER_TEST = 60
 class ControlSchedule:
     """Deciding whether to charge right now."""
 
+    # Always charge has stopped because the car is full: (the level then or None, the limit then). Runtime state
+    _always_full: tuple[float | None, float] | None = None
+    # Always charge is offering current: (since when, the limit then). Runtime state
+    _always_offered: tuple[datetime.datetime, float] | None = None
+
+    def always_charge_is_full(self, limit: float, charger_status: str) -> bool:
+        """Always charge: whether the car is full, so no current is given: at the limit (a virtual battery level counts only to
+        just under the level it is done at, so that is its limit too), or the charger reports it is done after current has been
+        offered for two intervals (at least 10 minutes, a status from the cloud is slow) and the charger's power does not show
+        that it charges. "Done" alone says nothing: many chargers keep saying it after CJP's own stop, also when
+        the limit has been raised or the level has fallen, and a car with a lower limit of its own says it before CJP's limit
+        reaches it. An unknown level is not full by itself. Once full it stays so until the level has fallen 2 % under where
+        it stopped, or the limit is raised (a trip), so a car that drops a little, or a charger that goes back to waiting, is
+        not started again on every run."""
+        level = self.battery_level(unknown=None)
+        stop_at = limit if self.is_ev_configured() else min(limit, self.get_completed_battery_level() - 1.0)
+        if self._always_full is not None:
+            full_level, full_limit = self._always_full
+            raised = stop_at > full_limit + 0.5
+            dropped = level is not None and full_level is not None and level < min(full_level, stop_at) - 2.0
+            if not raised and not dropped:
+                return True
+            self._always_full = None
+        # the time runs only while current really is offered: not after a published stop (load balancing at 0 A, a restart of
+        # the charger, the test of the automation), and anew from a higher limit
+        if self._always_offered is not None and (self.charger_action != "charge" or self.restarting_charger or stop_at > self._always_offered[1] + 0.5):
+            self._always_offered = None
+        done = False
+        if charger_status in CHARGER_COMPLETED_STATUS and self._always_offered is not None:
+            minutes = self._minutes_since(self._always_offered[0])
+            done = minutes is not None and round(minutes) >= max(self.config["cron_interval"] * 2, 10) and self._charger_power_idle() is not False
+        if (level is not None and level >= stop_at - 0.05) or done:
+            self._always_full = (level, stop_at)
+            self._always_offered = None
+            return True
+        if self._always_offered is None:
+            self._always_offered = (self.now(), stop_at)
+        return False
+
     def ev_power_connected(self) -> bool:
         if not self.is_ev_configured():
             return True
@@ -40,6 +81,40 @@ class ControlSchedule:
         if not self.is_entity_configured(ids["charge_cable_entity_id"]) and not self.is_entity_configured(ids["charge_port_door_entity_id"]):
             return True
         return self.get_state(ids["charge_cable_entity_id"]) in EV_PLUGGED_STATES or self.get_state(ids["charge_port_door_entity_id"]) in EV_PLUGGED_STATES
+
+    def charging_off_idle(self) -> bool:
+        """Do not charge with nothing started by hand (manual charging, the charging loss measurement): the charger is not
+        turned on and the car is not woken for a charge that will not happen."""
+        return self.charging_method() == CHARGING_METHOD_OFF and not (
+            self.manual_charging_enabled() or self.manual_charging_solar_enabled() or self.is_calculating_charging_loss()
+        )
+
+    def reset_unplugged_virtual_battery_level(self) -> None:
+        """A virtual battery level (a car without a car integration) counts from zero again after an unplug. Not for a charger
+        the restart (is_charging) disabled: it may report off, and it was not unplugged."""
+        if self.is_ev_configured() or float(self.number_state("battery_level", error_state=0.0)) == 0.0 or self._charger_restart_disabling():
+            return
+        if not self.is_shadow:
+            _LOGGER.info("Reseting battery level to 0.0")
+        self.set_setting("battery_level", 0.0)
+        self.virtual_charge_level_cleared()
+        self.drop_virtual_charge_power()
+
+    def always_trip_level(self) -> float:
+        """Always charge: the level a planned trip needs, only close to its departure (the time the part above the max
+        recommended level takes at full power, plus the buffer before a departure), so the battery is not held high for days.
+        Also for a car still plugged in shortly after the departure. 0.0 without such a trip."""
+        max_level = self.get_max_recommended_charge_limit_battery_level()
+        level = 0.0
+        for key, day in self.charging_plan.items():
+            if not isinstance(key, int) or not day["trip"] or (day["trip_homecoming"] and self.now() >= day["trip_homecoming"]):
+                continue
+            needed = day["trip_battery_level_needed"] + day["trip_battery_level_above_max"]
+            extra_kwh = self.percentage_to_kwh(max(needed - max_level, 0.0), include_charging_loss=True)
+            lead = (extra_kwh / max(self.max_kwh_charging, 0.1) + self.departure_buffer_hours()) * 60
+            if CHARGING_ALLOWED_AFTER_GOTO_TIME <= minutes_between(self.now(), day["trip_goto"]) <= lead:
+                level = max(level, needed)
+        return level
 
     def ready_to_charge(self):  # noqa: C901
         charger = self.config["charger"]["entity_ids"]
@@ -52,20 +127,17 @@ class ControlSchedule:
 
         charger_status = self.get_state(charger["status_entity_id"], error_state="connected")
         charger_enabled = self.get_state(charger["enabled_entity_id"], error_state="off") if self.is_entity_configured(charger["enabled_entity_id"]) else "on"
-        if charger_enabled != "on" and not self.restarting_charger:
+        idle_off = self.charging_off_idle()
+        if charger_enabled != "on" and not self.restarting_charger and not idle_off:
             # not while is_charging has disabled it for a restart: it enables it again itself a cron interval later
-            _LOGGER.warning("Charger was off, turning it on")
+            if not self.is_shadow:
+                _LOGGER.warning("Charger was off, turning it on")
             self.start_charging(["enabled"])
 
         if charger_status in CHARGER_NOT_READY_STATUS:
             _LOGGER.debug("Charger cable disconnected")
             self.set_charging_rule(self.t("ui.ready_to_charge.cable_disconnected"))
-            # not for a charger the restart (is_charging) disabled: it may report off, and it was not unplugged
-            if not self.is_ev_configured() and float(self.number_state("battery_level", error_state=0.0)) != 0.0 and not self._charger_restart_disabling():
-                _LOGGER.info("Reseting battery level to 0.0")
-                self.set_setting("battery_level", 0.0)
-                self.virtual_charge_level_cleared()
-                self.drop_virtual_charge_power()
+            self.reset_unplugged_virtual_battery_level()
             return None
         if self.manual_charging_enabled() or self.manual_charging_solar_enabled():
             return True
@@ -84,17 +156,20 @@ class ControlSchedule:
             if ev_charger_connector not in EV_PLUGGED_STATES:
                 _LOGGER.debug("Charger cable is Disconnected")
                 self.set_charging_rule(f"⚠️{self.t('ui.ready_to_charge.cable_connected_not_to_ev')}")
-                self.wake_up_ev()
+                if not idle_off:
+                    self.wake_up_ev()
                 return True
             if not self.ev_power_connected():
                 _LOGGER.debug("Chargeport not open")
                 self.set_charging_rule(f"⚠️{self.t('ui.ready_to_charge.charge_port_closed')}")
-                self.wake_up_ev()
+                if not idle_off:
+                    self.wake_up_ev()
                 return True
             if entity_unavailable(ids["charge_port_door_entity_id"]) or entity_unavailable(ids["charge_cable_entity_id"]):
                 _LOGGER.debug("Chargeport or charge cable entity not available")
                 self.set_charging_rule(f"⛔{self.t('ui.ready_to_charge.ev_unavailable')}")
-                self.wake_up_ev()
+                if not idle_off:
+                    self.wake_up_ev()
                 return None
         return True
 
@@ -577,7 +652,11 @@ class ControlSchedule:
             # restart's own stop is published below)
             charger_unplugged = charger_status in CHARGER_NOT_READY_STATUS and not self._charger_restart_disabling()
             manual_unplugged = (self.manual_charging_enabled() or self.manual_charging_solar_enabled()) and charger_unplugged
+            if charger_unplugged or self.charging_method() != CHARGING_METHOD_ALWAYS:
+                self._always_full = self._always_offered = None  # the next plug-in is looked at from the start
             if self.no_charging_modes_active():
+                if charger_unplugged and self.charging_method() == CHARGING_METHOD_OFF:
+                    self.reset_unplugged_virtual_battery_level()  # (no plan asks ready_to_charge() for it with Do not charge)
                 # every charging rule is off: nothing is charged, also not a solar surplus in a planned hour
                 charger_amps = [0.0, 0.0, 0.0]
                 if self.charging_without_rule():
@@ -585,7 +664,8 @@ class ControlSchedule:
                     charging_rule = f"{self.last_charging_rule_text}\n⛔{t('ui.charge_if_needed.no_charging_rules')}"
                 else:
                     self.stop_current_charging_session()
-                    charging_rule = f"⛔{t('ui.charge_if_needed.no_charging_modes_active')}"
+                    off = self.charging_method() == CHARGING_METHOD_OFF
+                    charging_rule = f"⛔{t('ui.charge_if_needed.charging_off' if off else 'ui.charge_if_needed.no_charging_modes_active')}"
                     _LOGGER.debug("No charging modes active, not charging")
             # the charging loss measurement charges a car that is plugged in: with the charger unplugged it falls to the
             # not-ready branch below like the plan
@@ -633,6 +713,23 @@ class ControlSchedule:
                     self.charging_history({"Price": self.get_solar_sell_price() if sum(inverter_amps) != 0.0 else current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "manual": True, "solar": solar}, "manual")
                 else:
                     self.stop_current_charging_session()
+            elif self.charging_method() == CHARGING_METHOD_ALWAYS and not manual_unplugged and not charger_unplugged and self.ready_to_charge():
+                # Always charge: full current whenever a car is plugged in, to the max recommended level, or higher for a planned
+                # trip that needs more. The load balancing still limits the current
+                charging_limit = min(max(self.get_max_recommended_charge_limit_battery_level(), self.always_trip_level()), 100.0)
+                if self.always_charge_is_full(charging_limit, charger_status):
+                    # no current: a charger left at full current would be restarted over and over for a full car, and the load
+                    # balancing would hold its current back from the other cars
+                    charger_amps = [0.0, 0.0, 0.0]
+                    self.stop_current_charging_session()
+                    full_level = self.battery_level(unknown=None)  # the level it stopped at, which a "done" can put under the limit
+                    percentage = int(charging_limit if full_level is None else min(full_level, charging_limit))
+                    charging_rule = f"{emoji_parse({'always': True})}{t('ui.charge_if_needed.charging_always_full', percentage=percentage)}"
+                else:
+                    circuit_amps = max_amps()
+                    charger_amps = max_amps()
+                    charging_rule = f"{emoji_parse({'always': True})}{t('ui.charge_if_needed.charging_always', watt=int(sum(charger_amps) * config['charger']['power_voltage']))}"
+                    self.charging_history({"Price": current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "always": True, "solar": solar}, "always")
             elif manual_unplugged:
                 # as the plan's not-ready branch below: ready_to_charge() sets the rule (cable disconnected) and does what it
                 # does for an unplugged charger; the plan's rules do not take over
@@ -732,7 +829,7 @@ class ControlSchedule:
                     self.stop_current_charging_session()
                     _LOGGER.debug("EV not ready to charge")
 
-            if self.fill_up_charging_enabled():
+            if self.fill_up_charging_enabled() or self.smart_charging_enabled():
                 charging_limit = max(charging_limit, self.get_max_recommended_charge_limit_battery_level())
 
             if fail_safe:

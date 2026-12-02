@@ -132,7 +132,7 @@ def _seed_history_from_the_measured_evenings(engine) -> None:
 
 
 def test_the_estimated_connections_before_the_history_get_what_the_car_charged_from_the_statistics() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed_history_from_the_measured_evenings(engine)
     _power_hours(engine, OLDER_BACKS)
     r = _run(engine, snap)
@@ -149,7 +149,7 @@ def test_the_estimated_connections_before_the_history_get_what_the_car_charged_f
 
 
 def test_without_the_hourly_statistics_the_older_connections_stay_without_a_cjp_side() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed_history_from_the_measured_evenings(engine)
     r = _run(engine, snap)
     coverage = r["coverage"]
@@ -159,7 +159,7 @@ def test_without_the_hourly_statistics_the_older_connections_stay_without_a_cjp_
 
 
 def test_one_hour_without_a_reading_leaves_that_connection_out_and_the_others_are_estimated() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed_history_from_the_measured_evenings(engine)
     _power_hours(engine, OLDER_BACKS, skip=20)
     r = _run(engine, snap)
@@ -171,7 +171,7 @@ def test_one_hour_without_a_reading_leaves_that_connection_out_and_the_others_ar
 
 
 def test_solar_hours_need_a_sell_price_and_are_valued_like_cjp_values_the_solar() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed_history_from_the_measured_evenings(engine)
     _power_hours(engine, OLDER_BACKS, solar=1500.0)
     refused = _run(engine, snap)["coverage"]
@@ -192,7 +192,7 @@ def test_solar_hours_need_a_sell_price_and_are_valued_like_cjp_values_the_solar(
 
 
 def test_much_charging_outside_the_connections_gives_no_estimate_at_all() -> None:
-    engine, snap = _engine({"what_if_days": 365, "fill_up": True})
+    engine, snap = _engine({"what_if_days": 365, "charging_method": "weekly"})
     _seed_history_from_the_measured_evenings(engine)
     _power_hours(engine, OLDER_BACKS)
     start, _ = _evening(30)

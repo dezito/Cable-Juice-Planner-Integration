@@ -1513,9 +1513,6 @@
       "solar_start_stop_damping": {
         "name": "Start und Stopp bei Solar begrenzen"
       },
-      "fill_up": {
-        "name": "Optimales Wochenladen (ohne Arbeitsplan)"
-      },
       "workplan_charging": {
         "name": "Arbeitsplan-Laden"
       },
@@ -1706,11 +1703,21 @@
       }
     },
     "select": {
+      "charging_method": {
+        "name": "Lademethode",
+        "state": {
+          "fremsynet": "Vorausschauendes AI-Laden",
+          "smart": "Smart",
+          "weekly": "Optimales Wochenladen",
+          "always": "Immer laden",
+          "off": "Nicht laden"
+        }
+      },
       "forecast_type": {
         "name": "Prognose-Typ auswählen"
       },
       "what_if_day_selection": {
-        "name": "What-if Smart-Tage",
+        "name": "What-if Tage mit preisoptimiertem Laden",
         "state": {
           "all": "Alle Tage",
           "work_plan": "Tage des Arbeitsplans",
@@ -2077,6 +2084,14 @@
     }
   },
   "issues": {
+    "fill_up_removed": {
+      "title": "Der Schalter Fill up wurde durch eine Lademethode ersetzt",
+      "description": "Der Schalter **{switch}** (Optimales Wochenladen) von {car} war eingeschaltet, als Cable Juice Planner aktualisiert wurde. Optimales Wochenladen ist jetzt eine Lademethode, und der Schalter wurde entfernt. Die Lademethode **{select}** wurde auf *Optimales Wochenladen* gesetzt, das Laden bleibt also wie zuvor.\n\nAutomationen in `automations.yaml`, die den Schalter verwenden: {automations}\n\nAutomationen, Skripte, Szenen und Dashboards, die `{switch}` verwendeten, müssen stattdessen `select.select_option` für `{select}` verwenden (Option `weekly`; die anderen Optionen sind `fremsynet` für Vorausschauendes AI-Laden, `smart`, `always` für Immer laden und `off` für Nicht laden).\n\nDie Reparatur bleibt, bis sie ignoriert wird."
+    },
+    "fill_up_removed_used": {
+      "title": "Der Schalter Fill up wurde entfernt, und eine Automation verwendet ihn",
+      "description": "Der Schalter **{switch}** (Optimales Wochenladen) von {car} wurde entfernt: Optimales Wochenladen ist jetzt eine Lademethode, die Auswahl **{select}**. Der Schalter war aus, die Lademethode bleibt also unverändert (*Vorausschauendes AI-Laden*).\n\nAutomationen in `automations.yaml`, die den Schalter verwenden: {automations}\n\nSie, und alle Skripte, Szenen und Dashboards, die `{switch}` verwenden, müssen stattdessen `select.select_option` für `{select}` verwenden (Option `weekly`; die anderen Optionen sind `fremsynet` für Vorausschauendes AI-Laden, `smart`, `always` für Immer laden und `off` für Nicht laden).\n\nDie Reparatur bleibt, bis sie ignoriert wird."
+    },
     "blueprint_single_entity_inputs": {
       "title": "Entitäten in den Lade-Automationen erneut auswählen",
       "description": "Diese Automationen verwenden den Blueprint **Cable Juice Planner - charger control** mit einer einzelnen Entität in *Status or \"charging\" entities* / *Charging power*:\n\n{automations}\n\nSie funktionieren weiterhin. Diese Felder nehmen jetzt mehrere Entitäten, und der Automationseditor zeigt eine einzelne Entität dort als leer an – speicherst du die Automation, ohne sie erneut auszuwählen, wird sie entfernt. Öffne jede Automation, wähle die Entitäten erneut aus und speichere.\n\nDie Reparatur verschwindet, wenn keine Automation mehr eine einzelne Entität hat."

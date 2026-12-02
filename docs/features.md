@@ -20,7 +20,15 @@
   - When the car is away on a workday and hasn't come home yet, only the way back (half the distance) is
     left for that day.
   - The km per weekday can be [learned](learn-distance.md) from the odometer.
-- **[📅 Optimal weekly charging (no Work Plan)](rules/weekly.md)**
+- **[🧠 Foresighted AI charging](rules/foresighted-ai.md)** (the default charging method)
+  - Charges what the rules you have switched on need, in the cheapest hours before each departure, and looks several
+    days ahead. "AI" here means price forecasts and statistics from your own data: it is not a language model, and
+    nothing is sent out.
+- **[🎯 Smart](rules/smart.md)**
+  - Charges to the **EV max recommended charging limit** in the cheapest hours with a price before the next departure:
+    the work plan's departure on work days, 07:00 on days without work, or an earlier trip. Tomorrow's hours not yet published come from the price
+    provider's forecast.
+- **[📅 Optimal weekly charging](rules/weekly.md)**
   - Set how many kilometres you typically drive per day. Every day, enough is always charged for that
     distance plus the daily minimum, in the day's cheapest hours. The rest up to the **EV max
     recommended charging limit** (e.g. 90 %) is only charged in the week's cheapest hours (the cheapest 30 %), and
@@ -33,7 +41,7 @@
 - **[💯 Full charge every X days](rules/full-charge.md):** for LFP batteries that need a periodic 100% charge for battery-management-system calibration, following the car maker's guidance. CJP targets 100%. If charging stops at 99% and remains inactive for 30 minutes, CJP counts it as complete and stops retrying the final percentage.
 
 > [!NOTE]
-> If all charging rules are turned off, Cable Juice Planner charges like a regular charger at max. current.
+> With all charging rules turned off, [Foresighted AI charging](rules/foresighted-ai.md) still charges for the typical daily distance. To charge nothing, choose the charging method *Do not charge*; *Always charge* charges as soon as the car is plugged in.
 
 ## Features
 
@@ -132,7 +140,7 @@
   - split between day and night
   - public charging
 - **Overviews:** last drive's efficiency, costs for the current battery level,
-  charging overview, departure plan, estimate for daily charging and solar surplus forecast
+  charging overview, departure plan with an estimate of what the other charging method would plan, and solar surplus forecast
 - **Fail-safe:** CJP stores the prices in its own [price database](how-it-works.md#prices) and fills hours
   without a price from it, and the blueprint charges at a fixed current if the integration stops. See
   [When something goes wrong](how-it-works.md#when-something-goes-wrong)

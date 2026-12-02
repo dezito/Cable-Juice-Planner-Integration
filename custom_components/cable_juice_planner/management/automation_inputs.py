@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import yaml as yaml_util
@@ -122,3 +123,41 @@ START_INPUTS = ("start_actions", "car_start_actions", "amps_actions")
 STOP_INPUTS = ("stop_actions", "car_stop_actions", "amps_actions")
 # the car's charge limit (the test, and the departure notice at plug-in)
 LIMIT_INPUTS = ("car_limit_actions",)
+
+
+def automations_using_entity(path: str, *identifiers: str) -> list[str]:
+    """The names of the automations in the file at path that mention one of the identifiers anywhere in their configuration (a
+    trigger, a condition, an action, a template, a blueprint input). The identifiers are the entity id and, for the device-based
+    steps of the automation editor, the entity's registry id.
+
+    Blocking file I/O, read only. [] when the file is missing. A file that cannot be loaded as YAML (e.g. with !secret) is
+    searched as text, and its file name is then given for the automations. Automations kept in other files (packages, YAML mode)
+    and scripts, scenes and dashboards are not searched."""
+    if not os.path.isfile(path):
+        return []
+    pattern = re.compile("|".join(rf"(?:(?<![\w.])|(?<=states\.)){re.escape(identifier)}(?!\w)" for identifier in identifiers))
+    try:
+        automations = yaml_util.load_yaml(path)
+    except (HomeAssistantError, OSError, ValueError) as err:
+        _LOGGER.debug("Could not load %s to find the automations that use %s, searching it as text: %s", path, identifiers, err)
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                return [os.path.basename(path)] if pattern.search(handle.read()) else []
+        except OSError as read_error:
+            _LOGGER.debug("Could not read %s: %s", path, read_error)
+            return []
+
+    def mentions(node) -> bool:
+        if isinstance(node, str):
+            return bool(pattern.search(node))
+        if isinstance(node, dict):
+            return any(mentions(key) or mentions(value) for key, value in node.items())
+        if isinstance(node, (list, tuple)):
+            return any(mentions(item) for item in node)
+        return False
+
+    return [
+        str(automation.get("alias") or automation.get("id") or "?")
+        for automation in (automations if isinstance(automations, list) else [])
+        if isinstance(automation, dict) and mentions(automation)
+    ]

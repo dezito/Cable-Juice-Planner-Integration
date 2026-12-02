@@ -48,14 +48,16 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 
 - **[☀️ Solar surplus charging](docs/rules/solar.md):** charge with the solar panels' surplus
 - **[🏢 Work Plan charging](docs/rules/workplan.md):** km, departure, arrival and preheating per workday, in the cheapest hours
-- **[📅 Optimal weekly charging (no Work Plan)](docs/rules/weekly.md):** the daily need in the day's cheapest hours, the rest in the week's cheapest
+- **[🧠 Foresighted AI charging](docs/rules/foresighted-ai.md):** the default charging method: what the rules need, in the cheapest hours before each departure (price forecasts and statistics from your own data, not a language model)
+- **[🎯 Smart](docs/rules/smart.md):** charge to the max recommended level in the cheapest hours before the next departure (the work plan's on work days, 07:00 on days off, or a trip)
+- **[📅 Optimal weekly charging](docs/rules/weekly.md):** the daily need in the day's cheapest hours, the rest in the week's cheapest
 - **[🧳 Trip](docs/rules/trip.md):** charge to a percentage or a number of km before a departure
 - **[🔌 Manual charging](docs/rules/manual-forced.md)** and **[🪫 forced charging below the daily battery level](docs/rules/manual-forced.md#-forced-charging-below-the-daily-battery-level)**
 - **[💸 Cheap and very cheap power](docs/rules/cheap-power.md):** charge higher when the power is cheap
 - **[💯 Full charge every X days](docs/rules/full-charge.md):** for LFP batteries that need a periodic 100 % charge
 
 > [!NOTE]
-> If all charging rules are turned off, Cable Juice Planner charges like a regular charger at max. current.
+> With all charging rules turned off, [Foresighted AI charging](docs/rules/foresighted-ai.md) still charges for the typical daily distance. To charge nothing, choose the charging method *Do not charge*; *Always charge* charges as soon as the car is plugged in.
 
 ## Features
 
@@ -201,7 +203,7 @@ Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner`
 - **Overview:** battery level forecast, prices with solar and the charging plan, current rule, status, trip, history
 - **Settings:** all charging rules, the work plan, battery levels and charging loss, each with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
-- **What-if:** simulated comparisons that never change the plan, e.g. against a Smart charger and charging at once ([details](docs/dashboard-analysis.md#what-if))
+- **What-if:** simulated comparisons that never change the plan, e.g. against a price-optimized charger and charging at once ([details](docs/dashboard-analysis.md#what-if))
 
 Every view is explained in [Dashboard and analysis](docs/dashboard-analysis.md). Once you save your own
 changes to the dashboard, your version is kept. Press **Reset dashboard** (on the integration's device) to

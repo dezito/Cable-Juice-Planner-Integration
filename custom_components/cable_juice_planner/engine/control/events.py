@@ -6,6 +6,7 @@ import logging
 import math
 
 from ...const import (
+    CHARGING_METHOD_OFF,
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
@@ -233,7 +234,6 @@ class ControlEvents:
         )
 
         self.set_charging_rule(f"📟{t('ui.startup.calc_charging_plan')}")
-        self.charging_rule_changed("startup")
         # same order as the tasks startup() created
         self.charge_if_needed()
         self.preheat_ev()
@@ -309,35 +309,6 @@ class ControlEvents:
     def append_prices(self) -> None:
         self.append_kwh_prices()
 
-    def charging_rule_changed(self, key: str, value=None) -> None:
-        """fill_up and workplan_charging exclude each other."""
-        t = self.t
-        conflict_title = f"📟{self.title} {t('ui.charging_rule_changed.charging_rule_conflict')}"
-        if key == "startup":
-            if self.fill_up_charging_enabled() and self.workplan_charging_enabled():
-                self.set_setting("fill_up", False)
-                self.persistent_notification(
-                    f"❗{t('ui.charging_rule_changed.deactivate_optimal_rule')}\n\n📎{t('ui.charging_rule_changed.reason')}",
-                    title=conflict_title,
-                    notification_id=f"{self.name}_charging_rule_changed_conflict",
-                )
-            return
-        if value:
-            if key == "fill_up" and self.workplan_charging_enabled():
-                self.set_setting("workplan_charging", False)
-                self.persistent_notification(
-                    f"❗{t('ui.charging_rule_changed.deactivate_workplan_rule')}\n\n📎{t('ui.charging_rule_changed.reason')}",
-                    title=conflict_title,
-                    notification_id=f"{self.name}_charging_rule_changed_conflict",
-                )
-            elif key == "workplan_charging" and self.fill_up_charging_enabled():
-                self.set_setting("fill_up", False)
-                self.persistent_notification(
-                    f"❗{t('ui.charging_rule_changed.deactivate_optimal_rule')}\n\n📎{t('ui.charging_rule_changed.reason')}",
-                    title=conflict_title,
-                    notification_id=f"{self.name}_charging_rule_changed_conflict",
-                )
-
     def charger_status_changed(self, value, old_value) -> str | None:
         """state_trigger_charger_port, first part. Returns 'wait' when the coordinator
         should wait for the car (odometer/battery level) and then call charger_connected."""
@@ -364,6 +335,7 @@ class ControlEvents:
         # a state of its own in between, e.g. Peblar and Tesla Wall Connector)
         if value in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS and old_value in CHARGER_NOT_READY_STATUS:
             self.charger_restart_unplugged()  # it was unplugged: a restart begins again
+            self._always_full = self._always_offered = None  # Always charge looks at the car now plugged in from the start
             self.economy_plugged_in()
             # the manual charging is not turned off here: it is turned off at the unplug (track_charger_plugged), so it can
             # be turned on before a guest plugs in
@@ -468,7 +440,8 @@ class ControlEvents:
         )
 
     def notify_battery_under_daily_battery_level(self) -> None:
-        if not self.ready_to_charge():
+        # not with Do not charge: the forced charging it offers would charge nothing
+        if self.charging_method() == CHARGING_METHOD_OFF or not self.ready_to_charge():
             return
         if self.battery_level() < self.get_min_daily_battery_level() and self.battery_level() != 0.0:
             data = {"actions": [{"action": "URI", "title": self.t("ui.notify_battery_under_daily_battery_level.action"), "uri": f"entityId:{self.own_entity_id('switch', 'forced_charging_daily_battery_level')}"}]}

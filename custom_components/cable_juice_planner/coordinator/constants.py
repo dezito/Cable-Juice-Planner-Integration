@@ -14,6 +14,5 @@ PUBLIC_CHARGING_COST_DELAY = 60
 BATTERY_LEVEL_WAIT = datetime.timedelta(minutes=30)
 
 # Settings with their own trigger (as the PyScript state triggers)
-RULE_KEYS = ("fill_up", "workplan_charging")
 CHARGE_TRIGGER_KEYS = ("allow_manual_charging_now", "allow_manual_charging_solar", "calculate_charging_loss")
 TRIP_KEYS = ("trip_charge_procent", "trip_range_needed", "trip_date_time", "trip_homecoming_date_time")

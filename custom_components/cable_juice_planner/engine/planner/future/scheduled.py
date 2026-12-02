@@ -128,7 +128,12 @@ class FutureScheduled:
                     work_left, trip_left = kwh_needed_today, ctx.charging_plan[day]['trip_kwh_needed']
                     kwh_needed_today = max(work_left, trip_left)
                 else:
-                    kwh_needed_today += ctx.charging_plan[day]['trip_kwh_needed']
+                    if ctx.charging_plan[day]['workday']:
+                        kwh_needed_today += ctx.charging_plan[day]['trip_kwh_needed']
+                    else:
+                        # a trip on a day without work: the trip's level is the whole need. The daily minimum (what the work
+                        # day above adds) is no second need on top of it: a car under it would be charged that much too much
+                        kwh_needed_today = ctx.charging_plan[day]['trip_kwh_needed']
                     work_left, trip_left = 0.0, kwh_needed_today
 
                 def after_work(timestamp):
@@ -170,7 +175,8 @@ class FutureScheduled:
                             if (ctx.charging_plan[day]['work_homecoming'] < ctx.charging_plan[day]['trip_last_charging']
                                 and sum(ctx.charging_plan[day]['battery_level_before_work']) >= (ctx.charging_plan[day]['work_battery_level_needed'] + self.get_min_trip_battery_level())):
                                 ctx.last_charging = ctx.charging_plan[day]['trip_last_charging']
-                                _LOGGER.info(f"Enought battery level for work, planning for trip {sum(ctx.charging_plan[day]['battery_level_before_work'])} >= ({ctx.charging_plan[day]['work_battery_level_needed']} + {self.get_min_trip_battery_level()})")
+                                if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                                    _LOGGER.info(f"Enought battery level for work, planning for trip {sum(ctx.charging_plan[day]['battery_level_before_work'])} >= ({ctx.charging_plan[day]['work_battery_level_needed']} + {self.get_min_trip_battery_level()})")
                                 break
 
                         price_interval = price_interval_at(ctx.grid_prices, timestamp)
@@ -237,7 +243,8 @@ class FutureScheduled:
                     while_count += 1
 
                 if kwh_needed_today > 0.0 and self.kwh_to_percentage(kwh_needed_today, include_charging_loss = True) > 0.0:
-                    _LOGGER.warning(f"Not enought charging planned for day {day} kwh_needed_today {kwh_needed_today}kWh, using all available hours until {next_departure} to fullfill needed kWh")
+                    if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                        _LOGGER.warning(f"Not enought charging planned for day {day} kwh_needed_today {kwh_needed_today}kWh, using all available hours until {next_departure} to fullfill needed kWh")
                     # whole hours up to the departure hour (a departure at 07:30 is not allowed to book :30 slots on top of the hours)
                     departure_hour = reset_time_to_hour(next_departure)
                     # a later trip after the homecoming from work: the buffer is only a buffer, so what is still missing is charged up to the trip
@@ -285,7 +292,8 @@ class FutureScheduled:
                             if timestamp in ctx.chargeHours and battery_level_added:
                                 self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added)
                     if round(kwh_needed_today, 1) > 0.0 and self.kwh_to_percentage(kwh_needed_today, include_charging_loss = True) > 0.0:
-                        _LOGGER.warning(f"Battery level above max recommended charge limit {self.get_max_recommended_charge_limit_battery_level()}%, could not fullfill needed kWh for day {day}, left kwh_needed_today {kwh_needed_today}kWh")
+                        if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
+                            _LOGGER.warning(f"Battery level above max recommended charge limit {self.get_max_recommended_charge_limit_battery_level()}%, could not fullfill needed kWh for day {day}, left kwh_needed_today {kwh_needed_today}kWh")
                         departure, missing = next_departure, kwh_needed_today
                         if trip_after_work:
                             # the work day first while its departure is still ahead (a notice for a passed one is never sent),

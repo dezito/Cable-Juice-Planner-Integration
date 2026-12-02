@@ -27,7 +27,7 @@ def _plan(
     location: str | None = None, **extra,
 ) -> tuple[CJPEngine, object]:
     """cheap: ("raw_today" or "raw_tomorrow", hour) with a price near 0. 90 km are 30 %."""
-    settings = {"workplan_charging": True, "max_recommended_charge_limit_battery_level": 100.0, **extra}
+    settings = {"workplan_charging": True, "max_recommended_charge_limit_battery_level": 100.0, "typical_daily_distance": 0.0, **extra}
     for day in shifts:
         settings.update({
             f"workday_{day}": True, f"workday_departure_{day}": times[0], f"workday_homecoming_{day}": times[1],
@@ -147,6 +147,7 @@ def test_the_plan_is_made_again_when_a_virtual_car_is_plugged_in_without_forcing
     """01:00 away on yesterday's shift, plugged in at 01:10 while the location is stale: the ordinary run (nothing forces a
     new plan) must see that the car is home. The charger status alone changes."""
     settings = {
+        "typical_daily_distance": 0.0,
         "workplan_charging": True, "workday_wednesday": True, "workday_departure_wednesday": datetime.time(22),
         "workday_homecoming_wednesday": datetime.time(6), "workday_distance_needed_wednesday": 90.0,
         "workday_friday": True, "workday_departure_friday": datetime.time(22), "workday_homecoming_friday": datetime.time(6),

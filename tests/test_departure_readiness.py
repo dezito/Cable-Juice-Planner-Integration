@@ -28,7 +28,8 @@ def _workday(departure: datetime.time, km: float = 150.0) -> dict:
 
 
 def _snap(now: datetime.datetime, states: dict | None = None, **kwargs):
-    snap = snapshot(now, **kwargs)
+    # (no typical daily distance: Foresighted AI charging would charge for it, and these tests are about other charging)
+    snap = snapshot(now, **{**kwargs, "settings": {"typical_daily_distance": 0.0, **(kwargs.get("settings") or {})}})
     snap.states.update(states or {})
     # the charger status has been as it is for two hours (the plug-in reminder looks at the last minutes)
     snap.buffers = {"sensor.charger_status": _rows(now, (120, snap.states["sensor.charger_status"])), **(getattr(snap, "buffers", None) or {})}

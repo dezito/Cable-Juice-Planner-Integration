@@ -29,13 +29,15 @@ from ...utils.helpers import (
     start_of_day,
 )
 from .charge_plan import ChargePlan
+from .comparison import PlannerComparison
 from .future import FutureCharging
+from .shadow import PlannerShadow
 
 _LOGGER = logging.getLogger(__name__)
 FUNC_NAME = "cheap_grid_charge_hours"
 
 
-class Planner(ChargePlan, FutureCharging):
+class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
     """The charging plan, the departure plan and the overview markdown."""
 
     def merge_charge_intervals(self, charge_hours):
@@ -80,8 +82,24 @@ class Planner(ChargePlan, FutureCharging):
 
         return merged_intervals, has_combined
 
-    def cheap_grid_charge_hours(self, force_recalculate=False):  # noqa: C901 - ported as one function
-        func_name = "cheap_grid_charge_hours"
+    def cheap_grid_charge_hours(self, force_recalculate=False):
+        energy_prediction = self.prepare_charging_plan()
+        if energy_prediction is None:
+            return
+
+        if self.should_skip_calculation() and not force_recalculate:
+            _LOGGER.debug("Hash is the same, skipping calculation")
+            return
+
+        # the plan of the other charging method (for the comparison under the departure plan) is made first: the live plan
+        # changes what the checks of the car and the charger see
+        return self.build_charging_plan(energy_prediction, self.comparison_plan())
+
+    def prepare_charging_plan(self):
+        """What the plan is built from that is not in the snapshot itself: the prices, the remembered trip, the forecast type,
+        the battery level expenses and the solar forecast. Returns the energy prediction, None when there is no plan to make
+        (no prices loaded, or a cancelled calculation)."""
+        func_name = FUNC_NAME
 
         if not self.price_provider.buy_prices_available():
             entity_id = self.price_provider.get_buy_price_entity_id()
@@ -92,7 +110,7 @@ class Planner(ChargePlan, FutureCharging):
                 notification_id=f"{self.name}_{func_name}_real_prices_not_found"
             )
             if not self.price_provider.prices_loaded():
-                return
+                return None
             # prices have been loaded but none are online (every price sensor is down or in the wrong unit): plan on the
             # cached prices, else the price history (offline prices). Neither exists: this raises, as it always did
             # (charge_if_needed's error mode), the plan must not silently stop
@@ -108,14 +126,24 @@ class Planner(ChargePlan, FutureCharging):
             energy_prediction = self.local_energy_prediction()
         except KeyError as e:
             _LOGGER.warning(f"Cancelled/Timeout/KeyError in cheap_grid_charge_hours: {e} {type(e)}")
-            return
+            return None
         except Exception as e:
             _LOGGER.error(f"Error in cheap_grid_charge_hours: {e} {type(e)}")
             raise Exception(f"Error in cheap_grid_charge_hours: {e} {type(e)}")
 
-        if self.should_skip_calculation() and not force_recalculate:
-            _LOGGER.debug("Hash is the same, skipping calculation")
-            return
+        return energy_prediction
+
+    def build_charging_plan(self, energy_prediction, comparison_plan=None):  # noqa: C901 - ported as one function
+        """The plan itself, from the prices, the battery and the settings now, and its overview: the part of
+        cheap_grid_charge_hours after the checks. Returns chargeHours (None when the plan was cancelled).
+
+        comparison_plan: the shadow plan of the other charging method (comparison_plan()), for the comparison under the
+        departure plan; without one the overview has none. A shadow plan itself is built without, so it makes no shadow plan.
+
+        It changes the engine (the published states and attributes, the plan, the hash results, what the checks of the
+        car and the charger do on the way). A plan of other settings is therefore never run on the engine itself, but on
+        a clone of it (shadow_plan(), engine/planner/shadow.py)."""
+        func_name = FUNC_NAME
 
         # what is paid per kWh: everything the planner compares and books as planned cost is on this basis
         grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}
@@ -129,7 +157,6 @@ class Planner(ChargePlan, FutureCharging):
         now = self.now()
 
         chargeHours = {}
-        charge_hours_alternative = {}
 
         totalCost = 0.0
         totalkWh = 0.0
@@ -251,7 +278,7 @@ class Planner(ChargePlan, FutureCharging):
 
                 diff = minutes_between(now, work_goto)
                 # from the departure minute itself (diff 0) up to the allowed time after it
-                if day == 0 and self.ready_to_charge() and in_between(diff, CHARGING_ALLOWED_AFTER_GOTO_TIME, 1):
+                if day == 0 and not self.plan_disabled() and self.ready_to_charge() and in_between(diff, CHARGING_ALLOWED_AFTER_GOTO_TIME, 1):
                     # still plugged in at home after the departure and the target is not reached: keep charging
                     # until the allowed time after the departure has passed (the need is the same, so nothing is
                     # planned once the car has the level). Never up to or past the homecoming (the window between the
@@ -305,7 +332,7 @@ class Planner(ChargePlan, FutureCharging):
                 charging_plan[day]['trip_homecoming'] = trip_homecoming_date_time
 
                 diff = minutes_between(now, charging_plan[day]['trip_goto'])
-                if day == 0 and self.ready_to_charge() and in_between(diff, CHARGING_ALLOWED_AFTER_GOTO_TIME, 1):
+                if day == 0 and not self.plan_disabled() and self.ready_to_charge() and in_between(diff, CHARGING_ALLOWED_AFTER_GOTO_TIME, 1):
                     moved = charging_plan[day]['trip_goto'] + datetime.timedelta(minutes=-CHARGING_ALLOWED_AFTER_GOTO_TIME)
                     if trip_homecoming_date_time:
                         moved = min(moved, trip_homecoming_date_time - datetime.timedelta(minutes=1))
@@ -442,6 +469,8 @@ class Planner(ChargePlan, FutureCharging):
                         max_recommended_battery_level + charging_plan[day]['trip_battery_level_above_max'],
                         charging_plan[day]['trip_goto'],
                     )
+                    if self.plan_disabled():  # Always charge and Do not charge: the trip's need is kept, nothing is booked for it
+                        slots = []
                     # on the curve in the order of the clock: the first period charges from the lowest level
                     for timestamp in sorted(slots) if on_curve else slots:
 
@@ -481,14 +510,24 @@ class Planner(ChargePlan, FutureCharging):
                             charging_plan[day]['charging_sessions'][charging_sessions_id][timestamp] = chargeHours[timestamp]
                         except Exception as e:
                             _LOGGER.warning(f"Date not yet in database: {timestamp} ({e})")
-            elif self.fill_up_charging_enabled():
+            elif self.drives_typical_distance(charging_plan[day], day_text, trip_date_time, trip_homecoming_date_time):
+                # the days without work (every charging method, with or without the work plan): the typical daily distance is
+                # driven, whatever charges for it. Not a day on a trip: the trip's own level is used then
                 charging_plan[day]['offday'] = True
                 charging_plan[day]['offday_range_needed'] = self.get_entity_daily_distance()
+                if day == 0 and not self.fill_up_charging_enabled():
+                    # Foresighted AI charging and Smart count on what is left of today's driving (the car is plugged in in the
+                    # evening: its day is done). Weekly charging counts a whole day, as it plans for the next one
+                    # (not a local called start_of_day: that is the helper this function uses further up)
+                    day_start = charging_plan[day]['start_of_day']
+                    charging_plan[day]['offday_range_needed'] *= max(min((charging_plan[day]['end_of_day'] - now) / (charging_plan[day]['end_of_day'] - day_start), 1.0), 0.0)
                 charging_plan[day]['offday_battery_level_needed'] = self.calc_distance_to_battery_level_for(
                     charging_plan[day]['offday_range_needed'], *self.day_drive_window(charging_plan[day], now)
                 )
                 charging_plan[day]['offday_kwh_needed'] = self.percentage_to_kwh(charging_plan[day]['offday_battery_level_needed'], include_charging_loss=True)
-                charging_plan[day]['emoji'] = emoji_parse({'fill_up': True})
+                method_mark = 'fill_up' if self.fill_up_charging_enabled() else 'smart' if self.smart_charging_enabled() else 'typical_distance'
+                if method_mark != 'typical_distance' or charging_plan[day]['offday_battery_level_needed'] > 0.0:
+                    charging_plan[day]['emoji'] = emoji_parse({method_mark: True})
 
             charging_plan[day]['trip_battery_level_needed'] = max(charging_plan[day]['trip_battery_level_needed'], 0.0)
 
@@ -534,7 +573,7 @@ class Planner(ChargePlan, FutureCharging):
             )
 
         try:
-            totalCost, totalkWh = self.future_charging(battery_expenses, chargeHours, charge_hours_alternative, charging_plan, cheap_average_price, current_hour, energy_prediction_db, fill_up_price_limits, grid_prices, now, solar_over_production, sorted_by_cheapest_price, trip_date_time, trip_homecoming_date_time, trip_range, work_overview, totalCost, totalkWh)
+            totalCost, totalkWh = self.future_charging(battery_expenses, chargeHours, charging_plan, cheap_average_price, current_hour, energy_prediction_db, fill_up_price_limits, grid_prices, now, solar_over_production, sorted_by_cheapest_price, trip_date_time, trip_homecoming_date_time, trip_range, work_overview, totalCost, totalkWh)
         except KeyError as e:
             _LOGGER.warning(f"Cancelled/Timeout/KeyError in future_charging: {e} {type(e)}")
             return
@@ -797,9 +836,12 @@ class Planner(ChargePlan, FutureCharging):
                 if work_overview:
                     overview.append("***")
             else:
-                overview.append(f"**{self.t('ui.cheap_grid_charge_hours.no_upcoming_charging_planned')}**")
+                if self.plan_disabled():
+                    overview.append(f"**{self.t(f'ui.cheap_grid_charge_hours.method_{self.charging_method()}')}**")
+                else:
+                    overview.append(f"**{self.t('ui.cheap_grid_charge_hours.no_upcoming_charging_planned')}**")
 
-                if work_overview and self.is_solar_configured():
+                if work_overview and self.is_solar_configured() and not self.plan_disabled():
                     overview.append(f"**{self.t('ui.cheap_grid_charge_hours.enough_solar_production')}**")
 
             overview.append("</center>\n")
@@ -888,42 +930,8 @@ class Planner(ChargePlan, FutureCharging):
                 work_overview_solar_text = f"{self.t('ui.cheap_grid_charge_hours.departure_plan.solar')} & " if self.is_solar_configured() else ""
                 overview.append(f"##### 📎{self.t('ui.cheap_grid_charge_hours.departure_plan.plan_include_estimations', work_overview_solar_text=work_overview_solar_text)} #####")
 
-            overview_alternative = []
-            total_kwh_charge_hours_alternative = []
-            total_cost_charge_hours_alternative = []
-
-            for timestamp, value in sorted({k: v for k, v in charge_hours_alternative.items() if type(k) is datetime.datetime}.items(), key=lambda kv: (kv[0])):
-                timestamp_str = timestamp.strftime('%d/%m %H:%M')
-                if "solar" in value:
-                    timestamp_str = timestamp.strftime('%d/%m')
-
-                overview_alternative.append(f"| {value['emoji']} | **{timestamp_str}** | **{int(round(self.kwh_to_percentage(value['kWh'], include_charging_loss=True),0))}** | **{round(value['kWh'], 2):.2f}** | **{round(value['Price'], 2):.2f}** | **{round(value['Cost'], 2):.2f}** |")
-                total_kwh_charge_hours_alternative.append(value['kWh'])
-                total_cost_charge_hours_alternative.append(value['Cost'])
-
-            total_kwh_charge_hours_alternative_sum = sum(total_kwh_charge_hours_alternative)
-            total_cost_charge_hours_alternative_sum = sum(total_cost_charge_hours_alternative)
-            total_charge_hours_per_kwh_alternative = total_cost_charge_hours_alternative_sum / total_kwh_charge_hours_alternative_sum if total_kwh_charge_hours_alternative_sum > 0.0 else 0.0
-
-            if work_overview_total_kwh_sum > 0.0 and total_kwh_charge_hours_alternative_sum > 0.0:
-                fmt = {
-                    "alternative_cost": f"{round(total_charge_hours_per_kwh_alternative * work_overview_total_kwh_sum, 2):.2f}",
-                    "alternative_per_kwh": f"{round(total_charge_hours_per_kwh_alternative, 2):.2f}",
-                    "total_kwh": f"{round(work_overview_total_kwh_sum, 1):.1f}",
-                    "difference_cost": f"{round((total_charge_hours_per_kwh_alternative * work_overview_total_kwh_sum) - work_overview_total_cost_sum, 2):.2f}",
-                }
-                overview.append("<details>")
-                overview.append(f"<summary>{self.t('ui.cheap_grid_charge_hours.departure_plan.estimated_daily_charging', **fmt)}</summary>\n")
-
-                overview.append(f"### {self.t('ui.cheap_grid_charge_hours.departure_plan.estimated_daily_charging_plan')} ###")
-                overview.append(f"|  | {self.t('ui.common.time')} | % | kWh | {self.t('ui.common.valuta_kwh')} | {self.t('ui.common.price')} |")
-                overview.append("|---:|:---:|---:|---:|:---:|---:|")
-
-                overview.extend(overview_alternative)
-
-                overview.append(f"\n**{self.t('ui.common.total')} {round(total_kwh_charge_hours_alternative_sum, 1):.1f}kWh {round(total_cost_charge_hours_alternative_sum, 2):.2f}{self.t('ui.common.valuta')} {round(total_charge_hours_per_kwh_alternative, 2):.2f}{self.t('ui.common.valuta_kwh')}**")
-
-                overview.append("</details>\n")
+            # what the other charging method would plan (a shadow run): the totals of both plans, whatever the work plan says
+            overview.extend(self.method_comparison_overview(chargeHours, charging_plan, comparison_plan, grid_prices))
 
             if self.is_solar_configured():
                 overview.append("***")
