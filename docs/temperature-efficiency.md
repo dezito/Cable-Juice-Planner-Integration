@@ -1,6 +1,6 @@
 # Adjust driving efficiency to temperature
 
-**Settings → Advanced:** *Adjust driving efficiency to temperature* (off by default) · needs a car integration, the
+**Settings → Learning:** *Adjust driving efficiency to temperature* (off by default) · needs a car integration, the
 hourly or daily weather forecast and the outdoor temperature (the *Weather* page of the integration's setup, under
 *Solar panels and weather* in **Configure**; it can be filled in without solar)
 

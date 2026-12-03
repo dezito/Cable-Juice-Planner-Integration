@@ -146,7 +146,7 @@
   [When something goes wrong](how-it-works.md#when-something-goes-wrong)
 - **[Ready-made dashboard](dashboard-analysis.md)** in the sidebar, one per car, built from your setup
   - **Overview:** battery level forecast, prices with solar and the charging plan, status, trip, manual charging and history
-  - **Settings:** all charging rules, work plan per weekday, battery levels, charging loss and the *Learn charge power by battery level* option, each with "Read more"
+  - **Settings:** grouped as charging rules; car, learning and forecasts; and test, checks and help – one section per topic, each with "Read more"
   - **Analysis:** the analysis above plus the history of battery, charge limit, driving efficiency and solar
 - **Languages:** Danish, English, German, Polish and Ukrainian
 - **Does not run in Home Assistant's main thread:** all calculations run in the integration's own

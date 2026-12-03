@@ -1,6 +1,6 @@
 # Learn driving distance
 
-**Settings → Advanced:** *Learn driving distance* (off by default) · needs an EV integration with an odometer
+**Settings → Learning:** *Learn driving distance* (off by default) · needs an EV integration with an odometer
 
 The switch controls whether learned distances are used; odometer-based suggestions are still
 calculated and shown when it is off. With it on, *Work plan* uses the learned distance for a

@@ -161,7 +161,7 @@ real prices are stored in the price history.
 **Forecast prices** (e.g. Carnot) get a small adder of 0.033 kr per day ahead, so the plan prefers known
 prices: a forecast buy price is raised and a forecast sell price lowered (a sale is worth less; with a
 [fixed solar sell price](rules/solar.md#fixed-solar-sell-price) the hourly price is raised instead, as the
-sale is worth fixed price − hourly price). With the switch *Correct the price forecast* on (default, *Settings → Advanced*), they are also corrected with how far off the
+sale is worth fixed price − hourly price). With the switch *Correct the price forecast* on (default, *Settings → Forecasts*), they are also corrected with how far off the
 forecast was the last 30 days for that day ahead: if the forecast 2 days ahead was 0.15 kr too high on
 average, the plan subtracts 0.15 kr. A day ahead is only corrected after 7 days of measurements, and by at
 most ±0.50 kr. The [price forecast analysis](dashboard-analysis.md#price-forecast) shows the measurements
@@ -180,7 +180,7 @@ price sensor must be in the same currency (a backup provider in another currency
 much less than a krone (CZK, HUF, ISK) are not recognised yet.
 
 <p align="center">
-  <img src="images/settings-advanced.png" alt="The Advanced settings: forecast type, choose the forecast type automatically and correct the price forecast" width="380">
+  <img src="images/settings-advanced.png" alt="The forecast settings: forecast type, choose the forecast type automatically and correct the price forecast" width="380">
 </p>
 
 CJP also keeps its **own price database**: every day the prices from the price integration are stored per

@@ -34,14 +34,31 @@ At the top: **Force planning** recalculates the plan now. The overview also has 
 
 ## Settings
 
-All rules with a **Read more** from the entities' help texts: the charging rules, the work plan per weekday
-(incl. [learn driving distance](learn-distance.md)), optimal weekly charging, the battery levels, cheap power,
-full charge, solar, home battery (only with a home battery), charging loss, the virtual EV (*Simulated battery level* with a car
-integration and the simulation on) and, under *Advanced*, the forecast type,
-[choose the forecast type automatically](#forecast-accuracy) and
-[correct the price forecast](how-it-works.md#prices). Preheating is only shown with a car
-integration that has a climate entity. *Learn charge power by battery level* is also under *Advanced* when a car is
-configured.
+All settings, in three groups under a heading of their own like the analysis, the most important first, each section with a
+**Read more** from the entities' help texts:
+
+| Group | Section | Contents |
+|---|---|---|
+| Charging rules | Work plan | [the work plan switch and, per weekday](rules/workplan.md): workday, departure, homecoming, distance and preheating |
+|  | Charging method | the [charging method](how-it-works.md) and the typical daily distance |
+|  | Preheating | [how many minutes before departure the preheating starts](rules/workplan.md#preheating) |
+|  | Cheap power | [charge on cheap power, the levels for very and ultra cheap power and the targets in use](rules/cheap-power.md) |
+|  | Solar | [solar surplus charging, the limits on phase changes and on start and stop, the surplus now](rules/solar.md) |
+|  | Home battery | [the home battery level for the car and charging from the home battery](rules/solar.md#home-battery) |
+|  | Full charge | [recommended full charge every X days, last full charge](rules/full-charge.md) |
+| Car, learning and forecasts | Battery levels | min. daily and trip level, min. and max. recommended charge limit |
+|  | Virtual EV (*Simulated battery level* with a car integration and the simulation on) | battery level; without a car integration also the completed level and the estimated range |
+|  | Charging loss | [calculate charging loss, use the measured loss](charging-loss.md) |
+|  | Learning | [learn driving distance](learn-distance.md), [learn departure and homecoming](learn-departure.md), [adjust efficiency to temperature](temperature-efficiency.md), learn charge power by battery level |
+|  | Forecasts | [choose the forecast type automatically](#forecast-accuracy), forecast type, [correct the price forecast](how-it-works.md#prices) |
+| Test, checks and help | Test my charger automation | [a switch that runs the test, its status and the result](charger-control.md) |
+|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the latter only with a solar forecast chosen), and the debug export |
+
+A setting is only shown when it can be used, and a section without settings is left out: *Preheating* and the preheat
+switches need a car integration with a climate entity, *Solar* solar panels, *Home battery* a configured home battery,
+*Solar forecast check* a solar forecast, the min. charge limit the car's charge limit entity, and *Learn driving distance*,
+*Adjust efficiency to temperature* and *Use measured charging loss* a car integration. A group whose sections are all hidden
+is hidden with its heading.
 
 The plan is recalculated 5 seconds after a change.
 
@@ -172,7 +189,7 @@ Per weekday (Monday to Sunday): the departure and homecoming entered in the work
 
 Above the table it says whether *Learn departure and homecoming* is on. The section is empty until the car has been
 unplugged between 04:00 and 12:00 and plugged in again the same day on a workday; CJP records the connections from the
-start and keeps them as far back as its charging history reaches. The switch is under *Settings → Advanced*.
+start and keeps them as far back as its charging history reaches. The switch is under *Settings → Learning*.
 
 ### Price forecast
 
@@ -189,7 +206,7 @@ what the forecast said 1, 2, 3 … days before.
 | Bias | > 0: the forecast was too high on average |
 | Worst hour | the biggest error in a single hour |
 | Cheapest found | how many of the day's 4 cheapest hours by the forecast really were among the 4 cheapest – the hours the plan prefers to charge in. In brackets the extra price per kWh of picking them by the forecast |
-| Correction | what the plan adds to the forecast prices for that day ahead: minus the bias, after 7 days of measurements and at most ±0.50 kr. (converted for another currency, see [how it works](how-it-works.md)) – while there are too few days, or when *Correct the price forecast* (*Settings → Advanced*) is off |
+| Correction | what the plan adds to the forecast prices for that day ahead: minus the bias, after 7 days of measurements and at most ±0.50 kr. (converted for another currency, see [how it works](how-it-works.md)) – while there are too few days, or when *Correct the price forecast* (*Settings → Forecasts*) is off |
 
 The level of the forecast matters less than the order of the hours: a forecast that is 0.30 kr too high but
 finds the right cheap hours plans almost as well as the real prices. The charts show the real price against
@@ -231,12 +248,12 @@ The error is counted hour by hour and drive by drive, so a type can hit the aver
 each time. When another type is more accurate, a warning shows the numbers behind the suggestion: both
 types' error, how much smaller it is, and what each expected against the actual value.
 
-One forecast type (*Settings → Advanced → Forecast type*) is used for the house consumption, km/kWh and the
+One forecast type (*Settings → Forecasts → Forecast type*) is used for the house consumption, km/kWh and the
 fallback prices alike, so the two tables can point at different types. Pick the one that is most accurate
 where it matters most to you: without solar, the house consumption is not used.
 
 With **Choose the forecast type automatically** on (off by default; the switch is in this section and under
-*Settings → Advanced*), the house consumption and km/kWh each use their own most accurate type instead, as
+*Settings → Forecasts*), the house consumption and km/kWh each use their own most accurate type instead, as
 which type is best can change over time (e.g. into winter):
 
 - the house consumption is judged over the last 30 days, from 7 days of measurements
