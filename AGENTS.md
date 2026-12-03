@@ -221,10 +221,12 @@ Read the relevant documentation before changing behavior. In particular:
   `expand_includes()` in sync with BattMind.
 - Analysis headings that need the car integration are listed in `EV_SECTIONS` (`management/dashboard_build.py`) and are
   dropped by configuration, not by missing entities. A section can hold several headings, so only the heading and its
-  cards up to the next heading are dropped (`_drop_block()`), never the whole section; the What-if scenarios in
-  `EV_WHAT_IF_SECTIONS` drop whole sections (`_drop_sections()`). The analysis view is grouped under full-width group headings (a
-  span 4 section with one `heading_style: title` heading); `_drop_empty_groups()` removes a group heading with no section
-  left below it, and `dense_section_placement` stays off in that view so no section moves above its heading.
+  cards up to the next heading are dropped (`_drop_block()`), never the whole section (a section left without cards goes
+  too); the What-if scenarios in `EV_WHAT_IF_SECTIONS` drop whole sections (`_drop_sections()`). The analysis and settings
+  views are grouped under full-width group headings (a span 4 section with one `heading_style: title` heading).
+  `_drop_empty_groups()` removes a group heading with no section left below it (the history rule applies to the analysis
+  only), and `dense_section_placement` stays off in both views so no section moves above its heading. In the settings view
+  each section holds one topic.
 - Do not edit generated/cache files such as `__pycache__`, `.pytest_cache`, or
   `.ruff_cache`.
 

@@ -201,7 +201,7 @@ See [Multiple cars](docs/load-balancing.md).
 Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner` (without prefix) or `/cjp-tesla`, with four views:
 
 - **Overview:** battery level forecast, prices with solar and the charging plan, current rule, status, trip, history
-- **Settings:** all charging rules, the work plan, battery levels and charging loss, each with "Read more"
+- **Settings:** charging rules; car, learning and forecasts; and test, checks and help, each section with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
 - **What-if:** simulated comparisons that never change the plan, e.g. against a price-optimized charger and charging at once ([details](docs/dashboard-analysis.md#what-if))
 

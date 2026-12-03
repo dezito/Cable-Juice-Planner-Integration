@@ -19,7 +19,7 @@ cheapest hours before each departure.
 | Preheat (per weekday) | preheat the car before departure |
 | Daily arrival battery level | the level the car must still have at homecoming (default 30 %) |
 | EV max recommended charging limit | the highest level charged to (default 90 %) |
-| Preheat X minutes before | how long before departure the preheating starts |
+| Preheat X minutes before | how long before departure the preheating starts (on the dashboard under *Settings → Preheating*) |
 | Hours before departure (setup) | charging must be done this many hours before departure (default 2) |
 
 ## How it plans

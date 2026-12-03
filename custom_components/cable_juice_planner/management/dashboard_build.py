@@ -15,8 +15,8 @@ At setup it is rewritten for this config entry:
 * settings the configuration doesn't use are removed (preheating without the car's climate
   entity, the min. charge limit without its charge limit entity: ``hidden_settings()``)
 * cards bound to an entity that does not exist are removed, and a heading left
-  without settings below it, a section left without cards and a group heading of the analysis left without
-  sections; without a car also the analysis headings, with their cards, that only show its data
+  without settings below it, a section left without cards and a group heading of the analysis or the settings left
+  without sections; without a car also the analysis headings, with their cards, that only show its data
   and the What-if scenarios that replay recorded drives (A, B, no solar)
 * ``@@key@@`` placeholders -> ``dashboard.key`` of texts/<language>.json
 
@@ -284,7 +284,7 @@ def _drop_empty_headings(node: Any) -> Any:
                     c.get("type") == "markdown" and ("@@read_more@@" in str(c.get("content", "")) or "{" not in str(c.get("content", "")))
                     for c in block[1:]
                 )
-                # (a group heading of the analysis stands alone on purpose: _drop_empty_groups removes it)
+                # (a group heading stands alone on purpose: _drop_empty_groups removes it)
                 if not block or block[0].get("type") != "heading" or block[0].get("heading_style") == "title" or not read_more_only:
                     kept.extend(block)
                 block = [card]
@@ -305,7 +305,7 @@ def _drop_empty_sections(node: Any) -> Any:
 
 
 def _is_group_heading(item: Any) -> bool:
-    """A full-width section with only a title heading: the heading of a group of analysis sections."""
+    """A full-width section with only a title heading: the heading of a group of sections (analysis and settings view)."""
     cards = item.get("cards") if isinstance(item, dict) else None
     return (
         isinstance(item, dict) and item.get("type") == "grid" and item.get("column_span") == 4
@@ -325,28 +325,30 @@ def _starts_history(item: Any) -> bool:
 
 
 def _drop_empty_groups(node: Any) -> Any:
-    """In the analysis view: a group heading with no section below it (before the next group or the history graphs) is
-    removed."""
+    """In the analysis and settings view: a group heading with no section below it (before the next group, the history
+    graphs of the analysis or the end) is removed."""
     if isinstance(node, list):
         return [_drop_empty_groups(item) for item in node]
     if not isinstance(node, dict):
         return node
     node = {key: _drop_empty_groups(value) for key, value in node.items()}
     sections = node.get("sections")
-    if node.get("path") == "analysis" and isinstance(sections, list):
+    if node.get("path") in ("analysis", "settings") and isinstance(sections, list):
+        history_ends = node["path"] == "analysis"  # only the analysis has history graphs after its last group
         node["sections"] = [
             item for index, item in enumerate(sections)
             if not (_is_group_heading(item) and (
-                index + 1 >= len(sections) or _is_group_heading(sections[index + 1]) or _starts_history(sections[index + 1])
+                index + 1 >= len(sections) or _is_group_heading(sections[index + 1]) or (history_ends and _starts_history(sections[index + 1]))
             ))
         ]
     return node
 
 
 def _drop_block(node: Any, heading: str) -> Any:
-    """Remove a heading and the cards under it, up to the next heading of its section."""
+    """Remove a heading and the cards under it, up to the next heading of its section (a section left without cards goes
+    too)."""
     if isinstance(node, list):
-        return [_drop_block(item, heading) for item in node]
+        return [item for item in (_drop_block(item, heading) for item in node) if item is not _DROP]
     if not isinstance(node, dict):
         return node
     node = {key: _drop_block(value, heading) for key, value in node.items()}
@@ -358,6 +360,8 @@ def _drop_block(node: Any, heading: str) -> Any:
                 dropping = card.get("heading") == heading
             if not dropping:
                 kept.append(card)
+        if cards and not kept:
+            return _DROP  # a section that held only that block goes with it
         node["cards"] = kept
     return node
 

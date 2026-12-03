@@ -14,7 +14,8 @@ For a longer drive outside the normal pattern.
 1. Set **EV trip departure** and **EV trip arrival** in the future.
 2. Set either **Trip charging target** (the battery level you want at departure) or **Trip km needed**
    (the km the trip needs – converted with the car's real consumption).
-3. Optionally turn on **Trip preheat**.
+3. Optionally turn on **Trip preheat**. Preheating also needs *Work Plan charging* on and
+   [*Preheat X minutes before*](workplan.md#preheating) above 0.
 
 The trip is planned automatically once these are set. What the trip needs is charged in the cheapest hours
 before departure. Charging between the max. recommended charge limit and 100 % happens in the **last hours

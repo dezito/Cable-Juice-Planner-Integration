@@ -382,97 +382,110 @@ def test_settings_read_more_includes_each_help_group() -> None:
     assert "solar_charging" not in powerwall_help
 
 
-def test_learned_distance_switch_is_under_advanced_settings() -> None:
+def test_learning_and_forecast_settings_have_their_own_sections() -> None:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     switch = "switch.cjp_tesla_learn_driving_distance"
 
     for language in ("da", "de", "en", "en-GB", "pl", "uk"):
-        sections = _settings_sections({**OPTIONS, "language": language}, existing)
-        workplan = next(ids for ids in sections.values() if "switch.cjp_tesla_workplan_charging" in ids)
-        advanced = next(ids for ids in sections.values() if "select.cjp_tesla_forecast_type" in ids)
-
-        assert switch not in workplan, language
-        assert switch in advanced, language
-        assert "switch.cjp_tesla_learn_soc_charge_power" in advanced, language
-        assert "switch.cjp_tesla_learn_departure_time" in advanced and "switch.cjp_tesla_learn_departure_time" not in workplan, language
         text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
         assert "@@" not in text, language
         settings = yaml.safe_load(text)["views"][1]
-        rows = next(
-            card["entities"] for card in _cards(settings)
-            if card.get("type") == "entities"
-            and any(row.get("entity") == "select.cjp_tesla_forecast_type" for row in card["entities"])
-        )
-        actual_order = [
-            row.get("entity", ("section", row.get("label")))
-            for row in rows
-        ]
-        assert actual_order == [
-            switch,
-            "switch.cjp_tesla_learn_departure_time",
-            "switch.cjp_tesla_temperature_efficiency",
-            ("section", None),
-            "switch.cjp_tesla_auto_forecast_type",
-            "select.cjp_tesla_forecast_type",
-            ("section", None),
-            "switch.cjp_tesla_price_forecast_correction",
-            ("section", None),
+        sections = _sections_of(settings)
+        workplan = next(ids for ids in sections.values() if "switch.cjp_tesla_workplan_charging" in ids)
+        texts = load_texts(language, "GBP", "km")
+        learning = sections[texts["dashboard.section_learning"]]
+        forecasts = sections[texts["dashboard.section_forecast_settings"]]
+
+        assert switch not in workplan and "switch.cjp_tesla_learn_departure_time" not in workplan, language
+        assert learning == [
+            switch, "switch.cjp_tesla_learn_departure_time", "switch.cjp_tesla_temperature_efficiency",
             "switch.cjp_tesla_learn_soc_charge_power",
         ], language
-        assert "learned_distance" not in load_texts(language, "GBP", "km")["entity_help.workplan"], language
+        assert forecasts == [
+            "switch.cjp_tesla_auto_forecast_type", "select.cjp_tesla_forecast_type", "switch.cjp_tesla_price_forecast_correction",
+        ], language
+        assert "learned_distance" not in texts["entity_help.workplan"], language
 
-        read_more = next(content for content in _cards(settings) if content.get("type") == "markdown" and "learn_help" in content.get("content", ""))["content"]
-        assert "state_attr('switch.cjp_tesla_learn_soc_charge_power', 'help')" in read_more, language
-        assert "ns.soc_power_help" in read_more, language
         attributes = {
             ("switch.cjp_tesla_learn_driving_distance", "help"): "learn-help",
+            ("switch.cjp_tesla_learn_departure_time", "help"): "departure-help",
             ("switch.cjp_tesla_temperature_efficiency", "help"): "temperature-help",
+            ("switch.cjp_tesla_learn_soc_charge_power", "help"): "soc-help",
             ("switch.cjp_tesla_auto_forecast_type", "help"): "forecast-help",
             ("select.cjp_tesla_forecast_type", "description"): "forecast-type-description",
             ("switch.cjp_tesla_price_forecast_correction", "help"): "price-help",
         }
-        rendered_read_more = Environment().from_string(read_more).render(
-            state_attr=lambda entity, attribute: attributes.get((entity, attribute))
-        )
-        ordered_sections = (
-            "learn-help",
-            "---",
-            "temperature-help",
-            "---",
-            "forecast-help",
-            "forecast-type-description",
-            "---",
-            "price-help",
-        )
-        section_positions = []
-        cursor = 0
-        for section in ordered_sections:
-            position = rendered_read_more.index(section, cursor)
-            section_positions.append(position)
-            cursor = position + len(section)
-        assert section_positions == sorted(section_positions), language
-        assert rendered_read_more.count("---") == 3, language
+        # each read more has the help of exactly its own rows, in their order
+        for key, expected in (
+            ("section_learning", ["learn-help", "---", "departure-help", "---", "temperature-help", "---", "soc-help"]),
+            ("section_forecast_settings", ["forecast-help", "forecast-type-description", "---", "price-help"]),
+        ):
+            block = _block(settings, "heading", texts[f"dashboard.{key}"])
+            read_more = next(card["content"] for card in block if card.get("type") == "markdown")
+            rendered_read_more = Environment().from_string(read_more).render(
+                state_attr=lambda entity, attribute: attributes.get((entity, attribute))
+            )
+            words = rendered_read_more.split()
+            assert [word for word in words if word in attributes.values() or word == "---"] == expected, (language, key)
 
 
 def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
-    """The layout the user made for a PC screen: the work plan takes two columns, its week in two cards next to each other."""
+    """Like the analysis: a full-width heading for each group, one section for each topic beneath it, the most important
+    first. The work plan takes the full width at the top of its group, so no section stands beside the tall week and leaves
+    a gap: its week is in four cards next to each other."""
     view = yaml.safe_load(template_text({}))
     settings = next(item for item in (view["views"] if isinstance(view, dict) else view) if item["path"] == "settings")
-    assert settings["max_columns"] == 4 and settings["dense_section_placement"] is True
+    assert settings["max_columns"] == 4
+    assert "dense_section_placement" not in settings  # dense placement pulls a section into a gap above its group heading
     layout = [
-        (part.get("column_span", 1), [card["heading"].strip("@").removeprefix("section_") for card in part["cards"] if card["type"] == "heading"])
+        (part.get("column_span", 1), [card["heading"].strip("@") for card in part["cards"] if card["type"] == "heading"])
         for part in settings["sections"]
     ]
     assert layout == [
-        (2, ["workplan"]),
-        (1, ["charging_method", "cheap", "solar", "full_charge"]),
-        (1, ["battery_levels", "powerwall", "charging_loss", "virtual_ev", "advanced"]),
-        (1, ["charger_test", "price_check", "solar_check", "problem"]),
+        (4, ["group_settings_charging"]),
+        (4, ["section_workplan"]), (1, ["section_charging_method"]), (1, ["section_preheat"]), (1, ["section_cheap"]),
+        (1, ["section_solar"]), (1, ["section_powerwall"]), (1, ["section_full_charge"]),
+        (4, ["group_settings_car"]),
+        (1, ["section_battery_levels"]), (1, ["section_virtual_ev"]), (1, ["section_charging_loss"]), (1, ["section_learning"]),
+        (1, ["section_forecast_settings"]),
+        (4, ["group_settings_help"]),
+        (1, ["section_charger_test"]), (1, ["section_price_check"]), (1, ["section_solar_check"]), (1, ["section_problem"]),
     ]
-    switch, first_half, second_half = [card for card in settings["sections"][0]["cards"] if card["type"] == "entities"]
+    rows = {
+        part["cards"][0]["heading"].strip("@").removeprefix("section_"):
+            [row["entity"].split(".cjp_")[1] for card in part["cards"] if card["type"] == "entities" for row in card["entities"] if "entity" in row]
+        for part in settings["sections"] if part["cards"][0].get("heading_style") != "title"
+    }
+    del rows["workplan"]  # checked card by card below
+    assert rows == {
+        "charging_method": ["charging_method", "typical_daily_distance"],
+        "preheat": ["preheat_minutes_before"],
+        "cheap": [
+            "cheap_grid_charging", "very_cheap_grid_charging_max_battery_level", "ultra_cheap_grid_charging_max_battery_level",
+            "charge_very_cheap_battery_level", "charge_ultra_cheap_battery_level",
+        ],
+        "solar": ["solar_charging", "solar_phase_damping", "solar_start_stop_damping", "solar_over_production_current_hour"],
+        "powerwall": ["ev_charge_after_powerwall_battery_level", "powerwall_discharge_above_needed"],
+        "full_charge": ["full_charge_recommended", "last_full_charge"],
+        "battery_levels": [
+            "min_daily_battery_level", "min_trip_battery_level", "min_charge_limit_battery_level",
+            "max_recommended_charge_limit_battery_level",
+        ],
+        "virtual_ev": ["battery_level", "completed_battery_level", "estimated_total_range"],
+        "charging_loss": ["calculate_charging_loss", "use_measured_charging_loss"],
+        "learning": ["learn_driving_distance", "learn_departure_time", "temperature_efficiency", "learn_soc_charge_power"],
+        "forecast_settings": ["auto_forecast_type", "forecast_type", "price_forecast_correction"],
+        "charger_test": ["charger_test_run", "charger_test"],
+        "price_check": [],
+        "solar_check": [],
+        "problem": ["export_debug"],
+    }
+    workplan = next(part for part in settings["sections"] if part["cards"][0]["heading"] == "@@section_workplan@@")
+    switch, *week = [card for card in workplan["cards"] if card["type"] == "entities"]
     assert [row["entity"] for row in switch["entities"]] == ["switch.cjp_workplan_charging"]
     assert switch["grid_options"] == {"columns": "full", "rows": "auto"}
-    for card, days in ((first_half, ("monday", "tuesday", "wednesday", "thursday")), (second_half, ("friday", "saturday", "sunday"))):
+    # 12 of the section's columns each: four, three, two or one beside each other as the screen narrows
+    for card, days in zip(week, (("monday", "tuesday"), ("wednesday", "thursday"), ("friday", "saturday"), ("sunday",)), strict=True):
         assert card["grid_options"] == {"columns": 12, "rows": "auto"}
         assert [row["label"] for row in card["entities"] if row.get("type") == "section"] == [f"@@{day}@@" for day in days]
         assert [row["entity"] for row in card["entities"] if "entity" in row] == [
@@ -485,7 +498,10 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
 
 def _settings_sections(options: dict, existing: set[str]) -> dict[str, list[str]]:
     """Section heading -> entity ids of the Settings view."""
-    settings = yaml.safe_load(render_dashboard(const.build_config(options), "tesla", "entry1", existing))["views"][1]
+    return _sections_of(yaml.safe_load(render_dashboard(const.build_config(options), "tesla", "entry1", existing))["views"][1])
+
+
+def _sections_of(settings: dict) -> dict[str, list[str]]:
     sections = {}
     for grid in (card for card in _cards(settings) if card.get("type") == "grid"):
         heading = None
@@ -530,6 +546,47 @@ def test_no_home_battery_section_without_a_home_battery() -> None:
     sections = _settings_sections(options, existing)
     assert "Solar" in sections and "Home battery" not in sections
     assert "powerwall" not in yaml.safe_dump(settings)
+
+
+@pytest.mark.parametrize(("climate", "car"), [("", True), ("climate.tesla_climate", True), ("", False)])
+def test_settings_without_extras_leave_no_empty_section(climate: str, car: bool) -> None:
+    """No solar, no home battery and no solar forecast: their sections go, and preheating only stays with a climate entity.
+    No section is left without cards or with only its read more, and every group still has a section."""
+    options = {**OPTIONS, "language": "en", "climate_entity_id": climate, "forecast_entity_id": ""}
+    existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "climate.tesla_climate"}
+    if not car:  # a virtual EV: the settings that need a car integration are not created
+        options |= {"usable_battery_level_entity_id": "", "charging_limit_entity_id": ""}
+        existing -= {f"switch.cjp_tesla_{key}" for key, info in const.SWITCH_SETTINGS.items() if info.get("requires") == "ev"}
+        existing |= {f"number.cjp_tesla_{key}" for key, info in const.NUMBER_SETTINGS.items() if info.get("requires") == "no_ev"}
+    existing -= {f"switch.cjp_tesla_{key}" for key in ("solar_charging", "solar_phase_damping", "solar_start_stop_damping")}
+    existing -= {"sensor.cjp_tesla_solar_over_production_current_hour"}
+    settings = yaml.safe_load(render_dashboard(const.build_config(options), "tesla", "entry1", existing))["views"][1]
+    headings = []
+    for section in settings["sections"]:
+        cards = section["cards"]
+        assert cards and cards[0]["type"] == "heading", section
+        headings.append(cards[0]["heading"])
+        if section.get("column_span") != 4:
+            assert any(card["type"] != "heading" and "<details><summary>Read more" not in card.get("content", "") for card in cards), cards[0]
+    assert ("Preheating" in headings) is bool(climate)
+    assert ("Virtual EV" in headings) is not car
+    assert {"Learning", "Charging loss", "Forecasts"} <= set(headings)
+    assert not {"Solar", "Home battery", "Solar forecast check"} & set(headings)
+    assert [h for h in headings if h in ("Charging rules", "Car, learning and forecasts", "Test, checks and help")] == [
+        "Charging rules", "Car, learning and forecasts", "Test, checks and help",
+    ]
+
+
+def test_preheating_has_its_own_help() -> None:
+    """The preheat minutes moved out of the battery levels, so each read more covers its own rows."""
+    from custom_components.cable_juice_planner.const.help import ENTITY_HELP_GROUPS
+
+    assert ENTITY_HELP_GROUPS["preheat_minutes_before"] == ENTITY_HELP_GROUPS["preheat_monday"] == "preheat"
+    assert ENTITY_HELP_GROUPS["max_recommended_charge_limit_battery_level"] == "battery_levels"
+    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+        texts = load_texts(language)
+        assert "{preheat_minutes_before}" in texts["entity_help.preheat"], language
+        assert "{preheat_minutes_before}" not in texts["entity_help.battery_levels"], language
 
 
 def test_solar_read_more_has_the_table_style_of_overview_and_analysis() -> None:
@@ -1187,5 +1244,9 @@ def test_a_group_heading_never_stands_alone() -> None:
     assert [s["cards"][0]["heading"] for s in kept] == ["A", "a1", "C", "c1", "History"]
     kept = _drop_empty_groups({"path": "analysis", "sections": [_group("A"), _section("a1"), _group("B"), graphs]})["sections"]
     assert [s["cards"][0].get("heading") for s in kept] == ["A", "a1", None]
+    # the settings: also a group left without sections goes; there is no History, so a section without a heading stays
+    settings = {"path": "settings", "sections": [_group("A"), _section("a1"), _group("B"), _group("C"), graphs, _group("D")]}
+    kept = _drop_empty_groups(settings)["sections"]
+    assert [s["cards"][0].get("heading") for s in kept] == ["A", "a1", "C", None]
     other = {"path": "what-if", "sections": [_group("A"), _group("B")]}
     assert _drop_empty_groups(other) == other

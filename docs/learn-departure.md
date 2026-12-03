@@ -1,6 +1,6 @@
 # Learn departure and homecoming
 
-**Settings → Advanced:** *Learn departure and homecoming* (off by default) · needs a charger whose status CJP follows
+**Settings → Learning:** *Learn departure and homecoming* (off by default) · needs a charger whose status CJP follows
 (no EV integration needed)
 
 The switch controls whether the learned times are used; the suggestions are still calculated and shown when it is off.
