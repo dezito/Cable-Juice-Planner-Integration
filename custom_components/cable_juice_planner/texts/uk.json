@@ -143,7 +143,7 @@
         "sun": "Сонце",
         "no_departure_planned": "Виїзди не заплановано",
         "solar": "сонце",
-        "bought": "куплено {kwh}kWh",
+        "bought": "куплено {kwh}кВт·год",
         "plan_include_estimations": "Ціни в рядках містять оціночні витрати мережі, {work_overview_solar_text}рівень батареї. Разом — це те, що купує план",
         "comparison_summary": "Оцінка (спосіб: {method}): {other_kwh}кВт·год {other_cost}{valuta} ({other_per_kwh}{valuta_kwh})<br>зараз {kwh}кВт·год {cost}{valuta} ({per_kwh}{valuta_kwh}), різниця {difference_kwh}кВт·год {difference_cost}{valuta}",
         "comparison_plan": "Огляд заряджання (**Оцінка, спосіб: {method}**)",

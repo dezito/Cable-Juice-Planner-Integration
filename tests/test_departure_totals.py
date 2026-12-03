@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import datetime
+import re
 
 import pytest
 
 from custom_components.cable_juice_planner.utils.formatting import load_texts
 
 from .test_method_comparison import _overview, _plan
+from .test_smart_charging import _set_prices
 
 TEXTS = load_texts("da", "DKK")
 
@@ -64,6 +66,45 @@ def test_every_bought_kwh_is_counted_to_a_day(settings: dict) -> None:
         assert counted == pytest.approx(engine.charge_hours["total_kwh"], abs=0.05)
     if "trip_date_time" in settings:
         assert sum(day["trip_total_kwh"] for day in days) > 0.0
+
+
+@pytest.mark.parametrize("level", [10.0, 25.0])
+def test_a_bought_kwh_label_never_stands_beside_a_price_that_is_not_its_own(level: float) -> None:
+    """A row's price can be cut to the drive's share (a low battery) or count stored energy and solar: the label then
+    says what its kWh cost, else the row's price is that cost."""
+    engine, result = _plan("fremsynet", level=level, settings=WORK)
+    dates = {day["start_of_day"].strftime("%d/%m"): day for key, day in engine.charging_plan.items() if isinstance(key, int)}
+    pattern = re.compile(r"\*(\d\d/\d\d)\*.*\| \*\*([\d.]+)\*\*<br>købt ([\d.]+)kWh(?: ([\d.]+) ?kr)? \|$")
+    rows = [match for line in _departure_plan(result).splitlines() if (match := pattern.search(line))]
+
+    assert rows
+    for match in rows:
+        date, price, kwh, cost = match.groups()
+        day = dates[date]
+        assert kwh == f"{day['work_total_kwh']:.1f}"
+        if cost is None:
+            assert price == f"{day['work_total_cost']:.2f}", match.group(0)
+        else:
+            assert cost == f"{day['work_total_cost']:.2f}" and cost != price, match.group(0)
+    assert any(match.group(4) for match in rows), "the scenario has a row whose price is not what was bought"
+
+
+def test_a_price_of_nothing_is_shown_beside_the_bought_kwh() -> None:
+    def free(snap) -> None:
+        for day in (snap.now.date(), snap.now.date() + datetime.timedelta(days=1)):
+            _set_prices(snap, day, lambda hour: 0.0)
+
+    _, result = _plan("smart", edit=free)
+    (row,) = [line for line in _departure_plan(result).splitlines() if line.startswith("|") and "23/10" in line]
+    assert "| **0.00**<br>købt " in row
+
+
+@pytest.mark.parametrize("method", ["always", "off"])
+def test_a_method_that_plans_nothing_shows_no_total_of_bought_kwh(method: str) -> None:
+    """Nothing is planned, and with Always charge the car charges at once: a total of 0 bought kWh would be false."""
+    _, result = _plan(method, settings=WORK)
+    departure_plan = _departure_plan(result)
+    assert "I alt" not in departure_plan and "købt" not in departure_plan
 
 
 def test_nothing_bought_shows_no_price_per_kwh() -> None:

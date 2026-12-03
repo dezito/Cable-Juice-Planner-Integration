@@ -909,11 +909,16 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                     d['goto'] = f"{d['goto']}**-{d['homecoming']}**" if d['goto'] and d['homecoming'] else d['goto']
                     d['battery_needed'] = f"{int(d['battery_needed'])}" if d['battery_needed'] else ""
                     d['kwh_needed'] = f"**{round(d['kwh_needed'], 1)}**" if d['kwh_needed'] else ""
-                    d['cost'] = f"**{d['cost']:.2f}**" if d['cost'] else ""
-                    # the price is for what is bought for the row, which can be far more than the drive it shows
-                    if round(d.get('bought_kwh', 0.0), 1) > 0.0:
+                    # what is bought for the row, which can be far more than the drive it shows. The row's price can be cut to
+                    # the drive's share or count stored energy and solar: then the bought kWh get their own cost beside them
+                    has_bought = round(d.get('bought_kwh', 0.0), 1) > 0.0
+                    cost_label = f"**{d['cost']:.2f}**" if d['cost'] or has_bought else ""
+                    if has_bought:
                         bought = self.t('ui.cheap_grid_charge_hours.departure_plan.bought', kwh=f"{d['bought_kwh']:.1f}")
-                        d['cost'] = f"{d['cost']}<br>{bought}" if d['cost'] else bought
+                        if f"{d['bought_cost']:.2f}" != f"{d['cost']:.2f}":
+                            bought = f"{bought} {d['bought_cost']:.2f}{self.t('ui.common.valuta')}"
+                        cost_label = f"{cost_label}<br>{bought}"
+                    d['cost'] = cost_label
                     d['from_grid'] = emoji_parse({'grid_charging': True}) if d['from_grid'] > 0.0 else ""
                     d['from_battery'] = emoji_parse({'battery_stored': True}) if d['from_battery'] > 0.0 else ""
                     d['from_battery_solar'] = emoji_parse({'battery_stored': True}) if d['from_battery_solar'] > 0.0 else ""
@@ -926,7 +931,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
             else:
                 overview.append(f"**{self.t('ui.cheap_grid_charge_hours.departure_plan.no_departure_planned')}**")
 
-            if sum(work_overview_total_kwh) > 0.0:
+            # (not with Always charge and Do not charge: nothing is planned, and Always charge buys all the same)
+            if sum(work_overview_total_kwh) > 0.0 and not self.plan_disabled():
                 # the total is what the plan buys (the charging overview's), not the sum of the rows: today's day off and
                 # charging for no departure have no row, and a row's price may count stored energy and solar
                 total_kwh, total_cost = float(chargeHours['total_kwh']), float(chargeHours['total_cost'])
