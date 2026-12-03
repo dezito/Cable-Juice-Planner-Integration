@@ -34,6 +34,7 @@ from .test_engine import DAY, OPTIONS, PLUGGED_IN, _price_rows, default_settings
 TEXTS = load_texts("da", "DKK")  # the texts as the integration loads them (the currency and the units filled in)
 TOMORROW = DAY + datetime.timedelta(days=1)
 NAMES = {"fremsynet": "Fremsynet AI-opladning", "smart": "Smart", "weekly": "Optimal ugeopladning"}
+NOTHING_PLANNED = "Skøn med Fremsynet AI-opladning: kan ikke vises, fordi planen med den ladeform ikke køber noget fra nettet"
 
 
 def _at(day: datetime.date, hour: int, minute: int = 30) -> datetime.datetime:
@@ -255,15 +256,82 @@ def test_a_comparison_that_cannot_be_made_or_shown_hides_only_itself(monkeypatch
 
 
 def test_a_method_with_no_rule_on_is_told_not_shown_as_a_saving() -> None:
-    """Weekly is live (the work plan is off with it): Foresighted AI charging has no rule on, so it would not charge at all. Its
-    empty plan is no saving: the section says so, with no kWh, price or difference."""
+    """Weekly is live: Foresighted AI charging has no rule that plans on, so its plan is empty. That is no saving: the section
+    says so, with no kWh, price or difference."""
     engine, result = _plan("weekly", settings={"typical_daily_distance": 0.0})
     overview = _overview(result)
-    assert "Skøn med Fremsynet AI-opladning: der ville ikke blive ladet, fordi ingen regel er slået til" in overview
+    assert NOTHING_PLANNED in overview
     assert "forskel" not in overview and "Ladeoversigt (**Skøn med" not in overview
-    # with a rule on (cheap power) it charges, and the numbers are shown
+    # with a rule that plans on (cheap power) the numbers are shown
     _, with_rule = _plan("weekly", settings={"typical_daily_distance": 0.0, "cheap_grid_charging": True})
-    assert "der ville ikke blive ladet" not in _overview(with_rule)
+    assert NOTHING_PLANNED not in _overview(with_rule) and "forskel" in _overview(with_rule)
+
+
+@pytest.mark.parametrize(
+    "rule", ["forced_charging_daily_battery_level", "allow_manual_charging_now", "allow_manual_charging_solar", "solar_charging", "calculate_charging_loss"]
+)
+def test_a_rule_that_only_acts_while_charging_is_not_shown_as_a_saving(rule: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Foresighted AI charging with only such a rule on does charge, but its plan books no hours: an empty plan, no saving."""
+    settings: dict = {"typical_daily_distance": 0.0}
+    if rule == "solar_charging":  # (its setting is only there with solar configured)
+        monkeypatch.setattr(CJPEngine, "solar_charging_enabled", lambda self: True)
+    else:
+        settings[rule] = True
+    engine, result = _plan("weekly", settings=settings)
+
+    other = []
+    assert engine.run_job(snapshot(_at(DAY, 21), settings={"charging_method": "weekly", **settings}, **PLUGGED_IN),
+                          lambda: other.append(engine.shadow_plan({"charging_method": "fremsynet"}))).error is None
+    assert other[0].total_kwh == 0.0, "the scenario: nothing is planned with that rule alone"
+    overview = _overview(result)
+    assert NOTHING_PLANNED in overview
+    assert "forskel" not in overview
+
+
+def _other_total(engine: CJPEngine, method: str, other: str, settings: dict) -> float:
+    plans = []
+    snap = snapshot(_at(DAY, 21), settings={"charging_method": method, **settings}, **PLUGGED_IN)
+    assert engine.run_job(snap, lambda: plans.append(engine.shadow_plan({"charging_method": other}))).error is None
+    return plans[0].total_kwh
+
+
+# a rule that plans, but finds nothing to book: the work plan with no work day
+NOTHING_TO_BOOK = {"typical_daily_distance": 0.0, "workplan_charging": True}
+
+
+def test_a_planning_rule_with_nothing_to_book_and_forced_charging_is_not_shown_as_a_saving() -> None:
+    settings = {**NOTHING_TO_BOOK, "forced_charging_daily_battery_level": True}
+    engine, result = _plan("weekly", settings=settings)
+    assert _other_total(engine, "weekly", "fremsynet", settings) == 0.0, "the scenario: the rule books nothing"
+    overview = _overview(result)
+    assert NOTHING_PLANNED in overview and "forskel" not in overview
+
+
+def test_a_planning_rule_with_nothing_to_book_is_shown_as_zero_without_such_a_rule() -> None:
+    """Nothing charges outside the plan: the other method would really buy nothing."""
+    engine, result = _plan("weekly", settings=NOTHING_TO_BOOK)
+    assert _other_total(engine, "weekly", "fremsynet", NOTHING_TO_BOOK) == 0.0
+    overview = _overview(result)
+    assert NOTHING_PLANNED not in overview and "forskel" in overview
+
+
+@pytest.mark.parametrize("forced", [True, False])
+def test_an_empty_live_plan_with_forced_charging_hides_the_section(forced: bool) -> None:
+    """Foresighted AI charging is live with nothing to book, Smart would buy. With forced charging on the car is charged
+    outside the live plan, so Smart's price is no extra cost against it; without it nothing is charged now, as shown."""
+    settings = {"typical_daily_distance": 0.0, "forced_charging_daily_battery_level": forced}
+    engine, result = _plan("fremsynet", settings=settings)
+    assert engine.charge_hours["total_kwh"] == 0.0 and _other_total(engine, "fremsynet", "smart", settings) > 0.0
+    assert ("Skøn med Smart" in _overview(result)) is not forced
+
+
+def test_hours_that_are_planned_are_shown_whatever_the_flag_says() -> None:
+    """The text is for an empty plan only: numbers are never hidden."""
+    engine, _ = _plan("fremsynet")
+    live = {"total_kwh": 10.0, "total_cost": 15.0}
+    other = ShadowPlan(charge_hours={"total_kwh": 12.5, "total_cost": 25.0}, charging_plan={}, no_planned_rules=True, charges_outside_plan=True)
+    plan = {0: {"start_of_day": _at(DAY, 0, 0)}}
+    assert "forskel +2.5kWh" in " ".join(engine.method_comparison_overview(live, plan, other, {}))
 
 
 def test_the_numbers_of_the_section_are_those_of_the_two_plans() -> None:

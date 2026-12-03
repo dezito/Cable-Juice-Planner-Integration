@@ -71,9 +71,12 @@ the plan now), and lists the hours of the other plan. Read it as an **estimate**
 - It covers **grid purchases only**: solar and the home battery are not in it.
 - The two plans can charge **different amounts** (Smart fills to the max every day, Foresighted AI charging only charges
   what is needed), so compare the price per kWh, not only the total.
-- A method with **no rule on** does not charge at all (Foresighted AI charging with every rule off). The section then says
-  that nothing would be charged, instead of showing an empty plan as a saving.
+- An **empty plan** is not always a saving. Solar surplus charging, forced charging below the daily target, manual
+  charging and *Calculate charging loss* buy no hours in advance: they act while charging. If the other method's plan is
+  empty and one of them is on, or no rule that plans is on (work plan, trip, typical daily distance, cheap power, full
+  charge, Smart or Optimal weekly charging), the section says that no estimate can be shown.
 - 🔮 marks an hour priced by the price provider's **forecast**, and 🗄️ an hour priced from CJP's own **price history**
   (the hours without a published price). ❓ marks an hour whose price has no known source. The estimate changes when the real prices arrive.
-- It is shown whenever either plan charges, with or without a work plan. If the other plan cannot be made, the section is
-  left out and the real plan is not affected.
+- It is shown whenever either plan charges, with or without a work plan, except when the plan in use is empty while one of
+  the rules that only act while charging is on. If the other plan cannot be made, the section is left out and the real
+  plan is not affected.

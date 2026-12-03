@@ -61,14 +61,14 @@ class ComparedHour:
 class MethodComparison:
     """The plan of the live method against the plan of `method`, from the same prices, battery level and forecasts. The totals
     are the grid purchases the plans book: solar and the home battery are not in them, and the plans may charge different
-    amounts (the days without work or a trip are driven by Smart and the weekly method only), so each side's kWh and cost are
-    shown, not only the cost. A method with no charging rule on does not charge: that is told, never shown as a saving."""
+    amounts (each method charges to its own level), so each side's kWh and cost are shown, not only the cost. An empty plan
+    is no saving when no rule that plans is on or the car can be charged outside it: that is told instead of the numbers."""
 
     method: str
     until: datetime.date  # the last day of the plan
     kwh: float
     cost: float
-    no_rules: bool  # the other method would not charge at all: no rule is on with it (the plan is empty, not cheap)
+    nothing_planned: bool  # the other plan is empty and says nothing about what would be charged: not cheap
     live_kwh: float
     live_cost: float
     hours: tuple[ComparedHour, ...]
@@ -123,7 +123,10 @@ class PlannerComparison:
         try:
             live_kwh, live_cost = _totals(charge_hours)
             kwh, cost = _totals(other.charge_hours)
-            if live_kwh <= MIN_KWH and (kwh <= MIN_KWH or other.no_charging_rules):
+            nothing_planned = kwh <= MIN_KWH and (other.no_planned_rules or other.charges_outside_plan)
+            # neither buys anything, or the live plan is empty while the car can be charged outside it: against that empty
+            # plan the other one would read as the dearer
+            if live_kwh <= MIN_KWH and (kwh <= MIN_KWH or self.charges_outside_the_plan()):
                 return None
             sources = self.grid_price_cache.get("sources") or {}
             hours = tuple(
@@ -146,7 +149,7 @@ class PlannerComparison:
                 until=charging_plan[last_day]["start_of_day"].date(),
                 kwh=kwh,
                 cost=cost,
-                no_rules=other.no_charging_rules,
+                nothing_planned=nothing_planned,
                 live_kwh=live_kwh,
                 live_cost=live_cost,
                 hours=hours,
@@ -173,7 +176,7 @@ class PlannerComparison:
     def _comparison_lines(self, comparison: MethodComparison) -> list[str]:
         t = self.t
         base = "ui.cheap_grid_charge_hours.departure_plan"
-        if comparison.no_rules:
+        if comparison.nothing_planned:
             summary = t(f"{base}.comparison_no_rules", method=t(f"{base}.method.{comparison.method}"))
             return ["<details>", f"<summary>{summary}</summary>\n", "</details>\n"]
         fmt = {

@@ -24,7 +24,7 @@ some of them, a persistent notification lists the missing cards with links to th
 | **Trip** | departure, arrival, target and preheating |
 | **Public charging** | only while a charge waits for its price |
 | **Charging history** | each charge with time, reason, %, kWh, price and price/kWh, and per month km, kWh, share from solar and price |
-| **Overview** | the plan with a reason for each hour, the departure plan, the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. With the card_mod add-on installed, tables have no visible row or column borders and every other table row is slightly shaded, starting with the first row (not in a table with one row). The solar steps table under *Settings → Solar → Read more* has the same style |
+| **Overview** | the plan with a reason for each hour, the departure plan (each row's price and the kWh bought for it, with their own cost when the row's price is a share or counts stored energy or solar, and a total of what the plan buys), the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. With the card_mod add-on installed, tables have no visible row or column borders and every other table row is slightly shaded, starting with the first row (not in a table with one row). The solar steps table under *Settings → Solar → Read more* has the same style |
 
 | Battery and charging plan | Electricity prices |
 | --- | --- |

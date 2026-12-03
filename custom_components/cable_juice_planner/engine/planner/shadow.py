@@ -90,9 +90,10 @@ class ShadowPlan:
 
     charge_hours: dict[Any, Any]  # chargeHours: price period -> hour, plus total_kwh, total_cost and the other totals
     charging_plan: dict[Any, Any]  # the days of the plan
-    # no charging rule is on with these settings (no_charging_modes_active()): CJP would not charge at all, so the plan has
-    # nothing to compare with
-    no_charging_rules: bool = False
+    # no_planned_rules: no rule that books hours is on with these settings. charges_outside_plan: a rule is on that charges
+    # without booking. With either, an empty plan says nothing about what would be charged
+    no_planned_rules: bool = False
+    charges_outside_plan: bool = False
 
     @property
     def total_kwh(self) -> float:
@@ -142,4 +143,9 @@ class PlannerShadow:
         charge_hours = clone.build_charging_plan(energy_prediction)
         if charge_hours is None:
             return None
-        return ShadowPlan(charge_hours=charge_hours, charging_plan=clone.charging_plan, no_charging_rules=clone.no_charging_modes_active())
+        return ShadowPlan(
+            charge_hours=charge_hours,
+            charging_plan=clone.charging_plan,
+            no_planned_rules=clone.no_planned_charging_rules(),
+            charges_outside_plan=clone.charges_outside_the_plan(),
+        )

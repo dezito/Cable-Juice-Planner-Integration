@@ -232,11 +232,13 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                 "trip_battery_level_needed": 0.0,
                 "trip_battery_level_above_max": 0.0,
                 "trip_total_cost": 0.0,
+                "trip_total_kwh": 0.0,  # bought for it, beside its cost (the departure plan)
                 "offday": False,
                 "offday_range_needed": 0.0,
                 "offday_battery_level_needed": 0.0,
                 "offday_kwh_needed": 0.0,
                 "offday_total_cost": 0.0,
+                "offday_total_kwh": 0.0,
                 "workday": False,
                 "work_range_needed": 0.0,
                 "work_battery_level_needed": 0.0,
@@ -247,6 +249,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                 "work_away": False,
                 "work_last_charging": None,
                 "work_total_cost": 0.0,
+                "work_total_kwh": 0.0,
                 "total_needed_battery_level": 0.0,
                 "day_text": day_text,
                 "label": None,
@@ -486,6 +489,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                             kwh_added = self.percentage_to_kwh(battery_level_added, include_charging_loss=False)
                             charging_plan[day]['trip_kwh_needed'] += kwh_added
                             charging_plan[day]["trip_total_cost"] += chargeHours[timestamp]["Cost"]
+                            charging_plan[day]["trip_total_kwh"] += chargeHours[timestamp]["kWh"]
 
                             # the solar forecast is kept per price period, not per booking time
                             self.remove_solar_prediction_from_charge_hours(charging_plan, energy_prediction_db, price_starts[timestamp], day, battery_level_added, solar_percentage_prediction=solar_percentage_prediction)
@@ -851,8 +855,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
             _LOGGER.error(f"chargeHours:\n{pformat(chargeHours, width=200, compact=True)}")
 
         try:
-            work_overview_total_kwh = []
-            work_overview_total_cost = []
+            work_overview_total_kwh = []  # the needs of the rows: whether there is a total to show
 
             overview.append("<center>\n")
             overview.append(f"## 🗓️ {self.t('ui.cheap_grid_charge_hours.departure_plan.title')} ##")
@@ -866,7 +869,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
 
                 for k, d in work_overview.items():
                     work_overview_total_kwh.append(d['kwh_needed'])
-                    work_overview_total_cost.append(d['cost'])
 
                     if charging_plan[d['day']]['workday'] and now < charging_plan[d['day']]['work_goto']:
                         start_battery_level = charging_plan[d['day']]['battery_level_before_work_sum']
@@ -907,7 +909,16 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                     d['goto'] = f"{d['goto']}**-{d['homecoming']}**" if d['goto'] and d['homecoming'] else d['goto']
                     d['battery_needed'] = f"{int(d['battery_needed'])}" if d['battery_needed'] else ""
                     d['kwh_needed'] = f"**{round(d['kwh_needed'], 1)}**" if d['kwh_needed'] else ""
-                    d['cost'] = f"**{d['cost']:.2f}**" if d['cost'] else ""
+                    # what is bought for the row, which can be far more than the drive it shows. The row's price can be cut to
+                    # the drive's share or count stored energy and solar: then the bought kWh get their own cost beside them
+                    has_bought = round(d.get('bought_kwh', 0.0), 1) > 0.0
+                    cost_label = f"**{d['cost']:.2f}**" if d['cost'] or has_bought else ""
+                    if has_bought:
+                        bought = self.t('ui.cheap_grid_charge_hours.departure_plan.bought', kwh=f"{d['bought_kwh']:.1f}")
+                        if f"{d['bought_cost']:.2f}" != f"{d['cost']:.2f}":
+                            bought = f"{bought} {d['bought_cost']:.2f}{self.t('ui.common.valuta')}"
+                        cost_label = f"{cost_label}<br>{bought}"
+                    d['cost'] = cost_label
                     d['from_grid'] = emoji_parse({'grid_charging': True}) if d['from_grid'] > 0.0 else ""
                     d['from_battery'] = emoji_parse({'battery_stored': True}) if d['from_battery'] > 0.0 else ""
                     d['from_battery_solar'] = emoji_parse({'battery_stored': True}) if d['from_battery_solar'] > 0.0 else ""
@@ -920,12 +931,14 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
             else:
                 overview.append(f"**{self.t('ui.cheap_grid_charge_hours.departure_plan.no_departure_planned')}**")
 
-            work_overview_total_kwh_sum = sum(work_overview_total_kwh)
-            work_overview_total_cost_sum = sum(work_overview_total_cost)
-            work_overview_per_kwh = work_overview_total_cost_sum / work_overview_total_kwh_sum if work_overview_total_kwh_sum > 0.0 else 0.0
-
-            if work_overview_total_kwh_sum > 0.0:
-                overview.append(f"\n**{self.t('ui.common.total')} {round(work_overview_total_kwh_sum, 1):.1f}kWh {round(work_overview_total_cost_sum, 2):.2f}{self.t('ui.common.valuta')} ({round(work_overview_per_kwh, 2):.2f} {self.t('ui.common.valuta_kwh')})**")
+            # (not with Always charge and Do not charge: nothing is planned, and Always charge buys all the same)
+            if sum(work_overview_total_kwh) > 0.0 and not self.plan_disabled():
+                # the total is what the plan buys (the charging overview's), not the sum of the rows: today's day off and
+                # charging for no departure have no row, and a row's price may count stored energy and solar
+                total_kwh, total_cost = float(chargeHours['total_kwh']), float(chargeHours['total_cost'])
+                bought = self.t('ui.cheap_grid_charge_hours.departure_plan.bought', kwh=f"{total_kwh:.1f}")
+                per_kwh = f"{total_cost / total_kwh:.2f}" if total_kwh > 0.0 else "–"
+                overview.append(f"\n**{self.t('ui.common.total')} {bought} {total_cost:.2f}{self.t('ui.common.valuta')} ({per_kwh} {self.t('ui.common.valuta_kwh')})**")
 
                 work_overview_solar_text = f"{self.t('ui.cheap_grid_charge_hours.departure_plan.solar')} & " if self.is_solar_configured() else ""
                 overview.append(f"##### 📎{self.t('ui.cheap_grid_charge_hours.departure_plan.plan_include_estimations', work_overview_solar_text=work_overview_solar_text)} #####")

@@ -938,8 +938,11 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   change of an object the clone shares with the engine is a leak: extend `tests/test_shadow_plan.py`.
 - The comparison under the departure plan (`engine/planner/comparison.py`) is a shadow run of the other method, made before
   the live plan and only once per plan. It must never change the live plan, and a failure hides only that section. Its
-  totals are grid purchases only, so show kWh and price for both sides, not the cost alone, and say so when the other method
-  has no charging rule on (`ShadowPlan.no_charging_rules`) instead of showing its empty plan as a saving.
+  totals are grid purchases only, so show kWh and price for both sides, not the cost alone, and never show an empty plan as
+  a saving: when the other method's plan buys nothing and either no rule that books hours is on
+  (`ShadowPlan.no_planned_rules`) or a rule that only acts while charging is on (`ShadowPlan.charges_outside_plan`: solar
+  surplus, forced charging, manual charging, the loss measurement), say so instead of the numbers; when the live plan buys
+  nothing while such a rule is on, leave the section out.
 - Smart plans only hours that have a price (published, then the provider's forecast, then the price database) and sends no
   notification for its 07:00 pseudo-departure.
 - A charge with `always` is booked as its own kind `always`: not manual, not unplanned, no deviation.

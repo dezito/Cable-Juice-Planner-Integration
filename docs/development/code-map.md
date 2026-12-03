@@ -63,6 +63,8 @@ tests/                                   Pytest suite
 ├── test_typical_distance.py             The typical daily distance in every method (days without work, a trip, today), the drive before a work day, a trip charged to its target, the solar forecast in every method
 ├── test_method_comparison.py            The comparison under the departure plan: which method is shown, the numbers of both sides, the price marks, a shadow plan that fails, the log of a shadow plan, the texts in every language
 ├── test_smart_charging.py               The Smart method: the deadline (work, trip, 07:00), the buffer, the hours it books, the car away, price forecast, clock changes
+├── test_departure_totals.py             The departure plan's bought kWh: each row's, counted to a day, and a total that is what the plan buys
+├── test_future_support.py               The shared helpers of the future-charging rules: where a booked charge counts in the days' battery levels
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
 ├── test_analysis.py / test_config_flow.py      Analysis and setup/options
 ├── test_init.py / test_backup.py / test_debug_export.py  Lifecycle and persistence

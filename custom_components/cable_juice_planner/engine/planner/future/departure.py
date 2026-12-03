@@ -45,6 +45,8 @@ class FutureDeparture:
                         kwh_needed = ctx.charging_plan[day]['trip_kwh_needed' if event_type == 'trip' else 'work_kwh_needed']
                         range_needed = (ctx.trip_range or 0.0) if event_type == 'trip' else ctx.charging_plan[day]['work_range_needed']
                         cost = ctx.charging_plan[day]["trip_total_cost" if event_type == "trip" else "work_total_cost"]
+                        bought_kwh = ctx.charging_plan[day]["trip_total_kwh" if event_type == "trip" else "work_total_kwh"]
+                        bought_cost = cost  # of those kWh: the row's own price is changed below
                     elif event_type == 'offday' and ctx.charging_plan[day][event_type] and day > 0 and (
                         self.fill_up_charging_enabled() or self.smart_charging_enabled() or ctx.charging_plan[day]['offday_battery_level_needed'] > 0.0
                     ):
@@ -56,6 +58,8 @@ class FutureDeparture:
                         kwh_needed = max(ctx.charging_plan[day]['offday_kwh_needed'], 0.0)
                         range_needed = ctx.charging_plan[day]['offday_range_needed']
                         cost = ctx.charging_plan[day]["offday_total_cost"]
+                        bought_kwh = ctx.charging_plan[day]["offday_total_kwh"]
+                        bought_cost = cost
                     else:
                         continue
 
@@ -168,6 +172,8 @@ class FutureDeparture:
                             "kwh_needed": self.percentage_to_kwh(battery_level_needed, include_charging_loss=True),
                             "range_needed": range_needed,
                             "cost": cost,
+                            "bought_kwh": bought_kwh,
+                            "bought_cost": bought_cost,
                             "from_grid": from_grid,
                             "from_battery": from_battery,
                             "from_battery_solar": from_battery_solar,
