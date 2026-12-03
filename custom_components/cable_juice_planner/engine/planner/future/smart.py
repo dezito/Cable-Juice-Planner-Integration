@@ -113,6 +113,7 @@ class FutureSmart:
                 if not battery_level_id:
                     continue
 
+                kwh_before = ctx.totalkWh
                 kwh_needed, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(
                     ctx.chargeHours, ctx.charging_plan, kwh_needed, ctx.totalCost, ctx.totalkWh, timestamp, price, None, None, kwh_available,
                     sum(ctx.charging_plan[what_day][battery_level_id]),
@@ -125,6 +126,7 @@ class FutureSmart:
                     self.add_charging_to_days(ctx, day, what_day, charging_sessions_id, battery_level_added)
                     if plan_day['offday']:
                         plan_day['offday_total_cost'] += cost_added
+                        plan_day['offday_total_kwh'] += ctx.totalkWh - kwh_before
         except Exception as e:
             error_message = f"Error in smart charging for day {day}: {e} {type(e)}"
             _LOGGER.warning(error_message)

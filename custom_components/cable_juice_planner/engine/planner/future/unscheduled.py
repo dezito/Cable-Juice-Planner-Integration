@@ -171,6 +171,7 @@ class FutureUnscheduled:
                         else:
                             continue
 
+                        kwh_before = ctx.totalkWh
                         kwh_left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, kwh_needed, ctx.totalCost, ctx.totalkWh, timestamp, price, very_cheap_price, ultra_cheap_price, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id}, max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=hour_rules)
                         # the charged kWh count for every target level
                         kwh_added = self.percentage_to_kwh(battery_level_added, include_charging_loss=True)
@@ -186,6 +187,7 @@ class FutureUnscheduled:
                             self.add_charging_to_days(ctx, day, what_day, charging_sessions_id, battery_level_added)
                             if ctx.charging_plan[day]['offday']:
                                 ctx.charging_plan[day]['offday_total_cost'] += cost_added
+                                ctx.charging_plan[day]['offday_total_kwh'] += ctx.totalkWh - kwh_before
         except Exception as e:
             error_message = f"Error in fill up or need recommended full charge for day {day}: {e} {type(e)}"
             _LOGGER.warning(error_message)

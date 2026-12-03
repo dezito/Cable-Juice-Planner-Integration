@@ -40,8 +40,8 @@ class FutureScheduled:
 
         return False
 
-    def scheduled_charging_added(self, ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added):
-        """Book an hour added by scheduled_planner: solar, the cost of trip/work and the battery levels."""
+    def scheduled_charging_added(self, ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added, kwh_bought):
+        """Book an hour added by scheduled_planner: solar, the cost and bought kWh of trip/work and the battery levels."""
         self.remove_solar_prediction_from_charge_hours(ctx.charging_plan, ctx.energy_prediction_db, timestamp, day, battery_level_added)
 
         total_trip_battery_level_needed = ctx.charging_plan[day]['trip_battery_level_needed'] + ctx.charging_plan[day]['trip_battery_level_above_max']
@@ -75,13 +75,15 @@ class FutureScheduled:
 
         if battery_level_sum > 0.0:
             if "trip" in ctx.charging_plan[day]['rules']:
-                cost_trip = (total_trip_battery_level_needed / battery_level_sum) * cost_added
-                ctx.charging_plan[day]['trip_total_cost'] += cost_trip
+                trip_share = total_trip_battery_level_needed / battery_level_sum
+                ctx.charging_plan[day]['trip_total_cost'] += trip_share * cost_added
+                ctx.charging_plan[day]['trip_total_kwh'] += trip_share * kwh_bought
 
             for rule in ctx.charging_plan[day].get('rules', []):
                 if 'workday_preparation' in rule:
-                    cost_work = (work_battery_level_needed / battery_level_sum) * cost_added
-                    ctx.charging_plan[day]['work_total_cost'] += cost_work
+                    work_share = work_battery_level_needed / battery_level_sum
+                    ctx.charging_plan[day]['work_total_cost'] += work_share * cost_added
+                    ctx.charging_plan[day]['work_total_kwh'] += work_share * kwh_bought
                     break
 
         charging_sessions_id = self.add_charging_session_to_day(ctx, timestamp, what_day, battery_level_id)
@@ -232,11 +234,12 @@ class FutureScheduled:
                             needed = needed_in(timestamp, work_comes_first=True)
                             if round(needed, 1) <= 0.0:
                                 continue
+                            kwh_before = ctx.totalkWh
                             left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, needed, ctx.totalCost, ctx.totalkWh, timestamp, price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id},                             max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'], until=departure_for(timestamp))
                             charged(timestamp, needed - left)
 
                             if timestamp in ctx.chargeHours and battery_level_added:
-                                self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added)
+                                self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added, ctx.totalkWh - kwh_before)
                         else:
                             while_loop = False
                             break
@@ -286,11 +289,12 @@ class FutureScheduled:
                             '''if round(sum(charging_plan[what_day][battery_level_id]), 0) >= self.get_max_recommended_charge_limit_battery_level() - 1.0:
                                 #Workaround for cold battery percentage: ex. 90% normal temp = 89% cold temp
                                 continue'''
+                            kwh_before = ctx.totalkWh
                             left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, needed, ctx.totalCost, ctx.totalkWh, timestamp, hour_price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id}, max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'])
                             charged(timestamp, needed - left)
 
                             if timestamp in ctx.chargeHours and battery_level_added:
-                                self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added)
+                                self.scheduled_charging_added(ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added, ctx.totalkWh - kwh_before)
                     if round(kwh_needed_today, 1) > 0.0 and self.kwh_to_percentage(kwh_needed_today, include_charging_loss = True) > 0.0:
                         if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
                             _LOGGER.warning(f"Battery level above max recommended charge limit {self.get_max_recommended_charge_limit_battery_level()}%, could not fullfill needed kWh for day {day}, left kwh_needed_today {kwh_needed_today}kWh")

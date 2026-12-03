@@ -723,24 +723,36 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
     def is_calculating_charging_loss(self) -> bool:
         return self.switch_state("calculate_charging_loss", error_state="off") == "on"
 
-    def no_charging_modes_active(self) -> bool:
-        if self.charging_method() == CHARGING_METHOD_OFF:
-            # Do not charge: no rule counts; only what the user starts by hand (manual charging, the loss measurement)
-            return not (self.manual_charging_enabled() or self.manual_charging_solar_enabled() or self.is_calculating_charging_loss())
+    def no_planned_charging_rules(self) -> bool:
+        """No rule that books hours in the charging plan is on (see charges_outside_the_plan() for the others). Always charge
+        and Do not charge count as rules here and book nothing: the comparison never reaches them (OTHER_METHOD)."""
         return not (
             self.is_trip_planned()
-            or self.solar_charging_enabled()
             or self.workplan_charging_enabled()
             or self.charging_method() != DEFAULT_CHARGING_METHOD  # smart and weekly are rules
             # the default method charges for the typical daily distance of the days without work (0: it is no rule of its own)
             or self.get_entity_daily_distance() > 0.0
             or self.cheap_grid_charging_enabled()
-            or self.switch_state("forced_charging_daily_battery_level", error_state="off") == "on"
             or self.number_state("full_charge_recommended", error_state=0.0) > 0.0
+        )
+
+    def charges_outside_the_plan(self) -> bool:
+        """A rule is on that only acts while charging and books no hours in the plan: solar surplus, forced charging below the
+        daily target, manual charging, the loss measurement."""
+        return bool(
+            self.solar_charging_enabled()
+            or self.switch_state("forced_charging_daily_battery_level", error_state="off") == "on"
             or self.is_calculating_charging_loss()
             or self.manual_charging_enabled()
             or self.manual_charging_solar_enabled()
         )
+
+    def no_charging_modes_active(self) -> bool:
+        """No charging rule at all is on: nothing is charged."""
+        if self.charging_method() == CHARGING_METHOD_OFF:
+            # Do not charge: no rule counts; only what the user starts by hand (manual charging, the loss measurement)
+            return not (self.manual_charging_enabled() or self.manual_charging_solar_enabled() or self.is_calculating_charging_loss())
+        return self.no_planned_charging_rules() and not self.charges_outside_the_plan()
 
     # ------------------------------------------------------------------ #
     # Battery math

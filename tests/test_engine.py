@@ -185,7 +185,7 @@ def test_no_charging_mode_does_not_charge(status: str) -> None:
 
 def test_forced_charging_alone_is_a_charging_rule() -> None:
     """Forced charging is a rule the user turned on: with only it on, a battery under the daily minimum is charged."""
-    engine, result = run(3, level=10, settings={"forced_charging_daily_battery_level": True}, **PLUGGED_IN)
+    engine, result = run(3, level=10, settings={"forced_charging_daily_battery_level": True, "typical_daily_distance": 0.0}, **PLUGGED_IN)
     assert engine.charger_action == "charge"
     assert result.states["charging_watts"] == MAX_WATT
 
@@ -1883,17 +1883,22 @@ def test_scheduled_cost_split_uses_only_capacity_available_to_each_rule(
                 "rules": ["trip", "first_workday_preparation"],
                 "trip_total_cost": 0.0,
                 "work_total_cost": 0.0,
+                "trip_total_kwh": 0.0,
+                "work_total_kwh": 0.0,
             }
         },
         energy_prediction_db={},
     )
 
     engine.scheduled_charging_added(
-        ctx, 0, 0, datetime.datetime.combine(DAY, datetime.time(2)), "battery_level_before_work", 1.0, -30.0
+        ctx, 0, 0, datetime.datetime.combine(DAY, datetime.time(2)), "battery_level_before_work", 1.0, -30.0, 6.0
     )
 
     assert ctx.charging_plan[0]["work_total_cost"] == pytest.approx(expected_work_cost)
     assert ctx.charging_plan[0]["trip_total_cost"] == pytest.approx(expected_trip_cost)
+    # the bought kWh are split like the cost
+    assert ctx.charging_plan[0]["work_total_kwh"] == pytest.approx(expected_work_cost / -30.0 * 6.0)
+    assert ctx.charging_plan[0]["trip_total_kwh"] == pytest.approx(expected_trip_cost / -30.0 * 6.0)
 
 
 @pytest.mark.parametrize("buffer", [0, 1, 2, 3])

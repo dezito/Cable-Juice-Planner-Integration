@@ -89,7 +89,8 @@ class FutureSupport:
                 return
             for i in range(max(what_day - 1, 0), day + 1):
                 if charging_sessions_id == "battery_level_before_work":
-                    if i == max(what_day - 1, 0) and day > 0:
+                    # the day before: before work is after its midnight (today has no day before, it counts once below)
+                    if i == what_day - 1:
                         ctx.charging_plan[i]['battery_level_at_midnight'].append(battery_level_added)
 
                     if  i >= what_day:
