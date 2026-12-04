@@ -30,7 +30,16 @@ _LOGGER = logging.getLogger(__name__)
 class CoordinatorData:
     """Collects the snapshot for the worker and keeps the history buffers."""
 
-    async def _async_snapshot(self, include_prices: bool = False, include_forecast: bool = False) -> Snapshot:
+    def _weather_wanted(self) -> bool:
+        """The weather forecast also without solar (preheating, Adjust driving efficiency to temperature), but only with a
+        weather entity set: without one the service is never called (and its missing service never logged)."""
+        weather_ids = self.config["forecast"]["entity_ids"]
+        return bool(self.solar_configured or weather_ids.get("hourly_service_entity_id") or weather_ids.get("daily_service_entity_id"))
+
+    async def _async_snapshot(
+        self, include_prices: bool = False, include_forecast: bool = False, weather: dict | None = None, solar_rows: dict | None = None
+    ) -> Snapshot:
+        """weather, solar_rows: the forecasts already fetched for this job (async_run_job), else they are fetched here."""
         await self._async_refresh_statistics()
         now = self._local_now()
         states: dict[str, str] = {}
@@ -74,16 +83,13 @@ class CoordinatorData:
         if include_prices and (not self._price_snapshot_time or time.monotonic() - self._price_snapshot_time > PRICE_SNAPSHOT_SECONDS):
             snapshot.price_data = self._price_snapshot()
             self._price_snapshot_time = time.monotonic()
-        # the weather forecast also without solar (preheating, Adjust driving efficiency to temperature), but only with a
-        # weather entity set: without one the service is never called (and its missing service never logged)
-        weather_ids = self.config["forecast"]["entity_ids"]
-        if include_forecast and (self.solar_configured or weather_ids.get("hourly_service_entity_id") or weather_ids.get("daily_service_entity_id")):
-            snapshot.forecast_dict = await self._async_weather_forecasts()
+        if include_forecast and self._weather_wanted():
+            snapshot.forecast_dict = weather if weather is not None else await self._async_weather_forecasts()
         if include_forecast and self.solar_configured:
             # the hourly solar forecast rows: Solcast's own detailedHourly, else the energy platform of Forecast.Solar
             # or Helios Forecast (utils/solar_forecast.py), normalised to the same rows
             solcast = self._solcast_snapshot()
-            snapshot.solcast = solcast or await self._async_energy_forecast_snapshot()
+            snapshot.solcast = solcast or (solar_rows if solar_rows is not None else await self._async_energy_forecast_snapshot())
             # where the rows were read from: Solcast is told by the platform cached at the start, which the registry may not repeat
             snapshot.solar_source = "solcast_solar" if solcast else self._solar_source()
         return snapshot

@@ -4,6 +4,7 @@ from __future__ import annotations
 from homeassistant.components import persistent_notification
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import Unauthorized, UnknownUser
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -46,12 +47,27 @@ class CJPButton(CJPEntity, ButtonEntity):
         self.coordinator.async_press(self._key)
 
 
-class CJPExportButton(CJPEntity, ButtonEntity):
+class _AdminButton(CJPEntity, ButtonEntity):
+    """A button only an administrator may press (it writes an export or deletes edits): button.press is not admin checked."""
+
+    async def _async_require_admin(self) -> None:
+        context = self._context
+        if context is None or not context.user_id:
+            return  # no user: an automation, as for an admin service
+        user = await self.hass.auth.async_get_user(context.user_id)
+        if user is None:
+            raise UnknownUser(context=context)
+        if not user.is_admin:
+            raise Unauthorized(context=context)
+
+
+class CJPExportButton(_AdminButton):
     """Write a backup of the databases and settings to cable_juice_planner_backups."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     async def async_press(self) -> None:
+        await self._async_require_admin()
         name = await async_export(self.hass, self.coordinator.entry)
         persistent_notification.async_create(
             self.hass,
@@ -61,20 +77,22 @@ class CJPExportButton(CJPEntity, ButtonEntity):
         )
 
 
-class CJPExportDebugButton(CJPEntity, ButtonEntity):
+class CJPExportDebugButton(_AdminButton):
     """Write the anonymised debug file for a GitHub issue to cable_juice_planner_debug."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     async def async_press(self) -> None:
+        await self._async_require_admin()
         name = await async_export_debug(self.hass, self.coordinator)
         await async_notify_debug(self.hass, self.coordinator, name)
 
 
-class CJPResetDashboardButton(CJPEntity, ButtonEntity):
+class CJPResetDashboardButton(_AdminButton):
     """Throw away the edits made to the sidebar dashboard in the UI."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     async def async_press(self) -> None:
+        await self._async_require_admin()
         await async_reset_dashboard(self.hass, self.coordinator.prefix)

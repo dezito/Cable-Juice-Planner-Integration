@@ -467,10 +467,10 @@ class HistoryCombine:
             added_percentage = round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1)
             minutes = minutes_between(session["start"], self.now(), error_value=self.now().minute)
             kwh_from_local_energy = solar_kwh_of_local_energy = powerwall_kwh_of_local_energy = 0.0
-            price = 0.0
+            price = None
             try:
                 kwh_from_local_energy, solar_kwh_of_local_energy, powerwall_kwh_of_local_energy = self.calc_local_energy_kwh(minutes, kwh, solar_period_current_hour=False)
-                price = round(self.calc_kwh_price(minutes, solar_period_current_hour=True), 3)
+                price = self.calc_kwh_price(minutes, solar_period_current_hour=True)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.error("Error calculating local energy kWh or price: %s %s", err, type(err))
                 self.persistent_notification(
@@ -478,6 +478,12 @@ class HistoryCombine:
                     f"{self.title} failed",
                     f"{self.name}__charging_history_calc_local_energy_kwh_or_price_failed",
                 )
+            if price is None:
+                # as for charging no session booked (unbooked.py): the highest buy price of the window. Without any price at
+                # all it stays 0, which the economy and the What-if read as a missing price
+                highest = self._highest_buy_price(when, self.now())
+                price = 0.0 if highest is None else highest
+            price = round(price, 3)
             cost = round(kwh * price, price_decimals(self.config))
             entry = db[when]
             entry["percentage"] = round(added_percentage, 1)

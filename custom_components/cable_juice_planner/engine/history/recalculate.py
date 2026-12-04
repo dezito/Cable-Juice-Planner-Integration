@@ -50,24 +50,26 @@ class HistoryRecalculate:
                         remove_keys.append(start)
                     else:
                         break
-            for key in remove_keys:
-                if key != start:
-                    _LOGGER.info("Removing key %s from CHARGING_HISTORY_DB", key)
-                    del db[key]
 
             end_charger_meter = float(self.get_state(self.config["charger"]["entity_ids"]["kwh_meter_entity_id"], float_type=True))
             added_kwh = end_charger_meter - start_charger_meter
             added_percentage = self.kwh_to_percentage(added_kwh, include_charging_loss=True)
 
             kwh_from_local_energy = solar_kwh_of_local_energy = powerwall_kwh_of_local_energy = 0.0
-            price = 0.0
+            price = None
             try:
                 kwh_from_local_energy, solar_kwh_of_local_energy, powerwall_kwh_of_local_energy = self.calc_local_energy_kwh(now.minute, added_kwh, solar_period_current_hour=True)
                 price = self.calc_kwh_price(now.minute, solar_period_current_hour=True)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.error("Error calculating local energy kWh or price: %s %s", err, type(err))
                 self.persistent_notification(f"Error calculating local energy kWh or price: {err} {type(err)}", f"{self.title} error", f"{self.name}_charging_history_recalc_price")
+            if price is None:
+                return False  # the recalculation only refines: without a price the entries stay as they were booked
 
+            for key in remove_keys:  # (only now: their charge goes into the entry written below)
+                if key != start:
+                    _LOGGER.info("Removing key %s from CHARGING_HISTORY_DB", key)
+                    del db[key]
             cost = added_kwh * price
             emoji = emoji_sorting(emoji_update_local_energy(emojis=emoji, kwh_from_local_energy=kwh_from_local_energy, solar_kwh_of_local_energy=solar_kwh_of_local_energy, powerwall_kwh_of_local_energy=powerwall_kwh_of_local_energy))
             db[start]["kWh"] = round(added_kwh, 3)

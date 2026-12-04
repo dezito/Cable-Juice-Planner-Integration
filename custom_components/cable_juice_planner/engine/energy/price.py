@@ -153,7 +153,8 @@ class EnergyPrice:
                 raise
             return result["price"]
 
-    def calc_kwh_price(self, period=60, update_entities=False, solar_period_current_hour=False) -> float:
+    def calc_kwh_price(self, period=60, update_entities=False, solar_period_current_hour=False) -> float | None:
+        """What a kWh the car charged in the period cost; None when it can't be calculated (never 0: that reads as free)."""
         ev_total_price_kwh = 0.0
         valuta = self.t("ui.common.valuta")
         valuta_kwh = self.t("ui.common.valuta_kwh")
@@ -237,6 +238,7 @@ class EnergyPrice:
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("Error calculating kWh price: %s %s", err, type(err))
             self.persistent_notification(f"Error calculating kWh price: {err} {type(err)}", title=f"{self.title} error", notification_id=f"{self.name}_calc_kwh_price_error")
+            return None
         return ev_total_price_kwh
 
     def _interval_is_read(self, start: datetime.datetime, end: datetime.datetime) -> bool:

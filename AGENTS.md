@@ -343,6 +343,18 @@ private agent memory). Update or remove a note when it stops being true.
   status state of the charger from Home Assistant must use it too.
 - A car that is away from home is never woken: `ready_to_charge()` checks `is_ev_home()` before every `wake_up_ev()`,
   whatever the cable sensor or the charger status says. Away and not plugged in shows the `ev_not_home` text.
+- A plan part that fails raises into the error mode (never the old or a partial plan) and clears the plan hash.
+- A session whose price can't be calculated is booked at the highest buy price of its window; the hourly
+  recalculation keeps the booked price.
+- Admin only: export_data, export_debug, debug_info, import_data and the buttons export data, export debug and
+  reset dashboard (_AdminButton). Calls without a user are allowed.
+- load_backup() refuses a format that is not an int from 1 to BACKUP_FORMAT.
+- The debug export writes zone and tracker place names as zone_N (home and not_home stay). BattMind's
+  debug_export.py does not have this.
+- Load balancing: a reload hands what the cars had to the new site; the release without a site waits
+  SITE_RELEASE_SECONDS. Planned hours follow the live house rule, never an empty house for lack of data; while the
+  house is unknown only the beyond-full departure notice is sent.
+- Forecasts from other integrations are fetched before the job lock.
 
 ### HACS default-catalog review
 

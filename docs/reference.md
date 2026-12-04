@@ -38,3 +38,7 @@ are not stored in the recorder database.
 | `cable_juice_planner.import_data` | Replace data and settings with a backup |
 
 All services optionally take `config_entry_id` so they only affect one car (`import_data` requires it).
+
+`debug_info`, `export_debug`, `export_data` and `import_data` require an administrator, and so do the buttons for
+export data, export debug info and reset dashboard. Automations can run them. The download link in the notification
+of a debug file works for any logged in user who opens it (the file is anonymised).

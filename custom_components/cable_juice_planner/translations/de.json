@@ -2073,6 +2073,9 @@
     "backup_wrong_integration": {
       "message": "{name} ist kein Cable Juice Planner-Backup"
     },
+    "backup_unsupported_format": {
+      "message": "Diese Version von Cable Juice Planner kann das Format der Sicherung {name} ({format}) nicht lesen. Eine Sicherung aus einer neueren Version kann nach einer Aktualisierung importiert werden"
+    },
     "choose_instance": {
       "message": "Wähle die Cable-Juice-Planner-Instanz (config_entry_id)"
     },

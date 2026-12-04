@@ -134,10 +134,7 @@ class FutureCharging(FutureSupport, FutureScheduled, FutureSmart, FutureUnschedu
                 trip_drive = max(trip_battery_needed - self.get_min_trip_battery_level(), 0.0)
 
             if not self.plan_disabled():  # (Always charge and Do not charge plan nothing: no rule is run, nothing is warned about)
-                try:  # a task in ev.py: its exception was never read
-                    self.scheduled_planner(ctx, day)
-                except Exception:  # noqa: BLE001
-                    pass
+                self.scheduled_planner(ctx, day)  # a failure fails the plan: a departure must not be left out silently
 
             if sun_held > 0.0:
                 # back for the other rules, as far as the charge just booked leaves room for it

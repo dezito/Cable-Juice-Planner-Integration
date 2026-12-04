@@ -219,6 +219,65 @@ def _notify(car: Car, now: datetime.datetime, plan: dict, hours: dict | None = N
     car.run(now, job, **kwargs)
 
 
+def test_no_not_ready_notice_while_load_balancing_knows_nothing_of_the_house() -> None:
+    """Without a measurement and a forecast the plan has no room at all: that is missing data, not a real shortfall."""
+    now = _at(18)
+    car = Car(now, level=40)
+    plan = {0: _plan_day(), 1: _plan_day(_shortfall(now + datetime.timedelta(hours=11.5)))}
+
+    def job(site: dict) -> None:
+        car.engine._snap.site = site
+        car.engine.charging_plan = plan
+        car.engine.charge_hours = {}
+        car.engine.notify_departure_readiness()
+
+    car.run(now, job, {"house_unknown": True}, level=40)
+    assert car.titled(NOT_READY) == []
+    car.run(now + datetime.timedelta(minutes=5), job, {"house_unknown": False}, level=40)
+    assert len(car.titled(NOT_READY)) == 1  # told once the house is known: nothing was used up
+
+
+def test_a_shortfall_planned_without_house_data_is_not_told_after_the_meter_comes_back() -> None:
+    """The meter reports before the plan is made again: the stored shortfall is still the one of the empty plan."""
+    # 200 km fit in the battery, but not in the time from 05:30 to the departure at 07:00
+    car = Car(_at(5), settings=_workday(datetime.time(7, 0), km=200.0), level=20, **PLUGGED_IN)
+
+    def plan_without_house_data() -> None:
+        car.engine._snap.site = {"house_unknown": True}
+        car.engine.cheap_grid_charge_hours(True)
+
+    car.run(_at(5), plan_without_house_data)
+    shortfall = car.engine.charging_plan[0]["departure_shortfall"]
+    assert shortfall["house_unknown"] is True and shortfall["missing"] >= readiness.MIN_SHORTFALL_PERCENT
+
+    def tell() -> None:
+        car.engine._snap.site = {"house_unknown": False}
+        car.engine.notify_departure_readiness()
+
+    car.run(_at(5, 35), tell)
+    assert car.titled(NOT_READY) == []
+
+
+def test_more_than_a_full_battery_is_told_also_while_the_house_is_unknown() -> None:
+    """It follows from the need alone. Planned for real: without house data no hour has room, so the plan also records a
+    shortfall of hours, which must not hide it."""
+    trip = {"trip_date_time": _at(23, 0), "trip_homecoming_date_time": _at(23, 45), "trip_range_needed": 600.0}
+    car = Car(_at(12), settings=trip, level=20, **PLUGGED_IN)
+    first = datetime.datetime.combine(DAY, datetime.time(0))
+    no_room = {first + datetime.timedelta(hours=hour): [0.0, 0.0, 0.0] for hour in range(240)}
+
+    def job() -> None:
+        car.engine._snap.site = {"house_unknown": True, "hour_capacity": no_room}
+        car.engine.cheap_grid_charge_hours(True)
+        car.engine.notify_departure_readiness()
+
+    car.run(_at(12), job)
+    assert car.engine.charging_plan[0]["departure_shortfall"]["beyond_full"] is True
+    [notice] = car.titled(NOT_READY)
+    departure = TEXTS["ui.notify_departure.today"].format(time="23:00")
+    assert TEXTS["ui.notify_departure.beyond_full"].format(departure=departure) in notice["message"]
+
+
 @pytest.mark.parametrize(
     ("hours_ahead", "missing", "sent"),
     [

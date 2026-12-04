@@ -11,10 +11,13 @@ inputs included) with their state, the installed blueprint files (the content on
 it differs from the bundled one), and for the entities they and the configuration use the
 integration, the device (manufacturer, model, firmware) and the integration's version.
 
-Nothing personal may end up in the file: entity ids of other integrations are replaced by
+The file is meant to hold nothing personal: entity ids of other integrations are replaced by
 the config key or blueprint input they are used for (sensor.power_consumption), names of
-people, the car, the home and notify services are replaced by <redacted>, coordinates are
-rounded to whole degrees and keys, addresses, e-mails, URLs and IP addresses are removed.
+people, the car, the home and notify services are replaced by <redacted>, the names of zones and
+other places a tracker shows by zone_1, zone_2 ... (home and not_home stay), coordinates are
+rounded to whole degrees and keys, addresses and locations are removed. Web addresses, e-mails, IP
+and MAC addresses, VINs, Bearer and JWT tokens and .local host names are also removed from free
+text, in their usual forms. Free text can still hold something the patterns don't know.
 Service names (number.set_value) are kept. Device and config entry names, serial numbers and
 identifiers are not exported. The snapshots can be replayed with tests/debug_replay.py.
 """
@@ -24,6 +27,7 @@ import asyncio
 import dataclasses
 import datetime
 import gzip
+import ipaddress
 import json
 import logging
 import os
@@ -92,13 +96,30 @@ _ENTITY_RE = re.compile(r"(?<![\w./\\-])(" + "|".join(ENTITY_DOMAINS) + r")\.([a
 # Solcast style sensors next to the configured one keep their day, so the replay finds them
 _SUFFIX_RE = re.compile(r"^(.+?)(_today|_tomorrow|_day_\d+)$")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_URL_RE = re.compile(r"\b(?:https?|wss?)://[^\s)\"'<>]+")
+# web addresses, and an address of any kind with a user in it (mqtt://user:password@broker)
+_URL_RE = re.compile(r"\b(?:(?:https?|wss?)://|[A-Za-z][A-Za-z0-9+.-]{1,15}://(?=[^\s/\"'<>]*@))[^\s)\"'<>]+")
 _IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+# The patterns below are strict on purpose: they run over every string and key of the export, also over the times, prices
+# and ids the replay needs.
+_BEARER_RE = re.compile(r"\b((?i:bearer))\s+(?=[A-Za-z._~+/=-]*[0-9])[A-Za-z0-9._~+/=-]{8,}")  # (a token has a digit)
+_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+")
+_MAC_RE = re.compile(r"(?<![\w:-])[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}(?![\w:-])")
+# what could be an IPv6 address, judged by _ipv6()
+_IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])")
+# 17 capitals and digits without I, O and Q, with at least one of each
+_VIN_RE = re.compile(r"(?<![\w-])(?=[A-HJ-NPR-Z0-9]{0,16}[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]{0,16}[0-9])[A-HJ-NPR-Z0-9]{17}(?![\w-])")
+_LOCAL_HOST_RE = re.compile(r"(?<![\w./\\-])(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+(?i:local)(?![\w-]|\.\w|[/\\(])")  # not threading.local()
+# the host right after the // of an address without a user (mqtt://name.local:1883), where a path may follow
+_URL_LOCAL_HOST_RE = re.compile(r"(?<=://)(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+(?i:local)(?![\w-]|\.\w)")
 _SENSITIVE_KEY_RE = re.compile(
     r"^(address|street|city|postal_code|zip_code|country|price_country|vin|serial|serial_number|mpan|tariff_code|username|user_name|email|phone|"
-    r"mac|ip|ip_address|host|url|entity_picture|friendly_name|notify_list|location_name|name_by_user)$"
+    r"mac|ip|ip_address|host|url|entity_picture|friendly_name|notify_list|location_name|name_by_user|location|gps|ssid|zone_name)$"
     r"|token|password|secret|api_?key|webhook"
+    r"|(?:^|_)[be]?ssid(?:$|_)"
 )
+# states of a device tracker or a person that name no place
+_NO_PLACE_STATES = ("", "home", "not_home", "unknown", "unavailable")
+_LOCATION_DOMAINS = ("device_tracker", "person")
 _COORDINATE_KEYS = {"latitude", "longitude", "lat", "lon", "lng"}
 _ROUNDED_KEYS = {"elevation": -2, "altitude": -2, "gps_accuracy": -2}
 REDACTED = "<redacted>"
@@ -213,6 +234,20 @@ def _references(value: Any, services: set[str] | frozenset[str], found: dict[str
     return found
 
 
+def _ipv6(match: re.Match) -> str:
+    """"<ip>" for a real IPv6 address: all eight groups, or "::" with a hex letter or at least three groups (not a time,
+    a ratio or a slice like [::2])."""
+    text = match.group(0)
+    shortened = "::" in text and (re.search(r"[A-Fa-f]", text) or sum(1 for group in text.split(":") if group) >= 3)
+    if text.count(":") != 7 and not shortened:
+        return text
+    try:
+        ipaddress.IPv6Address(text)
+    except ValueError:
+        return text
+    return "<ip>"
+
+
 class Redactor:
     """Replaces everything personal in the export, see the module docstring."""
 
@@ -223,7 +258,14 @@ class Redactor:
         words: list[str],
         services: set[str] | frozenset[str] = frozenset(),
         inputs: list[dict] | None = None,
+        places: list[str] | None = None,
     ) -> None:
+        # zone names and the other places trackers have shown, as zone_N: the replay only needs home apart from away
+        names = sorted({name for name in (str(place).strip() for place in places or []) if name.lower() not in _NO_PLACE_STATES})
+        self._places = {name: f"zone_{number}" for number, name in enumerate(names, 1)}
+        # case matters, and the name stands alone: CJP's own words ("work") and keys are not a zone called "Work"
+        longest = sorted((name for name in names if len(name) >= 3), key=len, reverse=True)
+        self._place_re = re.compile(r"(?<!\w)(" + "|".join(map(re.escape, longest)) + r")(?!\w)") if longest else None
         self.own_prefix = own_prefix
         self.services = services  # domain.service names that look like entity ids and are kept
         self.aliases: dict[str, str] = {}  # domain.object base -> alias base
@@ -272,11 +314,24 @@ class Redactor:
             return match.group(0)
         return self._alias(domain, object_id)
 
+    def _place(self, value: str) -> str:
+        """Place names in a value (not in keys). Before text(): a person's name inside a zone name would break the match."""
+        if value in self._places:
+            return self._places[value]
+        return self._place_re.sub(lambda match: self._places[match.group(1)], value) if self._place_re else value
+
     def text(self, value: str) -> str:
         value = _ENTITY_RE.sub(self._entity, value)
+        value = _URL_RE.sub("<url>", value)  # before the e-mails: user:password@host is part of the URL
         value = _EMAIL_RE.sub("<email>", value)
-        value = _URL_RE.sub("<url>", value)
-        value = _IP_RE.sub("<ip>", value)
+        value = _BEARER_RE.sub(r"\1 <token>", value)
+        value = _JWT_RE.sub("<token>", value)
+        value = _MAC_RE.sub("<mac>", value)
+        value = _IP_RE.sub("<ip>", value)  # before IPv6, which would take the first part of ::ffff:192.168.1.1
+        value = _IPV6_RE.sub(_ipv6, value)
+        value = _VIN_RE.sub("<vin>", value)
+        value = _LOCAL_HOST_RE.sub("<host>", value)
+        value = _URL_LOCAL_HOST_RE.sub("<host>", value)
         if self._words:
             value = self._words.sub(REDACTED, value)
         return value
@@ -300,7 +355,7 @@ class Redactor:
         if isinstance(value, (list, tuple, set, frozenset, deque)):
             return [self.value(item) for item in value]
         if isinstance(value, str):
-            return self.text(value)
+            return self.text(self._place(value))
         if isinstance(value, (bool, int, float)) or value is None:
             return value
         if isinstance(value, datetime.datetime):
@@ -498,6 +553,25 @@ async def _async_words(hass: HomeAssistant, coordinator: CJPCoordinator) -> list
     return words
 
 
+def _places(hass: HomeAssistant, coordinator: CJPCoordinator) -> list[str]:
+    """The names of the zones (not the home) and every place a device tracker or a person shows, now or in the exported
+    snapshots (a zone since renamed or removed, or a tracker that reports a place name of its own)."""
+    names = [str(state.attributes.get("friendly_name") or "") for state in hass.states.async_all("zone") if state.entity_id != "zone.home"]
+    names += [state.state for domain in _LOCATION_DOMAINS for state in hass.states.async_all(domain)]
+    recorder = coordinator.debug
+    for item in (*recorder.snapshots, recorder.failed, recorder.planning):
+        if not item:
+            continue
+        snapshot = item["snapshot"]
+        for entity_id, state in snapshot.states.items():
+            if entity_id.partition(".")[0] in _LOCATION_DOMAINS and isinstance(state, str):
+                names.append(state)
+        for entity_id, rows in (snapshot.buffers or {}).items():
+            if entity_id.partition(".")[0] in _LOCATION_DOMAINS:
+                names += [row[1] for row in rows if isinstance(row[1], str)]
+    return names
+
+
 def _log_file_tail(path: str) -> list[str] | None:
     if not os.path.isfile(path):
         return None
@@ -576,7 +650,7 @@ async def async_debug_data(
         "log_file": await hass.async_add_executor_job(_log_file_tail, hass.config.path(f"{DOMAIN}_{coordinator.prefix}.log")),
     }
     inputs = [item["input"] for item in blueprints["automations"] if isinstance(item["input"], dict)]
-    return data, Redactor(prefix, coordinator.config, await _async_words(hass, coordinator), services, inputs)
+    return data, Redactor(prefix, coordinator.config, await _async_words(hass, coordinator), services, inputs, _places(hass, coordinator))
 
 
 def jsonable(data: dict[str, Any], redactor: Redactor) -> dict[str, Any]:

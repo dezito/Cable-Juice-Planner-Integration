@@ -34,7 +34,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -69,6 +69,10 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 RECALCULATE_DELAY = 15  # s, the cars behind a changed plan are recalculated after this
+# A reload (a changed site option) unloads the site and sets it up again at once. What the cars were given is handed over to the
+# new site, and they are only calculated without a site (full current) when none has come back after SITE_RELEASE_SECONDS.
+SITE_RELEASE_SECONDS = 30
+SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at)
 OVERLOAD_THROTTLE = 20  # s between two overload reactions for the same car
 RAMP_UP = 120  # s after a car ahead got more current, before only its measured draw counts (no phase sensors)
 OVERDRAW_SHARE = 0.1  # charger power up to this share above what it was given is the voltage, not an overdraw
@@ -229,6 +233,7 @@ class CJPSite:
         # the lines of the main fuse repair (fuse_over_lines): empty = none over, None = not judged yet
         self._fuse_verdict: tuple[str, ...] | None = None
         self._forecast_energy_warned: set[str] = set()  # phase statistics in an energy unit already warned about
+        self._handover: dict = hass.data.get(DOMAIN, {}).pop(SITE_HANDOVER, None) or {}  # from the site before a reload
 
     # ------------------------------------------------------------------ #
     # Setup
@@ -281,11 +286,36 @@ class CJPSite:
             self._overload_recheck()
             self._overload_recheck = None
         members = list(self.members.values())
+        handover = {
+            entry_id: (self.requests[entry_id], self.reservations.get(entry_id), self.urgent.get(entry_id, False), self._raised_at.get(entry_id))
+            for entry_id in self.members if entry_id in self.requests
+        }
         self.members.clear()
-        for coordinator in members:
-            coordinator.async_site_recalculate()
+        if not members:
+            return
+        self.hass.data.setdefault(DOMAIN, {})[SITE_HANDOVER] = handover
+
+        @callback
+        def _release(_now) -> None:
+            domain = self.hass.data.get(DOMAIN, {})
+            if domain.get("site") is not None:
+                return  # reloaded: the new site has them
+            domain.pop(SITE_HANDOVER, None)
+            for coordinator in members:
+                coordinator.async_site_recalculate()
+
+        async_call_later(self.hass, SITE_RELEASE_SECONDS, HassJob(_release, cancel_on_shutdown=True))
 
     def register(self, coordinator: CJPCoordinator) -> None:
+        if given := self._handover.pop(coordinator.entry.entry_id, None):
+            # what the car was given before the reload counts for the cars behind until it is calculated again
+            request, reservation, urgent, raised_at = given
+            entry_id = coordinator.entry.entry_id
+            self.requests[entry_id], self.urgent[entry_id] = request, urgent
+            if reservation is not None:
+                self.reservations[entry_id] = reservation
+            if raised_at is not None:
+                self._raised_at[entry_id] = raised_at
         self.members[coordinator.entry.entry_id] = coordinator
         self.devices[coordinator.entry.entry_id] = charger_devices(self.hass, _charger_entities(coordinator))
         self._track_car_power()
@@ -451,6 +481,19 @@ class CJPSite:
             if i < phases:
                 grid[grid_phase] += per_phase
         return grid if fresh else [min(draw, given) for draw, given in zip(grid, request)]
+
+    def _planned_house(self, hour_of_day: int) -> list[float]:
+        """House current per grid phase the plan counts on in an hour of the day, by the rule of _house(): the hour's forecast,
+        else the highest hour of the forecast, else what the meter last showed, else the whole budget. Never an empty house
+        for lack of data (without phase sensors the fuse is the cars' budget)."""
+        forecast = self.house_forecast.get(hour_of_day)
+        if forecast is None and self.house_forecast:
+            forecast = [max(hour[i] for hour in self.house_forecast.values()) for i in range(3)]
+        if forecast is not None:
+            return forecast
+        if not self.has_phase_sensors:
+            return [0.0, 0.0, 0.0]
+        return list(self._last_house) if self._house_measured else list(self.fuse())
 
     def _house(self) -> list[float]:
         """House current per grid phase now, without the cars.
@@ -660,7 +703,7 @@ class CJPSite:
         start = now.replace(minute=0, second=0, microsecond=0)
         for offset in range(SITE_HOURS_AHEAD):
             hour = start + datetime.timedelta(hours=offset)
-            capacity = [a - h for a, h in zip(fuse, self.house_forecast.get(hour.hour, [0.0, 0.0, 0.0]))]
+            capacity = [a - h for a, h in zip(fuse, self._planned_house(hour.hour))]
             for other in ahead:
                 reserved = self.reservations.get(other.entry.entry_id, {}).get(hour)
                 if reserved:
@@ -670,6 +713,8 @@ class CJPSite:
         return {
             "live": self.to_charger(coordinator, live),
             "hour_capacity": hour_capacity,
+            # no measurement and no forecast: the plan has no room (_planned_house), which is missing data, not a real shortfall
+            "house_unknown": self.has_phase_sensors and not self.house_forecast and not self._house_measured,
             "urgent_hours": float(self.config.get("urgent_trip_hours") or 12),
             "circuit_phases": self.circuit_phases(entry_id),
         }

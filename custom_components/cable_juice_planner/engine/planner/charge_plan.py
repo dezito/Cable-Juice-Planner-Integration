@@ -350,8 +350,8 @@ class ChargePlan:
         except:
             pass
 
+        battery_level_added, cost = False, 0.0  # what an hour that fails gives: the handler below returns them
         try:
-            cost = 0.0
             kwh, hour_kw = self.period_charge_capacity(hour, battery_level, until)
             min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2)
             # the charging loss at this hour's power (measured model); kwhNeeded is at the
@@ -360,8 +360,6 @@ class ChargePlan:
                 min_charging_kwh_cron = self.config["cron_interval"] / 60 * hour_kw / 2
                 min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2)
             kwh_ratio = (1 + self.charging_loss_factor(hour_kw)) / (1 + self.charging_loss_factor())
-
-            battery_level_added = False
 
             price = float(price)
             kwhNeeded = float(kwhNeeded)

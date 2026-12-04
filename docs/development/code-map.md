@@ -66,6 +66,9 @@ tests/                                   Pytest suite
 ├── test_departure_totals.py             The departure plan's bought kWh: each row's, counted to a day, and a total that is what the plan buys
 ├── test_future_support.py               The shared helpers of the future-charging rules: where a booked charge counts in the days' battery levels
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
+├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
+├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free
+├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
 ├── test_analysis.py / test_config_flow.py      Analysis and setup/options
 ├── test_init.py / test_backup.py / test_debug_export.py  Lifecycle and persistence
 ├── test_health_checks.py / test_value_checks.py / test_value_checks_recorder.py / test_site_fuse_check.py  Repairs: health checks, scale of values, main fuse

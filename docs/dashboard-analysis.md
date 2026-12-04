@@ -367,7 +367,7 @@ Compares three ways of charging at home over the connections CJP has recorded (i
   the next: its figures are then split between the connections by the time it overlaps each, so the figures
   per connection are estimates (the total over all connections is right; a merged day whose newest session runs past midnight is
   read as ending the same day, so it can be given wholly to the connection of its first session). Grid energy booked at 0 is a
-  missing price (CJP writes it when it could not calculate the price): that connection cannot be read, it is never a free night. Charging that overlaps no connection (charging at another place, or a
+  missing price (CJP writes it when it could not calculate the price and had none for that time): that connection cannot be read, it is never a free night. Charging that overlaps no connection (charging at another place, or a
   missing connection) is missing from CJP's column; its kWh is in the coverage data (`recorded_outside_kwh`) but the card does not show it.
 - **Price-optimized charging:** replayed from the battery level the car came home with. It charges in the cheapest hours before the
   *planned* departure (the departure of the work plan on the day the car leaves, or 07:00 with *Smart* or *Optimal weekly charging* as the charging method; otherwise
@@ -806,5 +806,5 @@ therefore understate a month's recorded cost.
 
 You can edit the dashboard like any other (**Edit**, or **⋮ → Raw configuration editor** to copy it). Once
 you save your changes, your version is kept, and dashboard changes in later updates of the integration no
-longer show up. Press **Reset dashboard** (on the integration's device) to throw your changes away and go
-back to the generated dashboard.
+longer show up. Press **Reset dashboard** (on the integration's device, administrators only) to throw your changes
+away and go back to the generated dashboard.

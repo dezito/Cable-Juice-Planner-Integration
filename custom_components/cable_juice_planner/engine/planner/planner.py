@@ -82,17 +82,23 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
         return merged_intervals, has_combined
 
     def cheap_grid_charge_hours(self, force_recalculate=False):
-        energy_prediction = self.prepare_charging_plan()
-        if energy_prediction is None:
-            return
+        """A plan that fails raises: charge_if_needed's error mode. Never a silent fall back on the old or a partial plan."""
+        try:
+            energy_prediction = self.prepare_charging_plan()
+            if energy_prediction is None:
+                return
 
-        if self.should_skip_calculation() and not force_recalculate:
-            _LOGGER.debug("Hash is the same, skipping calculation")
-            return
+            if self.should_skip_calculation() and not force_recalculate:
+                _LOGGER.debug("Hash is the same, skipping calculation")
+                return
 
-        # the plan of the other charging method (for the comparison under the departure plan) is made first: the live plan
-        # changes what the checks of the car and the charger see
-        return self.build_charging_plan(energy_prediction, self.comparison_plan())
+            # the plan of the other charging method (for the comparison under the departure plan) is made first: the live plan
+            # changes what the checks of the car and the charger see
+            return self.build_charging_plan(energy_prediction, self.comparison_plan())
+        except Exception:
+            # the hash is that of the last plan that was made: forget it, so the next run plans again instead of skipping
+            self.last_hash_results.clear()
+            raise
 
     def prepare_charging_plan(self):
         """What the plan is built from that is not in the snapshot itself: the prices, the remembered trip, the forecast type,
@@ -123,9 +129,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
             self.republish_forecast_if_changed()
             self.current_battery_level_expenses()
             energy_prediction = self.local_energy_prediction()
-        except KeyError as e:
-            _LOGGER.warning(f"Cancelled/Timeout/KeyError in cheap_grid_charge_hours: {e} {type(e)}")
-            return None
         except Exception as e:
             _LOGGER.error(f"Error in cheap_grid_charge_hours: {e} {type(e)}")
             raise Exception(f"Error in cheap_grid_charge_hours: {e} {type(e)}")
@@ -573,9 +576,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
 
         try:
             totalCost, totalkWh = self.future_charging(battery_expenses, chargeHours, charging_plan, cheap_average_price, current_hour, fill_up_price_limits, grid_prices, now, solar_over_production, sorted_by_cheapest_price, trip_date_time, trip_homecoming_date_time, trip_range, work_overview, totalCost, totalkWh)
-        except KeyError as e:
-            _LOGGER.warning(f"Cancelled/Timeout/KeyError in future_charging: {e} {type(e)}")
-            return
         except Exception as e:
             _LOGGER.error(f"Error in future_charging: {e} {type(e)}")
             raise Exception(f"Error in future_charging: {e} {type(e)}")

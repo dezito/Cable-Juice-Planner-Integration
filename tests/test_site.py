@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.const import CONF_CIRCUITS, DOMAIN, SITE_SENSORS
@@ -21,6 +22,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.site import (
     OVERLOAD_THROTTLE,
     RAMP_UP,
+    SITE_RELEASE_SECONDS,
     STALE_CHECK_SECONDS,
     STALE_SECONDS,
     CJPSite,
@@ -136,6 +138,52 @@ async def test_unloading_the_site_releases_the_limit(hass: HomeAssistant) -> Non
     await hass.services.async_call(DOMAIN, "enforce_planning", {"config_entry_id": car_b.entry_id}, blocking=True)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert _amps(hass, "b") == [16, 16, 16]
+    await _unload(hass, car_a, car_b)
+
+
+@pytest.mark.usefixtures("charges_at_max")
+async def test_reloading_the_site_never_gives_both_cars_the_fuse(hass: HomeAssistant) -> None:
+    """A changed site option reloads it: no car may take the whole fuse while the new site learns what the others have."""
+    site, car_a, car_b = await _setup_two_cars(hass)
+    seen: list[tuple[int, int]] = []
+
+    @callback
+    def changed(_event) -> None:
+        seen.append((_amps(hass, "a")[0], _amps(hass, "b")[0]))
+
+    unsub = async_track_state_change_event(hass, [f"sensor.cjp_{car}_charger_phase_1_amps" for car in ("a", "b")], changed)
+    assert await hass.config_entries.async_reload(site.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass)
+    unsub()
+    assert all(a + b <= 24 for a, b in seen), seen
+    assert (_amps(hass, "a"), _amps(hass, "b")) == ([16, 16, 16], [8, 8, 8])
+    await _unload(hass, car_a, car_b, site)
+
+
+@pytest.mark.usefixtures("charges_at_max")
+async def test_a_removed_site_releases_the_cars_by_itself(hass: HomeAssistant) -> None:
+    site, car_a, car_b = await _setup_two_cars(hass)
+    await hass.config_entries.async_unload(site.entry_id)
+    await async_advance(hass, SITE_RELEASE_SECONDS + 1)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _amps(hass, "b") == [16, 16, 16]
+    await _unload(hass, car_a, car_b)
+
+
+@pytest.mark.usefixtures("charges_at_max")
+async def test_a_car_reloaded_after_the_site_went_gets_no_job_on_its_old_instance(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    site, car_a, car_b = await _setup_two_cars(hass)
+    old = car_a.runtime_data
+    await hass.config_entries.async_unload(site.entry_id)
+    assert await hass.config_entries.async_reload(car_a.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert old.started is False
+    await async_advance(hass, SITE_RELEASE_SECONDS + 1)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert "cannot schedule new futures" not in caplog.text
     await _unload(hass, car_a, car_b)
 
 
@@ -677,6 +725,32 @@ async def test_without_any_house_data_the_cars_get_no_current_until_the_meter_re
     site._phase_changed(None)
     assert recalculated == ["all"]  # once, when the meter measures again: the cars don't wait for their next run
     assert _live_a(site, cars) == [19.0, 19.0, 19.0]  # its value counts
+    await site.async_stop()
+
+
+async def test_a_planned_hour_without_a_house_forecast_does_not_count_an_empty_house(hass: HomeAssistant) -> None:
+    """The hours of the plan follow the live rule: the forecast's highest hour for an hour it lacks, the last measured value
+    without a forecast, and no current at all while there is neither."""
+    phases = {f"phase_l{i}_entity_id": f"sensor.grid_l{i}" for i in (1, 2, 3)}
+    for entity_id in phases.values():
+        hass.states.async_set(entity_id, "unavailable", {"unit_of_measurement": "A"})
+    site, cars = await _power_site(hass, **phases)
+    now = dt_util.now().replace(tzinfo=None)
+    start = now.replace(minute=0, second=0, microsecond=0)
+
+    def planned(offset: int) -> list[float]:
+        return site.snapshot_for(cars["a"], now)["hour_capacity"][start + datetime.timedelta(hours=offset)]
+
+    assert planned(1) == [0.0, 0.0, 0.0]
+    assert site.snapshot_for(cars["a"], now)["house_unknown"] is True
+    site.house_forecast ={(start.hour + 2) % 24: [9.0, 2.0, 3.0], (start.hour + 3) % 24: [1.0, 4.0, 3.0]}
+    assert planned(2) == [15.0, 22.0, 21.0]  # its own hour
+    assert planned(1) == [15.0, 20.0, 21.0]  # no forecast for it: the highest hour of each phase
+    site.house_forecast = {}
+    for entity_id in phases.values():
+        hass.states.async_set(entity_id, "10", {"unit_of_measurement": "A"})
+    assert planned(1) == [14.0, 14.0, 14.0]  # measured, no forecast: what the meter showed
+    assert site.snapshot_for(cars["a"], now)["house_unknown"] is False
     await site.async_stop()
 
 
