@@ -186,8 +186,20 @@ class ChargePlan:
         """Charger capacity in the covered part of the price interval."""
         return self.period_charge_capacity(timestamp, battery_level)[0]
 
+    def period_solar_kwh(self, timestamp, hours: float) -> float:
+        """The forecast solar surplus in the covered part (hours) of the price period at timestamp. The days' levels have it
+        already, and the charger takes it there: the grid can only give what it leaves of the charger's capacity."""
+        if hours <= 0.0 or not self.solar_charging_enabled():
+            return 0.0
+        hour = reset_time_to_hour(timestamp)
+        hour_kwh = (self.local_energy_prediction_db.get("solar_prediction_timestamps") or {}).get(hour, 0.0)
+        # (the current hour's forecast is only what is left of it)
+        left = (hour + datetime.timedelta(hours=1) - max(hour, naive_timestamp(self.now()))).total_seconds() / 3600
+        return hour_kwh * min(hours / left, 1.0) if hour_kwh > 0.0 and left > 0.0 else 0.0
+
     def period_charge_capacity(self, timestamp, battery_level=None, until=None, period_end=None):
-        """(kWh, kW) available in the covered part of a price interval, up to `until` (the departure) when it falls inside it.
+        """(kWh, kW): the kWh from the grid the covered part of a price interval has room for, up to `until` (the departure)
+        when it falls inside it, and the charging power. The forecast sun of that part is not room: it charges the car too.
         period_end: the interval's end when the caller has read it already (it is not free to read)."""
         interval_end = period_end or self.price_period_end(timestamp)
         if until is not None and timestamp < until:
@@ -195,15 +207,16 @@ class ChargePlan:
         start = self.charge_plan_start(timestamp)
         duration_hours = max((interval_end - start).total_seconds() / 3600, 0.0)
         base_kw = self.hour_kwh_capacity(timestamp)
+        sun_kwh = self.period_solar_kwh(timestamp, duration_hours)
         if duration_hours <= 0.0 or battery_level is None:
-            return base_kw * duration_hours, base_kw
+            return max(base_kw * duration_hours - sun_kwh, 0.0), base_kw
         base_kwh = base_kw * duration_hours
         soc_end = min(
             100.0,
             battery_level + self.kwh_to_percentage(base_kwh, include_charging_loss=True, kw=base_kw),
         )
         plan_kw = self.planning_kw_capacity(timestamp, battery_level, soc_end, base_kw)
-        return plan_kw * duration_hours, plan_kw
+        return max(plan_kw * duration_hours - sun_kwh, 0.0), plan_kw
 
     def slots_for_the_charging_curve(
         self, candidates: list, charge_hours: dict, soc_start: float, soc_end: float, until: datetime.datetime | None = None,
@@ -454,36 +467,6 @@ class ChargePlan:
 
         return [very_cheap_price, ultra_cheap_price]
 
-    def remove_solar_prediction_from_charge_hours(self, charging_plan, energy_prediction_db, timestamp, day, battery_level_added, solar_percentage_prediction = None):
-        sub_func_name = "remove_solar_prediction_from_charge_hours"
-
-        try:
-            if solar_percentage_prediction is None:
-                solar_percentage_prediction = sum(charging_plan[day]['solar_prediction'])
-
-            if timestamp in energy_prediction_db["solar_prediction_timestamps"]:
-                solar_percentage_added = min(battery_level_added, solar_percentage_prediction)
-                solar_kwh_added = self.percentage_to_kwh(solar_percentage_added, include_charging_loss=True)
-
-                if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
-                    _LOGGER.info(f"Added {timestamp} charging, removing solar prediction {solar_kwh_added}kWh {solar_percentage_added}% from day {day}")
-
-                charging_plan[day]['solar_prediction'].append(-abs(solar_percentage_added))
-                charging_plan[day]['solar_kwh_prediction'].append(-abs(solar_kwh_added))
-
-                if solar_percentage_prediction is not None:
-                    for key in ("solar_prediction", "solar_kwh_prediction"):
-                        total = sum(charging_plan[day][key])
-                        if total < 0.0:
-                            charging_plan[day][key].append(-total)
-        except Exception as e:
-            _LOGGER.error(f"Error in {sub_func_name} timestamp:{timestamp} day:{day} battery_level_added:{battery_level_added} solar_percentage_prediction:{solar_percentage_prediction} error:{e} {type(e)}")
-            self.persistent_notification(
-                f"Error in {sub_func_name} timestamp:{timestamp} day:{day} battery_level_added:{battery_level_added} solar_percentage_prediction:{solar_percentage_prediction} error:{e} {type(e)}",
-                title=f"{self.title} error",
-                notification_id=f"{self.name}_{FUNC_NAME}_{sub_func_name}_error"
-            )
-
     def charging_plan_warnings_add(self, charging_plan_warnings, plan, warning):
 
         if plan not in charging_plan_warnings:
@@ -493,9 +476,16 @@ class ChargePlan:
     def charge_plan_end(self, timestamp, kwh):
         period_end = self.price_period_end(timestamp)
         capacity = self.hour_kwh_capacity(timestamp)
+        start = self.charge_plan_start(timestamp)
+        # the kWh are from the grid: beside them the sun charges the car, and the charger runs that much longer
+        hours = (period_end - start).total_seconds() / 3600
+        sun = self.period_solar_kwh(timestamp, hours) if hours > 0.0 else 0.0
+        if sun > 0.0:
+            if kwh >= capacity * hours - sun - 0.01:  # all the grid's room: the whole period (the kWh are rounded)
+                return period_end
+            capacity -= sun / hours
         if capacity <= 0.0:
             return period_end
-        start = self.charge_plan_start(timestamp)
         return min(start + datetime.timedelta(hours=kwh / capacity), period_end)
 
     @staticmethod

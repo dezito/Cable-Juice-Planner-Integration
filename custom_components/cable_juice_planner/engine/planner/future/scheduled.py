@@ -41,8 +41,7 @@ class FutureScheduled:
         return False
 
     def scheduled_charging_added(self, ctx, day, what_day, timestamp, battery_level_id, battery_level_added, cost_added, kwh_bought):
-        """Book an hour added by scheduled_planner: solar, the cost and bought kWh of trip/work and the battery levels."""
-        self.remove_solar_prediction_from_charge_hours(ctx.charging_plan, ctx.energy_prediction_db, timestamp, day, battery_level_added)
+        """Book an hour added by scheduled_planner: the cost and bought kWh of trip/work and the battery levels."""
 
         total_trip_battery_level_needed = ctx.charging_plan[day]['trip_battery_level_needed'] + ctx.charging_plan[day]['trip_battery_level_above_max']
         work_battery_level_needed = ctx.charging_plan[day]['work_battery_level_needed']

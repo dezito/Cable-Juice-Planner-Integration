@@ -47,8 +47,9 @@ With solar panels, the plan uses the forecast **surplus** (production minus the 
 the solar forecast integration (Solcast, Forecast.Solar or Helios Forecast) and/or CJP's own history per weather
 type. With both, the forecast integration counts 75 % and the history 25 %; when the history has no measurement for
 the hour and weather type (e.g. on a new installation), the forecast integration is used alone. An hour with neither
-counts as no sun. The surplus the car can use is subtracted from what has to be bought. See
-[Solar surplus charging](rules/solar.md).
+counts as no sun. The surplus the car can use is subtracted from what has to be bought, and in a planned hour with a
+surplus the plan books only what the surplus leaves of the charger's power. See
+[Solar surplus charging](rules/solar.md#in-the-plan).
 
 Solcast gives the production per hour in the `detailedHourly` attribute of its day sensors. Forecast.Solar and Helios
 Forecast are read from the forecast they give the Energy dashboard (energy per period, keyed by time), turned into

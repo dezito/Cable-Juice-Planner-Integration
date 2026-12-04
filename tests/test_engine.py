@@ -16,7 +16,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from unittest.mock import patch
 from astral import Observer
 
 from custom_components.cable_juice_planner import const
@@ -1640,6 +1639,7 @@ def test_price_period_capacity_tracks_each_interval_and_current_time() -> None:
         get_grid_prices=lambda: prices,
         now=lambda: start - datetime.timedelta(hours=1),
         hour_kwh_capacity=lambda _timestamp: MAX_WATT / 1000,
+        period_solar_kwh=lambda _timestamp, _hours: 0.0,
     )
     engine.price_period_end = lambda timestamp: ChargePlan.price_period_end(engine, timestamp)
     engine.charge_plan_start = lambda timestamp: ChargePlan.charge_plan_start(engine, timestamp)
@@ -1868,7 +1868,6 @@ def test_scheduled_cost_split_uses_only_capacity_available_to_each_rule(
         # the earlier departure takes the capacity: an over-capacity trip need leaves nothing for work
         expected_work_cost, expected_trip_cost = (0.0, -30.0) if work_need == trip_need else (expected_work_cost, expected_trip_cost)
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
-    monkeypatch.setattr(engine, "remove_solar_prediction_from_charge_hours", lambda *args, **kwargs: None)
     monkeypatch.setattr(engine, "add_charging_session_to_day", lambda *args, **kwargs: "battery_level_before_work")
     monkeypatch.setattr(engine, "add_charging_to_days", lambda *args, **kwargs: None)
     ctx = SimpleNamespace(
@@ -1887,7 +1886,6 @@ def test_scheduled_cost_split_uses_only_capacity_available_to_each_rule(
                 "work_total_kwh": 0.0,
             }
         },
-        energy_prediction_db={},
     )
 
     engine.scheduled_charging_added(
@@ -2229,20 +2227,6 @@ def test_a_later_days_trip_homecoming_does_not_move_todays_homecoming_booking(qu
     assert engine.run_job(snap, engine.charge_if_needed, True).error is None
     in_the_hour = {stamp: engine.charge_hours[stamp]["kWh"] for stamp in _booked_today(engine) if stamp.hour == 16}
     assert 0 < sum(in_the_hour.values()) <= 11.04 / 2 + 0.05, in_the_hour
-
-
-def test_the_homecoming_booking_takes_the_solar_of_its_price_period_off() -> None:
-    """The solar forecast is kept per price period: the booking from 16:30 on hourly prices is looked up as 16:00."""
-    looked_up: list = []
-    remove = CJPEngine.remove_solar_prediction_from_charge_hours
-
-    def spy(self, charging_plan, energy_prediction_db, timestamp, *args, **kwargs):
-        looked_up.append(timestamp)
-        return remove(self, charging_plan, energy_prediction_db, timestamp, *args, **kwargs)
-
-    with patch.object(CJPEngine, "remove_solar_prediction_from_charge_hours", spy):
-        _trip_after_work(homecoming=datetime.time(16, 30), trip=datetime.time(18), quarters=False)
-    assert _clock(16) in looked_up and _clock(16, 30) not in looked_up, looked_up
 
 
 def test_only_the_quarters_after_the_homecoming_are_used() -> None:

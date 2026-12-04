@@ -121,7 +121,6 @@ class FutureSmart:
                     max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=["smart"], until=departure,
                 )
                 if timestamp in ctx.chargeHours and battery_level_added:
-                    self.remove_solar_prediction_from_charge_hours(ctx.charging_plan, ctx.energy_prediction_db, timestamp, day, battery_level_added)
                     charging_sessions_id = self.add_charging_session_to_day(ctx, timestamp, what_day, battery_level_id)
                     self.add_charging_to_days(ctx, day, what_day, charging_sessions_id, battery_level_added)
                     if plan_day['offday']:

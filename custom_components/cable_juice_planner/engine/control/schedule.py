@@ -116,6 +116,20 @@ class ControlSchedule:
                 level = max(level, needed)
         return level
 
+    def planned_hour_level(self, charge_hour, hour_data) -> float:
+        """The level a planned period charges to. The booked level is the grid's: the sun of the rest of the period charges
+        the car too, and must not make it stop before the grid's part is in. The sun lifts it no higher than the max
+        recommended level, a trip's hour than today's planned top, a full charge than 100 %."""
+        grid_level = self.battery_level() + hour_data["battery_level"]
+        left = (self.price_period_end(charge_hour) - self.charge_plan_start(charge_hour)).total_seconds() / 3600
+        sun_level = self.kwh_to_percentage(self.period_solar_kwh(charge_hour, left), include_charging_loss=True)
+        top = self.get_max_recommended_charge_limit_battery_level()
+        if hour_data.get("battery_health"):
+            top = 100.0
+        elif "trip" in hour_data:
+            top = max(top, self.charge_hours["max_charging_level_today"])
+        return max(grid_level, min(grid_level + sun_level, top))
+
     def ready_to_charge(self):  # noqa: C901
         charger = self.config["charger"]["entity_ids"]
 
@@ -629,7 +643,7 @@ class ControlSchedule:
                         charging_limit = charging_limit if charging_limit > very else very
                         also_cheap_power = " + Cheap power"
                     else:
-                        charging_limit = round_up(self.battery_level() + hour_data["battery_level"])
+                        charging_limit = round_up(self.planned_hour_level(charge_hour, hour_data))
                         also_cheap_power = " + Grid Charging not enough solar production"
                     charging_limit = min(charging_limit, self.get_max_recommended_charge_limit_battery_level())
 
@@ -746,7 +760,7 @@ class ControlSchedule:
                     hour_data["solar"] = self.is_solar_production_available(inverter_watt_solar_only)
                     hour_data["powerwall"] = self.is_powerwall_discharging(powerwall_discharge_watt)
                     self.charging_history(hour_data, "planned")
-                    battery_level_plus_charge = self.battery_level() + hour_data["battery_level"]
+                    battery_level_plus_charge = self.planned_hour_level(charge_hour, hour_data)
                     charging_limit = min(round_up(max(battery_level_plus_charge, self.charge_hours["max_charging_level_today"], self.range_to_battery_level())), 100.0)
                     circuit_amps = max_amps()
                     charger_amps = max_amps()

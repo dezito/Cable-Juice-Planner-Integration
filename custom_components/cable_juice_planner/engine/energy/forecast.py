@@ -211,6 +211,10 @@ class EnergyForecast:
         today = self.start_of_day()
         output: dict = {"avg": 0, "today": 0}
         output_sell: dict = {"avg": 0, "today": 0}
+        # the hours' sun is this run's from here, also when there is none: the planner takes it off the room for grid power,
+        # so an earlier run's must not stay
+        solar_prediction_timestamps_dict: dict = {}
+        self.local_energy_prediction_db["solar_prediction_timestamps"] = solar_prediction_timestamps_dict
 
         if not self.is_solar_configured() or not self.inverter_available("Inverter not available)"):
             if powerwall_charging_timestamps:
@@ -236,7 +240,6 @@ class EnergyForecast:
 
         using_grid_price = float(config["solar"]["production_price"]) == -1.0
 
-        solar_prediction_timestamps_dict: dict = {}
         powerwall_charging_timestamps_dict: dict = {}
 
         def get_database_kwh(cloudiness, date) -> list:
@@ -306,7 +309,10 @@ class EnergyForecast:
                             loop_kwh = loop_kwh - abs(diff)
                     loop_kwh = round(loop_kwh, 3)
                     if powerwall_kwh_needed <= 0.0:
-                        if loop_datetime not in solar_prediction_timestamps_dict:
+                        # (not the hours the car counts as away: they are not in the day's sun either)
+                        if is_away:
+                            pass
+                        elif loop_datetime not in solar_prediction_timestamps_dict:
                             solar_prediction_timestamps_dict[loop_datetime] = loop_kwh
                         else:
                             solar_prediction_timestamps_dict[loop_datetime] += loop_kwh
@@ -419,9 +425,6 @@ class EnergyForecast:
                 day_prediction_task(day, forecast_dict, solar_forecast_from_integration)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.error("Error in day_prediction_task for day %s: %s %s", day, err, type(err))
-
-        if solar_prediction_timestamps_dict:
-            self.local_energy_prediction_db["solar_prediction_timestamps"] = solar_prediction_timestamps_dict
 
         if powerwall_charging_timestamps:
             if self.get_powerwall_battery_level() < self.get_ev_charge_after_powerwall_battery_level() - 1.0:

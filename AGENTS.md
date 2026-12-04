@@ -1028,6 +1028,13 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   are never added; the work day's part must be charged before work.
 - Departure notice: the limit is the reason only when the need is above it, and the notice says by how much. The work
   day is reported before the trip only while its departure is still ahead.
+- Sun in booked periods: the days' levels hold the forecast surplus, so a price period's room for grid power is the
+  charger's capacity less that period's sun (`period_solar_kwh`). Never take a booked period's sun off the levels or
+  solar lists afterwards. On a trip day only the sun before the departure counts while the trip's hours are booked: the
+  trip is bought from the grid and the sun comes on top, and it counts instead of grid power only where the max level
+  leaves no room for both (`over_the_cap`). The sun after the departure (`sun_share_after_departure`) is added after
+  the trip's drive, up to the max level; the part the drive makes no room for (`sun_over`) is in the level already for
+  `smart_planner` and `unscheduled_planner`.
 - A trip's settings are reset 2 hours after departure, but the plan counts the car as away until the homecoming
   (runtime key `trip_away`). It ends when the car is seen home after being away, by the reset button, or by a new
   departure before the homecoming unless the location shows the car away. A car without a car integration that the

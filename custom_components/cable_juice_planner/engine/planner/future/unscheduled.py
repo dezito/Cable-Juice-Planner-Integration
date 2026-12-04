@@ -180,7 +180,6 @@ class FutureUnscheduled:
                         full_charge_kwh -= kwh_added
                         very_cheap_kwh_needed_today -= kwh_added
                         ultra_cheap_kwh_needed_today -= kwh_added
-                        self.remove_solar_prediction_from_charge_hours(ctx.charging_plan, ctx.energy_prediction_db, timestamp, day, battery_level_added)
 
                         if timestamp in ctx.chargeHours and battery_level_added:
                             charging_sessions_id = self.add_charging_session_to_day(ctx, timestamp, what_day, battery_level_id)

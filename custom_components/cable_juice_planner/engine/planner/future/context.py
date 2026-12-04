@@ -14,7 +14,6 @@ class FutureContext:
     charging_plan: Any
     cheap_average_price: Any
     current_hour: Any
-    energy_prediction_db: Any
     fill_up_price_limits: Any
     grid_prices: Any
     now: Any
