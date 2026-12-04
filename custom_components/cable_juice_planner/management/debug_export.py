@@ -120,6 +120,8 @@ _SENSITIVE_KEY_RE = re.compile(
 # states of a device tracker or a person that name no place
 _NO_PLACE_STATES = ("", "home", "not_home", "unknown", "unavailable")
 _LOCATION_DOMAINS = ("device_tracker", "person")
+# the time zone is kept as it is: the replay reads it, and its city can also be the name of a zone or a person
+_TIME_ZONE_KEYS = {"time_zone", "tz"}
 _COORDINATE_KEYS = {"latitude", "longitude", "lat", "lon", "lng"}
 _ROUNDED_KEYS = {"elevation": -2, "altitude": -2, "gps_accuracy": -2}
 REDACTED = "<redacted>"
@@ -355,7 +357,7 @@ class Redactor:
         if isinstance(value, (list, tuple, set, frozenset, deque)):
             return [self.value(item) for item in value]
         if isinstance(value, str):
-            return self.text(self._place(value))
+            return value if lower in _TIME_ZONE_KEYS else self.text(self._place(value))
         if isinstance(value, (bool, int, float)) or value is None:
             return value
         if isinstance(value, datetime.datetime):
