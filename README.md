@@ -57,7 +57,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[💯 Full charge every X days](docs/rules/full-charge.md):** for LFP batteries that need a periodic 100 % charge
 
 > [!NOTE]
-> With all charging rules turned off, [Foresighted AI charging](docs/rules/foresighted-ai.md) still charges for the typical daily distance. To charge nothing, choose the charging method *Do not charge*; *Always charge* charges as soon as the car is plugged in.
+> With all charging rules turned off, [Foresighted AI charging](docs/rules/foresighted-ai.md) still charges for the typical daily distance, as long as *Driving on days off* is on. To charge nothing, choose the charging method *Do not charge*; *Always charge* charges as soon as the car is plugged in.
 
 ## Features
 

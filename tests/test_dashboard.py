@@ -458,7 +458,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     }
     del rows["workplan"]  # checked card by card below
     assert rows == {
-        "charging_method": ["charging_method", "typical_daily_distance"],
+        "charging_method": ["charging_method", "offday_driving", "typical_daily_distance"],
         "preheat": ["preheat_minutes_before"],
         "cheap": [
             "cheap_grid_charging", "very_cheap_grid_charging_max_battery_level", "ultra_cheap_grid_charging_max_battery_level",

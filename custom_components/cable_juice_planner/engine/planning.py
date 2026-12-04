@@ -52,6 +52,7 @@ class Planning:
                 self.is_trip_planned(),
                 self.charging_method(),
                 self.workplan_charging_enabled(),
+                self.offday_driving_enabled(),
                 self.solar_charging_enabled(),
                 self.manual_charging_enabled(),
                 self.manual_charging_solar_enabled(),

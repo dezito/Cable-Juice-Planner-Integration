@@ -1516,6 +1516,9 @@
       "workplan_charging": {
         "name": "Arbejdsplan opladning"
       },
+      "offday_driving": {
+        "name": "Kørsel på fridage"
+      },
       "trip_preheat": {
         "name": "Forvarm bilen før tur"
       },

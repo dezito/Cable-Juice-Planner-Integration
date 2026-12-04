@@ -1516,6 +1516,9 @@
       "workplan_charging": {
         "name": "Ładowanie wg planu pracy"
       },
+      "offday_driving": {
+        "name": "Jazda w dni wolne"
+      },
       "trip_preheat": {
         "name": "Podgrzewanie podróży"
       },

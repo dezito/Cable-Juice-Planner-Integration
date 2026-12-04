@@ -26,6 +26,8 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "cheap_grid_charging": {"default": False},
     "learn_driving_distance": {"default": False, "requires": "ev"},
     "workplan_charging": {"default": False},
+    # off: the plan counts on no driving on the days without work (on by default: that is what it always did)
+    "offday_driving": {"default": True},
     # the plan uses the earlier of the entered and the learned departure and the later homecoming (engine/workplan.py)
     "learn_departure_time": {"default": False},
     # the plan's driving at the forecast outdoor temperature, never more km/kWh than learned (engine/temperature_efficiency.py)

@@ -19,7 +19,7 @@ from .entity import CJPUpdatingEntity, requirement_met
 PARALLEL_UPDATES = 0
 
 # shown with the charging modes on the dashboard, the rest are configuration
-PRIMARY_SWITCHES = ("allow_manual_charging_now", "allow_manual_charging_solar", "solar_charging", "workplan_charging", "cheap_grid_charging")
+PRIMARY_SWITCHES = ("allow_manual_charging_now", "allow_manual_charging_solar", "solar_charging", "workplan_charging", "offday_driving", "cheap_grid_charging")
 # the equipment whose switches are removed from the registry when it is no longer configured (never because a sensor is
 # unavailable: the requirement is judged from the setup alone)
 REMOVED_WHEN_NOT_CONFIGURED = ("powerwall_level", "solar")

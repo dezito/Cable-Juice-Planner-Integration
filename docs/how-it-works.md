@@ -21,7 +21,8 @@ each departure.
 
 - **Work plan:** the km per workday, converted to battery % with the car's real consumption, plus the
   **min. daily battery level** at homecoming. See [Work plan](rules/workplan.md).
-- **Days without work (every day without a work plan):** the **typical daily distance**, in every charging method. See
+- **Days without work (every day without a work plan):** the **typical daily distance**, in every charging method, or no
+  driving at all with *Driving on days off* turned off. See
   [Smart](rules/smart.md) and [Optimal weekly charging](rules/weekly.md).
 - **Trips:** a percentage or a number of km. See [Trip](rules/trip.md).
 

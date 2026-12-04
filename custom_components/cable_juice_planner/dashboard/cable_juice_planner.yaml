@@ -685,6 +685,9 @@ views:
       - entity: select.cjp_charging_method
         name:
           type: entity
+      - entity: switch.cjp_offday_driving
+        name:
+          type: entity
       - entity: number.cjp_typical_daily_distance
         name:
           type: entity

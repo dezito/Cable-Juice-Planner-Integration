@@ -428,6 +428,13 @@ place and extend them to new code:
 
 - Default prefix `cjp`. Settings changes -> 5 s debounce + forced
   recalculation (like BattMind). Notification dedupe clears after 1 hour.
+- Days without work: with `learn_driving_distance` on, a day without work, and a work day with 0 km entered, uses the
+  higher of the entered typical daily distance and the learned median of that weekday. The learned 75th percentile of
+  all days is only the fallback while the weekday has fewer than 3 days, and what the charge limit uses. A median of 0
+  with enough days is learned, not missing. The switch `offday_driving` (default on, so backups and imports without it
+  keep the old behaviour): off means the typical daily distance counts nowhere (days without work, charge limit, work
+  days with 0 km), and no learned distance is used on days without work; a work day with 0 km keeps only its weekday's
+  learned distance. Days off stay days off for the charging method.
 - No commands to the car/charger: publish action entities (charger_action
   charge/stop, phase amps, charging_limit, event entity for wake_up/preheat).
 - `power_values_to_db` / `load_power_values_db` only need a configured,
@@ -939,9 +946,10 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   `switch.fill_up` no longer exists: the migration to version 2.7 (`__init__.py`) removes it, and one that was on chooses
   `weekly` and gives a repair. Read the method through `charging_method()`, `smart_charging_enabled()` and
   `fill_up_charging_enabled()` (weekly). Smart and weekly are charging rules; the default method is one while
-  the typical daily distance is above 0, because it charges the days without work for it (`no_charging_modes_active()`).
+  the distance of a day without work is above 0 on at least one weekday, because it charges the days without work for
+  it (`no_charging_modes_active()`).
   Smart's departure on a work day is the work plan's, on a day without work 07:00, and an earlier trip counts. Every method can be used with the work plan. The typical daily distance is driven on every
-  day without work or trip in every method, and the solar forecast counts in every method.
+  day without work or trip in every method, unless `offday_driving` is off, and the solar forecast counts in every method.
 - "AI" in Foresighted AI charging is never translated. It means price forecasts and statistics from the user's own data:
   no language model, nothing is sent out. Docs and Read more texts must say so.
 - Never build the plan of other settings on the engine itself: `build_charging_plan()` publishes states and the checks it

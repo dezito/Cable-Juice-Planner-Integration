@@ -1516,6 +1516,9 @@
       "workplan_charging": {
         "name": "Work plan charging"
       },
+      "offday_driving": {
+        "name": "Driving on days off"
+      },
       "trip_preheat": {
         "name": "Trip preheat"
       },

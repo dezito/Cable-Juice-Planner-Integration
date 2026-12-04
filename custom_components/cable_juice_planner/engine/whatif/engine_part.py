@@ -427,8 +427,8 @@ class WhatIf:
 
     def what_if_work_plan(self) -> dict[str, Any] | None:
         """The work plan as it is set now, per weekday (Monday = 0): workday or not, the departure and homecoming time in seconds
-        after local midnight and the distance needed (the day's own distance, else the typical one; the live battery range is
-        not applied). It describes today's plan, not what the plan was in the past."""
+        after local midnight and the distance needed (the day's own distance, else the typical one raised to the weekday's
+        learned one, 0 on a day off with Driving on days off turned off; the live battery range is not applied). It describes today's plan, not what the plan was in the past."""
         days: dict[int, dict[str, Any]] = {}
         for index, day in enumerate(WEEKDAYS):
             try:

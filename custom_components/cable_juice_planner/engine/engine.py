@@ -663,20 +663,32 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             return fallback
         return float(value)
 
-    def get_entity_daily_distance(self, day_text=None, date=None, ignore_realistic_estimated_range=False):
+    def get_entity_daily_distance(self, day_text=None, date=None, ignore_realistic_estimated_range=False, day_off=False):
+        """The distance of a day. Without a day: the typical daily distance (the charge limit). With a day: its work plan
+        distance, or, as a day without work (day_off, its workday switch off, or no distance entered), the typical daily
+        distance entered, with learning on raised to the learned distance of that weekday. With the switch Driving on days
+        off turned off the typical daily distance counts nowhere (user decision): 0 without a day and on a day without work,
+        and a work day with no distance entered has only its own learned distance."""
         try:
-            key = "typical_daily_distance"
+            key, weekday_key = "typical_daily_distance", None
+            driving = self.offday_driving_enabled()
             if day_text is None and date is None:
+                if not driving:
+                    return 0.0
                 distance = float(self.number_state(key))
             else:
                 day_text = day_text if day_text in WEEKDAYS else day_of_week_text(self.now() if date is None else date)
                 workday = self.switch_state(f"workday_{day_text}", error_state="off")
                 distance = float(self.number_state(f"workday_distance_needed_{day_text}", error_state=0.0))
-                if distance == 0.0 or workday == "off":
+                without_work = day_off or workday == "off"
+                if without_work and not driving:
+                    return 0.0
+                if driving and (without_work or distance == 0.0):
                     distance = float(self.number_state(key))
+                    weekday_key = f"workday_distance_needed_{day_text}"
                 else:
                     key = f"workday_distance_needed_{day_text}"
-            distance = self.with_learned_distance(key, distance)
+            distance = self.with_learned_distance(key, distance, weekday_key)
             if self.is_ev_configured() and not ignore_realistic_estimated_range:
                 estimated_range_attr = self.own_attr("estimated_range", error_state={})
                 if "total" in estimated_range_attr and float(estimated_range_attr["total"]) > 0.0:
@@ -711,6 +723,10 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
     def workplan_charging_enabled(self):
         return True if self.switch_state("workplan_charging") == "on" else None
 
+    def offday_driving_enabled(self):
+        """The switch Driving on days off, on unless it is turned off."""
+        return None if self.switch_state("offday_driving", error_state="on") == "off" else True
+
     def solar_charging_enabled(self):
         return True if self.is_solar_configured() and self.switch_state("solar_charging") == "on" else None
 
@@ -730,8 +746,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             self.is_trip_planned()
             or self.workplan_charging_enabled()
             or self.charging_method() != DEFAULT_CHARGING_METHOD  # smart and weekly are rules
-            # the default method charges for the typical daily distance of the days without work (0: it is no rule of its own)
-            or self.get_entity_daily_distance() > 0.0
+            # the default method charges for the distance of the days without work, per weekday (all 0: no rule of its own)
+            or any(self.get_entity_daily_distance(day_text=day, day_off=True) > 0.0 for day in WEEKDAYS)
             or self.cheap_grid_charging_enabled()
             or self.number_state("full_charge_recommended", error_state=0.0) > 0.0
         )

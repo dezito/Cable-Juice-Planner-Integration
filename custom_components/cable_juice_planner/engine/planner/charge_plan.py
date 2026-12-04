@@ -544,7 +544,6 @@ class ChargePlan:
         trip from departure to homecoming (a trip set as a battery level is shown as the
         distance of that level)."""
         trip_range = self.get_trip_range()
-        typical_distance = self.get_entity_daily_distance()
         driving = []
         if yesterdays := charging_plan.get("shift_from_yesterday"):
             distance, level = self.way_home_from_yesterday(charging_plan)
@@ -553,7 +552,8 @@ class ChargePlan:
             plan_day = charging_plan[day]
             start, end = max(plan_day["start_of_day"], now), plan_day["end_of_day"]
             # (the days the plan drives it on: not a work day, which is driven by its own distance, and not a trip's)
-            if typical_distance > 0.0 and end > start and plan_day["offday"]:
+            typical_distance = self.get_entity_daily_distance(day_text=plan_day["day_text"], day_off=True) if plan_day["offday"] else 0.0
+            if typical_distance > 0.0 and end > start:
                 part = (end - start) / (end - plan_day["start_of_day"])
                 # the km/kWh of the driving hours (the same window as the plan's), spread over the whole day as before
                 level = self.calc_distance_to_battery_level_for(typical_distance, *self.day_drive_window(plan_day, now))

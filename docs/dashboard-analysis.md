@@ -40,7 +40,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 | Group | Section | Contents |
 |---|---|---|
 | Charging rules | Work plan | [the work plan switch and, per weekday](rules/workplan.md): workday, departure, homecoming, distance and preheating |
-|  | Charging method | the [charging method](how-it-works.md) and the typical daily distance |
+|  | Charging method | the [charging method](how-it-works.md), driving on days off and the typical daily distance |
 |  | Preheating | [how many minutes before departure the preheating starts](rules/workplan.md#preheating) |
 |  | Cheap power | [charge on cheap power, the levels for very and ultra cheap power and the targets in use](rules/cheap-power.md) |
 |  | Solar | [solar surplus charging, the limits on phase changes and on start and stop, the surplus now](rules/solar.md) |
@@ -159,12 +159,14 @@ what CJP has [learned](learn-distance.md) from the odometer.
 | Column | Meaning |
 |---|---|
 | Workday | ✅ when the weekday is a workday in the work plan |
-| Entered | the number in the settings, which the plan uses (with learning on: the higher of this and *Learned*) |
+| Entered | the number in the settings (with learning on, the plan uses the higher of this and *Learned*; on a day without work see below) |
 | Learned | the suggestion: the median of the weekday, or the 75th percentile of all days for the typical daily distance |
 | Days | measured days the last 8 weeks. ⏳ = too few to be used (3 of the weekday, 14 in total) |
 
 Above the table it says whether *Learn driving distance* is on, so the plan uses the higher of the entered and
-the learned distance (the entered numbers are not changed).
+the learned distance (the entered numbers are not changed). On a day without work the plan compares the *Typical daily
+distance* entered with the learned distance of that weekday; see [Learn driving distance](learn-distance.md#how-it-works).
+With *Driving on days off* turned off, no driving is counted on a day without work.
 The first distance comes the evening after the first start.
 
 <details markdown="1">
@@ -683,7 +685,7 @@ set now, not as it was in the past) is used in two ways:
   battery level statistics begin, the car is home from the homecoming time until the next workday's departure (a
   weekend in one stay, kept within the length of the longer measured connections), and the battery use between two
   connections is the distance of the days in the gap (a workday's when it leaves in the gap, a day off's when its
-  noon is in it) times the battery percent per km of the recorded drives (the median, at least 10 drives; never a
+  noon is in it; none for a day off with *Driving on days off* turned off) times the battery percent per km of the recorded drives (the median, at least 10 drives; never a
   default). Nothing records the battery level at a modelled connection, and a level entered or read for the period
   belongs to the first measured connection, so with modelled connections the first one only brings the car to a
   common level (nothing in it is counted), like any unknown start, and the card says so. The model never covers a

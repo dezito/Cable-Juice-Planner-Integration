@@ -22,6 +22,7 @@ ENTITY_HELP_GROUPS: dict[str, str] = {
     "solar_start_stop_damping": "solar_charging",
     "charging_method": "charging_method",
     "typical_daily_distance": "charging_method",
+    "offday_driving": "charging_method",
     "learn_driving_distance": "learn_distance",
     "learn_departure_time": "learn_departure",
     "temperature_efficiency": "temperature_efficiency",
