@@ -164,9 +164,18 @@ the switch off and on):
 ## In the plan
 
 The expected surplus of the week (the solar forecast integration – Solcast, Forecast.Solar or Helios Forecast –
-and/or CJP's own history per weather type) is used by the
-[work plan](workplan.md) and [optimal weekly charging](weekly.md): grid charging is only planned for what
-the sun won't cover before departure.
+and/or CJP's own history per weather type) is used by [Foresighted AI charging](foresighted-ai.md),
+[Smart](smart.md), [optimal weekly charging](weekly.md) and the [work plan](workplan.md): grid charging is only planned
+for what the sun won't cover.
+
+In a planned hour with an expected surplus the charger runs at full power: the sun gives its part and the grid the rest,
+so the plan books only the rest of that hour (the kWh and price in the charging overview are the grid's). If the sun
+falls short, more comes from the grid in that hour than the plan and its price show, and the next plan makes up what the
+battery then misses.
+
+On the day of a [trip](trip.md), the sun until the last hours before the departure comes on top of what is bought for the
+trip. It only counts instead of grid power where the max level leaves no room for both. The sun after the homecoming fills
+the room the drive has made and does not hold back the trip's charge before the departure.
 
 ## Selling in expensive hours
 

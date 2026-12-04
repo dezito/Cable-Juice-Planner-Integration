@@ -26,7 +26,6 @@ from ...utils.helpers import (
     reset_datetime,
     reset_time_to_hour,
     round_up,
-    start_of_day,
 )
 from .charge_plan import ChargePlan
 from .comparison import PlannerComparison
@@ -148,7 +147,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
         # what is paid per kWh: everything the planner compares and books as planned cost is on this basis
         grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}
         sorted_by_cheapest_price = sorted(grid_prices.items(), key=lambda kv: (kv[1], kv[0]))
-        energy_prediction_db = deepcopy(self.local_energy_prediction_db)
         battery_expenses = deepcopy(self.battery_level_expenses)
         last_drive_efficiency = deepcopy(self.last_drive_efficiency_data)
 
@@ -481,7 +479,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                             hour_in_chargeHours, kwh_available = self.kwh_available_in_hour(chargeHours, timestamp)
                             price = grid_prices[price_starts[timestamp]]
                             very_cheap_price, ultra_cheap_price = self.cheap_price_check(cheap_average_price, grid_prices, price)
-                            solar_percentage_prediction = self.kwh_to_percentage(solar_kwh_prediction.get(start_of_day(timestamp), solar_kwh_prediction['avg']), include_charging_loss=True)
 
                             trip_kwh_needed, totalCost, totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(chargeHours, charging_plan, trip_kwh_needed, totalCost, totalkWh, timestamp, price, very_cheap_price, ultra_cheap_price, kwh_available, slot_level, None, trip_target_level, ['trip'], charging_plan[day]['trip_goto'])
                             if on_curve:
@@ -490,9 +487,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                             charging_plan[day]['trip_kwh_needed'] += kwh_added
                             charging_plan[day]["trip_total_cost"] += chargeHours[timestamp]["Cost"]
                             charging_plan[day]["trip_total_kwh"] += chargeHours[timestamp]["kWh"]
-
-                            # the solar forecast is kept per price period, not per booking time
-                            self.remove_solar_prediction_from_charge_hours(charging_plan, energy_prediction_db, price_starts[timestamp], day, battery_level_added, solar_percentage_prediction=solar_percentage_prediction)
 
                             charging_sessions_id = "battery_level_before_work"
 
@@ -522,7 +516,6 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                 if day == 0 and not self.fill_up_charging_enabled():
                     # Foresighted AI charging and Smart count on what is left of today's driving (the car is plugged in in the
                     # evening: its day is done). Weekly charging counts a whole day, as it plans for the next one
-                    # (not a local called start_of_day: that is the helper this function uses further up)
                     day_start = charging_plan[day]['start_of_day']
                     charging_plan[day]['offday_range_needed'] *= max(min((charging_plan[day]['end_of_day'] - now) / (charging_plan[day]['end_of_day'] - day_start), 1.0), 0.0)
                 charging_plan[day]['offday_battery_level_needed'] = self.calc_distance_to_battery_level_for(
@@ -577,7 +570,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
             )
 
         try:
-            totalCost, totalkWh = self.future_charging(battery_expenses, chargeHours, charging_plan, cheap_average_price, current_hour, energy_prediction_db, fill_up_price_limits, grid_prices, now, solar_over_production, sorted_by_cheapest_price, trip_date_time, trip_homecoming_date_time, trip_range, work_overview, totalCost, totalkWh)
+            totalCost, totalkWh = self.future_charging(battery_expenses, chargeHours, charging_plan, cheap_average_price, current_hour, fill_up_price_limits, grid_prices, now, solar_over_production, sorted_by_cheapest_price, trip_date_time, trip_homecoming_date_time, trip_range, work_overview, totalCost, totalkWh)
         except KeyError as e:
             _LOGGER.warning(f"Cancelled/Timeout/KeyError in future_charging: {e} {type(e)}")
             return
@@ -691,7 +684,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
         self.set_attr("current_charging_rule", "charging_hours", charging_hours_attr)
 
         # Plain data for the dashboard charts: each price-period charge and the expected battery level.
-        # End is the time the planned kWh are charged at the hour's capacity, capped at the price interval.
+        # End is the time the planned kWh (from the grid) are charged at the hour's capacity less its sun, capped at the price
+        # interval.
         self.set_attr("current_charging_rule", "charge_plan", [
             {"time": timestamp.isoformat(), "end": self.charge_plan_end(timestamp, value["kWh"]).isoformat(), "kwh": value["kWh"], "battery_level": value["battery_level"], "price": value["Price"], "cost": value["Cost"], "emoji": emoji_parse(value)}
             for timestamp, value in sorted((k, v) for k, v in chargeHours.items() if isinstance(k, datetime.datetime))
