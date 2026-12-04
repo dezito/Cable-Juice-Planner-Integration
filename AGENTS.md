@@ -349,8 +349,8 @@ private agent memory). Update or remove a note when it stops being true.
 - Admin only: export_data, export_debug, debug_info, import_data and the buttons export data, export debug and
   reset dashboard (_AdminButton). Calls without a user are allowed.
 - load_backup() refuses a format that is not an int from 1 to BACKUP_FORMAT.
-- The debug export writes zone and tracker place names as zone_N (home and not_home stay). BattMind's
-  debug_export.py does not have this.
+- The debug export writes zone and tracker place names as zone_N (home and not_home stay).
+- The values of `time_zone` and `tz` are never anonymised: the replay reads the time zone.
 - Load balancing: a reload hands what the cars had to the new site; the release without a site waits
   SITE_RELEASE_SECONDS. Planned hours follow the live house rule, never an empty house for lack of data; while the
   house is unknown only the beyond-full departure notice is sent.

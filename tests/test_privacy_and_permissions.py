@@ -96,6 +96,14 @@ def test_zone_names_become_numbered_zones_and_home_and_away_stay() -> None:
         "states": ["home", "not_home", "zone_2", "zone_1", "unavailable"], "log": "left zone_1 for zone_2", "work": 1, "rule": "work"}
 
 
+def test_a_zone_named_like_the_time_zone_leaves_it_readable() -> None:
+    """The replay reads the time zone out of the export: neither a zone nor a person named like its city may change it."""
+    redactor = Redactor(OBJECT_PREFIX, {}, ["Sydney"], places=["Copenhagen"])
+    value = {"time_zone": "Europe/Copenhagen", "snapshot": {"tz": "Australia/Sydney"}, "state": "Copenhagen", "name": "Sydney"}
+    assert redactor.value(value) == {
+        "time_zone": "Europe/Copenhagen", "snapshot": {"tz": "Australia/Sydney"}, "state": "zone_1", "name": "<redacted>"}
+
+
 @pytest.fixture
 def config_dir(hass: HomeAssistant, tmp_path: Path) -> Path:
     hass.config.config_dir = str(tmp_path)

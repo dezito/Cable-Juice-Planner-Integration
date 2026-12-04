@@ -298,7 +298,7 @@ Everything is anonymised before the file is written:
 - **Location**: Coordinates (the home and the car's location) are rounded to whole degrees (about 100 × 60
   km). The names of zones and other places a car or person tracker shows become `zone_1`, `zone_2` … (`home` and
   `not_home` stay). Addresses, streets, cities, postal codes, locations and Wi-Fi names are removed where they are
-  stored as such.
+  stored as such. The time zone is kept.
 - **Contact and network details**: e-mail addresses, web addresses (and any address with a user name in it), IP
   and MAC addresses, `.local` host names and Bearer and JWT access tokens are removed in their usual forms, also in
   log messages. Phone numbers and other host names are removed from entity attributes.
