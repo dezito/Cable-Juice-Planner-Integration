@@ -60,9 +60,11 @@ async def test_export_is_anonymised(hass: HomeAssistant, config_dir: Path, loade
     assert data["jobs"] and data["snapshots"] and data["engine"]
     for secret in (CONSUMPTION, EV_LOCATION, EV_LEVEL, "Rasmussen"):
         assert secret not in text, secret
-    # the coordinates are numbers: a log time such as "20:26:55.675" or a timestamp is not the latitude 55.67
-    for coordinate in ("55.67", "12.56"):
-        assert not re.search(rf"(?<![\d.:]){re.escape(coordinate)}", text), coordinate
+    # the coordinates are numbers: three decimals, since two can likely match a price or kWh of the plan (12.56 kr) at some
+    # times of day, and the look-behind keeps a log time such as "20:26:55.676" out
+    for coordinate in ("55.676", "12.568"):
+        found = re.search(rf"(?<![\d.:]){re.escape(coordinate)}", text)
+        assert found is None, (coordinate, text[max(found.start() - 80, 0):found.end() + 40])
     location = data["snapshots"][-1]["snapshot"]["attributes"]["device_tracker.location"]
     assert location == {"latitude": 56, "longitude": 13, "friendly_name": "<redacted>"}
     assert data["snapshots"][-1]["snapshot"]["astral"]["latitude"] == round(hass.config.latitude)

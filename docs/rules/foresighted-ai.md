@@ -66,7 +66,8 @@ The *departure plan* on the dashboard ends with a section that shows what the **
 is published or changed by it.
 
 It shows, for both plans, the kWh bought from the grid and the price (also per kWh), the difference (the estimate minus
-the plan now), and lists the hours of the other plan. Read it as an **estimate**:
+the plan now), and lists the charging of the other plan: hours that run on are one row, as in the charging overview, and
+where rows are joined, every hour is folded under the total. Read it as an **estimate**:
 
 - It covers **grid purchases only**: solar and the home battery are not in it.
 - The two plans can charge **different amounts** (Smart fills to the max every day, Foresighted AI charging only charges

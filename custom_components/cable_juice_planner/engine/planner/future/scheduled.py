@@ -117,7 +117,14 @@ class FutureScheduled:
                     ctx.charging_plan[day]['work_battery_level_needed'] + self.get_min_daily_battery_level(),
                     100.0,
                 )
-                kwh_needed_today = max(self.kwh_needed_for_charging(work_battery_level_needed, sum(ctx.charging_plan[day]['battery_level_before_work'])), 0.0)
+                reference_battery_level = sum(ctx.charging_plan[day]['battery_level_before_work'])
+                if ctx.charging_plan[day]['workday'] and not ctx.charging_plan[day]['trip']:
+                    # as for a trip (over_the_cap in future.py): the sun before the departure that the max level leaves no room
+                    # for beside the grid charge counts instead of it
+                    top = self.get_max_recommended_charge_limit_battery_level()
+                    sun = min(max(ctx.charging_plan[day].get('sun_before_departure', 0.0), 0.0), max(top - reference_battery_level, 0.0))
+                    reference_battery_level += max(sun - max(top - work_battery_level_needed, 0.0), 0.0)
+                kwh_needed_today = max(self.kwh_needed_for_charging(work_battery_level_needed, reference_battery_level), 0.0)
                 ctx.charging_plan[day]['work_kwh_needed'] = kwh_needed_today
                 trip_after_work = bool(
                     ctx.charging_plan[day]['workday'] and ctx.charging_plan[day]['trip']

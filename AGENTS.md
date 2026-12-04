@@ -1034,7 +1034,22 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   trip is bought from the grid and the sun comes on top, and it counts instead of grid power only where the max level
   leaves no room for both (`over_the_cap`). The sun after the departure (`sun_share_after_departure`) is added after
   the trip's drive, up to the max level; the part the drive makes no room for (`sun_over`) is in the level already for
-  `smart_planner` and `unscheduled_planner`.
+  `smart_planner` and `unscheduled_planner`. The same split applies to a work day without a trip, at the work departure
+  (no drive is taken off: it is in the level already); its part after the departure is in the level `smart_planner` and
+  `unscheduled_planner` see only up to the max level. On a day with work first and a trip later, the sun between the
+  two departures is held out of the level while `scheduled_planner` books, and added back after it up to the max. Sun
+  the battery cannot take is removed with `cut_solar()`, which takes its kWh and value by the same share. On a work day
+  without a trip, sun before the departure that does not fit at it is cut, and `check_max_battery_level_allowed` counts
+  that day's `sun_before_departure` for every booking before the departure, the day's own or a later day's (only for
+  limits up to the max recommended; above it, as for a trip above the max or the full charge, the sun is not counted, a
+  user decision). User decision: such a work day counts on the forecast where the max level leaves no room for both the
+  grid charge and the sun before the departure (`scheduled_planner`, as `over_the_cap` does for a trip), also for a
+  need well below the max level: no shortfall is told and no grid power is bought for what the sun gives. The same
+  check counts an earlier trip day's `sun_before_departure` for a later day's booking before that trip's departure (by
+  the booking's time on the trip day itself), never for the trip day's own bookings: the trip is bought from the grid
+  with the sun on top. The level it adds to is `battery_level_after_work`, or `battery_level_before_work` where the
+  trip leaves before or at the same time as work. Only for limits up to the max recommended. `sun_departure` and
+  `sun_before_departure` hold the split for the departure plan and the battery graph.
 - A trip's settings are reset 2 hours after departure, but the plan counts the car as away until the homecoming
   (runtime key `trip_away`). It ends when the car is seen home after being away, by the reset button, or by a new
   departure before the homecoming unless the location shows the car away. A car without a car integration that the

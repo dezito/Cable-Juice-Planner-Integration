@@ -13,17 +13,27 @@ _LOGGER = logging.getLogger(__name__)
 class FutureSupport:
     """Battery level and charging-session helpers used by the rules."""
 
-    def sun_share_after_departure(self, plan_day) -> float:
-        """The part (0..1) of a trip day's forecast sun that comes from the departure on. The hours the car is away are not in
-        the forecast, so it is the sun after the homecoming. 1 for a day without hourly sun (its sun is not known to come
-        before the departure)."""
+    def sun_share_after_departure(self, plan_day, departure) -> float:
+        """The part (0..1) of a day's forecast sun that comes from `departure` on. The hours the car is away are not in the
+        forecast, so it is the sun after the homecoming. 1 for a day without hourly sun (its sun is not known to come before
+        the departure)."""
         date = plan_day["start_of_day"].date()
         hours = {hour: kwh for hour, kwh in (self.local_energy_prediction_db.get("solar_prediction_timestamps") or {}).items() if hour.date() == date}
         total = sum(hours.values())
         if total <= 0.0:
             return 1.0
-        departure = naive_timestamp(plan_day["trip_goto"])
+        departure = naive_timestamp(departure)
         return sum(kwh for hour, kwh in hours.items() if hour >= departure) / total
+
+    def cut_solar(self, plan_day, percentage: float) -> None:
+        """Take `percentage` (a negative number) of a day's forecast sun away: the battery cannot take it. Its kWh and value go
+        with it by the same share, never below nothing."""
+        total = sum(plan_day['solar_prediction'])
+        share = max(percentage / total, -1.0) if total > 0.0 else 0.0
+        for key in ('solar_kwh_prediction', 'solar_cost_prediction'):
+            plan_day[key].append(sum(plan_day[key]) * share)
+        plan_day['solar_prediction'].append(percentage)
+        plan_day['solar_prediction_corrected'] = True
 
     def what_battery_level(self, ctx, what_day, hour, price, day, max_level=None):
         """max_level: a higher limit than the max recommended (the full charge for battery health)."""

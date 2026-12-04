@@ -173,9 +173,17 @@ so the plan books only the rest of that hour (the kWh and price in the charging 
 falls short, more comes from the grid in that hour than the plan and its price show, and the next plan makes up what the
 battery then misses.
 
-On the day of a [trip](trip.md), the sun until the last hours before the departure comes on top of what is bought for the
-trip. It only counts instead of grid power where the max level leaves no room for both. The sun after the homecoming fills
-the room the drive has made and does not hold back the trip's charge before the departure.
+On the day of a [trip](trip.md), or of work without a trip ([work plan](workplan.md)), the sun after the homecoming fills
+the room the drive has made and does not hold back the charge before the departure. The sun until the last hours before a
+trip, or before work on a day without a trip, comes on top of what is bought for it, and only counts instead of grid power
+where the max level leaves no room for both: there the plan counts on the forecast, also for a need
+well below the max level when much sun is expected. On a
+day with work first and a trip later, the sun between them does not hold back the charge before work either.
+Sun the battery cannot take (it is full, before the departure or after it) is not counted, neither its kWh nor its value.
+A later departure is not charged in the hours before an earlier departure (work or a trip) where the sun fills the car
+anyway.
+The departure plan shows the level with the sun that has come by the departure, and with an hourly forecast the battery
+graph places the sun of such a day in its hours.
 
 ## Selling in expensive hours
 

@@ -256,6 +256,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                 "battery_level_before_work": [],
                 "battery_level_after_work": [],
                 "battery_level_at_midnight": [],
+                "sun_departure": None,  # the departure the day's sun is split at, and the part (%) before it
+                "sun_before_departure": 0.0,
                 "charging_sessions": {},
                 "solar_prediction": [],
                 "solar_kwh_prediction": [],
@@ -873,6 +875,13 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                             start_battery_level = charging_plan[d['day']]['battery_level_after_work_sum']
                     else:
                         start_battery_level = charging_plan[max(d['day'] - 1, 0)]['battery_level_at_midnight_sum']
+
+                    # the sun that has come by this departure: the day's own sun is not in the levels before it
+                    plan_day = charging_plan[d['day']]
+                    goto_key = {"trip": "trip_goto", "workday": "work_goto"}.get(d["event_type"])
+                    if goto_key and plan_day.get("sun_departure") == plan_day[goto_key] and now < plan_day[goto_key]:
+                        sun = max(plan_day.get("sun_before_departure", 0.0), 0.0)
+                        start_battery_level = min(start_battery_level + sun, max(start_battery_level, 100.0))
 
                     battery_usage = ""
 

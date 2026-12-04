@@ -3187,6 +3187,28 @@ def test_forecast_solar_rows_from_after_sunrise_keep_every_hour_in_its_place() -
     )
 
 
+@pytest.mark.parametrize("now_hour", ["sunrise", 12])
+def test_only_what_is_left_of_the_current_hour_of_today_is_counted_in_part(now_hour) -> None:
+    """At half past an hour that hour of today counts half; every other hour, today and later days, counts in full. Also
+    when the clock is in the sunrise hour, where every day starts."""
+    rows = {"sensor.solcast_today": _solcast_rows()["sensor.solcast_today"], "sensor.solcast_tomorrow": _solcast_rows()["sensor.solcast_tomorrow"]}
+    if now_hour == "sunrise":
+        engine, snap = _solar_engine("sensor.solcast_today", "solcast_solar", rows, weather=False)
+        now_hour = engine.run_job(snap, engine.get_sun_events).value["sunrise"].hour
+    now = datetime.datetime.combine(SAT, datetime.time(now_hour, 30))
+    engine, snap = _solar_engine("sensor.solcast_today", "solcast_solar", rows, weather=False, now=now)
+    (output, _), db = _prediction(engine, snap)
+    timestamps = db["solar_prediction_timestamps"]
+    for day in range(2):
+        date = SAT + datetime.timedelta(days=day)
+        expected = {
+            hour: _sun_kw(day, hour) * (0.5 if day == 0 and hour == now_hour else 1.0)
+            for hour in range(9, 17) if day > 0 or hour >= now_hour
+        }
+        assert {key.hour: value for key, value in timestamps.items() if key.date() == date and value > 0.0} == pytest.approx(expected, abs=0.001), date
+        assert output[datetime.datetime.combine(date, datetime.time(0))] == pytest.approx(sum(expected.values()), abs=0.005)
+
+
 def test_a_missing_forecast_solar_hour_mid_day_is_no_sun_and_moves_no_other_hour() -> None:
     wh_hours = _forecast_solar_wh_hours()
     tomorrow = SAT + datetime.timedelta(days=1)

@@ -148,13 +148,28 @@ async def test_no_charging_mode_does_not_charge(hass: HomeAssistant, loaded_entr
     assert _state(hass, "sensor", "charger_phase_1_amps") == "0"
 
 
+def _recorded_jobs(coordinator) -> list[str]:
+    """The names of the jobs run from here on. Not coordinator.last_job: a cron or an hourly job whose time falls within the
+    seconds a test advances runs too, and is then the last one."""
+    jobs: list[str] = []
+    original = coordinator.async_run_job
+
+    async def _record(job_name, *args, **kwargs):
+        jobs.append(job_name)
+        return await original(job_name, *args, **kwargs)
+
+    coordinator.async_run_job = _record
+    return jobs
+
+
 async def test_weekly_charging_stops_charging_when_unplugged(hass: HomeAssistant, loaded_entry) -> None:
+    jobs = _recorded_jobs(loaded_entry.runtime_data)
     await hass.services.async_call("select", "select_option", {"entity_id": f"select.{OBJECT_PREFIX}_charging_method", "option": "weekly"}, blocking=True)
     await hass.async_block_till_done(wait_background_tasks=True)
     # the new plan follows after the 5 s settings debounce
     await async_advance(hass, 6)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert loaded_entry.runtime_data.last_job["job"] == "recalculate"
+    assert "recalculate" in jobs, jobs
     assert _state(hass, "sensor", "charger_action") == "stop"
     assert _state(hass, "sensor", "charger_phase_1_amps") == "0"
 
@@ -180,9 +195,10 @@ async def test_number_setting_debounces_recalculation(hass: HomeAssistant, loade
     )
     assert coordinator.settings["min_daily_battery_level"] == 45
     assert coordinator._settings_debounce is not None
+    jobs = _recorded_jobs(coordinator)
     await async_advance(hass, 6)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert coordinator.last_job["job"] == "recalculate"
+    assert "recalculate" in jobs, jobs
     assert coordinator.last_job["error"] is None
 
 

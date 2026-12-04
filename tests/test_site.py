@@ -1273,3 +1273,17 @@ def test_the_option_is_on_by_default_and_on_the_load_balancing_page() -> None:
     config = const.build_config({})
     assert config["site"]["charger_in_phase_meter"] is True
     assert const.build_config({"charger_in_phase_meter": False})["site"]["charger_in_phase_meter"] is False
+
+
+async def test_two_cars_with_always_charge_share_the_main_fuse(hass: HomeAssistant) -> None:
+    """Both always want 3 x 16 A and the fuse allows 24 A: the first by priority takes its 16, the other the rest."""
+    site, car_a, car_b = await _setup_two_cars(hass)
+    for prefix in ("a", "b"):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": f"select.cjp_{prefix}_charging_method", "option": "always"}, blocking=True
+        )
+    await async_advance(hass, 6)  # the debounced recalculation of a changed setting
+    await _settle(hass)
+    assert _amps(hass, "a") == [16, 16, 16], _amps(hass, "a")
+    assert _amps(hass, "b") == [8, 8, 8], _amps(hass, "b")
+    await _unload(hass, car_a, car_b, site)

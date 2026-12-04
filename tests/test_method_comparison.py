@@ -140,13 +140,37 @@ def test_the_hours_of_the_other_plan_are_listed_with_their_total() -> None:
     for timestamp, value in _hours(smart).items():
         assert f"**{timestamp.strftime('%d/%m %H:%M')}**" in section
         assert f"**{value['kWh']:.2f}**" in section
-    assert f"**{TEXTS['ui.common.total']} {smart.charge_hours['total_kwh']:.1f}kWh" in section
+    assert f"{TEXTS['ui.common.total']} {smart.charge_hours['total_kwh']:.1f}kWh" in section
 
 
 def test_nothing_is_shown_when_neither_plan_charges() -> None:
     """At the max level and no driving to do: there is nothing to compare."""
     _, result = _plan("smart", level=100.0, settings={"typical_daily_distance": 0.0})
     assert "Skøn med" not in _overview(result)
+
+
+def test_hours_that_run_on_are_one_row_and_a_new_price_source_starts_a_new_one() -> None:
+    engine, _ = _plan("fremsynet")
+    start = _at(DAY + datetime.timedelta(days=2), 1, 0)
+    found: list = []
+
+    def job() -> None:
+        kwh = engine.period_kwh_capacity(start)  # a full hour: the next one starts where it ends
+        compared = tuple(
+            ComparedHour(start + datetime.timedelta(hours=index), "⚡", 10.0, kwh, 1.0 + index, kwh * (1.0 + index), source)
+            for index, source in enumerate(("", "", FORECAST, FORECAST))
+        )
+        comparison = MethodComparison("smart", DAY, 4 * kwh, 10 * kwh, False, 0.0, 0.0, compared)
+        found.extend((kwh, engine._comparison_windows(compared), "\n".join(engine._comparison_lines(comparison))))
+
+    assert engine.run_job(snapshot(_at(DAY, 21), **PLUGGED_IN), job).error is None
+    kwh, windows, text = found
+    rows = [(begins.hour, ends.hour, len(held), held[0].source) for begins, ends, held in windows]
+    assert rows == [(1, 3, 2, ""), (3, 5, 2, FORECAST)]
+    day = start.strftime("%d/%m")
+    assert f"**{day} 01:00-03:00** | **20** | **{2 * kwh:.2f}** | **1.50** | **{3 * kwh:.2f}**" in text, text
+    assert f"**{day} 03:00-05:00**{MARK_FORECAST} | **20** |" in text, text
+    assert text.count("<details>") == 2 and f"**{day} 02:00** |" in text, "every hour is still there, folded"
 
 
 # --- the prices ------------------------------------------------------------------------------------------------------------
@@ -360,6 +384,29 @@ def test_the_hours_priced_by_the_forecast_are_counted_as_clock_hours_not_price_p
     )
     comparison = MethodComparison("smart", DAY, 8.0, 8.0, False, 0.0, 0.0, quarters)
     assert comparison.forecast_hours == 2 and comparison.database_hours == 0  # 07:00-08:30 is two hours, not six periods
+
+
+def test_the_other_plan_sees_the_reset_of_a_trip_that_has_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """charge_if_needed resets a trip three hours after its departure and remembers the car as away, before it plans: the
+    shadow plan is made after that, from the same settings and the same trip as the live plan."""
+    shadows: list[ShadowPlan] = []
+    original = CJPEngine.shadow_plan
+
+    def keeping(self, settings):
+        shadows.append(original(self, settings))
+        return shadows[-1]
+
+    monkeypatch.setattr(CJPEngine, "shadow_plan", keeping)
+    trip = {"trip_date_time": _at(DAY, 18, 0), "trip_homecoming_date_time": _at(TOMORROW, 10, 0), "trip_charge_procent": 80.0}
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    snap = snapshot(_at(DAY, 21), level=40.0, settings=trip, **PLUGGED_IN)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    shadows.clear()
+    assert engine.run_job(snap, engine.charge_if_needed, True).error is None
+    assert snap.settings["trip_date_time"] is None and engine.trip_away, "the scenario: the trip is reset and remembered"
+    other = shadows[-1]
+    for key in ("trip", "trip_battery_level_needed", "offday", "workday"):
+        assert [other.charging_plan[day][key] for day in range(8)] == [engine.charging_plan[day][key] for day in range(8)], key
 
 
 # --- the log ---------------------------------------------------------------------------------------------------------------
