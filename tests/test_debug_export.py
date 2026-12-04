@@ -60,9 +60,11 @@ async def test_export_is_anonymised(hass: HomeAssistant, config_dir: Path, loade
     assert data["jobs"] and data["snapshots"] and data["engine"]
     for secret in (CONSUMPTION, EV_LOCATION, EV_LEVEL, "Rasmussen"):
         assert secret not in text, secret
-    # the coordinates are numbers: a log time such as "20:26:55.675" or a timestamp is not the latitude 55.67
-    for coordinate in ("55.67", "12.56"):
-        assert not re.search(rf"(?<![\d.:]){re.escape(coordinate)}", text), coordinate
+    # the coordinates are numbers: three decimals, since two can likely match a price or kWh of the plan (12.56 kr) at some
+    # times of day, and the look-behind keeps a log time such as "20:26:55.676" out
+    for coordinate in ("55.676", "12.568"):
+        found = re.search(rf"(?<![\d.:]){re.escape(coordinate)}", text)
+        assert found is None, (coordinate, text[max(found.start() - 80, 0):found.end() + 40])
     location = data["snapshots"][-1]["snapshot"]["attributes"]["device_tracker.location"]
     assert location == {"latitude": 56, "longitude": 13, "friendly_name": "<redacted>"}
     assert data["snapshots"][-1]["snapshot"]["astral"]["latitude"] == round(hass.config.latitude)
@@ -78,7 +80,7 @@ async def test_export_is_anonymised(hass: HomeAssistant, config_dir: Path, loade
 
 AUTOMATIONS = """
 - id: '1700000000000'
-  alias: Thomas charger
+  alias: Alex charger
   use_blueprint:
     path: cable_juice_planner/charger_control.yaml
     input:
@@ -86,13 +88,13 @@ AUTOMATIONS = """
       start_actions:
         - action: switch.turn_on
           target:
-            entity_id: switch.thomas_wallbox_charging
+            entity_id: switch.alex_wallbox_charging
         - action: wallbox.set_charging_current
           data:
             device_id: {device_id}
-        - action: notify.mobile_app_thomas_phone
+        - action: notify.mobile_app_alex_phone
           data:
-            message: "{{{{ states('sensor.thomas_car_soc') }}}}"
+            message: "{{{{ states('sensor.alex_car_soc') }}}}"
 - id: '1700000000001'
   alias: Other blueprint
   use_blueprint:
@@ -103,25 +105,25 @@ AUTOMATIONS = """
 
 async def test_export_has_blueprint_automations_and_integrations(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
     """The blueprint automations with their inputs, the devices and the integrations they use, anonymised."""
-    hass.states.async_set("person.thomas", "home", {"friendly_name": "Thomas Sloth"})
-    wallbox = MockConfigEntry(domain="wallbox", title="Thomas' Wallbox")
+    hass.states.async_set("person.alex", "home", {"friendly_name": "Alex Testperson"})
+    wallbox = MockConfigEntry(domain="wallbox", title="Alex' Wallbox")
     wallbox.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=wallbox.entry_id, identifiers={("wallbox", "WB123456")}, name="Thomas lader",
+        config_entry_id=wallbox.entry_id, identifiers={("wallbox", "WB123456")}, name="Alex lader",
         manufacturer="Wallbox", model="Pulsar Plus", sw_version="6.2.1", serial_number="WB123456",
     )
     ent_reg = er.async_get(hass)
-    ent_reg.async_get_or_create("switch", "wallbox", "WB123456_charging", suggested_object_id="thomas_wallbox_charging", device_id=device.id, config_entry=wallbox)
-    hass.states.async_set("switch.thomas_wallbox_charging", "off")
-    ent_reg.async_get_or_create("automation", "automation", "1700000000000", suggested_object_id="thomas_charger")
-    hass.states.async_set("automation.thomas_charger", "on", {"last_triggered": None, "current": 0})
+    ent_reg.async_get_or_create("switch", "wallbox", "WB123456_charging", suggested_object_id="alex_wallbox_charging", device_id=device.id, config_entry=wallbox)
+    hass.states.async_set("switch.alex_wallbox_charging", "off")
+    ent_reg.async_get_or_create("automation", "automation", "1700000000000", suggested_object_id="alex_charger")
+    hass.states.async_set("automation.alex_charger", "on", {"last_triggered": None, "current": 0})
     hass.services.async_register("switch", "turn_on", lambda call: None)
     Path(hass.config.path("automations.yaml")).write_text(AUTOMATIONS.format(prefix=OBJECT_PREFIX, device_id=device.id), encoding="utf-8")
 
     response = await hass.services.async_call(DOMAIN, "export_debug", {}, blocking=True, return_response=True)
     data, text = _read(config_dir.parent / response["files"][OBJECT_PREFIX])
 
-    for secret in ("Thomas", "thomas", "WB123456", "mobile_app", "Rasmussen"):
+    for secret in ("Alex", "alex", "WB123456", "mobile_app", "Rasmussen"):
         assert secret not in text, secret
     assert data["blueprints"]["files"]["cable_juice_planner/charger_control.yaml"] == {"installed": True, "bundled": True, "up_to_date": True}
     [automation] = data["blueprints"]["automations"]

@@ -22,8 +22,8 @@ shadow plan.
 
 What a shadow plan is not:
 - It is the plan of ``prepare_charging_plan`` and ``build_charging_plan`` only. The steps of the cron before them
-  (``charge_if_needed``: the reset of a trip, the capacity of the period) are not repeated, so a trip setting that those
-  steps would change is planned as it stands.
+  (``charge_if_needed``: the reset of a trip, the capacity of the period) are not repeated: the comparison is made after
+  them, in the same job, and sees what they changed. A shadow plan made elsewhere plans the settings as they stand.
 - It reads the load balancing's capacity of the snapshot (``site``) and never publishes it, so it can not take current from
   another car.
 - It shares code with the control (the checks of the car and the charger). That code logs what it does ("EV request:

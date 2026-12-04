@@ -885,6 +885,7 @@ class ControlSchedule:
                 # circuit would be held there until the next change
                 circuit_amps = self._stop_circuit_amps()
             self.set_charger_phase_limits(circuit_amps, charger_amps)
+            self.error_count = 0  # only errors in a row ask for a reload
         except Exception as err:  # noqa: BLE001
             self.charger_mode = "error"
             message = f"Error running charge_if_needed(), setting charger and car to max: {err} {type(err)}"

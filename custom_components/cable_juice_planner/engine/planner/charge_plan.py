@@ -259,7 +259,7 @@ class ChargePlan:
     def charge_plan_start(self, timestamp):
         return max(timestamp, naive_timestamp(self.now()))
 
-    def check_max_battery_level_allowed(self, charging_plan, day, what_day, battery_level_id, max_recommended_battery_level, battery_level_to_added):
+    def check_max_battery_level_allowed(self, charging_plan, day, what_day, battery_level_id, max_recommended_battery_level, battery_level_to_added, timestamp=None):
         sub_func_name = "check_max_battery_level_allowed"
 
         charging_sessions_id = "battery_level_before_work" if battery_level_id == "battery_level_before_work" else "battery_level_after_work"
@@ -296,6 +296,25 @@ class ChargePlan:
                             sum(charging_plan[i]['battery_level_before_work']) + battery_level_to_added,
                             max_battery_level
                             )
+            # a booking before a work day's departure, its own or a later day's: the sun counted by then takes its room too (the
+            # level lists hold only the grid's part). Not above the max recommended level: the sun charges no higher
+            if max_recommended_battery_level <= self.get_max_recommended_charge_limit_battery_level():
+                for i in range(what_day if charging_sessions_id == "battery_level_before_work" else what_day + 1, day + 1):
+                    plan_day = charging_plan[i]
+                    if plan_day.get('workday') and not plan_day.get('trip') and plan_day.get('sun_before_departure', 0.0) > 0.0:
+                        max_battery_level = max(max_battery_level, sum(plan_day['battery_level_before_work']) + plan_day['sun_before_departure'] + battery_level_to_added)
+                # the same before an earlier trip day's departure, for a later day's booking only: the trip itself is bought
+                # from the grid with the sun on top (a trip on a day without work books its hours before it as after work)
+                for i in range(what_day, day):
+                    plan_day = charging_plan[i]
+                    departure = plan_day.get('sun_departure')
+                    if not plan_day.get('trip') or departure is None or plan_day.get('sun_before_departure', 0.0) <= 0.0:
+                        continue
+                    if i == what_day and (timestamp is None or timestamp >= naive_timestamp(departure)):
+                        continue
+                    trip_first = plan_day.get('workday') and plan_day['trip_goto'] <= plan_day['work_goto']
+                    level = sum(plan_day['battery_level_before_work' if trip_first else 'battery_level_after_work'])
+                    max_battery_level = max(max_battery_level, level + plan_day['sun_before_departure'] + battery_level_to_added)
             if max_battery_level > max_recommended_battery_level:
                 kwh_allowed = self.percentage_to_kwh(max_recommended_battery_level - max_battery_level, include_charging_loss = True)
                 return kwh_allowed
@@ -331,8 +350,8 @@ class ChargePlan:
         except:
             pass
 
+        battery_level_added, cost = False, 0.0  # what an hour that fails gives: the handler below returns them
         try:
-            cost = 0.0
             kwh, hour_kw = self.period_charge_capacity(hour, battery_level, until)
             min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2)
             # the charging loss at this hour's power (measured model); kwhNeeded is at the
@@ -341,8 +360,6 @@ class ChargePlan:
                 min_charging_kwh_cron = self.config["cron_interval"] / 60 * hour_kw / 2
                 min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2)
             kwh_ratio = (1 + self.charging_loss_factor(hour_kw)) / (1 + self.charging_loss_factor())
-
-            battery_level_added = False
 
             price = float(price)
             kwhNeeded = float(kwhNeeded)
@@ -360,7 +377,7 @@ class ChargePlan:
                 kwh -= chargeHours[hour]['kWh']
 
             if check_max_charging_plan and check_max_charging_plan['day'] is not None:
-                kwh_allowed = self.check_max_battery_level_allowed(charging_plan, check_max_charging_plan['day'], check_max_charging_plan['what_day'], check_max_charging_plan['battery_level_id'], max_recommended_battery_level, self.kwh_to_percentage(kwh, include_charging_loss = True, kw = hour_kw))
+                kwh_allowed = self.check_max_battery_level_allowed(charging_plan, check_max_charging_plan['day'], check_max_charging_plan['what_day'], check_max_charging_plan['battery_level_id'], max_recommended_battery_level, self.kwh_to_percentage(kwh, include_charging_loss = True, kw = hour_kw), timestamp=hour)
                 kwh = (kwh + kwh_allowed * kwh_ratio) if kwh_allowed < 0.0 else kwh_allowed * kwh_ratio
 
             if self.soc_power_learning_enabled():
@@ -560,9 +577,10 @@ class ChargePlan:
     def battery_forecast_flow(self, charging_plan, chargeHours, now, driving):
         """The expected battery level for the dashboard chart: a point every hour (and where a
         change starts or ends) from the current level, the planned charging over each hour's
-        charging time, the solar prediction over the daylight at home, and the driving: half
-        on the way out and half on the way home (all on the way home when the car is already
-        away), a day without departure time spread over the day."""
+        charging time, the solar prediction over the daylight at home (a day with a departure:
+        in its forecast hours, as much before the departure as the plan counts there), and the
+        driving: half on the way out and half on the way home (all on the way home when the car
+        is already away), a day without departure time spread over the day."""
         days = [charging_plan[day] for day in sorted(key for key in charging_plan if isinstance(key, int))]
         horizon = max(plan_day["end_of_day"] for plan_day in days)
         changes = []  # (start, end, percentage) spread evenly from start to end
@@ -601,8 +619,22 @@ class ChargePlan:
                 away.append((planned["start"], planned["end"]))
 
         if self.solar_charging_enabled():
+            hourly = self.local_energy_prediction_db.get("solar_prediction_timestamps") or {}
             for plan_day in days:
                 solar = sum(plan_day["solar_prediction"])
+                date = plan_day["start_of_day"].date()
+                hours = {hour: kwh for hour, kwh in hourly.items() if hour.date() == date and kwh > 0.0}
+                if solar > 0.0 and hours and plan_day.get("sun_departure") is not None:
+                    departure = naive_timestamp(plan_day["sun_departure"])
+                    before = min(max(plan_day["sun_before_departure"], 0.0), solar)
+                    later = [hour for hour in hours if hour >= departure]
+                    # (the forecast may still hold the hours at work, in the last hours before the departure)
+                    later = [hour for hour in later if not any(start <= hour < end for start, end in away)] or later
+                    for part, group in ((before, [hour for hour in hours if hour < departure]), (solar - before, later)):
+                        total = sum(hours[hour] for hour in group)
+                        for hour in group:
+                            add(hour, hour + datetime.timedelta(hours=1), part * hours[hour] / total)
+                    continue
                 sun_events = self.get_sun_events(plan_day["start_of_day"])
                 if solar <= 0.0 or not sun_events["sunrise"] or not sun_events["sunset"]:
                     continue

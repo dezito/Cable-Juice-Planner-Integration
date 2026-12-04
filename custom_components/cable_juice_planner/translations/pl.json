@@ -2073,6 +2073,9 @@
     "backup_wrong_integration": {
       "message": "{name} nie jest kopią zapasową Cable Juice Planner"
     },
+    "backup_unsupported_format": {
+      "message": "Ta wersja Cable Juice Planner nie potrafi odczytać formatu kopii zapasowej {name} ({format}). Kopię z nowszej wersji można zaimportować po aktualizacji"
+    },
     "choose_instance": {
       "message": "Wybierz instancję Cable Juice Planner (config_entry_id)"
     },

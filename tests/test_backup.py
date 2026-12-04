@@ -16,13 +16,13 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers.restore_state import StoredState
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import mock_restore_cache
+from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
 
 from custom_components.cable_juice_planner.management import backup
 from custom_components.cable_juice_planner.management.backup import BACKUP_DIR, async_get_stored_state
 from custom_components.cable_juice_planner.const import CONF_ENTITY_PREFIX, DB_NAMES, DOMAIN
 
-from .conftest import OBJECT_PREFIX, async_unload_and_join, form_defaults
+from .conftest import OBJECT_PREFIX, async_unload_and_join, form_defaults, make_entry
 
 SWITCH = f"switch.{OBJECT_PREFIX}_workplan_charging"
 TIME = f"time.{OBJECT_PREFIX}_workday_departure_monday"
@@ -234,3 +234,40 @@ async def test_restoring_an_old_backup_without_a_country_puts_the_entry_in_denma
     await _settle(hass)
     await hass.async_add_executor_job(old_coordinator._executor.shutdown, True)
     assert loaded_entry.options["price_country"] == "DK"
+
+
+def _write_backup(folder: Path, name: str, **fields) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    content = {"integration": DOMAIN, "title": name, "created": "2026-11-01T10:00:00+01:00", "options": {}, "databases": {}, **fields}
+    (folder / name).write_text(json.dumps(content), encoding="utf-8")
+
+
+@pytest.mark.parametrize("value", [2, 0, "1", True, None, 1.5], ids=["newer", "zero", "text", "bool", "null", "fraction"])
+async def test_import_refuses_a_format_it_can_not_read(hass: HomeAssistant, config_dir: Path, loaded_entry, value) -> None:
+    """A newer version may store the data in another way: nothing is replaced and nothing is exported first."""
+    _write_backup(config_dir, "newer.json", format=value, databases={"charging_history": {}})
+    coordinator = loaded_entry.runtime_data
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(
+            DOMAIN, "import_data", {"config_entry_id": loaded_entry.entry_id, "file": "newer.json"}, blocking=True
+        )
+    assert raised.value.translation_key == "backup_unsupported_format"
+    assert loaded_entry.state is ConfigEntryState.LOADED and loaded_entry.runtime_data is coordinator
+    assert [path.name for path in config_dir.iterdir()] == ["newer.json"]
+
+
+def test_only_backups_with_a_readable_format_are_offered(tmp_path: Path, caplog) -> None:
+    _write_backup(tmp_path, "current.json", format=backup.BACKUP_FORMAT)
+    _write_backup(tmp_path, "without.json")  # a file without the field is read as the first format
+    _write_backup(tmp_path, "newer.json", format=backup.BACKUP_FORMAT + 1)
+    assert set(backup.list_backups(str(tmp_path))) == {"current.json", "without.json"}
+    assert "newer.json" in caplog.text  # why it is not in the list
+
+
+async def test_an_entry_from_a_newer_version_is_not_loaded(hass: HomeAssistant) -> None:
+    """A downgrade over a new major version: its options may mean something else, so it is not read as this version's."""
+    entry = make_entry()
+    entry = MockConfigEntry(domain=entry.domain, version=3, title=entry.title, data=dict(entry.data), options=dict(entry.options))
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR and entry.version == 3

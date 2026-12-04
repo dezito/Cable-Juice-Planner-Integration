@@ -396,13 +396,31 @@ class EnergySolar:
         except Exception as err:  # noqa: BLE001
             sell_price = None
             using_text = "default"
-            try:
-                sell_price = self.sell_value(self.get_price_forecast_value(self.kwh_avg_prices_db["history_sell"][self.now().hour][day_of_week]))
-                using_text = "database forecast"
+            try:  # the sell price list of the plan (cached when the sensor is gone)
+                cached = self.price_provider.get_price_at_timestamp(self.get_sell_prices(), self.now())
+                if cached is not None:
+                    sell_price = self.sell_value(cached["price"])
+                    using_text = "cached price"
             except Exception:  # noqa: BLE001
                 pass
             if sell_price is None:
-                sell_price = max(production_price, 0.0)
+                try:
+                    sell_price = self.sell_value(self.get_price_forecast_value(self.kwh_avg_prices_db["history_sell"][self.now().hour][day_of_week]))
+                    using_text = "database forecast"
+                except Exception:  # noqa: BLE001
+                    pass
+            if sell_price is None:
+                # no sell price anywhere: never free. A fixed price is the settlement with the unknown hourly price counted
+                # as 0; without one a solar kWh is valued at what a bought one costs now (0.0 only when that is unknown too)
+                if float(production_price) != -1.0:
+                    sell_price = self.sell_value(0.0)
+                    using_text = "fixed price"
+                else:
+                    try:
+                        sell_price = self.buy_value(self.current_buy_price())
+                        using_text = "buy price"
+                    except Exception:  # noqa: BLE001
+                        sell_price = 0.0
             _LOGGER.error("Cant get solar sell price using %s %s: %s %s", using_text, sell_price, err, type(err))
         return sell_price
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -27,7 +28,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.management import backup
 from custom_components.cable_juice_planner.management.backup import BACKUP_DIR
 
-from .conftest import OBJECT_PREFIX, async_advance, async_setup, async_unload_and_join, set_source_states
+from .conftest import OBJECT_PREFIX, async_advance, async_setup, async_unload_and_join, make_entry, set_source_states
 from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 
 SELECT = f"select.{OBJECT_PREFIX}_charging_method"
@@ -461,3 +462,61 @@ def test_the_read_more_of_the_charging_method_covers_what_is_below_it(language: 
     import re
 
     assert set(re.findall(r"\{(\w+)\}", help_text)) == {"max_recommended_charge_limit_battery_level", "typical_daily_distance", "min_daily_battery_level"}
+
+
+# --- the removed switch: two cars, a failed setup, a disabled switch --------------------------------------------------------
+
+
+def _version_6(hass: HomeAssistant, prefix: str, *, disabled: bool = False):
+    """A second or any other car of the version with the fill_up switch, added but not set up."""
+    entry = make_entry(prefix)
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, minor_version=6)
+    old = er.async_get(hass).async_get_or_create(
+        "switch", DOMAIN, f"{entry.entry_id}_fill_up", suggested_object_id=f"cjp_{prefix}_fill_up",
+        disabled_by=er.RegistryEntryDisabler.USER if disabled else None,
+    )
+    return entry, old
+
+
+async def test_each_car_gets_the_method_and_the_repair_of_its_own_switch(hass: HomeAssistant, config_dir: Path) -> None:
+    first, first_switch = _version_6(hass, "first")
+    second, second_switch = _version_6(hass, "second")
+    mock_restore_cache(hass, [State(first_switch.entity_id, "on"), State(second_switch.entity_id, "off")])
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(first.entry_id)  # (sets up every entry of the integration)
+    await _settle(hass)
+    assert hass.states.get("select.cjp_first_charging_method").state == "weekly"
+    assert hass.states.get("select.cjp_second_charging_method").state == "fremsynet"
+    assert _issue(hass, first).translation_placeholders["car"] == first.title and _issue(hass, second) is None
+    assert er.async_get(hass).async_get(first_switch.entity_id) is None and er.async_get(hass).async_get(second_switch.entity_id) is None
+    for entry in (first, second):
+        await async_unload_and_join(hass, entry)
+
+
+async def test_the_method_of_the_switch_is_kept_when_the_setup_after_the_update_fails(hass: HomeAssistant, mock_entry) -> None:
+    """The switch is gone after the migration: its weekly waits in the entry until a setup has applied it."""
+    with patch("custom_components.cable_juice_planner.coordinator.CJPCoordinator.async_setup", side_effect=RuntimeError("no start")):
+        mock_entry.add_to_hass(hass)
+        hass.config_entries.async_update_entry(mock_entry, minor_version=6)
+        old = er.async_get(hass).async_get_or_create("switch", DOMAIN, f"{mock_entry.entry_id}_fill_up", suggested_object_id=f"{OBJECT_PREFIX}_fill_up")
+        mock_restore_cache(hass, [State(old.entity_id, "on")])
+        set_source_states(hass)
+        assert not await hass.config_entries.async_setup(mock_entry.entry_id)
+        await _settle(hass)
+    assert mock_entry.minor_version == 7 and mock_entry.data[MIGRATED_CHARGING_METHOD] == "weekly"
+    assert await hass.config_entries.async_reload(mock_entry.entry_id)
+    await _settle(hass)
+    assert _method(hass) == "weekly" and MIGRATED_CHARGING_METHOD not in mock_entry.data
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_a_disabled_switch_without_a_stored_state_is_removed_and_changes_nothing(hass: HomeAssistant, config_dir: Path) -> None:
+    entry, old = _version_6(hass, "first", disabled=True)
+    mock_restore_cache(hass, [])
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await _settle(hass)
+    assert hass.states.get("select.cjp_first_charging_method").state == "fremsynet"
+    assert er.async_get(hass).async_get(old.entity_id) is None and _issue(hass, entry) is None
+    await async_unload_and_join(hass, entry)

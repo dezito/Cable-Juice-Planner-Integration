@@ -92,25 +92,37 @@ class FutureCharging(FutureSupport, FutureScheduled, FutureSmart, FutureUnschedu
 
             charging_plan[day]['battery_level_at_midnight'].append(sum(charging_plan[day]['battery_level_after_work']))
 
-            # a trip day's sun in two parts: what comes after the departure fills the room the drive makes, so it takes none
-            # from the charge before it. It is put in the level after the drive
-            sun_after = 0.0
+            # the sun of a day with a departure (a trip, else work) in two parts: what comes after it fills the room the drive
+            # makes, so it takes none from the charge before it. It is put in the level after that charge is booked
+            departure = None
             if charging_plan[day]['trip']:
-                sun_after = sum(charging_plan[day]['solar_prediction']) * self.sun_share_after_departure(charging_plan[day])
+                departure = charging_plan[day]['trip_goto']
+            elif charging_plan[day]['workday']:
+                departure = charging_plan[day]['work_goto']
+            sun_after = 0.0
+            if departure is not None:
+                sun_after = sum(charging_plan[day]['solar_prediction']) * self.sun_share_after_departure(charging_plan[day], departure)
+            # a trip after the same day's work: the sun between them comes after the charge before work, so it takes no room
+            # from that either
+            sun_between = 0.0
+            if charging_plan[day]['trip'] and charging_plan[day]['workday'] and charging_plan[day]['work_goto'] < charging_plan[day]['trip_goto']:
+                share = self.sun_share_after_departure(charging_plan[day], charging_plan[day]['work_goto'])
+                sun_between = max(sum(charging_plan[day]['solar_prediction']) * share - sun_after, 0.0)
 
             battery_level_at_midnight_with_solar = sum(charging_plan[day]['battery_level_at_midnight']) + sum(charging_plan[day]['solar_prediction']) - sun_after
             max_allowed_battery_level = max(self.get_max_recommended_charge_limit_battery_level(), trip_battery_needed)
 
             if battery_level_at_midnight_with_solar > max_allowed_battery_level:
-                charging_plan[day]['solar_prediction_corrected'] = True
                 correction_percentage = max_allowed_battery_level - battery_level_at_midnight_with_solar
-                charging_plan[day]['solar_prediction'].append(correction_percentage)
-                charging_plan[day]['solar_kwh_prediction'].append(self.percentage_to_kwh(correction_percentage, include_charging_loss=True))
+                self.cut_solar(charging_plan[day], correction_percentage)
                 if not self.is_shadow:  # a shadow plan (the comparison) does not repeat the live plan's log
                     _LOGGER.warning(f"Battery level on day {day} at midnight {battery_level_at_midnight_with_solar}% is above max allowed {max_allowed_battery_level}%, correcting solar prediction with {correction_percentage}%")
 
             sun_before = sum(charging_plan[day]['solar_prediction']) - sun_after
-            charging_plan[day]['battery_level_at_midnight'].append(sun_before)
+            sun_held = min(sun_between, max(sun_before, 0.0))  # out of the level while the departures' charge is booked
+            charging_plan[day]['battery_level_at_midnight'].append(sun_before - sun_held)
+            if departure is not None and not charging_plan[day]['trip']:
+                charging_plan[day]['sun_before_departure'] = sun_before  # the work day's charge counts it (scheduled_planner)
 
             if charging_plan[day]['trip']:
                 # the sun before the departure that the cap would keep the grid from filling anyway: the trip needs that much
@@ -122,19 +134,27 @@ class FutureCharging(FutureSupport, FutureScheduled, FutureSmart, FutureUnschedu
                 trip_drive = max(trip_battery_needed - self.get_min_trip_battery_level(), 0.0)
 
             if not self.plan_disabled():  # (Always charge and Do not charge plan nothing: no rule is run, nothing is warned about)
-                try:  # a task in ev.py: its exception was never read
-                    self.scheduled_planner(ctx, day)
-                except Exception:  # noqa: BLE001
-                    pass
+                self.scheduled_planner(ctx, day)  # a failure fails the plan: a departure must not be left out silently
+
+            if sun_held > 0.0:
+                # back for the other rules, as far as the charge just booked leaves room for it
+                taken = min(sun_held, max(max_allowed_battery_level - sum(charging_plan[day]['battery_level_at_midnight']), 0.0))
+                if taken < sun_held:
+                    self.cut_solar(charging_plan[day], taken - sun_held)
+                    sun_before -= sun_held - taken
+                charging_plan[day]['battery_level_at_midnight'].append(taken)
 
             if self.solar_charging_enabled():
                 if day > 0:
                     ctx.unused_solar_kwh[self.time_plus_days(day).date()] = sum(charging_plan[ctx.day_before]['solar_kwh_prediction'])
                     ctx.unused_solar_cost[self.time_plus_days(day).date()] = sum(charging_plan[ctx.day_before]['solar_cost_prediction'])
 
-            # the sun after the departure that the drive makes no room for: the other rules leave room for it (the trip's own
-            # charge, booked above, does not)
+            # the sun after the departure that the drive makes no room for: the other rules leave room for it (the departure's
+            # own charge, booked above, does not). A work day's drive is in the level already: all of it,
+            # but never above the max level, else it hides the room for the recommended full charge
             sun_over = max(sun_after - trip_drive, 0.0)
+            if not charging_plan[day]['trip']:
+                sun_over = min(sun_over, max(self.get_max_recommended_charge_limit_battery_level() - sum(charging_plan[day]['battery_level_at_midnight']), 0.0))
             charging_plan[day]['battery_level_at_midnight'].append(sun_over)
 
             self.smart_planner(ctx, day)
@@ -142,22 +162,33 @@ class FutureCharging(FutureSupport, FutureScheduled, FutureSmart, FutureUnschedu
             if not self.plan_disabled():
                 self.unscheduled_planner(ctx, day)
 
-            # after the trip's drive the sun from the departure on fills up to the max level (a full car takes no more)
+            # a work day's sun before the departure was capped as if the drive came first: what does not fit in the car at the
+            # departure is not charged (the bookings stay, only the level the next days start from)
+            if departure is not None and not charging_plan[day]['trip']:
+                over = min(sum(charging_plan[day]['battery_level_before_work']) + sun_before - max_allowed_battery_level, max(sun_before, 0.0))
+                if over > 0.0:
+                    self.cut_solar(charging_plan[day], -over)
+                    charging_plan[day]['battery_level_at_midnight'].append(-over)
+                    sun_before -= over
+
+            # after the drive the sun from the departure on fills up to the max level (a full car takes no more)
             if sun_after > 0.0:
                 room = self.get_max_recommended_charge_limit_battery_level() - (sum(charging_plan[day]['battery_level_at_midnight']) - sun_over - trip_drive)
                 taken = min(sun_after, max(room, 0.0))
                 if taken < sun_after:
-                    charging_plan[day]['solar_kwh_prediction'].append(self.percentage_to_kwh(taken - sun_after, include_charging_loss=True))
-                    charging_plan[day]['solar_prediction_corrected'] = True
-                    charging_plan[day]['solar_prediction'].append(taken - sun_after)
+                    self.cut_solar(charging_plan[day], taken - sun_after)
                     sun_after = taken
 
             self.departure_planner(ctx, day)
             self.solar_prediction_planner(ctx, day)
 
-            if charging_plan[day]['trip']:
-                charging_plan[day]['battery_level_at_midnight'].append(-trip_drive)
+            if departure is not None:
+                if charging_plan[day]['trip']:
+                    charging_plan[day]['battery_level_at_midnight'].append(-trip_drive)
                 charging_plan[day]['battery_level_at_midnight'].append(sun_after - sun_over)
+                # for the departure plan and the battery graph: how much of the day's sun has come by the departure
+                charging_plan[day]['sun_departure'] = departure
+                charging_plan[day]['sun_before_departure'] = sun_before
 
             if charging_plan[day]['offday']:
                 charging_plan[day]['battery_level_at_midnight'].append(charging_plan[day]['offday_battery_level_needed'] * -1)

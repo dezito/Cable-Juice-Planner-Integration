@@ -287,3 +287,22 @@ def test_a_new_plug_in_forgets_that_the_car_was_full_before_the_next_run() -> No
     snap = snapshot(_at(DAY, 12, 31), level=50.0, settings={"charging_method": "always"}, **PLUGGED_IN)
     assert engine.run_job(snap, engine.charger_status_changed, "awaiting_start", "disconnected").error is None
     assert engine._always_full is None and engine._always_offered is None
+
+
+def test_always_charge_follows_the_load_balancing() -> None:
+    """Only one phase has room: the car gets what the site gives, and the rest when there is room again."""
+    little = {"live": [6.0, 6.0, 6.0], "hour_capacity": {}, "urgent_hours": 12.0}
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    snap = snapshot(_at(DAY, 12, 30), level=40.0, settings={"charging_method": "always"}, site=little, **PLUGGED_IN)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    result = engine.run_job(snap, engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    assert engine.charger_action == "charge" and _amps(result) == [6, 6, 6], _amps(result)
+
+
+def test_always_charge_takes_the_full_current_also_with_a_solar_surplus(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A small surplus does not turn the current down to it: the method is full current, whatever the price or the sun."""
+    engine, _ = _plan(12, level=40.0, settings={"charging_method": "always", "solar_charging": True})
+    monkeypatch.setattr(engine, "max_local_energy_available_remaining_period", lambda: (5000.0, 5000.0))
+    result = _run_again(engine, {"charging_method": "always", "solar_charging": True})
+    assert engine.charger_action == "charge" and _amps(result) == MAX_WATT_AMPS, result.states["current_charging_rule"]

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ...prices.intervals import price_interval_at
-from ...utils.formatting import emoji_parse
+from ...utils.formatting import emoji_parse, emoji_text_format, join_unique_emojis
 from .shadow import ShadowPlan
 
 _LOGGER = logging.getLogger(__name__)
@@ -173,6 +173,20 @@ class PlannerComparison:
         """The price per kWh, a dash when nothing is charged (0.00 would read as free power)."""
         return f"{cost / kwh:.2f}" if kwh > 0.0 else "–"
 
+    def _comparison_windows(self, hours: tuple[ComparedHour, ...]) -> list[tuple[datetime.datetime, datetime.datetime, list[ComparedHour]]]:
+        """(start, end, hours) of the charging that runs on without a break, as in the charging overview. A window holds one
+        day and one price source, so its mark is true for all of it."""
+        windows: list[tuple[datetime.datetime, datetime.datetime, list[ComparedHour]]] = []
+        for hour in hours:
+            end = self.charge_plan_end(hour.timestamp, hour.kwh)
+            if windows:
+                start, last_end, held = windows[-1]
+                if hour.timestamp == last_end and hour.source == held[0].source and hour.timestamp.date() == start.date():
+                    windows[-1] = (start, end, [*held, hour])
+                    continue
+            windows.append((self.charge_plan_start(hour.timestamp), end, [hour]))
+        return windows
+
     def _comparison_lines(self, comparison: MethodComparison) -> list[str]:
         t = self.t
         base = "ui.cheap_grid_charge_hours.departure_plan"
@@ -201,18 +215,39 @@ class PlannerComparison:
 
         lines = ["<details>", f"<summary>{t(f'{base}.comparison_summary', **fmt)}</summary>\n"]
         lines.append(f"### {t(f'{base}.comparison_plan', method=fmt['method'])} ###")
-        lines.append(f"|  | {t('ui.common.time')} | % | kWh | {t('ui.common.valuta_kwh')} | {t('ui.common.price')} |")
-        lines.append("|---:|:---:|---:|---:|:---:|---:|")
-        for hour in comparison.hours:
-            mark = {FORECAST: MARK_FORECAST, DATABASE: MARK_DATABASE, UNKNOWN: MARK_UNKNOWN}.get(hour.source, "")
+        head = [
+            f"|  | {t('ui.common.time')} | % | kWh | {t('ui.common.valuta_kwh')} | {t('ui.common.price')} |",
+            "|---:|:---:|---:|---:|:---:|---:|",
+        ]
+        source_marks = {FORECAST: MARK_FORECAST, DATABASE: MARK_DATABASE, UNKNOWN: MARK_UNKNOWN}
+        windows = self._comparison_windows(comparison.hours)
+        lines += head
+        for start, end, hours in windows:
+            emojis = hours[0].emoji
+            for hour in hours[1:]:
+                emojis = join_unique_emojis(emojis, hour.emoji)
+            until = end.strftime("%H:%M" if start.date() == end.date() else "%d/%m %H:%M")
+            kwh, cost = sum(hour.kwh for hour in hours), sum(hour.cost for hour in hours)
+            unit = cost / kwh if len(hours) > 1 and kwh > 0.0 else hours[0].price
             lines.append(
-                f"| {hour.emoji} | **{hour.timestamp.strftime('%d/%m %H:%M')}**{mark} | **{int(round(hour.percentage, 0))}** | "
-                f"**{hour.kwh:.2f}** | **{hour.price:.2f}** | **{hour.cost:.2f}** |"
+                f"| {emoji_text_format(emojis, group_size=3)} | **{start.strftime('%d/%m %H:%M')}-{until}**{source_marks.get(hours[0].source, '')} | "
+                f"**{int(round(sum(hour.percentage for hour in hours), 0))}** | **{kwh:.2f}** | **{unit:.2f}** | **{cost:.2f}** |"
             )
-        lines.append(
-            f"\n**{t('ui.common.total')} {comparison.kwh:.1f}kWh {comparison.cost:.2f}{t('ui.common.valuta')} "
-            f"{self._per_kwh_text(comparison.cost, comparison.kwh)}{t('ui.common.valuta_kwh')}**"
+        total = (
+            f"{t('ui.common.total')} {comparison.kwh:.1f}kWh {comparison.cost:.2f}{t('ui.common.valuta')} "
+            f"{self._per_kwh_text(comparison.cost, comparison.kwh)}{t('ui.common.valuta_kwh')}"
         )
+        if len(windows) < len(comparison.hours):  # the hours of the joined rows, folded under the total
+            lines.append(f"\n<details><summary><b>{total}</b></summary>\n")
+            lines += head
+            for hour in comparison.hours:
+                lines.append(
+                    f"| {hour.emoji} | **{hour.timestamp.strftime('%d/%m %H:%M')}**{source_marks.get(hour.source, '')} | "
+                    f"**{int(round(hour.percentage, 0))}** | **{hour.kwh:.2f}** | **{hour.price:.2f}** | **{hour.cost:.2f}** |"
+                )
+            lines.append("</details>\n")
+        else:
+            lines.append(f"\n**{total}**")
         lines.append(f"\n{' '.join(notes)}")
         if marks:
             lines.append(f"\n{' · '.join(marks)}")

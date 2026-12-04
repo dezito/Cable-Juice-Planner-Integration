@@ -375,7 +375,7 @@ class EnergyForecast:
                         loop_datetime = date.replace(hour=hour)
                         forecast = self.get_forecast(forecast_dict, loop_datetime)
                         cloudiness = self.forecast_score(forecast) if forecast is not None else None
-                        current_hour_factor = 1.0 if from_hour != current_hour else abs((self.now().minute / 60.0) - 1)
+                        current_hour_factor = abs((self.now().minute / 60.0) - 1) if day == 0 and hour == current_hour else 1.0
                         powerwall_kwh_needed = process_forecast(
                             loop_datetime, False, current_hour_factor, cloudiness, solar_forecast_from_integration,
                             total_database, total_database_sell, total_forecast, total_forecast_sell,

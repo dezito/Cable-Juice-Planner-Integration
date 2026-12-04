@@ -130,3 +130,4 @@ class FutureSmart:
             error_message = f"Error in smart charging for day {day}: {e} {type(e)}"
             _LOGGER.warning(error_message)
             self.persistent_notification(error_message, f"{self.title} error", notification_id=f"{self.name}_{FUNC_NAME}_{ctx.sub_func_name}_smart_error")
+            raise  # a Smart plan with hours missing is not a plan (see cheap_grid_charge_hours)

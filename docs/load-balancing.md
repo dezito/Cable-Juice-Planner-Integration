@@ -39,7 +39,15 @@ overloaded phase limits the last car at once.
 - **Planning:** each car gets a capacity per hour: the fuse minus the margin, minus the house's expected
   consumption (the average of the same hour over the last week, only with phase sensors), minus what the cars
   ahead have reserved. If there isn't room for full current, the car charges with fewer amps, and the rest
-  is planned in other cheap hours.
+  is planned in other cheap hours. An hour of the day without a forecast counts the forecast's highest hour; without
+  any forecast the plan counts what the meter last showed, and no room at all before the meter has reported. It never
+  plans as if the house used nothing for lack of data.
+- **Changing a setting of load balancing** reloads it: the new one starts from what each car had been given, and the
+  reload itself does not calculate the cars without load balancing. When load balancing is removed or disabled, the
+  cars are calculated without it after 30 seconds (or at their next calculation).
+- **Without data of the house** (phase sensors that have not reported and no forecast) the plan has no room, and no
+  *not ready* notice is sent for a departure: it is missing data, not a lack of hours. A departure that needs more
+  than a full battery is still told.
 - **1 or 3 phases:** the highest power that fits within the available current per phase is chosen. So a car
   can switch to 1 phase when a phase is full.
 - **Live:** the amps are always limited to what is available right now. A car ahead counts with what it

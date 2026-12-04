@@ -249,7 +249,7 @@ read either.
 When Cable Juice Planner does something wrong, create a debug file **as soon as possible** after it happened: it holds
 the latest calculations, the inputs they ran with and the latest log messages.
 
-1. Press the button **Export debug info** at the bottom of the dashboard's **Settings** view (under *Problem or
+1. As an administrator, press the button **Export debug info** at the bottom of the dashboard's **Settings** view (under *Problem or
    error?*) or on the Cable Juice Planner device (Settings → Devices & services → Cable Juice Planner),
    or run the action `cable_juice_planner.export_debug` under **Developer tools → Actions**.
 2. A notification appears with a download link (valid for 24 hours) and a link that opens a GitHub issue with
@@ -296,19 +296,22 @@ Everything is anonymised before the file is written:
   `sensor.power_consumption` instead of `sensor.my_house_consumption`; other entities become `sensor.entity_1`
   and so on. Cable Juice Planner's own entities (`sensor.<prefix>_...`) are kept. Friendly names are removed.
 - **Location**: Coordinates (the home and the car's location) are rounded to whole degrees (about 100 × 60
-  km). Addresses, streets, cities and postal codes are removed.
-- **Contact and network details**: e-mail addresses, URLs and IP addresses are removed everywhere, also in log
-  messages. Phone numbers, MAC addresses and host names are removed from entity attributes.
-- **Device identifiers**: VIN and serial numbers in entity attributes are removed. Of devices only the
-  manufacturer, model and firmware are exported: not their names, serial numbers or identifiers, and not the
-  names of integration entries.
+  km). The names of zones and other places a car or person tracker shows become `zone_1`, `zone_2` … (`home` and
+  `not_home` stay). Addresses, streets, cities, postal codes, locations and Wi-Fi names are removed where they are
+  stored as such.
+- **Contact and network details**: e-mail addresses, web addresses (and any address with a user name in it), IP
+  and MAC addresses, `.local` host names and Bearer and JWT access tokens are removed in their usual forms, also in
+  log messages. Phone numbers and other host names are removed from entity attributes.
+- **Device identifiers**: VINs written in capitals are removed also from log messages, VIN and serial numbers from
+  entity attributes. Of devices only the manufacturer, model and firmware are exported: not their names, serial
+  numbers or identifiers, and not the names of integration entries.
 - **Services**: service names such as `number.set_value` or `zaptec.limit_current` are kept, so the blueprint
   actions can be read; notify services and scripts are named after your things and are replaced.
 
 What remains is your energy data (consumption, prices, plans and history) and how your setup is built
-(blueprint actions, integrations and device models). Open the file (it is gzip
-compressed JSON) if you want to check it before you upload it. Cable Juice Planner never sends anything by
-itself; the file only leaves your Home Assistant when you upload it.
+(blueprint actions, integrations and device models). A log message or a text can hold something the
+anonymisation doesn't recognise, so open the file (it is gzip compressed JSON) and check it before you upload it.
+Cable Juice Planner never sends anything by itself; the file only leaves your Home Assistant when you upload it.
 
 ## Logs and debug info
 
@@ -320,6 +323,6 @@ itself; the file only leaves your Home Assistant when you upload it.
     logs:
       custom_components.cable_juice_planner: debug
   ```
-- Call `cable_juice_planner.debug_info` under **Developer tools → Actions** to see the internal state as a
-  notification. It is **not** anonymised, so don't post it; use the debug file from
-  [Report a problem](#report-a-problem) for issues.
+- Call `cable_juice_planner.debug_info` under **Developer tools → Actions** (administrators) to see the internal
+  state as a notification, which every user of Home Assistant can read. It is **not** anonymised, so don't post it;
+  use the debug file from [Report a problem](#report-a-problem) for issues.

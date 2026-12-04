@@ -2073,6 +2073,9 @@
     "backup_wrong_integration": {
       "message": "{name} не є резервною копією Cable Juice Planner"
     },
+    "backup_unsupported_format": {
+      "message": "Ця версія Cable Juice Planner не може прочитати формат резервної копії {name} ({format}). Копію з новішої версії можна імпортувати після оновлення"
+    },
     "choose_instance": {
       "message": "Виберіть екземпляр Cable Juice Planner (config_entry_id)"
     },

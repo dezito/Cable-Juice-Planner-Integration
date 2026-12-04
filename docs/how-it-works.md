@@ -327,8 +327,16 @@ daily minimum, or the max. recommended limit.
   this applies.
 - **The solar forecast integration missing** (Solcast, Forecast.Solar or Helios Forecast, or an hour it does not
   cover): the solar forecast uses CJP's own history with the weather forecast; an hour with neither counts as no sun.
-- **The calculation fails:** `mode: error`, and the action becomes `charge` with max. current and the max.
-  recommended charge limit. After 3 failures in a row, the integration is reloaded.
+- **The calculation fails,** also a departure's charging or the *Smart* method: `mode: error`, and the action becomes
+  `charge` with max. current and the max. recommended charge limit; CJP does not carry on with the old plan. A single
+  hour that can't be booked, and an error in another charging rule (the typical daily distance on days off, weekly,
+  cheap or full charging), are notified or logged, and the plan goes on without those hours. At the 4th failure in a
+  row, the integration is reloaded.
+- **The price of a charge can't be calculated:** the session is booked at the highest buy price of its time (less the
+  *Refund*). The hourly recalculation keeps the price already booked. Only when there is no price at all is it booked
+  at 0: the What-if reads that as a missing price, but the monthly economy counts it as free.
+- **The sell price is missing** (the value of the solar power the car takes): the cached sell price, then the price
+  history. Without either, a fixed sell price counts as it is, and without a fixed price the solar power is valued at 0.
 - **The charger doesn't charge although it should:** it is stopped and started again (or `charger_enabled`
   toggled off and on), up to 3 times, with notifications along the way. Then, as a fail-safe, the action is
   `charge` at max. current in every hour until it charges, is done or the cable is unplugged, unless every

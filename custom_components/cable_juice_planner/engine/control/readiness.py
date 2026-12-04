@@ -113,6 +113,8 @@ class ControlReadiness:
             "limit": round(cap),
             "over": max(round(over), 1) if at_limit else 0,
         }
+        if self._site().get("house_unknown"):  # kept with the plan: the meter can report before the plan is made again
+            plan_day["departure_shortfall"]["house_unknown"] = True
 
     def record_need_beyond_full(self, plan_day: dict, away: Callable[[datetime.datetime], bool]) -> None:
         """scheduled_planner: a departure that needs more than a full battery is told also when there are hours enough to
@@ -121,7 +123,8 @@ class ControlReadiness:
         if self.plan_disabled():  # Always charge and Do not charge: no plan, nothing to tell about a departure
             return
         shortfall = plan_day.get("departure_shortfall")
-        if shortfall and shortfall["missing"] >= MIN_SHORTFALL_PERCENT:
+        # (a shortfall of hours planned without house data is not told, so it must not hide this one)
+        if shortfall and shortfall["missing"] >= MIN_SHORTFALL_PERCENT and not shortfall.get("house_unknown"):
             return
         # by kind, not by time: work and a trip can depart at the same time
         departures = [
@@ -235,6 +238,13 @@ class ControlReadiness:
             if isinstance(shortfall := day.get("departure_shortfall"), dict)
             and now < shortfall["set_departure"] <= horizon
             and (shortfall["missing"] >= MIN_SHORTFALL_PERCENT or shortfall.get("beyond_full"))
+        ]
+        # load balancing knows nothing of the house, now or when the plan was made: the plan lacks data, not hours. More than
+        # a full battery follows from the need alone and is still told
+        unknown_now = self._site().get("house_unknown")
+        shortfalls = [
+            shortfall for shortfall in shortfalls
+            if shortfall.get("beyond_full") or not (unknown_now or shortfall.get("house_unknown"))
         ]
         for shortfall in sorted(shortfalls, key=lambda shortfall: shortfall["set_departure"]):
             self._notify_not_ready(now, shortfall)

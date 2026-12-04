@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -293,13 +294,21 @@ def test_the_charge_limit_of_a_planned_sunny_hour_covers_the_sun_but_not_past_th
 
 # --- a trip day: the sun before the departure and the sun after the homecoming ------------------------------------------
 
-def _trip_day(level: float, departure: int, homecoming: int, target: float = 90.0, solar: bool = True, more: dict | None = None) -> CJPEngine:
-    """Saturday 01:30, sunny (the sun hours are 09-17, none while the car is away), a trip the same day."""
+def _saturday(level: float, settings: dict) -> tuple:
+    """(engine, result) of a plan made Saturday 01:30 in a sunny week."""
     def tweak(snap) -> None:
         _with_the_sun(snap)
         snap.states["sensor.ev_battery_level"] = str(level)
         snap.states["sensor.ev_range"] = str(level * 4.5)
 
+    engine, snap = _started(settings, SOLAR, SOLAR_NOW, tweak)
+    result = engine.run_job(snap, lambda: engine.cheap_grid_charge_hours(force_recalculate=True))
+    assert result.error is None, result.error
+    return engine, result
+
+
+def _trip(level: float, departure: int, homecoming: int, target: float = 90.0, solar: bool = True, more: dict | None = None) -> tuple:
+    """Saturday 01:30, sunny (the sun hours are 09-17, none while the car is away), a trip the same day."""
     saturday = SOLAR_NOW.date()
     settings = {
         "solar_charging": solar, "typical_daily_distance": 0.0, "trip_charge_procent": target,
@@ -307,10 +316,11 @@ def _trip_day(level: float, departure: int, homecoming: int, target: float = 90.
         "trip_homecoming_date_time": datetime.datetime.combine(saturday, datetime.time(homecoming)),
         **(more or {}),
     }
-    engine, snap = _started(settings, SOLAR, SOLAR_NOW, tweak)
-    result = engine.run_job(snap, lambda: engine.cheap_grid_charge_hours(force_recalculate=True))
-    assert result.error is None, result.error
-    return engine
+    return _saturday(level, settings)
+
+
+def _trip_day(level: float, departure: int, homecoming: int, target: float = 90.0, solar: bool = True, more: dict | None = None) -> CJPEngine:
+    return _trip(level, departure, homecoming, target, solar, more)[0]
 
 
 def _booked_today(engine: CJPEngine, key: str) -> float:
@@ -373,7 +383,7 @@ def test_the_part_of_a_days_sun_from_the_departure_on(hours: dict, departure: in
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
     engine.local_energy_prediction_db = {"solar_prediction_timestamps": {datetime.datetime.combine(DAY, datetime.time(h)): kwh for h, kwh in hours.items()}}
     plan_day = {"start_of_day": datetime.datetime.combine(DAY, datetime.time(0)), "trip_goto": datetime.datetime.combine(DAY, datetime.time(departure))}
-    assert engine.sun_share_after_departure(plan_day) == pytest.approx(share)
+    assert engine.sun_share_after_departure(plan_day, plan_day["trip_goto"]) == pytest.approx(share)
 
 
 @pytest.mark.parametrize(("hour", "top"), [({"battery_level": 5.0}, 90.0), ({"battery_level": 5.0, "trip": True}, 95.0),
@@ -389,3 +399,359 @@ def test_how_high_the_sun_may_lift_a_planned_hours_level(hour: dict, top: float,
     monkeypatch.setattr(CJPEngine, "period_solar_kwh", lambda self, t, hours: 20.0)
     engine.charge_hours = {"max_charging_level_today": 95.0}
     assert engine.planned_hour_level(SUN_HOUR, hour) == pytest.approx(max(top, 93.0))
+
+
+# --- what the departure plan and the battery graph show, and a work day with much sun after the homecoming ----------------
+
+def _first_row_levels(result) -> tuple:
+    """The departure plan's "level at the departure - level after the drive" of its first row."""
+    return tuple(int(level) for level in re.search(r"📉(\d+)-(\d+)%", result.attributes["overview"]["overview"]).groups())
+
+
+def _graph_today(result) -> dict:
+    flow = result.attributes["current_charging_rule"]["battery_forecast"]
+    return {point["time"][11:16]: point["battery_level"] for point in flow if point["time"].startswith(SOLAR_NOW.date().isoformat())}
+
+
+@pytest.mark.parametrize(("target", "expected"), [(90.0, (90, 25)), (60.0, (77, 42))], ids=["to the max level", "below the max level"])
+def test_the_departure_plan_shows_the_level_with_the_sun_that_has_come_by_an_evening_trip(target: float, expected: tuple) -> None:
+    _, result = _trip(35.0, 17, 22, target)
+    assert _first_row_levels(result) == expected
+
+
+@pytest.mark.parametrize(("target", "at_departure"), [(90.0, 90.0), (60.0, 77.4)], ids=["to the max level", "below the max level"])
+def test_the_battery_graph_places_the_sun_in_its_forecast_hours(target: float, at_departure: float) -> None:
+    """The sun hours are 09-14: flat until 09:00, all of it there by 14:00, the same level at the departure as the row."""
+    _, result = _trip(35.0, 17, 22, target)
+    graph = _graph_today(result)
+    assert graph["09:00"] == pytest.approx(graph["08:00"], abs=0.1)
+    assert graph["14:00"] == pytest.approx(at_departure, abs=0.2)
+    assert graph["17:00"] == pytest.approx(at_departure, abs=0.2)
+
+
+def test_the_battery_graph_has_no_sun_before_a_morning_trip_that_comes_after_it() -> None:
+    engine, result = _trip(35.0, 11, 12)
+    graph = _graph_today(result)
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert max(level for time, level in graph.items() if time <= "11:00") <= top + 0.05, graph
+    assert graph["11:00"] == pytest.approx(top, abs=0.2)
+    assert graph["17:00"] > graph["12:00"] + 10.0, "the sun after the homecoming"
+    assert _first_row_levels(result) == (90, 25)
+
+
+def _sunny_work_day(solar: bool, more: dict | None = None) -> tuple:
+    """Saturday work 07-09 with 45 km, a daily minimum of 75 %: 90 % is needed at 07:00, and the sun after 09:00 is more than
+    the room the drive makes under the max level."""
+    return _saturday(50.0, {
+        "solar_charging": solar, "workplan_charging": True, "typical_daily_distance": 0.0, "workday_saturday": True,
+        "workday_departure_saturday": datetime.time(7), "workday_homecoming_saturday": datetime.time(9),
+        "workday_distance_needed_saturday": 45.0, "min_daily_battery_level": 75.0, **(more or {}),
+    })
+
+
+def _booked_before_seven(engine: CJPEngine) -> dict:
+    return {timestamp: hour["kWh"] for timestamp, hour in engine.charge_hours.items()
+            if isinstance(timestamp, datetime.datetime) and timestamp < datetime.datetime.combine(SOLAR_NOW.date(), datetime.time(7))}
+
+
+@pytest.mark.parametrize("method", ["fremsynet", "smart"])
+def test_sun_after_work_does_not_take_room_from_the_charge_before_it(method: str) -> None:
+    engine, _ = _sunny_work_day(True, {"charging_method": method})
+    today = engine.charging_plan[0]
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) >= 90.0 - 0.5
+    assert today["battery_level_at_midnight_sum"] <= engine.get_max_recommended_charge_limit_battery_level() + 0.05
+    without, _ = _sunny_work_day(False, {"charging_method": method})
+    assert _booked_before_seven(engine) == pytest.approx(_booked_before_seven(without), abs=0.05)
+
+
+def test_sun_between_work_and_a_trip_does_not_take_room_from_the_charge_before_work() -> None:
+    """Work 07-09, a trip at 17: the work day's part is charged before work, as without solar, and no shortfall is told."""
+    trip = {
+        "trip_date_time": datetime.datetime.combine(SOLAR_NOW.date(), datetime.time(17)),
+        "trip_homecoming_date_time": datetime.datetime.combine(SOLAR_NOW.date(), datetime.time(22)), "trip_charge_procent": 80.0,
+    }
+    engine, _ = _sunny_work_day(True, trip)
+    today = engine.charging_plan[0]
+    assert today["workday"] and today["trip"] and today["sun_departure"] == today["trip_goto"]
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) >= 90.0 - 0.5
+    without, _ = _sunny_work_day(False, trip)
+    assert _booked_before_seven(engine) == pytest.approx(_booked_before_seven(without), abs=0.05)
+    assert sum(today["solar_prediction"]) == pytest.approx(15.0, abs=0.3), "the sun between fills up to the max level"
+
+
+def test_the_value_of_the_sun_goes_with_the_kwh_the_full_battery_cannot_take() -> None:
+    engine, _ = _sunny_work_day(True)
+    today = engine.charging_plan[0]
+    kwh, cost = today["solar_kwh_prediction"], today["solar_cost_prediction"]
+    assert len(kwh) > 1 and kwh[-1] < 0.0, "the scenario cuts sun that does not fit"
+    assert sum(cost) / sum(kwh) == pytest.approx(cost[0] / kwh[0], rel=0.01)
+
+
+def test_sun_after_work_leaves_the_room_for_the_recommended_full_charge(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The level the other rules see is no higher than the max recommended: the full charge still has its room."""
+    seen = []
+    original = CJPEngine.unscheduled_planner
+
+    def spy(self, ctx, day):
+        if day == 0:
+            seen.append(sum(ctx.charging_plan[day]["battery_level_at_midnight"]))
+        return original(self, ctx, day)
+
+    monkeypatch.setattr(CJPEngine, "unscheduled_planner", spy)
+    engine, _ = _sunny_work_day(True)
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert seen and max(seen) <= top + 0.05, (seen, top)
+
+
+def test_a_late_shift_shows_no_level_above_the_max_before_the_departure() -> None:
+    """Work 20-23 from a level close to the max: the sun of the day does not fit before the departure."""
+    engine, result = _saturday(85.0, {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0, "workday_saturday": True,
+        "workday_departure_saturday": datetime.time(20), "workday_homecoming_saturday": datetime.time(23),
+        "workday_distance_needed_saturday": 45.0,
+    })
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert sum(engine.charging_plan[0]["solar_prediction"]) > top - 85.0, "the scenario has more sun than room"
+    assert _first_row_levels(result)[0] <= top
+    assert max(level for time, level in _graph_today(result).items() if time <= "20:00") <= top + 0.05
+
+
+def test_the_graph_puts_the_sun_after_work_in_the_hours_at_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In the last hours before the departure the forecast holds the hours at work too: the graph does not charge then."""
+    def at(hour: int) -> datetime.datetime:
+        return datetime.datetime.combine(DAY, datetime.time(hour))
+
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    engine.local_energy_prediction_db = {"solar_prediction_timestamps": {at(10): 5.0, at(17): 5.0}}
+    monkeypatch.setattr(CJPEngine, "solar_charging_enabled", lambda self: True)
+    monkeypatch.setattr(CJPEngine, "battery_level", lambda self: 50.0)
+    plan = {0: {"start_of_day": at(0), "end_of_day": at(23), "solar_prediction": [20.0], "sun_departure": at(7), "sun_before_departure": 0.0}}
+    driving = [{"start": at(7), "end": at(16), "km": 0.0, "battery_level": 0.0, "away": False, "spread": False}]
+    flow = {point["time"][11:16]: point["battery_level"] for point in engine.battery_forecast_flow(plan, {}, at(5), driving)}
+    assert flow["16:00"] == 50.0 and flow["18:00"] == 70.0, flow
+
+
+def test_the_recommended_full_charge_stays_in_the_level_after_a_sunny_work_day() -> None:
+    """A full charge due tomorrow, a work day with much sun after it: full at the departure, and after the drive the sun fills
+    no higher than the max level."""
+    engine, _ = _saturday(50.0, {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0, "full_charge_recommended": 7.0,
+        "workday_sunday": True, "workday_departure_sunday": datetime.time(7), "workday_homecoming_sunday": datetime.time(9),
+        "workday_distance_needed_sunday": 45.0, "min_daily_battery_level": 75.0,
+    })
+    tomorrow = engine.charging_plan[1]
+    full = sum(hour["battery_level"] for t, hour in engine.charge_hours.items()
+               if isinstance(t, datetime.datetime) and hour.get("battery_health"))
+    assert full > 5.0, engine.charge_hours
+    assert tomorrow["battery_level_before_work_sum"] == pytest.approx(100.0, abs=0.5), tomorrow["battery_level_before_work"]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert tomorrow["battery_level_at_midnight_sum"] == pytest.approx(top, abs=0.5), tomorrow["battery_level_at_midnight"]
+
+
+def test_the_sun_of_a_late_shift_that_does_not_fit_at_the_departure_is_not_in_the_next_days() -> None:
+    """85 %, work 20-23 using 15 %, a sunny day: the sun fills to the 90 % max, so the car is home with 75 %, in the plan as in
+    the graph."""
+    engine, result = _saturday(85.0, {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0, "workday_saturday": True,
+        "workday_departure_saturday": datetime.time(20), "workday_homecoming_saturday": datetime.time(23),
+        "workday_distance_needed_saturday": 45.0,
+    })
+    today = engine.charging_plan[0]
+    assert today["battery_level_at_midnight_sum"] == pytest.approx(75.0, abs=0.2), today["battery_level_at_midnight"]
+    assert _graph_today(result)["23:00"] == pytest.approx(75.0, abs=0.2)
+    assert today["sun_before_departure"] == pytest.approx(5.0, abs=0.2) and today["solar_prediction_sum"] == pytest.approx(5.0, abs=0.2)
+
+
+def test_sun_the_battery_cannot_take_loses_its_kwh_and_value_by_the_same_share() -> None:
+    """A week of sun and a car that is full most of it: what is left of a day's sun is worth per kWh what the day's sun was,
+    and a day with nothing left has no value either."""
+    engine, _ = _sunny_work_day(True)
+    cut = 0
+    for day in range(8):
+        pct, kwh, cost = (engine.charging_plan[day][key] for key in ("solar_prediction", "solar_kwh_prediction", "solar_cost_prediction"))
+        if sum(kwh) <= 0.01:
+            assert sum(kwh) >= -0.01 and sum(cost) == pytest.approx(0.0, abs=0.02), (day, kwh, cost)
+        else:
+            assert sum(cost) / sum(kwh) == pytest.approx(cost[0] / kwh[0], rel=0.01), (day, kwh, cost)
+            assert sum(kwh) / sum(pct) == pytest.approx(kwh[0] / pct[0], rel=0.01), (day, kwh, pct)
+        cut += len(kwh) > 1
+    assert cut >= 3, "the scenario cuts several days"
+
+
+def test_cut_solar_never_leaves_less_than_no_sun() -> None:
+    """A car above the max level: the level is brought down by more than the day's sun, the sun itself ends at nothing."""
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    day = {"solar_prediction": [10.0], "solar_kwh_prediction": [8.0], "solar_cost_prediction": [12.0]}
+    engine.cut_solar(day, -15.0)
+    assert (sum(day["solar_prediction"]), sum(day["solar_kwh_prediction"]), sum(day["solar_cost_prediction"])) == (-5.0, 0.0, 0.0)
+    engine.cut_solar(day, -2.0)
+    assert (sum(day["solar_kwh_prediction"]), sum(day["solar_cost_prediction"])) == (0.0, 0.0)
+
+
+def test_a_later_departure_is_not_charged_before_a_late_shift_that_the_sun_fills_the_car_for() -> None:
+    """Saturday's late shift starts with the car full of sun, Sunday needs a charge. The hours before Saturday's shift are by far
+    the cheapest, but a charge there only takes the sun's place: it is booked after the shift."""
+    def cheap_before_the_shift(snap) -> None:
+        _with_the_sun(snap)
+        snap.states["sensor.ev_battery_level"] = "85"
+        snap.states["sensor.ev_range"] = str(85 * 4.5)
+        for key in ("raw_today", "raw_tomorrow", "forecast"):
+            for row in snap.attributes["sensor.price"][key]:
+                at = datetime.datetime.fromisoformat(row["hour"])
+                if at.date() == SOLAR_NOW.date() and at.hour < 6:
+                    row["price"] = 0.01
+
+    settings = {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0, "workday_saturday": True,
+        "workday_departure_saturday": datetime.time(20), "workday_homecoming_saturday": datetime.time(23),
+        "workday_distance_needed_saturday": 45.0, "workday_sunday": True, "workday_departure_sunday": datetime.time(7),
+        "workday_homecoming_sunday": datetime.time(9), "workday_distance_needed_sunday": 150.0,
+    }
+    engine, snap = _started(settings, SOLAR, SOLAR_NOW, cheap_before_the_shift)
+    result = engine.run_job(snap, lambda: engine.cheap_grid_charge_hours(force_recalculate=True))
+    assert result.error is None, result.error
+    sunday = engine.charging_plan[1]
+    assert sunday["work_battery_level_needed"] + engine.get_min_daily_battery_level() > 75.0, "the scenario needs a charge"
+    assert sunday.get("departure_shortfall") is None, sunday["departure_shortfall"]
+    departure = datetime.datetime.combine(SOLAR_NOW.date(), datetime.time(20))
+    booked = [t for t in engine.charge_hours if isinstance(t, datetime.datetime)]
+    assert booked and min(booked) >= departure, engine.charge_hours
+
+
+def _late_shift(level: float, more: dict | None = None, price=None) -> tuple:
+    """Saturday work 20-23 with 45 km (15 %) and a daily minimum of 75 %: 90 %, the max level, is needed at 20:00."""
+    return _saturday(level, {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0, "workday_saturday": True,
+        "workday_departure_saturday": datetime.time(20), "workday_homecoming_saturday": datetime.time(23),
+        "workday_distance_needed_saturday": 45.0, "min_daily_battery_level": 75.0, **(more or {}),
+    })
+
+
+@pytest.mark.parametrize("method", ["fremsynet", "smart"])
+def test_a_late_shift_counts_on_the_sun_the_max_level_leaves_no_room_for_beside_the_grid(method: str) -> None:
+    """The need is the max level: the grid buys what the sun does not give before the departure, and no shortfall is told."""
+    engine, result = _late_shift(50.0, {"charging_method": method})
+    today = engine.charging_plan[0]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    sun = today["sun_before_departure"]
+    assert 15.0 < sun < 40.0, "the scenario: more sun than the drive, less than the whole need"
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) == pytest.approx(top - sun, abs=0.6), today["battery_level_before_work"]
+    assert _first_row_levels(result)[0] == pytest.approx(top, abs=1.0)
+    assert today["battery_level_at_midnight_sum"] == pytest.approx(top - 15.0, abs=0.6), today["battery_level_at_midnight"]
+
+
+def test_a_late_shift_that_needs_more_than_the_max_level_is_told_only_what_is_above_it() -> None:
+    engine, _ = _late_shift(50.0, {"min_daily_battery_level": 85.0})
+    today = engine.charging_plan[0]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    shortfall = today["departure_shortfall"]
+    assert shortfall["reason"] == "limit", shortfall
+    assert shortfall["missing"] == pytest.approx(100.0 - top, abs=0.6), shortfall
+    assert sum(today["battery_level_before_work"]) + today["sun_before_departure"] == pytest.approx(top, abs=0.6)
+
+
+def test_a_late_shift_with_room_for_the_need_and_the_sun_is_charged_as_without_solar() -> None:
+    """A need that leaves room under the max level for all the sun: the departure does not depend on the forecast."""
+    engine, _ = _late_shift(40.0, {"min_daily_battery_level": 40.0})
+    today = engine.charging_plan[0]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert today["sun_before_departure"] < top - 55.0, "the scenario has room for both"
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) == pytest.approx(55.0, abs=0.6), today["battery_level_before_work"]
+
+
+def test_a_late_shift_below_the_max_level_buys_nothing_when_the_sun_leaves_no_room_for_both() -> None:
+    """70 %, 75 % needed, more than 20 % sun before the departure: grid power and all the sun do not both fit."""
+    engine, _ = _late_shift(70.0, {"min_daily_battery_level": 60.0})
+    today = engine.charging_plan[0]
+    assert today["sun_before_departure"] > 15.0, "the scenario has no room for both"
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) == pytest.approx(70.0, abs=0.1), today["battery_level_before_work"]
+
+
+def test_a_late_shift_is_charged_later_in_the_day_when_the_sun_it_counted_on_did_not_come() -> None:
+    """The same car as above (nothing bought in the night) still at 70 % at 17:30: the sun of the hours that have passed is no
+    longer counted, so what is missing is booked before the departure."""
+    def level_unchanged(snap) -> None:
+        _with_the_sun(snap)
+        snap.states["sensor.ev_battery_level"] = "70"
+        snap.states["sensor.ev_range"] = str(70 * 4.5)
+
+    settings = {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0, "workday_saturday": True,
+        "workday_departure_saturday": datetime.time(20), "workday_homecoming_saturday": datetime.time(23),
+        "workday_distance_needed_saturday": 45.0, "min_daily_battery_level": 60.0,
+    }
+    engine, snap = _started(settings, SOLAR, SOLAR_NOW.replace(hour=17), level_unchanged)
+    result = engine.run_job(snap, lambda: engine.cheap_grid_charge_hours(force_recalculate=True))
+    assert result.error is None, result.error
+    today = engine.charging_plan[0]
+    assert today["sun_before_departure"] < 5.0, "the scenario: the sun of the day has passed"
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) + today["sun_before_departure"] >= 75.0 - 0.6, today["battery_level_before_work"]
+
+
+def _trip_before_a_cheap_later_departure(more: dict | None = None, level: int = 85) -> tuple:
+    """Saturday a trip at 20:00 that needs less than the car has, with much sun before it; Sunday's long work day needs a
+    charge. Saturday's hours before 06:00 are by far the cheapest, but the car is full of sun by the trip."""
+    def cheap_early_saturday(snap) -> None:
+        _with_the_sun(snap)
+        snap.states["sensor.ev_battery_level"] = str(level)
+        snap.states["sensor.ev_range"] = str(level * 4.5)
+        for key in ("raw_today", "raw_tomorrow", "forecast"):
+            for row in snap.attributes["sensor.price"][key]:
+                at = datetime.datetime.fromisoformat(row["hour"])
+                if at.date() == SOLAR_NOW.date() and at.hour < 6:
+                    row["price"] = 0.01
+
+    settings = {
+        "solar_charging": True, "workplan_charging": True, "typical_daily_distance": 0.0,
+        "trip_date_time": datetime.datetime.combine(SOLAR_NOW.date(), datetime.time(20)),
+        "trip_homecoming_date_time": datetime.datetime.combine(SOLAR_NOW.date(), datetime.time(22)), "trip_charge_procent": 45.0,
+        "workday_sunday": True, "workday_departure_sunday": datetime.time(7), "workday_homecoming_sunday": datetime.time(9),
+        "workday_distance_needed_sunday": 150.0, **(more or {}),
+    }
+    engine, snap = _started(settings, SOLAR, SOLAR_NOW, cheap_early_saturday)
+    result = engine.run_job(snap, lambda: engine.cheap_grid_charge_hours(force_recalculate=True))
+    assert result.error is None, result.error
+    return engine, result
+
+
+@pytest.mark.parametrize("work_first", [False, True])
+def test_a_later_departure_is_not_charged_before_a_trip_that_the_sun_fills_the_car_for(work_first: bool) -> None:
+    more = {
+        "workday_saturday": True, "workday_departure_saturday": datetime.time(7), "workday_homecoming_saturday": datetime.time(9),
+        "workday_distance_needed_saturday": 5.0,
+    } if work_first else {}
+    engine, _ = _trip_before_a_cheap_later_departure(more)
+    today, sunday = engine.charging_plan[0], engine.charging_plan[1]
+    assert today["trip"] and today["workday"] is work_first and today["sun_before_departure"] > 5.0
+    assert sunday.get("departure_shortfall") is None, sunday["departure_shortfall"]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    level = sum(today["battery_level_after_work"])
+    assert level + today["sun_before_departure"] <= top + 0.6, (today["battery_level_after_work"], today["sun_before_departure"], engine.charge_hours)
+
+
+def test_a_trip_is_still_bought_from_the_grid_with_the_sun_of_its_day_on_top() -> None:
+    """The max check for later days leaves the trip's own purchase alone."""
+    engine, _ = _trip_before_a_cheap_later_departure({"trip_charge_procent": 65.0}, level=40)
+    today = engine.charging_plan[0]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert 1.0 < today["sun_before_departure"] <= top - 65.0, "the scenario has room for the trip and the sun"
+    assert sum(today["battery_level_after_work"]) >= 65.0 - 0.6, (today["battery_level_after_work"], engine.charge_hours)
+
+
+@pytest.mark.parametrize("more", [
+    {"charging_method": "weekly"},
+    {"workday_departure_saturday": datetime.time(22), "workday_homecoming_saturday": datetime.time(6)},
+], ids=["weekly", "night shift"])
+def test_the_late_shift_rule_holds_for_weekly_charging_and_a_night_shift(more: dict) -> None:
+    engine, _ = _late_shift(50.0, more)
+    today = engine.charging_plan[0]
+    top = engine.get_max_recommended_charge_limit_battery_level()
+    assert today["sun_before_departure"] > 15.0
+    assert today.get("departure_shortfall") is None, today["departure_shortfall"]
+    assert sum(today["battery_level_before_work"]) + today["sun_before_departure"] == pytest.approx(top, abs=0.6), today["battery_level_before_work"]
