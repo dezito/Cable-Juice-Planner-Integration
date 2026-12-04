@@ -41,7 +41,7 @@
 - **[💯 Full charge every X days](rules/full-charge.md):** for LFP batteries that need a periodic 100% charge for battery-management-system calibration, following the car maker's guidance. CJP targets 100%. If charging stops at 99% and remains inactive for 30 minutes, CJP counts it as complete and stops retrying the final percentage.
 
 > [!NOTE]
-> With all charging rules turned off, [Foresighted AI charging](rules/foresighted-ai.md) still charges for the typical daily distance. To charge nothing, choose the charging method *Do not charge*; *Always charge* charges as soon as the car is plugged in.
+> With all charging rules turned off, [Foresighted AI charging](rules/foresighted-ai.md) still charges for the typical daily distance, as long as *Driving on days off* is on. To charge nothing, choose the charging method *Do not charge*; *Always charge* charges as soon as the car is plugged in.
 
 ## Features
 
@@ -110,9 +110,12 @@
 - **[Learn driving distance](learn-distance.md)**
   - the odometer is read every evening (missed evenings come from Home Assistant's statistics or history),
     and from the last 8 weeks CJP suggests the **km per workday** in the work plan
-    (the median per weekday) and the **typical daily distance** for optimal weekly charging (75th percentile)
+    (the median per weekday) and the **typical daily distance** (75th percentile of all days)
   - the suggestions are always shown, and with **Learn driving distance** on, the plan uses the higher of the
     entered and the learned km – the entered numbers are not changed
+  - a **day without work** uses the learned distance of its own weekday, so weekends are not planned like
+    work days
+  - *Driving on days off* can be turned off, so no driving is counted on days without work
   - the analysis shows entered against learned distance per weekday
 - **[Learn departure and homecoming](learn-departure.md)**
   - from when the car is unplugged and plugged in at the charger, CJP suggests the **departure** (25th percentile of the first

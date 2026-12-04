@@ -11,7 +11,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import DAY
+from .test_engine import DAY, PLUGGED_IN, _distance_engine, snapshot
 from .test_shadow_plan import SOLAR, SOLAR_NOW, _started, _with_the_sun
 from .test_smart_charging import _at, _plan, _set_prices
 
@@ -91,7 +91,7 @@ def test_a_work_day_whose_departure_has_passed_is_not_driven_a_second_time(metho
 
 def test_the_days_of_a_remembered_trip_are_not_driven_the_typical_distance() -> None:
     """The trip is reset two hours after the departure, and what is remembered is that the car is away until the homecoming."""
-    from .test_engine import OPTIONS, TEXTS, snapshot
+    from .test_engine import OPTIONS, TEXTS
 
     now = _at(DAY, 12)
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
@@ -251,3 +251,207 @@ def test_just_after_midnight_with_too_little_for_the_day_a_cheap_noon_waits(monk
     monkeypatch.setattr(CJPEngine, "add_to_charge_hours", spy)
     _plan(0, 5, day=sunday, level=5.0, settings={"typical_daily_distance": 50.0}, edit=prices)
     assert booked and all(key.date() == sunday and key.hour < 6 for key in booked), booked
+
+
+# --- learned driving distance: a day without work uses the weekday's own learned distance ---------------------------
+
+# 100 km Monday to Friday, 40 km Saturday, 20 km Sunday: the 75th percentile of all days is 100 km
+WEEK_KM = {0: 100, 1: 100, 2: 100, 3: 100, 4: 100, 5: 40, 6: 20}
+LEARN = {"learn_driving_distance": True, "typical_daily_distance": 0.0}
+
+
+def _learned_plan(settings: dict, daily_km: dict | None = None, weeks: int = 4):
+    """Planned at DAY 12:30 with <weeks> weeks of odometer readings."""
+    engine, _ = _plan(12, level=60.0, settings=settings)
+    engine.daily_odometer = _distance_engine(WEEK_KM if daily_km is None else daily_km, weeks).daily_odometer
+    snap = snapshot(_at(DAY, 12, 30), level=60.0, settings=settings, **PLUGGED_IN)
+    assert engine.run_job(snap, engine.update_learned_distances).error is None
+    result = engine.run_job(snap, engine.recalculate)
+    assert result.error is None, result.error
+    return engine, result, snap
+
+
+def _offday_km(engine) -> dict[int, float]:
+    """km of the whole days without work after today, by weekday (Monday = 0)."""
+    return {plan_day["start_of_day"].weekday(): plan_day["offday_range_needed"] for plan_day in _days(engine)[1:] if plan_day["offday"]}
+
+
+def _chart_km(result, offset: int) -> list[float]:
+    date = str(DAY + datetime.timedelta(days=offset))
+    return [row["km"] for row in result.attributes["current_charging_rule"]["distance_forecast"] if row["time"].startswith(date)]
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_a_day_without_work_uses_the_learned_distance_of_its_weekday(method: str) -> None:
+    """Regression: Saturday and Sunday got the 75th percentile of all days, which the work days dominate."""
+    engine, result, _ = _learned_plan({**LEARN, "charging_method": method})
+    km = _offday_km(engine)
+    # the work plan is off: every day is a day without work, and each gets its own weekday
+    assert km[5] == pytest.approx(40.0) and km[6] == pytest.approx(20.0) and km[0] == pytest.approx(100.0)
+    # the chart drives the same (Saturday is DAY + 2, Sunday DAY + 3)
+    assert _chart_km(result, 2) == [40] and _chart_km(result, 3) == [20]
+
+
+@pytest.mark.parametrize(("method", "part"), [("fremsynet", 11.5 / 24.0), ("weekly", 1.0)])
+def test_today_uses_the_learned_distance_of_its_weekday(method: str, part: float) -> None:
+    engine, _, _ = _learned_plan({**LEARN, "charging_method": method}, {**WEEK_KM, 3: 60})  # DAY is a Thursday
+    assert engine.charging_plan[0]["offday_range_needed"] == pytest.approx(60.0 * part, abs=0.3)
+
+
+@pytest.mark.parametrize(("entered", "learn", "saturday", "sunday"), [(60.0, True, 60.0, 60.0), (30.0, True, 40.0, 30.0), (30.0, False, 30.0, 30.0)])
+def test_the_higher_of_the_entered_and_the_weekdays_learned_distance(entered: float, learn: bool, saturday: float, sunday: float) -> None:
+    engine, _, _ = _learned_plan({"learn_driving_distance": learn, "typical_daily_distance": entered})
+    km = _offday_km(engine)
+    assert km[5] == pytest.approx(saturday) and km[6] == pytest.approx(sunday)
+
+
+def test_a_weekday_with_too_few_days_uses_the_learned_typical_distance() -> None:
+    """2 weeks: 14 days are enough for the typical distance, 2 of a weekday are not enough for the weekday."""
+    engine, _, _ = _learned_plan(LEARN, weeks=2)
+    km = _offday_km(engine)
+    assert km[5] == pytest.approx(100.0) and km[6] == pytest.approx(100.0)
+
+
+def test_a_work_day_with_no_distance_entered_uses_the_weekdays_learned_distance() -> None:
+    saturday_work = {"workplan_charging": True, "workday_saturday": True, "workday_departure_saturday": datetime.time(7),
+                     "workday_homecoming_saturday": datetime.time(16), "workday_distance_needed_saturday": 0.0}
+    engine, _, _ = _learned_plan({**LEARN, **saturday_work})
+    saturday = engine.charging_plan[2]
+    assert saturday["workday"] and saturday["work_range_needed"] == pytest.approx(40.0)
+
+
+def test_the_what_if_work_plan_drives_the_weekdays_learned_distance_on_the_days_off() -> None:
+    engine, _, snap = _learned_plan(LEARN)
+    seen = {}
+    assert engine.run_job(snap, lambda: seen.update(engine.what_if_work_plan()["days"])).error is None
+    assert seen[5]["km"] == pytest.approx(40.0) and seen[6]["km"] == pytest.approx(20.0)
+
+
+def test_one_driving_weekday_is_still_a_charging_rule() -> None:
+    """Only Saturdays are driven: the 75th percentile of all days is 0, but the plan charges for Saturday, so the default
+    method must still count as a rule (else nothing is charged)."""
+    engine, _, snap = _learned_plan(LEARN, {5: 150})
+    assert engine.learned_distances["typical_daily_distance"] == 0
+    assert engine.charging_plan[2]["offday_range_needed"] == pytest.approx(150.0)
+    seen = []
+    assert engine.run_job(snap, lambda: seen.append(engine.no_planned_charging_rules())).error is None
+    assert seen == [False]
+
+
+def test_a_weekday_that_is_rarely_driven_stays_at_the_entered_distance() -> None:
+    """Enough Sundays with a median of 0: that is learned, not missing, so the learned typical distance does not step in."""
+    engine, _, _ = _learned_plan({**LEARN, "typical_daily_distance": 15.0}, {**WEEK_KM, 6: 0})
+    assert engine.learned_distances["typical_daily_distance"] == 100
+    assert _offday_km(engine)[6] == pytest.approx(15.0)
+
+
+def test_with_every_weekday_learned_as_0_the_default_method_is_no_rule() -> None:
+    engine, _, snap = _learned_plan(LEARN, {})
+    seen = []
+    assert engine.run_job(snap, lambda: seen.append(engine.no_planned_charging_rules())).error is None
+    assert seen == [True]
+
+
+def test_the_charge_limit_keeps_the_typical_distance() -> None:
+    """Not tied to one day (user decision): the plan uses the weekday, the charge limit the learned typical distance."""
+    engine, _, snap = _learned_plan(LEARN)
+    seen = []
+    assert engine.run_job(snap, lambda: seen.append(engine.get_entity_daily_distance())).error is None
+    assert seen == [100.0]
+
+
+# --- the switch Driving on days off ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("workplan", [False, True], ids=["no work plan", "work plan"])
+@pytest.mark.parametrize("method", METHODS)
+def test_with_driving_on_days_off_switched_off_no_day_off_is_driven(method: str, workplan: bool) -> None:
+    settings = {"charging_method": method, "typical_daily_distance": 50.0, "offday_driving": False, **(MONDAY if workplan else {})}
+    engine, result = _plan(12, settings=settings)
+    for day, plan_day in enumerate(_days(engine)):
+        if plan_day["workday"]:
+            assert plan_day["work_range_needed"] == pytest.approx(40.0), day
+            continue
+        # still a day off for the method (Smart's 07:00, the weekly top), with nothing driven
+        assert plan_day["offday"] and plan_day["offday_range_needed"] == 0.0 and plan_day["offday_battery_level_needed"] == 0.0, day
+    assert any(plan_day["workday"] for plan_day in _days(engine)) is workplan
+    assert _chart_km(result, 2) == [], "Saturday: nothing in the chart"
+
+
+def test_driving_on_days_off_is_on_by_default() -> None:
+    engine, _ = _plan(12, settings={"typical_daily_distance": 50.0})
+    assert engine.charging_plan[2]["offday_range_needed"] == pytest.approx(50.0)
+
+
+def test_switched_off_the_learned_distance_of_the_weekday_does_not_count_either() -> None:
+    engine, result, snap = _learned_plan({**LEARN, "offday_driving": False})
+    assert set(_offday_km(engine).values()) == {0.0}
+    assert _chart_km(result, 2) == []
+    seen = {}
+    assert engine.run_job(snap, lambda: seen.update(engine.what_if_work_plan()["days"])).error is None
+    assert seen[5]["km"] == 0.0 and seen[0]["km"] == 0.0
+
+
+@pytest.mark.parametrize(("driving", "no_rules"), [(True, False), (False, True)])
+def test_switched_off_the_default_method_alone_is_no_charging_rule(driving: bool, no_rules: bool) -> None:
+    settings = {"typical_daily_distance": 50.0, "offday_driving": driving}
+    engine, _ = _plan(12, level=60.0, settings=settings)
+    seen = []
+    snap = snapshot(_at(DAY, 12, 30), level=60.0, settings=settings, **PLUGGED_IN)
+    assert engine.run_job(snap, lambda: seen.append(engine.no_planned_charging_rules())).error is None
+    assert seen == [no_rules]
+
+
+@pytest.mark.parametrize("learn", [False, True], ids=["entered", "learned"])
+def test_switched_off_the_typical_distance_counts_nowhere(learn: bool) -> None:
+    """Not for the charge limit and not on a work day with 0 entered (user decision). That work day still has its own
+    learned distance; a work day with a distance entered is unchanged."""
+    saturday = {"workplan_charging": True, "workday_saturday": True, "workday_departure_saturday": datetime.time(7),
+                "workday_homecoming_saturday": datetime.time(16), "workday_distance_needed_saturday": 0.0, **MONDAY}
+    settings = {"typical_daily_distance": 50.0, "offday_driving": False, "learn_driving_distance": learn, **saturday}
+    engine, _, snap = _learned_plan(settings)
+    # learned: Saturday 40 km, Monday 100 km (over the 40 entered), the typical distance 100 km
+    saturday_km, monday_km = (40.0, 100.0) if learn else (0.0, 40.0)
+    assert engine.charging_plan[2]["workday"] and engine.charging_plan[2]["work_range_needed"] == pytest.approx(saturday_km)
+    seen = {}
+
+    def read() -> None:
+        seen["distance"] = engine.get_entity_daily_distance()
+        seen["limit"] = engine.range_to_battery_level()
+        seen["minimum"] = engine.get_min_daily_battery_level()
+        seen.update(engine.what_if_work_plan()["days"])
+
+    assert engine.run_job(snap, read).error is None
+    assert seen["distance"] == 0.0 and seen["limit"] == seen["minimum"]
+    # what-if: Monday and Saturday are work days, Sunday is not
+    assert (seen[0]["km"], seen[5]["km"], seen[6]["km"]) == (monday_km, saturday_km, 0.0)
+
+
+def test_switched_on_a_work_day_with_nothing_entered_drives_the_typical_distance() -> None:
+    saturday = {"workplan_charging": True, "workday_saturday": True, "workday_departure_saturday": datetime.time(7),
+                "workday_homecoming_saturday": datetime.time(16), "workday_distance_needed_saturday": 0.0}
+    engine, _ = _plan(12, settings={"typical_daily_distance": 50.0, **saturday})
+    assert engine.charging_plan[2]["workday"] and engine.charging_plan[2]["work_range_needed"] == pytest.approx(50.0)
+
+
+def test_switched_off_less_is_charged() -> None:
+    base = {"typical_daily_distance": 100.0, **MONDAY}
+    driven, _ = _plan(12, settings=base)
+    parked, _ = _plan(12, settings={**base, "offday_driving": False})
+    assert driven.charge_hours["total_kwh"] > parked.charge_hours["total_kwh"] + 5.0
+
+
+def test_switched_off_smart_still_charges_before_0700_on_a_day_off() -> None:
+    engine, _ = _plan(12, settings={"charging_method": "smart", "typical_daily_distance": 50.0, "offday_driving": False})
+    tomorrow_0700 = _at(DAY + datetime.timedelta(days=1), 7)
+    hours = [key for key, hour in engine.charge_hours.items() if isinstance(key, datetime.datetime) and hour.get("smart")]
+    assert any(key < tomorrow_0700 for key in hours), hours
+
+
+def test_switched_off_weekly_charging_keeps_the_minimum_as_its_floor() -> None:
+    """At 10 % with a daily minimum of 30 %: the floor is still charged, with no driving counted."""
+    settings = {"charging_method": "weekly", "typical_daily_distance": 50.0, "offday_driving": False, "min_daily_battery_level": 30.0}
+    engine, _ = _plan(12, level=10.0, settings=settings)
+    assert engine.charge_hours["total_procent"] >= 20.0
+    foresighted, _ = _plan(12, level=10.0, settings={**settings, "charging_method": "fremsynet"})
+    assert foresighted.charge_hours["total_kwh"] == 0.0

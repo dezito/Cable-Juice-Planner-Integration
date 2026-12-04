@@ -453,7 +453,7 @@ The charging method is chosen under **Settings → Charging method**: [Foresight
 default), [Smart](rules/smart.md) or [Optimal weekly charging](rules/weekly.md).
 
 Then set the battery levels: **min. daily battery level** (e.g. 30 %) and **max. recommended charge limit**
-(e.g. 90 %). With every rule off, Foresighted AI charging still charges for the typical daily distance. To charge nothing, choose the charging method *Do not charge*.
+(e.g. 90 %). With every rule off, Foresighted AI charging still charges for the typical daily distance, as long as *Driving on days off* is on. To charge nothing, choose the charging method *Do not charge*.
 
 <p align="center">
   <img src="images/settings-battery-levels.png" alt="The Battery levels settings" width="380">

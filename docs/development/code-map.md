@@ -60,7 +60,7 @@ tests/                                   Pytest suite
 ├── test_shadow_plan.py                  The shadow plan: the same plan as a real run with those settings, and no trace on the engine, the job result or what the job publishes
 ├── test_charging_method.py              The charging method select: start from an older version with the removed fill_up switch (the repair), backup or PyScript helper, every method with the work plan, what the engine reads
 ├── test_charging_always_off.py          The methods Always charge and Do not charge: no planned hours or notifications, the control, manual charging
-├── test_typical_distance.py             The typical daily distance in every method (days without work, a trip, today), the drive before a work day, a trip charged to its target, the solar forecast in every method
+├── test_typical_distance.py             The typical daily distance in every method (days without work, a trip, today), the drive before a work day, a trip charged to its target, the solar forecast in every method, the learned distance per weekday on days off, the switch Driving on days off
 ├── test_method_comparison.py            The comparison under the departure plan: which method is shown, the numbers of both sides, the price marks, a shadow plan that fails, the log of a shadow plan, the texts in every language
 ├── test_smart_charging.py               The Smart method: the deadline (work, trip, 07:00), the buffer, the hours it books, the car away, price forecast, clock changes
 ├── test_departure_totals.py             The departure plan's bought kWh: each row's, counted to a day, and a total that is what the plan buys

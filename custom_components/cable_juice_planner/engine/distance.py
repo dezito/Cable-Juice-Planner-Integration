@@ -6,8 +6,10 @@ was down, a new install) are filled in from the recorder by distance_backfill. F
 weeks:
 
 - workday_distance_needed_<day>: the median of that weekday, so one long trip does not
-  move it;
+  move it. A day without work on that weekday counts with it too;
 - typical_daily_distance: the 75th percentile of all days, a buffer above the normal day.
+  A day without work only uses it while its weekday has too few days. It also sets the
+  charge limit, which is not tied to one day.
 
 The suggestions are always shown as the ``learned_distance`` attribute of the number
 entities. With switch.<prefix>_learn_driving_distance on, the plan uses the higher of the
@@ -113,9 +115,14 @@ class Distance:
                 distances[date] = value - previous
         return distances
 
-    def with_learned_distance(self, key: str, entered: float) -> float:
-        """The entered distance of a number, with learning on the learned one when that is higher."""
-        learned = self.learned_distances.get(key) if self.learn_driving_distance_enabled() else None
+    def with_learned_distance(self, key: str, entered: float, weekday_key: str | None = None) -> float:
+        """The entered distance of a number, with learning on the learned one when that is higher. weekday_key (a day
+        without work): that weekday's learned distance counts instead of the number's own, once it has enough days."""
+        if not self.learn_driving_distance_enabled():
+            return entered
+        learned = self.learned_distances.get(weekday_key)
+        if learned is None:
+            learned = self.learned_distances.get(key)
         return entered if learned is None else max(entered, learned)
 
     def update_learned_distances(self) -> None:

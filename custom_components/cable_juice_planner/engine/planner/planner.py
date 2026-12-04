@@ -514,10 +514,10 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                         except Exception as e:
                             _LOGGER.warning(f"Date not yet in database: {timestamp} ({e})")
             elif self.drives_typical_distance(charging_plan[day], day_text, trip_date_time, trip_homecoming_date_time):
-                # the days without work (every charging method, with or without the work plan): the typical daily distance is
-                # driven, whatever charges for it. Not a day on a trip: the trip's own level is used then
+                # the days without work (every charging method, with or without the work plan): the typical daily distance (or
+                # the weekday's learned one) is driven, whatever charges for it. Not a day on a trip: the trip's own level is used then
                 charging_plan[day]['offday'] = True
-                charging_plan[day]['offday_range_needed'] = self.get_entity_daily_distance()
+                charging_plan[day]['offday_range_needed'] = self.get_entity_daily_distance(day_text=day_text, day_off=True)
                 if day == 0 and not self.fill_up_charging_enabled():
                     # Foresighted AI charging and Smart count on what is left of today's driving (the car is plugged in in the
                     # evening: its day is done). Weekly charging counts a whole day, as it plans for the next one

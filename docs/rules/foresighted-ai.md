@@ -13,8 +13,11 @@ workday), a [trip](trip.md), [cheap power](cheap-power.md), [solar surplus](sola
 cheapest hours before each departure, using the price forecast beyond the published prices.
 
 On a day without work it also charges enough for the **typical daily distance** (*Typical daily distance (Non-workday)*)
-plus the daily minimum battery level, in the cheapest hours, **also with no other rule on**. With
-[Learn driving distance](../learn-distance.md) on, the learned distance is used when it is higher than the entered one.
+plus the daily minimum battery level, in the cheapest hours, **also with no other rule on**. With *Driving on days off*
+(`switch.cjp_<prefix>_offday_driving`, on by default) turned off, no driving is counted on those days: Foresighted AI
+charging then plans nothing for a day off, and with no other rule on, nothing is charged at all. With
+[Learn driving distance](../learn-distance.md) on, the learned distance of that weekday is used when it is higher than
+the entered one.
 To charge nothing, choose the charging method *Do not charge*. [Smart](smart.md) and
 [Optimal weekly charging](weekly.md) are rules of their own.
 
@@ -53,7 +56,7 @@ language model**, and **nothing is sent out** of your Home Assistant.
 | Do not charge | nothing; only [manual charging](manual-forced.md) and the charging loss measurement still charge | not used |
 
 Every method drives the **typical daily distance** (*Typical daily distance (Non-workday)*) on the days without work or a
-trip, so what has to be charged before the next departure takes it into account, and every method counts the solar
+trip (unless *Driving on days off* is turned off), so what has to be charged before the next departure takes it into account, and every method counts the solar
 forecast when [Solar surplus charging](solar.md) is on.
 
 Choose it on the dashboard under **Settings → Charging method**; its *Read more* explains each method.

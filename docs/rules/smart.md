@@ -41,6 +41,13 @@ On a day without work (and every day without a work plan) the drive is the **typ
 day, in every charging method. On a workday the work plan's own distance is used instead, and the drive is counted
 only once. A day that is wholly inside a [trip](trip.md) is not driven the typical distance.
 
+**Switch:** *Driving on days off* (`switch.cjp_<prefix>_offday_driving`, on by default). Turned off, the plan counts no
+driving on the days without work, in every charging method; without a work plan that is every day. The days are still
+days off for the method: Smart charges to max before 07:00, and [weekly charging](weekly.md) charges its top when cheap.
+*Typical daily distance* is then not used at all, neither for the car's charge limit nor for a work day with 0 km
+entered: such a day then has only the learned distance of its weekday, and 0 km without one (the plan warns about it).
+Trips and work days with a distance entered are unchanged.
+
 ## Together with other rules
 
 - **Work plan:** can be used together with Smart. On a work day the departure is the work plan's (not 07:00), or an earlier trip. Smart charges to the

@@ -10,7 +10,8 @@ power is cheapest during the week.
 Two levels every day:
 
 1. **The floor – always:** enough for the **typical daily distance** plus the **daily arrival battery level**,
-   charged in the day's cheapest hours.
+   charged in the day's cheapest hours. With [*Driving on days off*](smart.md#days-without-work) turned off, a day without
+   work has no distance, and its floor is the daily arrival level alone.
 2. **The top – only when cheap:** the rest up to the **EV max recommended charging limit** (e.g. 90 %) is only
    charged in hours that are
    - among the **cheapest 30 %** of all the known hours of the week, and
@@ -34,4 +35,4 @@ The known hours are the published prices, the price forecast, and the hours CJP 
 - **Work and trips:** nothing is booked in the hours the car is at [work](workplan.md#while-the-car-is-at-work)
   according to the work plan, or on a [trip](trip.md).
 - **Full charge:** a [full charge](full-charge.md) is planned the same way, in the cheap hours.
-- The typical daily distance can be [learned from the odometer](../learn-distance.md).
+- The distance of a day without work can be [learned from the odometer](../learn-distance.md), per weekday.

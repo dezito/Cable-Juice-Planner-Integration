@@ -28,6 +28,9 @@
       "workplan_charging": {
         "default": "mdi:brain"
       },
+      "offday_driving": {
+        "default": "mdi:calendar-weekend"
+      },
       "trip_preheat": {
         "default": "mdi:heat-wave"
       },
