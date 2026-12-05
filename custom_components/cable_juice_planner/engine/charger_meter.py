@@ -156,19 +156,44 @@ class ChargerMeterSource:
     def _close_session_as_it_is(self) -> None:
         """A session that could not be closed (the meter can't be read): end it with what the meter last counted, never
         with a later reading, which would hold another car's charging. Without a counted reading (a planned hour holds
-        the plan's kWh until it ends) the entry goes."""
+        the plan's kWh until it ends) its kWh come from the charger's power, which was this car's then, all as grid
+        power. Without either the entry goes."""
         start = self.current_charging_session.get("start")
         if start is None:
             return
         entry = self.charging_history_db.get(start)
         if isinstance(entry, dict):
             begin, end = entry.get("start_charger_meter"), entry.get("end_charger_meter")
-            if _finite(begin) and _finite(end) and end - begin > 0.1:
+            counted = end - begin if _finite(begin) and _finite(end) else 0.0
+            if counted <= 0.1:
+                counted = self._book_from_power(start, entry)
+            if counted > 0.1:
                 entry["ended"] = self.now().strftime("%H:%M")
             else:
                 del self.charging_history_db[start]
             self.mark_dirty("charging_history")
         self.reset_current_charging_session()
+
+    def _book_from_power(self, start: datetime.datetime, entry: dict) -> float:
+        """Write the session's kWh and cost from the charger's average power since it started; returns the kWh."""
+        try:
+            now = self.now()
+            power_id = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
+            kw = abs(float(self.history.get_average_value(power_id, start, now, convert_to="kW", error_state=0.0)))
+            kwh = round(kw * max((now - start).total_seconds(), 0.0) / 3600, 3)
+            if not _finite(kwh) or kwh <= 0.1:
+                return 0.0
+            price = entry.get("unit") or self._highest_buy_price(start, now) or 0.0
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not read the charger's power for the session of %s: %s %s", start, err, type(err))
+            return 0.0
+        entry.update(
+            kWh=kwh, kWh_from_grid=kwh, kWh_from_local_energy=0.0, solar_kwh_of_local_energy=0.0, powerwall_kwh_of_local_energy=0.0,
+            cost=round(kwh * price, 3), unit=round(price, 3), percentage=round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
+        )
+        if _finite(entry.get("start_charger_meter")):
+            entry["end_charger_meter"] = entry["start_charger_meter"] + kwh
+        return kwh
 
     def _mark_last_entry_closed(self) -> None:
         """A restart in the same clock hour reopens the newest entry (history/load.py): not one the car left the charger

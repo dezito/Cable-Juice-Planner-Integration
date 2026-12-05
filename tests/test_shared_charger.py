@@ -6,7 +6,7 @@ import datetime
 import pytest
 
 from .test_engine import PLUGGED_IN, snapshot
-from .test_unbooked_charging import LAST_END_METER, METER, NOW, _engine, _entry, _new_entries
+from .test_unbooked_charging import LAST_END_METER, METER, NOW, POWER, _engine, _entry, _new_entries, _rows
 
 LATER = NOW + datetime.timedelta(hours=1)
 
@@ -100,6 +100,31 @@ def test_a_session_that_cannot_be_closed_ends_as_the_meter_counted(monkeypatch, 
     if kept:
         entry = engine.charging_history_db[start]
         assert entry["ended"] != ">" and entry["kWh"] == counted and entry["left_charger"] is True
+
+
+def test_a_planned_session_that_cannot_be_closed_is_booked_from_the_chargers_power(monkeypatch) -> None:
+    engine = _engine(monkeypatch, burst=None)
+    start = NOW - datetime.timedelta(minutes=10)
+    engine.charging_history_db[start] = {
+        "ended": ">", "kWh": 11.0, "emoji": "", "unit": 2.0, "start_charger_meter": LAST_END_METER, "end_charger_meter": LAST_END_METER,
+    }
+    engine.current_charging_session.update(start=start, charging_type="planned", start_charger_meter=LAST_END_METER)
+    snap = snapshot(NOW)
+    snap.states[METER], snap.charger_away = "unavailable", True
+    snap.buffers = {POWER: _rows((start, 11040.0))}
+    assert engine.run_job(snap, engine.book_unbooked_charging, True).error is None
+
+    entry = engine.charging_history_db[start]
+    assert entry["kWh"] == pytest.approx(1.84, abs=0.01) and entry["cost"] == pytest.approx(3.68, abs=0.02)
+    assert entry["kWh_from_grid"] == entry["kWh"] and entry["ended"] != ">"
+
+
+def test_the_mark_against_reopening_survives_a_rebuild_of_the_history(monkeypatch) -> None:
+    engine = _engine(monkeypatch, burst=None)
+    start = NOW.replace(minute=0)
+    engine.charging_history_db = {start: _entry(ended="16:10", left_charger=True)}
+    _job(engine, engine.charging_history_combine_and_set, meter=LAST_END_METER)
+    assert engine.charging_history_db[start]["left_charger"] is True
 
 
 @pytest.mark.parametrize(("left", "reopened"), [(False, True), (True, False)])
