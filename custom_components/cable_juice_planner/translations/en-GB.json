@@ -764,7 +764,11 @@
         "title": "Charger",
         "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger. The sensors of the car's present charger are changed with that charger's gear.",
         "data": {
-          "chosen_charger": "Charger"
+          "chosen_charger": "Charger",
+          "other_chargers": "The car can also charge at"
+        },
+        "data_description": {
+          "other_chargers": "Other chargers at home, on the same grid connection, that this car can use. The charger chosen above stays its default one."
         }
       },
       "init_charger": {

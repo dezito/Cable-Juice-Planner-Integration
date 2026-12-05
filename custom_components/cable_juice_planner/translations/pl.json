@@ -764,7 +764,11 @@
         "title": "Ładowarka",
         "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki: podłączony jest rozpoznawany po swoim czujniku kabla i lokalizacji albo wybierasz go na ładowarce. Czujniki obecnej ładowarki zmienia się pod jej ikoną koła zębatego.",
         "data": {
-          "chosen_charger": "Ładowarka"
+          "chosen_charger": "Ładowarka",
+          "other_chargers": "Samochód może się też ładować na"
+        },
+        "data_description": {
+          "other_chargers": "Inne ładowarki w domu, na tym samym przyłączu, z których ten samochód może korzystać. Ładowarka wybrana powyżej pozostaje jego domyślną."
         }
       },
       "init_charger": {

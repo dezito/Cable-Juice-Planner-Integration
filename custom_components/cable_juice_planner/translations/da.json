@@ -764,7 +764,11 @@
         "title": "Lader",
         "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Sensorerne på bilens nuværende lader ændres under den laders tandhjul.",
         "data": {
-          "chosen_charger": "Lader"
+          "chosen_charger": "Lader",
+          "other_chargers": "Bilen kan også lade på"
+        },
+        "data_description": {
+          "other_chargers": "Andre ladere derhjemme på samme el-tilslutning, som bilen kan bruge. Laderen valgt ovenfor er fortsat bilens standardlader."
         }
       },
       "init_charger": {

@@ -68,6 +68,7 @@ CHARGER_FACING_ATTRIBUTES = (
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
 CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
+CONF_OTHER_CHARGERS = "other_chargers"  # the same: further chargers the car can use
 CHARGER_KEEP = "keep"  # a car without a charger link: change nothing about which charger it has
 # settings of the physical charger that each car keeps in its options; the charger's pages change them for all its cars
 CHARGER_SPEC_SHARED_KEYS = ("power_voltage", "close_circuit_on_stop", "charger_in_house_meter")

@@ -141,7 +141,7 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 - [x] Data model: `default_charger` is the user's choice, `current_charger` the one whose sensors and limits the car has
   now (`current_charger_id()`, stored only when it differs). A charger without a car on it publishes stop, with the
   circuit values of a car that can use it
-- [ ] Slice 2: allowed chargers and default charger on the car's options page
+- [x] Slice 2: allowed chargers and default charger on the car's options page (only for an existing car)
 - [ ] Slice 3: the settings a charger has only in its cars' options (`CHARGER_SHARED_KEYS`: voltage, close circuit,
   meter flags, phase order) must be kept on the charger entry too, or a car moved to a charger with no car on it
   keeps the former charger's

@@ -757,11 +757,9 @@ def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new
         hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: moved})
 
 @callback
-def async_assign_charger(hass: HomeAssistant, car: ConfigEntry, charger_id: str) -> None:
-    """The user chose the car's charger: it becomes the default one, in place of the former default."""
-    default = car.data.get(CONF_DEFAULT_CHARGER)
-    others = [entry_id for entry_id in car.data.get(CONF_CHARGERS) or [] if entry_id not in (default, charger_id)]
-    data = _with_links(car.data, [charger_id, *others], charger_id, charger_id)
+def async_set_car_chargers(hass: HomeAssistant, car: ConfigEntry, default: str, others: list[str], current: str) -> None:
+    """The user chose the car's chargers: the default one, the further ones it can use and the one whose sensors it has."""
+    data = _with_links(car.data, [default, *others], default, current)
     data.pop(CONF_NEEDS_CHARGER, None)
     _update_car(hass, car, data)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)

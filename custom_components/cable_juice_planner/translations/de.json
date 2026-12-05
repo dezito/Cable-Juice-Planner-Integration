@@ -764,7 +764,11 @@
         "title": "Ladestation",
         "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen: Das angesteckte wird über seinen Kabelsensor und Standort erkannt, oder du wählst es an der Ladestation. Die Sensoren der jetzigen Ladestation werden über deren Zahnrad geändert.",
         "data": {
-          "chosen_charger": "Ladestation"
+          "chosen_charger": "Ladestation",
+          "other_chargers": "Das Auto kann auch hier laden"
+        },
+        "data_description": {
+          "other_chargers": "Weitere Ladestationen zu Hause am selben Netzanschluss, die dieses Fahrzeug nutzen kann. Die oben gewählte Ladestation bleibt seine Standard-Ladestation."
         }
       },
       "init_charger": {

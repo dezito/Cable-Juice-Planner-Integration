@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
-from ..charger_unit import async_assign_charger, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
+from ..charger_unit import async_set_car_chargers, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
 from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SPEC_SHARED_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
@@ -41,7 +41,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._set_baseline()
         self._detections = {}
         self._car_only = False
-        self._chosen_charger = None
+        self._charger_links = None
         return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup"])
 
     async def async_step_backup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -107,9 +107,9 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
     async def _async_finish(self) -> ConfigFlowResult:
         self._save_circuit()
         self._apply_price_scale()
-        if self._chosen_charger:
+        if self._charger_links:
             # also for a car that has no charger any more, which its sensors alone would not link again
-            async_assign_charger(self.hass, self.config_entry, self._chosen_charger)
+            async_set_car_chargers(self.hass, self.config_entry, *self._charger_links)
         return self.async_create_entry(data=upgrade_options(self._options))
 
 
