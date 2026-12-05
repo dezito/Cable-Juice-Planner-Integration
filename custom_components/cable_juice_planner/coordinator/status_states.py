@@ -15,7 +15,7 @@ from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.core import Event, callback
 from homeassistant.helpers import issue_registry as ir
 
-from ..charger_unit import car_automation_issue_id
+from ..charger_unit import car_automation_issue_id, duplicated_charger_sensor
 from ..const import CONF_CHARGERS, DOMAIN, normalize_state
 from ..management.automation_inputs import AMPS_INPUTS, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
 
@@ -47,23 +47,34 @@ class CoordinatorStatusStates:
         return value
 
     async def _async_check_charger_commands(self) -> None:
-        """A repair while a car with several chargers has charger steps in the automation of its own sensor.
+        """A repair while the charger steps in the automation of the car's own sensor are wrong or double.
 
-        That sensor follows the charger the car is on, so the steps would command one charger with the decision for another.
+        Wrong: the car has several chargers, so its sensor follows the charger it is on, and the steps would command one
+        charger with the decision for another. Double: a car with several chargers uses this car's charger too, and the
+        automation of the charger's own sensor commands it as well.
         """
         issue_id = car_automation_issue_id(self.entry.entry_id)
         sensor = f"sensor.{self.object_prefix}_charger_action"
-        found: list[dict] = []
-        if len(self.entry.data.get(CONF_CHARGERS) or []) > 1:
-            found = await self.hass.async_add_executor_job(
-                automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), sensor
-            )
-        if not has_steps(found, *CHARGER_INPUTS):
+        path = self.hass.config.path(AUTOMATION_CONFIG_PATH)
+
+        async def _has_charger_steps(action_sensor: str) -> bool:
+            found = await self.hass.async_add_executor_job(automations_using_blueprint, path, action_sensor)
+            return has_steps(found, *CHARGER_INPUTS)
+
+        several = len(self.entry.data.get(CONF_CHARGERS) or []) > 1
+        shared = duplicated_charger_sensor(self.hass, self.entry)
+        key = ""
+        if (several or shared) and await _has_charger_steps(sensor):
+            if several:
+                key, sensors = "car_automation_commands_charger", ", ".join(self.charger_action_sensors)
+            elif await _has_charger_steps(shared):
+                key, sensors = "car_automation_duplicates_charger", shared
+        if not key:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return
         ir.async_create_issue(
-            self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key="car_automation_commands_charger",
-            translation_placeholders={"car": self.entry.title, "sensor": sensor, "sensors": ", ".join(self.charger_action_sensors)},
+            self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key=key,
+            translation_placeholders={"car": self.entry.title, "sensor": sensor, "sensors": sensors},
         )
 
     async def _async_load_status_aliases(self) -> bool:

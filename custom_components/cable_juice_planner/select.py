@@ -16,6 +16,7 @@ from .const import (
     CAR_NONE,
     CHARGING_METHOD_WEEKLY,
     CONF_CHARGER_NUMBER,
+    CONF_CHARGERS,
     DEFAULT_CHARGING_METHOD,
     DOMAIN,
     MIGRATED_CHARGING_METHOD,
@@ -73,7 +74,10 @@ class CJPActiveCarSelect(SelectEntity):
     @property
     def options(self) -> list[str]:
         cars = list(self._cars())
-        return cars if len(cars) == 1 and self.current_option != CAR_NONE else [*cars, CAR_NONE]
+        # a car with other chargers too may not be what is plugged in here, also when no other car can use this one
+        only = candidate_cars(self.hass, self.entry.entry_id)
+        sure = len(only) == 1 and len(only[0].data.get(CONF_CHARGERS) or []) < 2 and self.current_option != CAR_NONE
+        return cars if sure else [*cars, CAR_NONE]
 
     @property
     def current_option(self) -> str:

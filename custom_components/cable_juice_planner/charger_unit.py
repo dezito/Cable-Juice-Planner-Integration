@@ -49,6 +49,7 @@ from .const import (
     CONF_CURRENT_CHARGER,
     CONF_DEFAULT_CHARGER,
     CONF_NEEDS_CHARGER,
+    CONF_NO_CAR,
     CONF_SITE,
     DOMAIN,
     MANUFACTURER,
@@ -124,7 +125,7 @@ class ChargerUnit:
     def _free_car(self) -> str | None:
         """The one car that can use this charger, when it is on another one and surely not plugged in there."""
         cars = candidate_cars(self.hass, self.entry.entry_id)
-        if len(cars) != 1 or self._no_auto:
+        if len(cars) != 1 or self._no_auto or self.entry.data.get(CONF_NO_CAR):
             return None
         current = current_charger_id(cars[0])
         if current == self.entry.entry_id or not self._ready(cars[0].entry_id) or not _surely_unplugged(self.hass, current):
@@ -175,6 +176,7 @@ class ChargerUnit:
         was = self._plugged
         self._see_charger(new)
         if new in CHARGER_NOT_READY_STATUS:
+            self._forget_no_car()
             self.hass.loop.call_soon(async_place_cars, self.hass)  # a car that was here may go back to its default one
             self._forget_question()
             # a chosen car that is still starting does not see this unplug (a started one drops the choice itself)
@@ -261,6 +263,15 @@ class ChargerUnit:
         self._cancel_contradiction = async_call_later(self.hass, CONTRADICTION_AFTER, _check)
 
     @callback
+    def _forget_no_car(self) -> None:
+        """The user's "none" holds until the unplug."""
+        if self.entry.data.get(CONF_NO_CAR):
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={key: value for key, value in self.entry.data.items() if key != CONF_NO_CAR}
+            )
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
     def user_chose(self) -> None:
         """The user's word stands until the unplug, also when it is "no car"."""
         if self._plugged is not False:
@@ -273,6 +284,8 @@ class ChargerUnit:
         self._detector.async_watch(candidate_cars(self.hass, self.entry.entry_id))
         status = self._current_status()
         self._see_charger(status)
+        if status in CHARGER_NOT_READY_STATUS:
+            self._forget_no_car()  # unplugged while Home Assistant was down
         self._evaluate_cars()  # e.g. the car that reported its plug-in has started now
         if not self._held():
             self._forget_question()
@@ -380,7 +393,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car and the kept settings change without a reload."""
-    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_CHARGER_SETTINGS)
+    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
     return entry.title, {key: value for key, value in entry.data.items() if key not in kept}, dict(entry.options)
 
 
@@ -421,6 +434,18 @@ def _several_chargers(car: ConfigEntry) -> bool:
     return len(car.data.get(CONF_CHARGERS) or []) > 1
 
 
+@callback
+def duplicated_charger_sensor(hass: HomeAssistant, car: ConfigEntry) -> str:
+    """The action sensor of the car's charger, when a car with several chargers can use it too: it has an automation of
+    its own then, which another one of this car's sensor would repeat. "" when not, or for such a car itself.
+    """
+    charger_id = current_charger_id(car)
+    charger = hass.config_entries.async_get_entry(charger_id) if charger_id else None
+    if charger is None or _several_chargers(car) or not any(_several_chargers(other) for other in candidate_cars(hass, charger_id)):
+        return ""
+    return f"sensor.cjp_charger_{charger.data.get(CONF_CHARGER_NUMBER)}_charger_action"
+
+
 def charger_history_mixed(hass: HomeAssistant, car: ConfigEntry) -> bool:
     """Which charger and which car a past hour of the recorder belongs to cannot be told for this car."""
     return _several_chargers(car) or charger_is_shared(hass, car)
@@ -430,9 +455,10 @@ def charger_history_mixed(hass: HomeAssistant, car: ConfigEntry) -> bool:
 def active_car_id(hass: HomeAssistant, charger_id: str) -> str | None:
     """The car on this charger: its only one, else the one the user chose. None when it cannot be told."""
     cars = candidate_cars(hass, charger_id)
-    if len(cars) == 1 and current_charger_id(cars[0]) == charger_id:
-        return cars[0].entry_id
     charger = hass.config_entries.async_get_entry(charger_id)
+    said_none = charger is not None and charger.data.get(CONF_NO_CAR) is True
+    if len(cars) == 1 and current_charger_id(cars[0]) == charger_id and not (said_none and _several_chargers(cars[0])):
+        return cars[0].entry_id
     chosen = charger.data.get(CONF_ACTIVE_CAR) if charger is not None else None
     return chosen if any(car.entry_id == chosen for car in cars) else None
 
@@ -521,11 +547,14 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
     return value, attributes
 
 
-def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, Any] | None) -> tuple[str | None, dict[str, Any]]:
+def charger_action_state(
+    hass: HomeAssistant, charger_id: str, last: dict[str, Any] | None, kept: tuple[str, str, dict[str, Any]] | None = None
+) -> tuple[str | None, dict[str, Any]]:
     """What the charger's own action sensor shows: the decision of the car on it, else a stop.
 
     last: the attributes it showed for a car's decision before. None as state: nothing to say yet (Home Assistant is
-    starting, a car alone on the charger has not started, as its own sensor, or no car can use the charger).
+    starting, a car alone on the charger has not started, as its own sensor, or no car can use the charger). kept: the
+    car, state and attributes of the decision it showed last, None when it showed something else since.
     """
     cars = sharing_cars(hass, charger_id)
     candidates = candidate_cars(hass, charger_id)
@@ -540,6 +569,10 @@ def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, A
         if value is None or not theirs:
             return None, {}
         return value, {name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs}
+    # the car on it is only starting again (e.g. a changed option): its decision stays, with its "updated", so the
+    # automation does nothing and the fail-safe still counts from it
+    if kept is not None and kept[0] == active and any(car.entry_id == active for car in cars):
+        return kept[1], kept[2]
     # one car with one charger, still starting: nothing, as its own sensor
     if len(candidates) == 1 and len(cars) == 1 and not _several_chargers(cars[0]):
         return None, {}
@@ -589,8 +622,10 @@ def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) ->
 
 
 @callback
-def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False) -> None:
-    data = {key: value for key, value in charger.data.items() if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO)}
+def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False, none: bool = False) -> None:
+    data = {key: value for key, value in charger.data.items() if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_NO_CAR)}
+    if none:
+        data[CONF_NO_CAR] = True
     if car_id is not None:
         data[CONF_ACTIVE_CAR] = car_id
         if auto:
@@ -607,9 +642,12 @@ def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | N
 @callback
 def async_set_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None) -> None:
     """The user's choice of the car plugged in on this charger (None: not chosen)."""
-    if (unit := getattr(charger, "runtime_data", None)) is not None:
+    unit = getattr(charger, "runtime_data", None)
+    if unit is not None:
         unit.user_chose()
-    _store_active_car(hass, charger, car_id)
+    # "none" is only kept while something can be plugged in: it holds until that unplug
+    none = car_id is None and not _surely_unplugged(hass, charger.entry_id)
+    _store_active_car(hass, charger, car_id, none=none)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
@@ -907,7 +945,9 @@ def _wanted_charger(hass: HomeAssistant, car: ConfigEntry) -> str | None:
         if charger is not None and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id:
             return charger_id
     default, current = car.data.get(CONF_DEFAULT_CHARGER), current_charger_id(car)
-    if current != default and (current not in linked or _surely_unplugged(hass, current)):
+    here = hass.config_entries.async_get_entry(current or "")
+    said_none = here is not None and here.data.get(CONF_NO_CAR) is True
+    if current != default and (current not in linked or said_none or _surely_unplugged(hass, current)):
         return default
     return current
 
@@ -944,18 +984,24 @@ async def async_move_car(hass: HomeAssistant, car_id: str, charger_id: str) -> N
             _LOGGER.warning("%s is not moved to %s: the charger's sensors are not complete", car.title, charger.title)
             return
         coordinator.leaving_charger = True
-        await coordinator.async_run_job("recalculate", include_forecast=True)
-        if not coordinator.engine.charger_was_away:
-            _LOGGER.error("%s is not moved to %s: what it charged on its former charger could not be closed", car.title, charger.title)
-            coordinator.leaving_charger = False
+        try:
+            await coordinator.async_run_job("recalculate", include_forecast=True)
+        finally:
+            car = hass.config_entries.async_get_entry(car_id)
+            moved = car is not None and coordinator.engine.charger_was_away
+            if not moved:
+                coordinator.leaving_charger = False
+        if not moved:
+            _LOGGER.error("%s is not moved to %s: what it charged on its former charger could not be closed", coordinator.entry.title, charger.title)
             return
-        car = hass.config_entries.async_get_entry(car_id)
         former = hass.config_entries.async_get_entry(current_charger_id(car) or "")
         if former is not None:
             defaults = default_options()
             _keep_settings(hass, former, {key: car.options.get(key, defaults.get(key)) for key in CHARGER_SHARED_KEYS})
         sensors = {field: entities.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
-        options = with_charger_limits({**car.options, **sensors, **shared_values(hass, charger_id)}, charger)
+        # what the new charger has not been given is the default, never the former charger's
+        fallback = {key: value for key, value in default_options().items() if key in CHARGER_SHARED_KEYS}
+        options = with_charger_limits({**car.options, **sensors, **fallback, **shared_values(hass, charger_id)}, charger)
         data = _with_links(car.data, car.data.get(CONF_CHARGERS) or [], car.data.get(CONF_DEFAULT_CHARGER), charger_id)
         _LOGGER.info("%s is moved to %s", car.title, charger.title)
         # one write: the update listener sets the car up again with the new charger

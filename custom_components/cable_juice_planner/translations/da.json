@@ -2227,6 +2227,10 @@
       "title": "{car}: bilens automation styrer en lader",
       "description": "{car} kan bruge flere ladere, og bilens sensorer følger den lader, den er på. Laderens trin i automationen for `{sensor}` ville derfor styre én lader med beslutningen for en anden.\n\n- Lav én automation pr. lader med blueprintet: vælg laderens egen handlingssensor ({sensors}), og udfyld kun laderens trin.\n- Behold kun bilens trin i automationen for `{sensor}`."
     },
+    "car_automation_duplicates_charger": {
+      "title": "{car}: laderen har to automationer",
+      "description": "{car} deler sin lader med en bil, der kan bruge flere ladere, så laderen har sin egen automation på `{sensors}`. Ladertrinene i automationen for `{sensor}` styrer den samme lader en gang til.\n\n- Fjern ladertrinene fra automationen for `{sensor}`, og behold kun bilens trin der."
+    },
     "shared_charger": {
       "title": "{charger} bruges af flere biler",
       "description": "{charger} bruges af {cars}.\n\n- Hver gang der sættes i, findes en bil, som melder det med sin egen kabelsensor og placering, automatisk; ellers vælger du den tilsluttede bil på laderen. Indtil da er opladningen stoppet.\n- Behold én lader-automation pr. bil. Opdater blueprintet, når du bliver bedt om det, så kun bilen i laderen får bilens kommandoer.\n- Egne automationer må ikke sende noget til bilen, mens attributten `car_active` på dens charger action er `false`."

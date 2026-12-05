@@ -66,9 +66,15 @@ async def test_it_shows_stop_until_a_car_is_known_and_then_that_cars_decision(ha
     await hass.async_block_till_done()
     assert hass.states.get(SENSOR).state == "charge" and hass.states.get(SENSOR).attributes["phase_1_amps"] == 16
 
-    # the car is not ready (reloading): stop, never unknown, and nothing the fail-safe could read as an old calculation
+    # the car is not ready (reloading): its decision stays, with its "updated", so no stop is sent in the middle of a charge
     second.runtime_data.started = False
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    await hass.async_block_till_done()
+    state = hass.states.get(SENSOR)
+    assert state.state == "charge" and state.attributes["updated"] == "Cable Juice Planner (two) time"
+
+    # no longer the car on it: stop, never unknown, and nothing the fail-safe could read as an old calculation
+    await _choose_car(hass, "none")
     await hass.async_block_till_done()
     state = hass.states.get(SENSOR)
     assert state.state == "stop" and state.attributes["phase_1_amps"] == 0 and "updated" not in state.attributes

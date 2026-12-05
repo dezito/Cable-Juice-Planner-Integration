@@ -180,7 +180,9 @@ them on the car's page *Charger*: the **default charger**, and *The car can also
 **Set up the automations first.** Make one automation per charger with the blueprint, on the charger's own action sensor
 (above), with the charger's actions only. Keep only the car's actions in the automation of the car's own sensor: that
 sensor follows the charger the car is on, so charger actions there would command one charger with the decision for
-another. A repair tells you when they are still there.
+another. A repair tells you when they are still there. The same goes for another car that uses one of these chargers:
+the charger's automation commands it, so keep only the car's actions in that car's automation too (a repair tells you
+when both have the charger's actions).
 
 - The car has the sensors, limits and settings of **one** charger at a time: its default one, or the one it is plugged
   into. A change sets the car up again, which takes a moment; the charger's action sensor shows **stop** meanwhile.
@@ -194,7 +196,8 @@ another. A repair tells you when they are still there.
 Limits:
 
 - With one car and two chargers, anything plugged in on the second charger is taken to be the car, like a guest on a
-  single charger today. Choose *none* on the charger if it is not.
+  single charger today. Choose *none* on the charger if it is not: the car then goes back to its default charger and
+  nothing more is booked to it. What was charged before you chose is already booked to the car.
 - The charging loss is only measured on the default charger, and nothing is learned from the recorder's history for a
   car with several chargers.
 - The charging history does not record which charger was used.

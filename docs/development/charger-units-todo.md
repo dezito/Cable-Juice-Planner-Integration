@@ -146,7 +146,12 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   a car's own automation. Charger settings kept on the charger entry. Charging loss only on the default charger
 - [x] The plan uses the default charger when the car is not plugged in (it goes back at the unplug)
 - [ ] Slice 4, not built: the charging history records the charger used (nothing reads it yet)
-- [ ] Review with the strongest reviewer, full test suite
+- [x] Review with the strongest reviewer, findings fixed, full test suite: "none" for a guest also with one car; a dialog
+  open during a move keeps the new charger's sensors; unstored charger settings are the defaults; a failed move leaves the
+  car where it is; a reload mid-charge keeps the decision on the charger's sensor; repair when a car sharing such a
+  charger and the charger's own automation both command it
+- [ ] Test gaps left from the review: unreadable meter on the new charger, a move during unload, restart while away,
+  `_charger_group` of a moved car with a grid connection, the circuit of an empty charger in a shared circuit
 - [ ] Not solved: a charger no car can use publishes nothing (fail-safe); the master of a shared circuit without a car on
   it is only updated when a car that can use it publishes
 - [ ] Not tried with two real chargers; how long the car takes to set up again on a large installation

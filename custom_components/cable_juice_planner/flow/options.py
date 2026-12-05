@@ -9,9 +9,9 @@ from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
-from ..charger_unit import async_set_car_chargers, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
+from ..charger_unit import async_set_car_chargers, current_charger_id, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
-from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SPEC_SHARED_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
+from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SHARED_KEYS, CHARGER_SPEC_SHARED_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
 from ..site import circuit_of
 from .schema import BACKUP_EXPORT, BOOLEAN, SELECTORS, build_schema, normalize_input, site_options, site_schema
@@ -42,6 +42,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._detections = {}
         self._car_only = False
         self._charger_links = None
+        self._charger_at_start = current_charger_id(self.config_entry)
         return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup"])
 
     async def async_step_backup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -104,7 +105,20 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
     async def async_step_menu_advanced(self, user_input=None) -> ConfigFlowResult:
         return await self._async_menu("advanced")
 
+    def _keep_the_live_charger(self) -> None:
+        """The car was moved to another charger while the dialog was open: what it holds of the former one is not saved."""
+        live = current_charger_id(self.config_entry)
+        if live == self._charger_at_start:
+            return
+        keys = (*CIRCUIT_ENTITY_KEYS, *CHARGER_SHARED_KEYS, *CHARGER_LIMIT_KEYS.values())
+        options = {key: value for key, value in self._options.items() if key not in keys}
+        self._options = {**options, **{key: value for key, value in self.config_entry.options.items() if key in keys}}
+        if self._charger_links:
+            default, others, _ = self._charger_links
+            self._charger_links = (default, others, live)
+
     async def _async_finish(self) -> ConfigFlowResult:
+        self._keep_the_live_charger()
         self._save_circuit()
         self._apply_price_scale()
         if self._charger_links:

@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state
+from .charger_unit import ChargerUnit, active_car_id, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state
 from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
@@ -298,6 +298,7 @@ class CJPChargerActionSensor(SensorEntity):
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
         self._unsubs: list = []
         self._last: dict[str, Any] | None = None
+        self._kept: tuple[str, str, dict[str, Any]] | None = None  # the car's decision shown last
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._follow))
@@ -327,9 +328,12 @@ class CJPChargerActionSensor(SensorEntity):
 
     @callback
     def _refresh(self) -> None:
-        value, attributes = charger_action_state(self.hass, self.entry.entry_id, self._last)
+        value, attributes = charger_action_state(self.hass, self.entry.entry_id, self._last, self._kept)
         if attributes:  # for a stop while the car on it is not ready
             self._last = attributes
+        # only a car's own decision has "updated": the stop in place of one does not
+        car_id = active_car_id(self.hass, self.entry.entry_id)
+        self._kept = (car_id, value, attributes) if car_id and "updated" in attributes else None
         self._attr_native_value = value if value in CHARGER_ACTION_STATES else None
         if attributes:
             # car_active false: an automation of this sensor never commands a car, whatever it has steps for

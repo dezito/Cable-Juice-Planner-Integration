@@ -2227,6 +2227,10 @@
       "title": "{car}: its automation commands a charger",
       "description": "{car} can use several chargers, and its sensors follow whichever of them it is on. The charger steps in the automation of `{sensor}` would then command one charger with the decision for another.\n\n- Set up one automation per charger with the blueprint: choose the charger's own action sensor ({sensors}) and fill in only the charger's steps.\n- Keep only the car's steps in the automation of `{sensor}`."
     },
+    "car_automation_duplicates_charger": {
+      "title": "{car}: its charger has two automations",
+      "description": "{car} shares its charger with a car that can use several chargers, so the charger has its own automation, on `{sensors}`. The charger steps in the automation of `{sensor}` command the same charger a second time.\n\n- Remove the charger steps from the automation of `{sensor}` and keep only the car's steps there."
+    },
     "shared_charger": {
       "title": "{charger} is used by several cars",
       "description": "{charger} is used by {cars}.\n\n- At every plug-in, a car that reports it through its own cable sensor and location is found automatically; otherwise choose the plugged-in car on the charger. Until then, charging is stopped.\n- Keep one charger automation per car. Update the blueprint when asked, so that only the car on the charger gets the car's commands.\n- Your own automations must send nothing to the car while the attribute `car_active` of its charger action is `false`."

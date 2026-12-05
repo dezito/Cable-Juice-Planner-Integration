@@ -5,10 +5,20 @@ import pytest
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.cable_juice_planner.charger_unit import active_car_id, async_move_car, async_set_active_car, car_automation_issue_id, charger_entries, current_charger_id, sharing_cars
-from custom_components.cable_juice_planner.const import CONF_CHARGERS, CONF_CURRENT_CHARGER, CONF_DEFAULT_CHARGER, DOMAIN
+from custom_components.cable_juice_planner.const import (
+    CONF_CHARGER_SETTINGS,
+    CONF_CHARGERS,
+    CONF_CURRENT_CHARGER,
+    CONF_DEFAULT_CHARGER,
+    CONF_NO_CAR,
+    DOMAIN,
+    SIGNAL_CHARGER_LINKS,
+    default_options,
+)
 
 from .conftest import CHARGER_STATUS, MOCK_OPTIONS, async_setup, async_unload_and_join, form_defaults, make_entry, set_source_states
 from .test_charger_unit import _car_charger_menu, _finish, _publish
@@ -320,3 +330,174 @@ async def test_the_charging_loss_is_not_measured_on_another_charger_than_the_def
     assert car.runtime_data.engine.charging_loss_charger_begin_kwh == 0.0
 
     await async_unload_and_join(hass, car)
+
+
+async def test_what_was_charged_on_the_other_charger_is_booked_once(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    _other_states(hass, "connected", 700.0)
+    await _settle(hass)
+    assert current_charger_id(car) == other
+
+    # a session is open on the other charger when the car is unplugged there
+    data = {"Price": 2.0, "Cost": 0.0, "kWh": 0.0, "battery_level": 50.0, "manual": True}
+    await car.runtime_data.async_run_job("charging_history", data, "manual")
+    assert car.runtime_data.engine.current_charging_session["start_charger_meter"] == 700.0
+    hass.states.async_set(OTHER_KWH, "705.0", {"unit_of_measurement": "kWh", "device_class": "energy"})
+    _other_states(hass, "disconnected", 705.0)
+    await _settle(hass)
+    await car.runtime_data.async_run_job("recalculate", include_forecast=True)
+
+    assert current_charger_id(car) == mine
+    history = car.runtime_data.engine.charging_history_db
+    assert sum(entry.get("kWh", 0.0) for entry in history.values()) == pytest.approx(5.0, abs=0.05), history
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    _other_states(hass, "connected")
+    await _settle(hass)
+    charger = hass.config_entries.async_get_entry(other)
+    assert current_charger_id(car) == other and "none" in hass.states.get("select.cjp_charger_2_active_car").attributes["options"]
+
+    async_set_active_car(hass, charger, None)
+    await _settle(hass)
+    assert current_charger_id(car) == mine and active_car_id(hass, other) is None and charger.data[CONF_NO_CAR] is True
+
+    _other_states(hass, "charging")
+    await _settle(hass)
+    assert current_charger_id(car) == mine
+    assert hass.states.get("sensor.cjp_charger_2_charger_action").state == "stop"
+
+    _other_states(hass, "disconnected")  # the user's word held until here
+    await _settle(hass)
+    assert CONF_NO_CAR not in charger.data
+    _other_states(hass, "connected")
+    await _settle(hass)
+    assert current_charger_id(car) == other
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_an_unplug_that_was_not_seen_as_it_happened_ends_the_no_car_choice(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    charger = hass.config_entries.async_get_entry(other)
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_NO_CAR: True})  # as after a restart
+
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    await _settle(hass)
+    assert CONF_NO_CAR not in charger.data
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_dialog_opened_before_a_move_does_not_save_the_former_chargers_sensors(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    result = await _car_charger_menu(hass, car.entry_id)
+
+    _other_states(hass, "connected")
+    await _settle(hass)
+    assert current_charger_id(car) == other
+    await _finish(hass, result)
+    await _settle(hass)
+
+    assert current_charger_id(car) == other and car.data[CONF_DEFAULT_CHARGER] == mine
+    assert {field: car.options[field] for field in OTHER} == OTHER
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_charger_without_settings_of_its_own_gets_the_defaults_not_the_former_chargers(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other], power_voltage=240.0, close_circuit_on_stop=True)
+    charger = hass.config_entries.async_get_entry(other)
+    hass.config_entries.async_update_entry(charger, data={key: value for key, value in charger.data.items() if key != CONF_CHARGER_SETTINGS})
+
+    _other_states(hass, "connected")
+    await _settle(hass)
+
+    assert current_charger_id(car) == other
+    for key in ("power_voltage", "close_circuit_on_stop"):
+        assert car.options[key] == default_options()[key]
+    # and the former one keeps its own for the way back
+    former = hass.config_entries.async_get_entry(mine).data[CONF_CHARGER_SETTINGS]
+    assert former["power_voltage"] == 240.0 and former["close_circuit_on_stop"] is True
+
+    _other_states(hass, "disconnected")
+    await _settle(hass)
+    assert current_charger_id(car) == mine and car.options["power_voltage"] == 240.0
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_move_that_fails_leaves_the_car_on_its_charger(hass: HomeAssistant, monkeypatch) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    coordinator = car.runtime_data
+
+    async def _fail(*_args, **_kwargs):
+        raise RuntimeError("no job")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(coordinator, "async_run_job", _fail)
+        with pytest.raises(RuntimeError):
+            await async_move_car(hass, car.entry_id, other)
+
+    assert coordinator.leaving_charger is False and coordinator.charger_away() is False
+    assert current_charger_id(car) == mine
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_the_chargers_sensor_keeps_the_decision_while_its_car_is_set_up_again(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    _publish(hass, car, "charge", 16, 80)
+    await hass.async_block_till_done()
+
+    await async_unload_and_join(hass, car)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.cjp_charger_1_charger_action")
+    assert state.state == "charge" and state.attributes["updated"] == f"{car.title} time"
+
+
+async def test_two_automations_that_command_the_same_charger_open_a_repair(hass: HomeAssistant, tmp_path) -> None:
+    set_source_states(hass)
+    _other_states(hass, "disconnected")
+    car = make_entry("one")
+    resident = make_entry("two", {**MOCK_OPTIONS, **OTHER})
+    await async_setup(hass, car)
+    await async_setup(hass, resident)
+    mine, other = car.data[CONF_DEFAULT_CHARGER], resident.data[CONF_DEFAULT_CHARGER]
+
+    def _automation(number: int, sensor: str) -> str:
+        return (
+            f"- id: '{number}'\n  use_blueprint:\n    path: cable_juice_planner/charger_control.yaml\n    input:\n"
+            f"      action_sensor: {sensor}\n      start_actions:\n        - action: switch.turn_on\n"
+        )
+
+    own = _automation(1, "sensor.cjp_two_charger_action")
+    (tmp_path / "automations.yaml").write_text(own + _automation(2, "sensor.cjp_charger_2_charger_action"), encoding="utf-8")
+    issue = (DOMAIN, car_automation_issue_id(resident.entry_id))
+    await resident.runtime_data._async_check_charger_commands()
+    assert issue not in ir.async_get(hass).issues  # no car with several chargers: as before
+
+    await _give(hass, car, [mine, other])
+    await _settle(hass)
+    assert ir.async_get(hass).issues[issue].translation_key == "car_automation_duplicates_charger"
+    assert ir.async_get(hass).issues[issue].translation_placeholders["sensors"] == "sensor.cjp_charger_2_charger_action"
+
+    # the charger has no automation of its own yet: the car's is the only one that commands it
+    (tmp_path / "automations.yaml").write_text(own, encoding="utf-8")
+    await resident.runtime_data._async_check_charger_commands()
+    assert issue not in ir.async_get(hass).issues
+
+    await async_unload_and_join(hass, car)
+    await async_unload_and_join(hass, resident)
