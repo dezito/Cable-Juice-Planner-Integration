@@ -20,8 +20,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 
+from .car_detection import ASK_AFTER, CONTRADICTION_AFTER, CarDetector
 from .site import charger_devices, update_circuits
 from .utils.helpers import float_or_none
 from .utils.power import power_factor_to_w
@@ -36,6 +37,7 @@ from .const import (
     CHARGER_SHARED_KEYS,
     CIRCUIT_ENTITY_KEYS,
     CONF_ACTIVE_CAR,
+    CONF_ACTIVE_CAR_AUTO,
     CONF_CAR_NAME,
     CONF_CIRCUITS,
     CONF_CHARGER_ENTITIES,
@@ -77,6 +79,11 @@ class ChargerUnit:
         self.stop_requests = 0  # counted up while no car is chosen: the automations send stop again
         self._asked = False  # which car it is has been asked for, for what is plugged in now
         self._plugged: bool | None = None  # the last status that surely said so: unavailable in between is no new plug-in
+        # no more finding the car until the unplug: the user chose, or what the cars reported contradicted a choice
+        self._no_auto = False
+        self._detector = CarDetector(hass, self._evaluate_cars, self._chosen_car_unplugged)
+        self._cancel_ask: Callable[[], None] | None = None
+        self._cancel_contradiction: Callable[[], None] | None = None
 
     # ------------------------------------------------------------------ #
     # No car chosen: the cars see nothing plugged in (they are away), so the charger itself is watched
@@ -91,7 +98,21 @@ class ChargerUnit:
         ]
         if status_id := entities.get("status_entity_id"):
             unsubs.append(async_track_state_change_event(self.hass, [status_id], self._status_changed))
+        self._detector.async_watch(sharing_cars(self.hass, self.entry.entry_id))
+        unsubs.append(self._stop_detecting)
         return unsubs
+
+    @callback
+    def _stop_detecting(self) -> None:
+        self._detector.async_stop()
+        self._cancel_timers()
+
+    @callback
+    def _cancel_timers(self) -> None:
+        for cancel in (self._cancel_ask, self._cancel_contradiction):
+            if cancel:
+                cancel()
+        self._cancel_ask = self._cancel_contradiction = None
 
     def _held(self) -> bool:
         """Several cars use the charger and none is chosen."""
@@ -113,23 +134,103 @@ class ChargerUnit:
         return self._status(self.hass.states.get(status_id)) if status_id else None
 
     @callback
+    def _see_charger(self, status: str | None) -> None:
+        """Keep what the status surely says. A change between the two is a plug-in or an unplug seen as it happens."""
+        if status in CHARGER_NOT_READY_STATUS:
+            if self._plugged:
+                self._detector.charger_unplugged()
+            self._plugged, self._no_auto = False, False
+        elif status in PLUGGED_STATUS:
+            if self._plugged is False:
+                self._detector.charger_plugged_in()
+            self._plugged = True
+
+    @callback
     def _status_changed(self, event: Event) -> None:
         new, old = self._status(event.data.get("new_state")), self._status(event.data.get("old_state"))
+        if self._plugged is None:
+            self._see_charger(old)
+        was = self._plugged
+        self._see_charger(new)
         if new in CHARGER_NOT_READY_STATUS:
-            self._plugged = False
             self._forget_question()
         elif new in PLUGGED_STATUS:
-            was, self._plugged = self._plugged, True
-            # plugged in (a charger such as Easee may start by itself then), or it started charging
-            if self._held() and new != old and (was is not True or new in CHARGER_CHARGING_STATUS):
+            # plugged in (a charger such as Easee may start by itself then), it started charging, or the car was lost
+            # while the status said nothing and nobody has been asked
+            if self._held() and new != old and (was is not True or not self._asked or new in CHARGER_CHARGING_STATUS):
                 self._ask_stop()
+            if new != old:
+                # after the cars' own listeners have seen this status: choosing a car now is a plug-in of its own for it
+                self.hass.loop.call_soon(self._evaluate_cars)
+
+    # ------------------------------------------------------------------ #
+    # Finding the plugged-in car (car_detection.py)
+    # ------------------------------------------------------------------ #
+
+    @callback
+    def _evaluate_cars(self) -> None:
+        """Choose the car whose plug-in was seen, when only one was. Never in place of the user's choice.
+
+        Only while the charger surely shows something plugged in: the car's plug-in is processed from that.
+        """
+        cars = {car.entry_id: car for car in sharing_cars(self.hass, self.entry.entry_id)}
+        if self._no_auto or len(cars) < 2 or self._current_status() not in PLUGGED_STATUS:
+            return
+        reported = self._detector.reported()
+        chosen = active_car_id(self.hass, self.entry.entry_id)
+        if chosen is not None:
+            if self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and any(car != chosen for car in reported):
+                self._drop_found_car("another car reports a plug-in too")
+        elif len(reported) > 1:
+            # one of them leaving later does not tell that the other one is here
+            self._no_auto = True
+            if self._cancel_ask:
+                self._cancel_ask()
+                self._ask_later(None)
+        elif reported and self._detector.is_home(reported[0]) and getattr(cars.get(reported[0]), "runtime_data", None) is not None:
+            _LOGGER.info("%s: car found from its cable sensor", self.entry.title)
+            _store_active_car(self.hass, self.entry, reported[0], auto=True)
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
+    def _drop_found_car(self, reason: str) -> None:
+        """What was found does not hold: no car, and not another one instead, until the user chooses or unplugs."""
+        _LOGGER.warning("%s: the car found from its sensors is no longer certain (%s): choose the car", self.entry.title, reason)
+        self._no_auto = True
+        _store_active_car(self.hass, self.entry, None)
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
+    def _chosen_car_unplugged(self, car_id: str) -> None:
+        """A found car shows its cable out. The charger often reports a real unplug a little later, so wait for that."""
+        if not self.entry.data.get(CONF_ACTIVE_CAR_AUTO) or self.entry.data.get(CONF_ACTIVE_CAR) != car_id:
+            return
+
+        @callback
+        def _check(_now) -> None:
+            self._cancel_contradiction = None
+            if (
+                self._plugged and self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and self.entry.data.get(CONF_ACTIVE_CAR) == car_id
+                and self._detector.is_unplugged(car_id)
+            ):
+                self._drop_found_car("its cable is out while the charger is plugged in")
+
+        if self._cancel_contradiction:
+            self._cancel_contradiction()
+        self._cancel_contradiction = async_call_later(self.hass, CONTRADICTION_AFTER, _check)
+
+    @callback
+    def user_chose(self) -> None:
+        """The user's word stands until the unplug, also when it is "no car"."""
+        if self._plugged is not False:
+            self._no_auto = True
 
     @callback
     def _links_changed(self) -> None:
         """The cars or the choice changed: with something plugged in and no car chosen, charging stops now."""
+        self._detector.async_watch(sharing_cars(self.hass, self.entry.entry_id))
         status = self._current_status()
-        if status in CHARGER_NOT_READY_STATUS or status in PLUGGED_STATUS:
-            self._plugged = status in PLUGGED_STATUS
+        self._see_charger(status)
         if not self._held():
             self._forget_question()
         elif not self._asked and status in PLUGGED_STATUS:
@@ -161,8 +262,22 @@ class ChargerUnit:
         first, self._asked = not self._asked, True
         _LOGGER.info("%s: no car chosen, asking for stop (request %s)", self.entry.title, self.stop_requests)
         if first:
-            self._notify(coordinator)
+            if self._no_auto or not self._detector.may_still_report():
+                self._notify(coordinator)
+            else:
+                self._cancel_ask = async_call_later(self.hass, ASK_AFTER, self._ask_later)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
+    def _ask_later(self, _now) -> None:
+        """No car was found in time."""
+        self._cancel_ask = None
+        if not self._asked or not self._held():
+            return
+        if (coordinator := self._coordinator()) is None:
+            self._asked = False  # nobody to ask now: again at the next status
+            return
+        self._notify(coordinator)
 
     @callback
     def _notify(self, coordinator) -> None:
@@ -177,6 +292,9 @@ class ChargerUnit:
 
     @callback
     def _forget_question(self) -> None:
+        if self._cancel_ask:
+            self._cancel_ask()
+            self._cancel_ask = None
         if self._asked:
             self._asked = False
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
@@ -214,7 +332,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car changes without a reload."""
-    return entry.title, {key: value for key, value in entry.data.items() if key != CONF_ACTIVE_CAR}, dict(entry.options)
+    return entry.title, {key: value for key, value in entry.data.items() if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO)}, dict(entry.options)
 
 
 @callback
@@ -272,7 +390,8 @@ def async_forget_unplugged_car(hass: HomeAssistant, car: ConfigEntry) -> None:
     """The car's charger was unplugged: which car comes next cannot be told."""
     charger = hass.config_entries.async_get_entry(car.data.get(CONF_DEFAULT_CHARGER) or "")
     if charger is not None and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id:
-        async_set_active_car(hass, charger, None)
+        _store_active_car(hass, charger, None)
+        async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
 def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple[Any, dict[str, Any]]:
@@ -317,10 +436,12 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
 
 
 @callback
-def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None) -> None:
-    data = {key: value for key, value in charger.data.items() if key != CONF_ACTIVE_CAR}
+def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False) -> None:
+    data = {key: value for key, value in charger.data.items() if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO)}
     if car_id is not None:
         data[CONF_ACTIVE_CAR] = car_id
+        if auto:
+            data[CONF_ACTIVE_CAR_AUTO] = True
     if data != dict(charger.data):
         hass.config_entries.async_update_entry(charger, data=data)
 
@@ -328,6 +449,8 @@ def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | N
 @callback
 def async_set_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None) -> None:
     """The user's choice of the car plugged in on this charger (None: not chosen)."""
+    if (unit := getattr(charger, "runtime_data", None)) is not None:
+        unit.user_chose()
     _store_active_car(hass, charger, car_id)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 

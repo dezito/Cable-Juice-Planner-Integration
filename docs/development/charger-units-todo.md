@@ -134,8 +134,17 @@ A charger has at most one active car, a car is active on at most one charger.
 
 ## Stage 5: find the plugged-in car automatically
 
-- [ ] Only on positive evidence from the car. A car without cable or location
-  sensors is never chosen by ruling out the others
+- [x] Only on positive evidence from the car (`car_detection.py`): its cable sensor seen to go from unplugged to
+  plugged within 15 minutes of the charger's plug-in, its location home, and the only one. A car without a cable sensor
+  or location is never chosen by ruling out the others; the charge port door does not count
+- [ ] Low findings of the review (all end stopped or keep what was chosen): after a restart a found car whose cable
+  already shows out is not checked again; after a quick swap of cars, reports that came before the former car was
+  forgotten are not used
+- [x] The user's choice stands; a found car is dropped on contradicting evidence, never swapped for another
+- [x] Stop at once, the question waits 5 minutes while a car may still report
+- [ ] Not tried with real car integrations: how late their cable sensors report decides how often it works
+- [ ] Not built: the user cannot turn it off other than by leaving a car's cable sensor empty, and nothing shows
+  whether the shown car was found or chosen
 
 ## Known risks
 

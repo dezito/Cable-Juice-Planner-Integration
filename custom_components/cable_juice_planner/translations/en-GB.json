@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Charger",
-        "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger, but Cable Juice Planner does not know which of them is plugged in: use it for only one car at a time on each physical charger.",
+        "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger.",
         "data": {
           "chosen_charger": "Charger"
         }
@@ -762,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Charger",
-        "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger, but Cable Juice Planner does not know which of them is plugged in: use it for only one car at a time on each physical charger. The sensors of the car's present charger are changed with that charger's gear.",
+        "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger. The sensors of the car's present charger are changed with that charger's gear.",
         "data": {
           "chosen_charger": "Charger"
         }
@@ -2214,7 +2214,7 @@
   "issues": {
     "shared_charger": {
       "title": "{charger} is used by several cars",
-      "description": "{charger} is used by {cars}.\n\n- At every plug-in, choose the plugged-in car on the charger. Until you do, charging is stopped.\n- Keep one charger automation per car. Update the blueprint when asked, so that only the car on the charger gets the car's commands.\n- Your own automations must send nothing to the car while the attribute `car_active` of its charger action is `false`."
+      "description": "{charger} is used by {cars}.\n\n- At every plug-in, a car that reports it through its own cable sensor and location is found automatically; otherwise choose the plugged-in car on the charger. Until then, charging is stopped.\n- Keep one charger automation per car. Update the blueprint when asked, so that only the car on the charger gets the car's commands.\n- Your own automations must send nothing to the car while the attribute `car_active` of its charger action is `false`."
     },
     "fill_up_removed": {
       "title": "The Fill up switch has been replaced by a charging method",

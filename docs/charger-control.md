@@ -117,10 +117,11 @@ For ready-made actions for KEBA, Wallbox, Easee, myenergi and Ohme, see [Ready-m
 
 When two or more cars have chosen the same charger, CJP needs to know which of them is plugged in.
 
-- **Choose the car** on the charger (*Plugged-in car*, `select.cjp_charger_<n>_active_car`). A charger with one car
-  always has that car, so nothing changes for it.
-- **Until a car is chosen, charging is stopped**, and you get a notification when something is plugged in. The choice
-  is forgotten at every unplug: the last car is never assumed.
+- **The plugged-in car** is on the charger (*Plugged-in car*, `select.cjp_charger_<n>_active_car`). It is found
+  automatically (below), or you choose it there. A charger with one car always has that car, so nothing changes for it.
+- **Until the car is known, charging is stopped.** You get a notification when something is plugged in and no car has
+  been found: after 5 minutes when a car may still report its plug-in, else at once. The choice is forgotten at every
+  unplug: the last car is never assumed.
 - **Keep one automation per car.** All cars on the charger publish the same charger decision (the active car's, or the
   stop), so their automations never work against each other.
 - **Only the car on the charger gets the car's commands.** The others publish the attribute `car_active: false`; the
@@ -129,8 +130,31 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
 - A car that is not on the charger sees nothing plugged in, and books nothing the charger measures. Load balancing
   counts the charger once.
 
+#### Finding the car automatically
+
+A car is chosen for you only on its own evidence:
+
+- Its **cable sensor** (*Charge cable* on the car's page) goes from unplugged to plugged within 15 minutes before or
+  after the charger sees something plugged in.
+- Its **location** (*Location* on the car's page) says it is home.
+- It is the **only** car on the charger that reports such a plug-in. When two do, neither is chosen, also when one of
+  them leaves later.
+
+A state alone is not enough: a cable sensor that already showed plugged chooses nothing, and neither does one that was
+unavailable and came back as plugged (a car whose integration is unavailable while it sleeps is therefore not found). A
+car without a cable sensor or a location is never chosen, also when the others are ruled out, and the charge port door
+does not count. Nothing is found for something that was already plugged in when Home Assistant started, and the charger
+needs a status sensor.
+
+What you choose yourself, also *none*, is not changed until the next unplug. A car found automatically is dropped again
+(charging stops, and you are asked) when a second car reports a plug-in too, or when the found car shows its cable out
+for 2 minutes while the charger is still plugged in.
+
 Limits:
 
+- A car can be chosen wrongly when it is plugged in somewhere else at home (a wall socket, another charger) at the same
+  time as a car that reports nothing is plugged in on this charger. If that can happen, check the chosen car, or leave
+  the cable sensor of that car empty.
 - Without charger actions (a "dumb" charger that only the car can control) CJP cannot stop an unknown car.
 - What the charger gives before you choose the car is booked to no car.
 - An unplug that is never seen (the status was unavailable, or Home Assistant was down, while the cars were swapped)

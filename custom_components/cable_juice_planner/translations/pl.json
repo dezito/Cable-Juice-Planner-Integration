@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Ładowarka",
-        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj jej tylko dla jednego samochodu naraz.",
+        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki: podłączony jest rozpoznawany po swoim czujniku kabla i lokalizacji albo wybierasz go na ładowarce.",
         "data": {
           "chosen_charger": "Ładowarka"
         }
@@ -762,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Ładowarka",
-        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj jej tylko dla jednego samochodu naraz. Czujniki obecnej ładowarki zmienia się pod jej ikoną koła zębatego.",
+        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki: podłączony jest rozpoznawany po swoim czujniku kabla i lokalizacji albo wybierasz go na ładowarce. Czujniki obecnej ładowarki zmienia się pod jej ikoną koła zębatego.",
         "data": {
           "chosen_charger": "Ładowarka"
         }
@@ -2214,7 +2214,7 @@
   "issues": {
     "shared_charger": {
       "title": "Z {charger} korzysta kilka samochodów",
-      "description": "Z {charger} korzystają {cars}.\n\n- Przy każdym podłączeniu wybierz na ładowarce podłączony samochód. Do tego czasu ładowanie jest zatrzymane.\n- Zachowaj jedną automatyzację ładowarki na samochód. Zaktualizuj schemat (blueprint), gdy pojawi się prośba, aby polecenia samochodu otrzymywał tylko ten przy ładowarce.\n- Własne automatyzacje nie mogą nic wysyłać do samochodu, gdy atrybut `car_active` jego akcji ładowania ma wartość `false`."
+      "description": "Z {charger} korzystają {cars}.\n\n- Przy każdym podłączeniu samochód, który zgłasza to własnym czujnikiem kabla i lokalizacją, jest rozpoznawany automatycznie; w przeciwnym razie wybierz na ładowarce podłączony samochód. Do tego czasu ładowanie jest zatrzymane.\n- Zachowaj jedną automatyzację ładowarki na samochód. Zaktualizuj schemat (blueprint), gdy pojawi się prośba, aby polecenia samochodu otrzymywał tylko ten przy ładowarce.\n- Własne automatyzacje nie mogą nic wysyłać do samochodu, gdy atrybut `car_active` jego akcji ładowania ma wartość `false`."
     },
     "fill_up_removed": {
       "title": "Przełącznik Fill up został zastąpiony metodą ładowania",

@@ -53,6 +53,7 @@ CONF_CHARGERS = "chargers"  # car entry data: the entry ids of its chargers
 CONF_DEFAULT_CHARGER = "default_charger"
 CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
 CONF_ACTIVE_CAR = "active_car"  # charger entry data: the car chosen as plugged in, on a charger several cars use
+CONF_ACTIVE_CAR_AUTO = "active_car_auto"  # charger entry data: that choice was found from the car's cable sensor
 CAR_NONE = "none"  # the option of the charger's select: no car chosen
 # what a car publishes for the charger (the user's charger automation reads it): on a charger several cars use, every one
 # of them publishes the active car's. The charge limit and the requests to the car are not here: they are each car's own

@@ -731,7 +731,7 @@
     "battery_level": "Batteriniveau",
     "planned_charging": "Planlagt ladning",
     "section_chargers": "Lader",
-    "help_chargers": "Her ser du, hvilke ladere bilen er tilknyttet. Laderen har sin egen post under Indstillinger → Enheder og tjenester → Cable Juice Planner, hvor dens sensorer og grænser kan ændres. Biler med samme ladersensorer deler lader, men CJP ved ikke, hvilken af dem der sidder i: brug kun CJP til én bil ad gangen pr. fysisk lader.",
+    "help_chargers": "Her ser du, hvilke ladere bilen er tilknyttet. Laderen har sin egen post under Indstillinger → Enheder og tjenester → Cable Juice Planner, hvor dens sensorer og grænser kan ændres. Biler med samme ladersensorer deler lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Indtil den er kendt, er opladningen stoppet.",
     "section_charger_test": "Test min laderautomation",
     "section_price_check": "Pristjek",
     "price_check_show": "Vis pristjekket",

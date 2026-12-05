@@ -731,7 +731,7 @@
     "battery_level": "Battery level",
     "planned_charging": "Planned charging",
     "section_chargers": "Charger",
-    "help_chargers": "Shows the chargers this car is linked to. Each charger has its own entry under Settings → Devices & services → Cable Juice Planner, where its sensors and limits can be changed. Cars with the same charger sensors share a charger, but CJP does not know which of them is plugged in: use CJP for only one car at a time on each physical charger.",
+    "help_chargers": "Shows the chargers this car is linked to. Each charger has its own entry under Settings → Devices & services → Cable Juice Planner, where its sensors and limits can be changed. Cars with the same charger sensors share a charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger. Until it is known, charging is stopped.",
     "section_charger_test": "Test my charger automation",
     "section_price_check": "Price check",
     "price_check_show": "Show the price check",

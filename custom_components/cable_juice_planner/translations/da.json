@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Lader",
-        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader.",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen.",
         "data": {
           "chosen_charger": "Lader"
         }
@@ -762,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Lader",
-        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader. Sensorerne på bilens nuværende lader ændres under den laders tandhjul.",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Sensorerne på bilens nuværende lader ændres under den laders tandhjul.",
         "data": {
           "chosen_charger": "Lader"
         }
@@ -2214,7 +2214,7 @@
   "issues": {
     "shared_charger": {
       "title": "{charger} bruges af flere biler",
-      "description": "{charger} bruges af {cars}.\n\n- Vælg den tilsluttede bil på laderen, hver gang der sættes i. Indtil da er opladningen stoppet.\n- Behold én lader-automation pr. bil. Opdater blueprintet, når du bliver bedt om det, så kun bilen i laderen får bilens kommandoer.\n- Egne automationer må ikke sende noget til bilen, mens attributten `car_active` på dens charger action er `false`."
+      "description": "{charger} bruges af {cars}.\n\n- Hver gang der sættes i, findes en bil, som melder det med sin egen kabelsensor og placering, automatisk; ellers vælger du den tilsluttede bil på laderen. Indtil da er opladningen stoppet.\n- Behold én lader-automation pr. bil. Opdater blueprintet, når du bliver bedt om det, så kun bilen i laderen får bilens kommandoer.\n- Egne automationer må ikke sende noget til bilen, mens attributten `car_active` på dens charger action er `false`."
     },
     "fill_up_removed": {
       "title": "Kontakten Fill up er erstattet af en ladeform",

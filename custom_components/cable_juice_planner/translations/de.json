@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Ladestation",
-        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze sie je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
+        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen: Das angesteckte wird über seinen Kabelsensor und Standort erkannt, oder du wählst es an der Ladestation.",
         "data": {
           "chosen_charger": "Ladestation"
         }
@@ -762,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Ladestation",
-        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze sie je physischer Ladestation nur für ein Fahrzeug gleichzeitig. Die Sensoren der jetzigen Ladestation werden über deren Zahnrad geändert.",
+        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen: Das angesteckte wird über seinen Kabelsensor und Standort erkannt, oder du wählst es an der Ladestation. Die Sensoren der jetzigen Ladestation werden über deren Zahnrad geändert.",
         "data": {
           "chosen_charger": "Ladestation"
         }
@@ -2214,7 +2214,7 @@
   "issues": {
     "shared_charger": {
       "title": "{charger} wird von mehreren Fahrzeugen genutzt",
-      "description": "{charger} wird von {cars} genutzt.\n\n- Wähle bei jedem Anstecken am Ladegerät das angesteckte Fahrzeug. Bis dahin ist das Laden gestoppt.\n- Behalte eine Ladegerät-Automation pro Fahrzeug. Aktualisiere den Blueprint, wenn du gefragt wirst, damit nur das Fahrzeug am Ladegerät die Fahrzeugbefehle erhält.\n- Eigene Automationen dürfen nichts an das Fahrzeug senden, solange das Attribut `car_active` seiner Ladeaktion `false` ist."
+      "description": "{charger} wird von {cars} genutzt.\n\n- Bei jedem Anstecken wird ein Fahrzeug, das dies über seinen eigenen Kabelsensor und Standort meldet, automatisch erkannt; sonst wählst du am Ladegerät das angesteckte Fahrzeug. Bis dahin ist das Laden gestoppt.\n- Behalte eine Ladegerät-Automation pro Fahrzeug. Aktualisiere den Blueprint, wenn du gefragt wirst, damit nur das Fahrzeug am Ladegerät die Fahrzeugbefehle erhält.\n- Eigene Automationen dürfen nichts an das Fahrzeug senden, solange das Attribut `car_active` seiner Ladeaktion `false` ist."
     },
     "fill_up_removed": {
       "title": "Der Schalter Fill up wurde durch eine Lademethode ersetzt",
