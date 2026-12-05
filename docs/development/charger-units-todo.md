@@ -101,7 +101,13 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] Car commands separated from the charger automation, so one car is never
   commanded while another is plugged in
 - [ ] Repair for setups that already share charger sensors (no car active until chosen)
-- [ ] A passive car neither commands the charger nor books its charging (see risks)
+- [x] A passive car sees nothing plugged in (`Snapshot.charger_away`) and books nothing of the charger; it books its
+  own charge when it loses the charger, and counts the meter anew when it gets it (`charger_meter.py`). A real unplug
+  drops the choice
+- [ ] Gaps: the recorder does not say which car a past hour belongs to, so a shared car learns no charging loss from it
+  and gets no backfill of connections or drives (`refresh.py`). The solar share of the current hour, the status history
+  behind *battery fully charged* and the What-if solar hours can still include another car's charging. A log of the
+  active car would close these
 - [ ] Load balancing counts a shared charger once
 - [ ] Unknown car: publish an explicit stop (never `unknown` / `unavailable`, see the fail-safe below) and notify
 

@@ -26,6 +26,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
+from ..charger_unit import async_forget_unplugged_car
 from ..const import (
     CONF_CAR_NAME,
     CONF_ENTITY_PREFIX,
@@ -316,6 +317,8 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             self.async_set_setting(key, value, source="engine")
         for event_type, data in result.events:
             async_dispatcher_send(self.hass, self.signal, ("event", event_type, data))
+        if result.charger_unplugged:
+            async_forget_unplugged_car(self.hass, self.entry)
         if self.health_watcher is not None:
             try:
                 for kind in result.charger_problems:

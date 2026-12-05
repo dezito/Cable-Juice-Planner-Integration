@@ -13,6 +13,7 @@ from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter
 
+from ..charger_unit import charger_is_shared
 from ..const import ENTITY_UNAVAILABLE_STATES
 from ..engine.distance import DISTANCE_WEEKS
 from ..engine.economy import economy_keep_days
@@ -105,6 +106,8 @@ class CoordinatorRefresh:
         the whole raw history and, before it, the hourly long-term statistics."""
         if not self.ev_configured or "recorder" not in self.hass.config.components:
             return
+        if charger_is_shared(self.hass, self.entry):
+            return  # the recorder does not say which car the charger's kWh went to: nothing is learned from it
         async with self._charging_loss_lock:
             await self._async_charging_loss_read(backfill)
 
@@ -357,7 +360,8 @@ class CoordinatorRefresh:
                     dt_util.as_local(dt_util.utc_from_timestamp(stat_ts(row))).strftime("%Y-%m"): row["change"]
                     for row in months.get(odometer_id, []) if row.get("change") is not None
                 }
-            if backfill and status_id:
+            # (a shared charger's history is not this car's connections)
+            if backfill and status_id and not charger_is_shared(self.hass, self.entry):
                 states = await instance.async_add_executor_job(
                     partial(
                         history.get_significant_states, self.hass, end - datetime.timedelta(days=keep_days), end, [status_id], None,
@@ -455,6 +459,8 @@ class CoordinatorRefresh:
         if not soc_id or not power_id:
             data["ev_hours"] = {}
             return
+        if charger_is_shared(self.hass, self.entry):
+            return  # the charger's power is not all this car's: what was stored stays
         try:
             stats = await instance.async_add_executor_job(
                 statistics_during_period, self.hass, end - datetime.timedelta(days=economy_keep_days(self.config)), end, {soc_id, power_id},
@@ -516,7 +522,8 @@ class CoordinatorRefresh:
                     (row["start"].timestamp() if isinstance(row["start"], datetime.datetime) else float(row["start"])): row["mean"]
                     for row in stats.get(temp_id, []) if row.get("mean") is not None
                 }
-            if backfill and status_id and ev["odometer_entity_id"] and ev["usable_battery_level_entity_id"]:
+            if (backfill and status_id and ev["odometer_entity_id"] and ev["usable_battery_level_entity_id"]
+                    and not charger_is_shared(self.hass, self.entry)):
                 ids = [status_id, ev["odometer_entity_id"], ev["usable_battery_level_entity_id"]]
                 states = await instance.async_add_executor_job(
                     partial(

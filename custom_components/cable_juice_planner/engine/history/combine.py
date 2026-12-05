@@ -540,7 +540,7 @@ class HistoryCombine:
                 self.reset_current_charging_session()
                 session = self.current_charging_session
 
-            if session["start"] is None and charging_data:
+            if session["start"] is None and charging_data and not self.charger_elsewhere():
                 # what the meter shows after the newest entry is booked first, at its own time and price: the session starts
                 # from the end meter of that entry, so it does not take the energy of another time into its own price
                 self.book_unbooked_charging(force=True, at_session_start=True)

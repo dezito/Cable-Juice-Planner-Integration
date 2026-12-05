@@ -9,18 +9,20 @@ from functools import partial
 from typing import Any, Callable
 
 from homeassistant.core import Event, callback
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
     async_track_time_change,
 )
 
+from ..charger_unit import charger_away
 from ..const import (
     CHARGING_LOSS_METER_TIMEOUT,
     CHARGING_METHODS,
     DEFAULT_CHARGING_METHOD,
     NUMBER_SETTINGS,
+    SIGNAL_CHARGER_LINKS,
     SIGNAL_HELP_VALUES_CHANGED,
     WHAT_IF_SETTING_KEYS,
     normalize_state,
@@ -64,6 +66,25 @@ class CoordinatorEvents:
                 listeners.setdefault(port, self._ev_port_changed)
         if listeners:
             self._unsubs.append(async_track_state_change_event(self.hass, list(listeners), partial(self._dispatch_state_change, listeners)))
+        self._was_away = self.charger_away()
+        self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._charger_links_changed))
+
+    def charger_away(self) -> bool:
+        """Another car, or none known, is on the charger this car shares (charger_unit.py)."""
+        return charger_away(self.hass, self.entry)
+
+    @callback
+    def _charger_links_changed(self) -> None:
+        """The car got or lost a shared charger: for it that is a plug-in or an unplug."""
+        away = self.charger_away()
+        if away == self._was_away:
+            return
+        self._was_away = away
+        status_id = self.config["charger"]["entity_ids"]["status_entity_id"]
+        if status_id and (state := self.hass.states.get(status_id)) is not None:
+            new, old = ("disconnected", state.state) if away else (state.state, "disconnected")
+            self._async_status_seen(new, old)
+        self._background(self.async_run_job("recalculate", include_forecast=True), "charger_role")
 
     def _job_handler(self, job_name: str, **kwargs) -> Callable:
         @callback
@@ -88,6 +109,13 @@ class CoordinatorEvents:
 
     @callback
     def _charger_status_changed(self, value, old_value) -> None:
+        if self.charger_away():
+            return  # another car's plug-in and charging
+        self._async_status_seen(value, old_value)
+
+    @callback
+    def _async_status_seen(self, value, old_value) -> None:
+        """A change of the charger status as this car sees it."""
         # a state the charger blueprint gave as charging or done is the built in one (coordinator/status_states.py)
         value, old_value = self.canonical_status(value), self.canonical_status(old_value)
         if normalize_state(value) == normalize_state(old_value):
@@ -113,7 +141,7 @@ class CoordinatorEvents:
 
     @callback
     def _kwh_meter_changed(self, value, old_value) -> None:
-        if self.settings.get("calculate_charging_loss"):
+        if self.settings.get("calculate_charging_loss") and not self.charger_away():
             self._background(self._async_charging_loss("kwh_meter", value, old_value), "charging_loss")
 
     async def _async_charging_loss(self, source: str, value=None, old_value=None) -> None:
@@ -141,7 +169,8 @@ class CoordinatorEvents:
 
     @callback
     def _charger_cable_changed(self, value, old_value) -> None:
-        self._background(self.async_run_job("charger_cable_changed", value, old_value), "charger_cable")
+        if not self.charger_away():
+            self._background(self.async_run_job("charger_cable_changed", value, old_value), "charger_cable")
 
     @callback
     def _ev_port_changed(self, value, old_value) -> None:

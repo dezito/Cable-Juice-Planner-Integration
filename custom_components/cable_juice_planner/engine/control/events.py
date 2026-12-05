@@ -140,6 +140,7 @@ class ControlEvents:
         self.restore_sent_notices(runtime.get("sent_notices"))
         plugged = runtime.get("charger_plugged")
         self.charger_plugged = plugged if isinstance(plugged, bool) else None
+        self.charger_was_away = runtime.get("charger_was_away") is True
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then
@@ -388,6 +389,9 @@ class ControlEvents:
             self.drop_virtual_charge_power()  # also an unplug across unavailable or a restart
             self.set_setting("allow_manual_charging_now", False)
             self.set_setting("allow_manual_charging_solar", False)
+            # really unplugged, not another car taking a shared charger
+            if self._out is not None and self._snap is not None and not self._snap.charger_away:
+                self._out.charger_unplugged = True
         self.charger_plugged = plugged
         self.mark_dirty("runtime")
 

@@ -269,7 +269,7 @@ class EnergySolar:
         self.mark_dirty("solar_available")
 
     def kwh_charged_by_solar(self) -> None:
-        if not self.is_solar_configured():
+        if not self.is_solar_configured() or self.charger_elsewhere():
             return
         try:
             now = self.now()

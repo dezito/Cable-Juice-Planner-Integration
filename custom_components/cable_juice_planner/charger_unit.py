@@ -113,6 +113,28 @@ def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
     return (loaded or ids)[0], True
 
 
+def charger_is_shared(hass: HomeAssistant, car: ConfigEntry) -> bool:
+    """Other cars use this car's charger too: what the charger shows is not always this car's."""
+    default = car.data.get(CONF_DEFAULT_CHARGER)
+    ids = [other.entry_id for other in sharing_cars(hass, default)] if default else []
+    return len(ids) > 1 and car.entry_id in ids
+
+
+@callback
+def charger_away(hass: HomeAssistant, car: ConfigEntry) -> bool:
+    """Another car is on this car's charger, or which one is cannot be told."""
+    source, held = charger_source(hass, car)
+    return held or source != car.entry_id
+
+
+@callback
+def async_forget_unplugged_car(hass: HomeAssistant, car: ConfigEntry) -> None:
+    """The car's charger was unplugged: which car comes next cannot be told."""
+    charger = hass.config_entries.async_get_entry(car.data.get(CONF_DEFAULT_CHARGER) or "")
+    if charger is not None and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id:
+        async_set_active_car(hass, charger, None)
+
+
 def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple[Any, dict[str, Any]]:
     """The state and attributes of a charger-facing sensor of a car (CHARGER_FACING_SENSORS).
 

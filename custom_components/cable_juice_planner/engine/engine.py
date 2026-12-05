@@ -285,6 +285,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             # virtual charge measurement); not before the runtime record is loaded (startup), which would replace it
             if self.charger_meter_loaded:
                 self.sync_charger_meter_source()
+                self.sync_charger_presence()
             if snapshot.solar_source is not None:
                 self.set_attr("current_charging_rule", "solar_check", self.solar_check())
             result.value = func(*args, **kwargs)
@@ -337,6 +338,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
+            "charger_was_away": self.charger_was_away,
             "charging_loss_measurement": {
                 "car_begin_battery_level": self.charging_loss_car_begin_battery_level,
                 "car_begin_kwh": self.charging_loss_car_begin_kwh,

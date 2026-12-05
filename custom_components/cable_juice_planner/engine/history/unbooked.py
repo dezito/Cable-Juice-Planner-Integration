@@ -73,6 +73,8 @@ class HistoryUnbooked:
         of the last entry (the next planned hour) takes the seconds in between itself, as before. True when an entry was
         added. Never raises."""
         try:
+            if self.charger_elsewhere():
+                return False  # a shared charger: what the meter counts now is another car's
             self.sync_charger_meter_source()
             return self._book_unbooked_charging(force, at_session_start)
         except Exception as err:  # noqa: BLE001

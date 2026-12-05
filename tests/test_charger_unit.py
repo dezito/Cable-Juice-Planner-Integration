@@ -212,6 +212,10 @@ async def test_cars_on_one_charger_publish_the_active_cars_decision(hass: HomeAs
         assert hass.states.get(f"sensor.cjp_{prefix}_charger_phase_1_amps").state == "0"
 
     await _choose_car(hass, "Cable Juice Planner (two)")
+    # (choosing makes both cars plan again: their decisions are set once more)
+    _publish(hass, first, "charge", 6, 70, mode="error")
+    _publish(hass, second, "charge", 16, 80)
+    await hass.async_block_till_done()
     for prefix in ("one", "two"):
         state = _action(hass, prefix)
         assert state.state == "charge" and state.attributes["phase_1_amps"] == 16
@@ -241,6 +245,33 @@ async def test_a_car_alone_on_its_charger_publishes_its_own_decision(hass: HomeA
     assert hass.states.get("sensor.cjp_one_charger_phase_1_amps").state == "6"
 
     await _unload(hass, car)
+
+
+async def test_only_the_active_car_sees_the_plug_in_and_the_unplug_drops_the_choice(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    (charger,) = charger_entries(hass)
+    await _choose_car(hass, "Cable Juice Planner (two)")
+    assert first.runtime_data.charger_away() and not second.runtime_data.charger_away()
+
+    hass.states.async_set(MOCK_OPTIONS["status_entity_id"], "awaiting_start")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert second.runtime_data.engine.charger_plugged is True
+    assert first.runtime_data.engine.charger_plugged is not True
+    status = MOCK_OPTIONS["status_entity_id"]
+    snapshot = await first.runtime_data._async_snapshot()
+    assert snapshot.charger_away and snapshot.states[status] == "disconnected"
+    snapshot = await second.runtime_data._async_snapshot()
+    assert not snapshot.charger_away and snapshot.states[status] == "awaiting_start"
+
+    hass.states.async_set(status, "disconnected")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) is None
+    assert hass.states.get(CAR_SELECT).state == "none"
+
+    await _unload(hass, first, second)
 
 
 async def test_cars_set_up_at_the_same_time_get_one_charger(hass: HomeAssistant) -> None:

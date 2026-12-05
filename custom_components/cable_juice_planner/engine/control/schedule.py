@@ -463,7 +463,7 @@ class ControlSchedule:
         self._out.charger_problems.append(kind)
 
     def charging_without_rule(self) -> bool | None:
-        if self._charger_restart_gave_up:
+        if self._charger_restart_gave_up or self.charger_elsewhere():  # elsewhere: another car draws that power
             # the fail-safe asks for charging (_charge_if_needed): it is not charging without a rule
             self.charging_no_rule_count = 0
             self._charging_no_rule_noted = False
