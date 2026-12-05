@@ -21,11 +21,8 @@ A charger has at most one active car, a car is active on at most one charger.
 - A car can use several chargers.
 - Cars and chargers are separate devices. The links are visible from both sides,
   also between the grid connection and its chargers. A charger holds no car data.
-
-## Open
-
-- [ ] Decide what happens when it cannot be told which car is plugged in
-  (stage 3). Recommended: stop and notify. Alternative: keep the last car.
+- When it cannot be told which car is plugged in, charging stops and the user is
+  notified (stage 3). The last car is not kept.
 
 ## Stage 1: charger entry and automatic conversion (no change in behaviour)
 
@@ -104,6 +101,7 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] Repair for setups that already share charger sensors (no car active until chosen)
 - [ ] A passive car neither commands the charger nor books its charging (see risks)
 - [ ] Load balancing counts a shared charger once
+- [ ] Unknown car: publish an explicit stop (never `unknown` / `unavailable`, see the fail-safe below) and notify
 
 ## Stage 4: several chargers per car
 

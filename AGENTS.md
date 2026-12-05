@@ -446,6 +446,7 @@ place and extend them to new code:
   charge/stop, phase amps, charging_limit, event entity for wake_up/preheat).
 - `power_values_to_db` / `load_power_values_db` only need a configured,
   available house consumption entity, not solar+Solcast (deliberate).
+- The solar charging trigger is the car's own lowest solar step (volts × amps × phases).
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.
