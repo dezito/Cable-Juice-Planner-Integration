@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Ladestation",
-        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze es je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
+        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze sie je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
         "data": {
           "chosen_charger": "Ladestation"
         }
@@ -636,7 +636,8 @@
         "description": "Was möchtest du hinzufügen?",
         "menu_options": {
           "instance": "E-Auto / Ladegerät",
-          "site": "Gemeinsamer Netzanschluss (Lastverteilung)"
+          "site": "Gemeinsamer Netzanschluss (Lastverteilung)",
+          "new_charger": "Ladestation"
         }
       },
       "instance": {
@@ -694,6 +695,26 @@
         "data": {
           "backup": "Wiederherstellen"
         }
+      },
+      "new_charger": {
+        "title": "Ladestation hinzufügen",
+        "description": "Eine eigene Ladestation. Die Fahrzeuge wählen sie dann in ihren Ladeeinstellungen; Spannung, Grenzen und Lastverteilung werden über das Zahnrad der Ladestation eingestellt.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeleistung",
+          "kwh_meter_entity_id": "kWh-Zähler",
+          "lifetime_kwh_meter_entity_id": "Gesamt-kWh-Zähler",
+          "enabled_entity_id": "Ladegerät aktiviert",
+          "cable_connected_entity_id": "Kabel angeschlossen"
+        },
+        "data_description": {
+          "status_entity_id": "Ladezustand (Unterstützte Zustände: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeleistung in Watt",
+          "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
+          "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
+          "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
+          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+        }
       }
     },
     "error": {
@@ -730,7 +751,8 @@
       "price_sensor_not_exchange": "Dieser EPEX-Spot-Sensor bezieht seine Preise aus einer Quelle, die nicht den Börsenpreis liefert (Tibber liefert den eigenen Gesamtpreis, Energyforecast.de eine Prognose). Wähle einen Sensor einer anderen Quelle, zum Beispiel Awattar, ENTSO-E oder Energy-Charts.",
       "price_sensor_same_sensor": "Der Verkaufspreis braucht einen anderen Sensor als der Kaufpreis. Wähle den Sensor mit dem Börsenpreis (ohne MwSt. und Kosten), bei Octopus Energy die Einspeisetarife.",
       "price_sensor_wrong_role": "Dieser Sensor gehört nicht in dieses Feld: bei EPEX Spot ist der Kaufpreis der Sensor „Total Price“ und der Verkaufspreis „Market Price“; bei Octopus Energy ist der Kaufpreis ein Import-Event für Strom und der Verkaufspreis ein Export-Event, und der Tag muss passen (heute oder morgen).",
-      "price_currency_mismatch": "Dieser Sensor hat eine andere Währung als die anderen Preissensoren. Verwende Preissensoren in einer Währung (oder wähle den anderen Preisanbieter ab)."
+      "price_currency_mismatch": "Dieser Sensor hat eine andere Währung als die anderen Preissensoren. Verwende Preissensoren in einer Währung (oder wähle den anderen Preisanbieter ab).",
+      "charger_exists": "Eine andere Ladestation verwendet diese Sensoren bereits."
     },
     "abort": {
       "site_exists": "Es gibt bereits einen gemeinsamen Netzanschluss."
@@ -740,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Ladestation",
-        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze es je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
+        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Eine neue Ladestation wird über \"Eintrag hinzufügen\" → Ladestation angelegt. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze sie je physischer Ladestation nur für ein Fahrzeug gleichzeitig. Die Sensoren der jetzigen Ladestation werden über deren Zahnrad geändert.",
         "data": {
           "chosen_charger": "Ladestation"
         }
@@ -1514,7 +1536,7 @@
   "selector": {
     "choose_charger": {
       "options": {
-        "new": "Eine andere Ladestation (Sensoren auf der nächsten Seite wählen)"
+        "keep": "Aktuelle Ladestationseinstellungen des Fahrzeugs behalten"
       }
     },
     "solar_forecast_sources": {

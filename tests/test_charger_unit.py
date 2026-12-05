@@ -4,6 +4,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
@@ -33,8 +34,13 @@ from .conftest import (
     register_charger,
     set_source_states,
 )
-from .test_config_flow import _start_instance, _submit_defaults_until
+from .test_config_flow import _submit_defaults_until
 
+
+@pytest.fixture(autouse=True)
+def own_config_dir(hass: HomeAssistant, tmp_path) -> None:
+    """A removed car is backed up in the config directory: never in the one the other tests share."""
+    hass.config.config_dir = str(tmp_path)
 
 def _device(hass: HomeAssistant, entry):
     (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
@@ -272,23 +278,22 @@ async def test_a_new_car_can_take_an_existing_charger(hass: HomeAssistant) -> No
     await async_setup(hass, first)
     (charger,) = charger_entries(hass)
 
-    result = await _start_instance(hass, prefix="two")
+    async def start(prefix: str):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        assert result["menu_options"] == ["instance", "new_charger", "site"]
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "instance"})
+        return await hass.config_entries.flow.async_configure(result["flow_id"], {"entity_prefix": prefix, "language": "da"})
+
+    result = await start("two")
     assert result["step_id"] == "choose_charger"
-    assert form_defaults(result)["chosen_charger"] == "new"  # never shared without the user choosing it
+    assert "chosen_charger" not in form_defaults(result)  # never shared without the user choosing it
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"chosen_charger": charger.entry_id})
-    assert result["step_id"] == "charger_specs"  # the sensor page is skipped
+    assert result["step_id"] == "charger_specs"  # no sensor page
     result = await _submit_defaults_until(hass, result, "ev")
     assert result["step_id"] == "ev"
     flow = hass.config_entries.flow._progress[result["flow_id"]]
     assert {field: flow._options[field] for field in CHARGER_KEY_FIELDS} == {field: charger.data["entities"][field] for field in CHARGER_KEY_FIELDS}
     hass.config_entries.flow.async_abort(result["flow_id"])
-
-    # another charger: the sensor page follows
-    result = await _start_instance(hass, prefix="three")
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"chosen_charger": "new"})
-    assert result["step_id"] == "charger"
-    hass.config_entries.flow.async_abort(result["flow_id"])
-
     await _unload(hass, first)
 
 
@@ -408,12 +413,19 @@ async def test_choose_charger_of_a_car_without_one_of_its_sensors_and_of_a_remov
     second = make_entry("two", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.other_charger_power"})
     await async_setup(hass, first)
     await async_setup(hass, second)
-    mine, other = first.data[CONF_DEFAULT_CHARGER], second.data[CONF_DEFAULT_CHARGER]
+    mine, _ = first.data[CONF_DEFAULT_CHARGER], second.data[CONF_DEFAULT_CHARGER]
     await hass.config_entries.async_remove(mine)
     await hass.async_block_till_done(wait_background_tasks=True)
 
     result = await _car_charger_menu(hass, first.entry_id)
-    assert form_defaults(result)["chosen_charger"] == other  # one of the choices
+    # its charger is gone: Submit keeps what the car has, it never moves to another car's charger
+    assert form_defaults(result)["chosen_charger"] == "keep"
+    options = dict(first.options)
+    kept = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert kept["step_id"] == "charger"
+    assert (await _finish(hass, kept))["type"] is FlowResultType.CREATE_ENTRY
+    assert first.options["charger_power_entity_id"] == options["charger_power_entity_id"] and first.data[CONF_CHARGERS] == []
+    result = await _car_charger_menu(hass, first.entry_id)
 
     third = make_entry("three", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.third_charger_power"})
     await async_setup(hass, third)
@@ -501,24 +513,33 @@ async def test_the_circuit_is_chosen_on_the_chargers_load_balancing_page(hass: H
     await hass.async_block_till_done()
 
 
-async def test_another_charger_chosen_on_a_car_is_set_up_from_its_sensors(hass: HomeAssistant) -> None:
+async def test_a_new_charger_is_added_as_an_entry_of_its_own_and_then_chosen_by_a_car(hass: HomeAssistant) -> None:
     set_source_states(hass)
     car = make_entry("one")
     await async_setup(hass, car)
     (first,) = charger_entries(hass)
+    # a car only chooses among chargers
+    result = await _car_charger_menu(hass, car.entry_id)
+    assert [option["value"] for option in result["data_schema"].schema["chosen_charger"].config["options"]] == [first.entry_id]
+    hass.config_entries.options.async_abort(result["flow_id"])
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "new_charger"})
+    sensors = {field: value for field, value in first.data["entities"].items() if value}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], sensors)
+    assert result["errors"] == {"base": "charger_exists"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {**sensors, "charger_power_entity_id": "sensor.new_charger_power"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    second = next(entry for entry in charger_entries(hass) if entry.entry_id != first.entry_id)
+    assert second.data["number"] == 2 and second.options == {} and car.data[CONF_CHARGERS] == [first.entry_id]
 
     result = await _car_charger_menu(hass, car.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": "new"})
-    assert result["step_id"] == "charger"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**form_defaults(result), "charger_power_entity_id": "sensor.new_charger_power"}
-    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": second.entry_id})
     await _finish(hass, result)
-
-    assert len(charger_entries(hass)) == 2  # the former one is left as it was
-    assert first.data["entities"]["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"]
-    assert car.data[CONF_DEFAULT_CHARGER] != first.entry_id and car.data[CONF_CHARGERS] == [car.data[CONF_DEFAULT_CHARGER]]
-    assert CONF_NEEDS_CHARGER not in car.data
+    assert car.data[CONF_CHARGERS] == [second.entry_id]
+    assert car.options["charger_power_entity_id"] == "sensor.new_charger_power"
+    assert len(charger_entries(hass)) == 2
 
     await _unload(hass, car)
 
@@ -559,3 +580,24 @@ async def test_choosing_the_cars_own_charger_again_changes_nothing(hass: HomeAss
     assert second.options["enabled_entity_id"] == options["enabled_entity_id"] == "switch.charger_enabled"
 
     await _unload(hass, first, second)
+
+
+async def test_a_charger_without_cars_never_gives_a_car_silent_defaults(hass: HomeAssistant) -> None:
+    """Its settings are unknown: the full pages show what the car will get."""
+    set_source_states(hass)
+    old = make_entry("old", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.other_charger_power"})
+    await async_setup(hass, old)
+    empty = old.data[CONF_DEFAULT_CHARGER]
+    await async_unload_and_join(hass, old)
+    await hass.config_entries.async_remove(old.entry_id)
+    car = make_entry("one", {**MOCK_OPTIONS, "power_voltage": 240.0})
+    await async_setup(hass, car)
+
+    result = await _car_charger_menu(hass, car.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": empty})
+    assert result["step_id"] == "charger_specs"
+    assert {"power_voltage", "close_circuit_on_stop"} <= {str(key) for key in result["data_schema"].schema}
+    assert form_defaults(result)["power_voltage"] == 240.0  # the car's own, in sight
+    hass.config_entries.options.async_abort(result["flow_id"])
+
+    await _unload(hass, car)

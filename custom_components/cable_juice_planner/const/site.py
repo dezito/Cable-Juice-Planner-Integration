@@ -56,7 +56,7 @@ CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
 CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
-CHARGER_NEW = "new"
+CHARGER_KEEP = "keep"  # a car without a charger link: change nothing about which charger it has
 # settings of the physical charger that each car keeps in its options; the charger's pages change them for all its cars
 CHARGER_SPEC_SHARED_KEYS = ("power_voltage", "close_circuit_on_stop", "charger_in_house_meter")
 CHARGER_BALANCING_SHARED_KEYS = ("site_phase_order", "charger_in_phase_meter")  # only with a grid connection

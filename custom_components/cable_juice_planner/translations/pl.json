@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Ładowarka",
-        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj go tylko dla jednego samochodu naraz.",
+        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj jej tylko dla jednego samochodu naraz.",
         "data": {
           "chosen_charger": "Ładowarka"
         }
@@ -636,7 +636,8 @@
         "description": "Co chcesz dodać?",
         "menu_options": {
           "instance": "Auto / ładowarka",
-          "site": "Wspólne przyłącze (rozdział mocy)"
+          "site": "Wspólne przyłącze (rozdział mocy)",
+          "new_charger": "Ładowarka"
         }
       },
       "instance": {
@@ -694,6 +695,26 @@
         "data": {
           "backup": "Przywróć"
         }
+      },
+      "new_charger": {
+        "title": "Dodaj ładowarkę",
+        "description": "Ładowarka jako osobny wpis. Samochody wybierają ją potem w swoich ustawieniach ładowarki; napięcie, limity i równoważenie obciążenia ustawia się pod ikoną koła zębatego ładowarki.",
+        "data": {
+          "status_entity_id": "Status ładowarki",
+          "charger_power_entity_id": "Moc ładowania",
+          "kwh_meter_entity_id": "Licznik kWh",
+          "lifetime_kwh_meter_entity_id": "Licznik kWh (całkowity)",
+          "enabled_entity_id": "Ładowarka włączona",
+          "cable_connected_entity_id": "Kabel podłączony"
+        },
+        "data_description": {
+          "status_entity_id": "Status ładowarki (Obsługiwane stany: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Moc ładowania (W)",
+          "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
+          "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
+          "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
+          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+        }
       }
     },
     "error": {
@@ -730,7 +751,8 @@
       "price_sensor_not_exchange": "Ten czujnik EPEX Spot bierze ceny ze źródła, które nie podaje ceny giełdowej (Tibber podaje własną cenę całkowitą, Energyforecast.de prognozę). Wybierz czujnik innego źródła, na przykład Awattar, ENTSO-E lub Energy-Charts.",
       "price_sensor_same_sensor": "Cena sprzedaży potrzebuje innego czujnika niż cena zakupu. Wybierz czujnik z ceną giełdową (bez VAT i kosztów), a w Octopus Energy stawki eksportowe.",
       "price_sensor_wrong_role": "Ten czujnik nie pasuje do tego pola: w EPEX Spot cena zakupu to czujnik „Total Price”, a cena sprzedaży „Market Price”; w Octopus Energy cena zakupu to zdarzenie poboru energii elektrycznej, a cena sprzedaży zdarzenie eksportu, i dzień musi pasować (dzisiejszy lub jutrzejszy).",
-      "price_currency_mismatch": "Ten czujnik jest w innej walucie niż pozostałe czujniki cen. Używaj czujników cen w jednej walucie (lub odznacz innego dostawcę cen)."
+      "price_currency_mismatch": "Ten czujnik jest w innej walucie niż pozostałe czujniki cen. Używaj czujników cen w jednej walucie (lub odznacz innego dostawcę cen).",
+      "charger_exists": "Inna ładowarka już używa tych czujników."
     },
     "abort": {
       "site_exists": "Wspólne przyłącze już istnieje."
@@ -740,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Ładowarka",
-        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj go tylko dla jednego samochodu naraz.",
+        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Nową ładowarkę dodaje się przez \"Dodaj wpis\" → Ładowarka. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj jej tylko dla jednego samochodu naraz. Czujniki obecnej ładowarki zmienia się pod jej ikoną koła zębatego.",
         "data": {
           "chosen_charger": "Ładowarka"
         }
@@ -1514,7 +1536,7 @@
   "selector": {
     "choose_charger": {
       "options": {
-        "new": "Inna ładowarka (czujniki wybierzesz na następnej stronie)"
+        "keep": "Zachowaj obecne ustawienia ładowarki samochodu"
       }
     },
     "solar_forecast_sources": {

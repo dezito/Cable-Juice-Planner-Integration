@@ -11,14 +11,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, list_backups
-from ..charger_unit import charger_entries, charger_key, with_charger_limits
-from ..const import CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
+from ..charger_unit import charger_entries, charger_key, new_charger_data, with_charger_limits
+from ..const import CIRCUIT_ENTITY_KEYS, FLOW_STEPS, CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
 from .pages import CJPFlowPages
 from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
-from .schema import CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
+from .schema import build_schema, CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
 ENERGY_OPTION_KEYS = {"solar_power": "production_entity_id", "battery_power": "powerwall_watt_flow_entity_id"}
@@ -75,10 +75,30 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         return found
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A car/charger, or the shared grid connection (once) for load balancing."""
-        if self._site_exists():
+        """A car, another charger (once there is one: the first car makes it) or the shared grid connection (once)."""
+        options = ["instance"]
+        if charger_entries(self.hass):
+            options.append("new_charger")
+        if not self._site_exists():
+            options.append("site")
+        if options == ["instance"]:
             return await self.async_step_instance()
-        return self.async_show_menu(step_id="user", menu_options=["instance", "site"])
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_new_charger(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A charger of its own, from its sensors. Cars then choose it."""
+        keys = FLOW_STEPS["charger"]
+        values: dict[str, Any] = {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = normalize_input(keys, user_input)
+            key = charger_key(values)
+            if any(charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key for entry in charger_entries(self.hass)):
+                errors["base"] = "charger_exists"
+            else:
+                data = new_charger_data(self.hass, {field: values.get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
+                return self.async_create_entry(title=data["title"], data=data["data"])
+        return self.async_show_form(step_id="new_charger", data_schema=build_schema(keys, values), errors=errors)
 
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._site_exists():

@@ -147,16 +147,18 @@ def _charger_title(hass: HomeAssistant, entities: dict[str, str], number: int) -
     return title
 
 
-async def _async_create_charger(hass: HomeAssistant, entities: dict[str, str]) -> str | None:
+@callback
+def new_charger_data(hass: HomeAssistant, entities: dict[str, str]) -> dict[str, Any]:
+    """The title and data of a new charger entry (made from a car, or added by the user)."""
     number = max((entry.data.get(CONF_CHARGER_NUMBER, 0) for entry in charger_entries(hass)), default=0) + 1
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN,
-        context={"source": SOURCE_IMPORT},
-        data={
-            "title": _charger_title(hass, entities, number),
-            "data": {CONF_CHARGER_UNIT: True, CONF_CHARGER_NUMBER: number, CONF_CHARGER_ENTITIES: entities},
-        },
-    )
+    return {
+        "title": _charger_title(hass, entities, number),
+        "data": {CONF_CHARGER_UNIT: True, CONF_CHARGER_NUMBER: number, CONF_CHARGER_ENTITIES: entities},
+    }
+
+
+async def _async_create_charger(hass: HomeAssistant, entities: dict[str, str]) -> str | None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_IMPORT}, data=new_charger_data(hass, entities))
     if result["type"] is not FlowResultType.CREATE_ENTRY:
         _LOGGER.warning("Could not create a charger entry: %s", result.get("reason"))
         return None
@@ -195,8 +197,7 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         charger_id = next(
             (entry.entry_id for entry in charger_entries(hass) if charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key), None
         )
-        # (a marked car asked for another charger: its present one is left as it is)
-        if charger_id is None and old is not None and not car.data.get(CONF_NEEDS_CHARGER) and [entry.entry_id for entry in cars_of(hass, old.entry_id)] == [car.entry_id]:
+        if charger_id is None and old is not None and [entry.entry_id for entry in cars_of(hass, old.entry_id)] == [car.entry_id]:
             # only this car uses it: the charger follows the car's new sensors
             hass.config_entries.async_update_entry(old, data={**old.data, CONF_CHARGER_ENTITIES: entities})
             charger_id = old.entry_id
@@ -286,12 +287,6 @@ def async_assign_charger(hass: HomeAssistant, car: ConfigEntry, charger_id: str)
     data.pop(CONF_NEEDS_CHARGER, None)
     _update_car(hass, car, data)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
-
-
-@callback
-def async_mark_for_new_charger(hass: HomeAssistant, car: ConfigEntry) -> None:
-    """The user chose another charger on the car: its next setup links or makes it from the car's sensors."""
-    _update_car(hass, car, {**car.data, CONF_NEEDS_CHARGER: True})
 
 
 @callback

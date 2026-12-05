@@ -4,7 +4,7 @@
     "step": {
       "choose_charger": {
         "title": "Lader",
-        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader.",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader.",
         "data": {
           "chosen_charger": "Lader"
         }
@@ -636,7 +636,8 @@
         "description": "Hvad vil du tilføje?",
         "menu_options": {
           "instance": "Elbil / lader",
-          "site": "Fælles el-tilslutning (lastfordeling mellem flere biler)"
+          "site": "Fælles el-tilslutning (lastfordeling mellem flere biler)",
+          "new_charger": "Lader"
         }
       },
       "instance": {
@@ -694,6 +695,26 @@
         "data": {
           "backup": "Gendan"
         }
+      },
+      "new_charger": {
+        "title": "Tilføj en lader",
+        "description": "En lader som egen enhed. Bilerne vælger den derefter under deres laderindstillinger; spænding, grænser og lastfordeling sættes med laderens tandhjul.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeeffekt",
+          "kwh_meter_entity_id": "kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Livstids-kWh-måler",
+          "enabled_entity_id": "Lader aktiveret",
+          "cable_connected_entity_id": "Kabel tilsluttet"
+        },
+        "data_description": {
+          "status_entity_id": "Ladestatus (Understøttede tilstande: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeeffekt i watt",
+          "kwh_meter_entity_id": "Brug Riemann-sum integral-sensor (integrationsmetode: Venstre Riemann-sum), hvis laderens kWh-måler er langsom (fx Easee); ellers brug laderens livstids-kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id, hvis du ikke vil bruge laderens livstids-kWh-måler",
+          "enabled_entity_id": "Valgfri: kontakt/sensor der viser om laderen er tændt (on/off). Er laderen slukket, sættes attributten charger_enabled på action-sensoren.",
+          "cable_connected_entity_id": "Bruges kun når laderen ikke har en status-sensor: afgør om bilen er tilsluttet."
+        }
       }
     },
     "error": {
@@ -730,7 +751,8 @@
       "price_sensor_not_exchange": "Denne EPEX Spot-sensor får sine priser fra en kilde, der ikke giver børsprisen (Tibber giver sin egen totalpris, Energyforecast.de en prognose). Vælg en sensor fra en anden kilde, fx Awattar, ENTSO-E eller Energy-Charts.",
       "price_sensor_same_sensor": "Salgsprisen skal bruge en anden sensor end købsprisen. Vælg sensoren med børsprisen (uden moms og omkostninger), eller for Octopus Energy eksportpriserne.",
       "price_sensor_wrong_role": "Denne sensor hører ikke til i dette felt: hos EPEX Spot er købsprisen sensoren “Total Price” og salgsprisen “Market Price”; hos Octopus Energy er købsprisen en import-event for el og salgsprisen en eksport-event, og dagen skal passe (dagens eller morgendagens priser).",
-      "price_currency_mismatch": "Sensoren er i en anden valuta end de andre prissensorer. Brug prissensorer i én valuta (eller fravælg den anden prisudbyder)."
+      "price_currency_mismatch": "Sensoren er i en anden valuta end de andre prissensorer. Brug prissensorer i én valuta (eller fravælg den anden prisudbyder).",
+      "charger_exists": "En anden lader bruger allerede disse sensorer."
     },
     "abort": {
       "site_exists": "Der findes allerede en fælles el-tilslutning."
@@ -740,7 +762,7 @@
     "step": {
       "choose_charger": {
         "title": "Lader",
-        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader.",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader. Sensorerne på bilens nuværende lader ændres under den laders tandhjul.",
         "data": {
           "chosen_charger": "Lader"
         }
@@ -1514,7 +1536,7 @@
   "selector": {
     "choose_charger": {
       "options": {
-        "new": "En anden lader (vælg dens sensorer på næste side)"
+        "keep": "Behold bilens nuværende laderindstillinger"
       }
     },
     "solar_forecast_sources": {

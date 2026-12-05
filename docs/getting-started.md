@@ -78,15 +78,18 @@ sensors on the pages below. After that:
   chargers on the same circuit). A change applies to all cars using the charger. A setting the cars
   disagree on is empty, or *as each car has it*, until you choose a value. CJP uses the lowest of the
   car's phases and amps and the charger's limit (empty: no limit).
-- **A car's gear → Charger** chooses its charger, then asks only for what is the car's: phases, max.
-  amps, charging loss and its load balancing priority. *Another charger* sets a new one up from sensors.
-- **A new car** can take an existing charger; its sensor page is then skipped.
+- **A car's gear → Charger** chooses among the chargers, then asks only for what is the car's: phases, max.
+  amps, charging loss and its load balancing priority. When the chosen charger has no settings its cars
+  agree on, the full pages are shown.
+- **Another charger** is added as an entry of its own: *Add entry* → *Charger*, with its sensors.
+- **A new car** chooses one of the chargers; the sensor page is only there for the very first car.
 
 The charger shows its cars (`sensor.cjp_charger_<number>_cars`), the car its chargers
 (`sensor.cjp_<prefix>_chargers`), and with a grid connection the chargers are connected through it
 (`sensor.cjp_site_chargers`). A charger entry you delete is not made again. Several cars sharing one
 charger entry does **not** mean CJP knows which of them is plugged in: charge only one car with CJP
 per physical charger.
+
 | Field | How to set it |
 |---|---|
 | Status | the charger's status sensor (`charging`, `completed`, `awaiting_start`, `disconnected` …; case does not matter). Other states for charging or done can be added in the [charger blueprint](charger-control.md#charging-state) |
