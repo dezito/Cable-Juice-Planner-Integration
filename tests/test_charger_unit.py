@@ -451,8 +451,28 @@ async def test_a_moved_circuit_keeps_a_device_in_one_circuit_only(hass: HomeAssi
 
     async_set_charger(hass, charger, {**charger.data["entities"], "charger_power_entity_id": "sensor.new_charger_power"}, {})
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert site.options["circuits"] == [[other, new]]  # the circuit of one device that was left is gone
+    # the new device is in another circuit: nothing is changed, a wrong sensor must not break that one up
+    assert site.options["circuits"] == [[old, other], [new, extra]]
 
     await _unload(hass, car)
     await hass.config_entries.async_unload(site.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_choosing_the_cars_own_charger_again_changes_nothing(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    hass.states.async_set("switch.charger_enabled", "on")
+    first = make_entry("one")
+    second = make_entry("two", {**MOCK_OPTIONS, "enabled_entity_id": "switch.charger_enabled"})
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    options = dict(second.options)
+
+    result = await hass.config_entries.options.async_init(second.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert second.options["enabled_entity_id"] == options["enabled_entity_id"] == "switch.charger_enabled"
+
+    await _unload(hass, first, second)

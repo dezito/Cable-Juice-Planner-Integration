@@ -83,7 +83,9 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] `import_data` with configuration: the car runs a few seconds with the backup's copy of the limits
   until it is linked again
 - [ ] A charger that follows a car's new sensors keeps its limit (safe side, but easy to miss)
-- [ ] Not tested: a disabled car when a limit changes (a phase limit with load balancing is tested)
+- [ ] Not tested: a disabled car when a limit changes (a phase limit with load balancing is tested)- [ ] The charger page says `this car's charger` in labels and does not explain a switch hidden because its cars disagree
+- [ ] Not tested: a circuit move with a device another car reads, sensors without a device, a disabled car
+
 ## Stage 3: several cars on one charger
 
 - [ ] Choice of the plugged-in car on the charger, saved over restarts

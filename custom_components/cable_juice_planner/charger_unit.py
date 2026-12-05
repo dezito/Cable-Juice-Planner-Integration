@@ -244,18 +244,17 @@ def async_set_charger(
 
 @callback
 def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new: dict[str, str]) -> None:
-    """A charger on a shared circuit that gets sensors of another device keeps its place in the circuit.
+    """A charger on a shared circuit that is replaced by another device keeps its place in the circuit.
 
-    The circuits are lists of device ids in the grid connection. Without this the new device would be outside the
-    circuit, and its cars would no longer share the circuit's limit.
+    The circuits are lists of device ids in the grid connection. Only the clear case is changed: a device of the
+    circuit that no car reads any more, replaced by devices that are in no circuit. Everything else leaves the circuits
+    as the user chose them on the load balancing page: a wrong sensor must not break up another circuit.
     """
     site = next((entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.data.get(CONF_SITE)), None)
     if site is None:
         return
     old_devices = charger_devices(hass, old.values())
     new_devices = charger_devices(hass, new.values())
-    if old_devices == new_devices or not new_devices:
-        return
     # a device that another car still reads stays where it is
     used_elsewhere = set()
     for car in car_entries(hass):
@@ -265,12 +264,17 @@ def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new
     group = next((group for group in circuits if old_devices & set(group)), None)
     if group is None:
         return
-    kept = [device for device in group if device not in old_devices - used_elsewhere]
-    # by the rules of the load balancing page: a device is in one circuit only, and a circuit needs two
-    moved = update_circuits(circuits, set(group), [*kept, *sorted(new_devices - set(kept))])
+    gone = (old_devices & set(group)) - new_devices - used_elsewhere
+    added = new_devices - old_devices
+    if not gone:
+        return
+    if not added or any(added & set(other) for other in circuits):
+        _LOGGER.warning("The charger's new sensors do not fit its shared circuit: check the chargers on the load balancing page")
+        return
+    # by the rules of the load balancing page (update_circuits)
+    moved = update_circuits(circuits, set(group), [*(device for device in group if device not in gone), *sorted(added)])
     if moved != circuits:
         hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: moved})
-
 
 @callback
 def async_assign_charger(hass: HomeAssistant, car: ConfigEntry, charger_id: str) -> None:

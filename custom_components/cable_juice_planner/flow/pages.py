@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..charger_unit import charger_entries, charger_key, shared_values, with_charger_limits
-from ..const import CHARGER_NEW, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
+from ..const import CHARGER_NEW, CONF_DEFAULT_CHARGER, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
@@ -83,6 +83,12 @@ class CJPFlowPages:
         """The chargers a car can be given: those with a complete set of sensors."""
         return [entry for entry in charger_entries(self.hass) if charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {})]  # type: ignore[attr-defined]
 
+    def _current_charger(self) -> str | None:
+        """The default charger of the car being changed (None for a new car)."""
+        entry_id = self._this_entry_id()
+        entry = self.hass.config_entries.async_get_entry(entry_id) if entry_id else None  # type: ignore[attr-defined]
+        return entry.data.get(CONF_DEFAULT_CHARGER) if entry is not None else None
+
     async def async_step_choose_charger(self, user_input=None) -> ConfigFlowResult:
         """Use an existing charger (its sensors are copied to the car) or set up another one on the next page.
 
@@ -92,6 +98,9 @@ class CJPFlowPages:
         if user_input is not None and (user_input.get(CONF_CHOSEN_CHARGER) in chargers or user_input.get(CONF_CHOSEN_CHARGER) == CHARGER_NEW):
             self._chosen_charger = None
             if chosen := chargers.get(user_input.get(CONF_CHOSEN_CHARGER)):
+                if chosen.entry_id == self._current_charger():
+                    # the car's own charger again: nothing is copied over what the car has
+                    return await self._async_next()
                 self._chosen_charger = chosen.entry_id
                 self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
                 self._options = with_charger_limits(self._options, chosen)

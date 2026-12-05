@@ -179,6 +179,9 @@ with a shared grid connection (the *Load balancing* page); without one every car
 
 ## Shared circuit (e.g. Easee master)
 
+When a [charger's](getting-started.md#charger) own page replaces the circuit's device with one that is in no circuit, the circuit
+follows. In every other case the circuits stay as chosen here: check them after changing a charger's sensors.
+
 Some chargers share one circuit limit: with Easee, the circuit (set on the master) limits the current per phase
 for all its chargers, and each charger has its own charging current. If every car's automation set the
 circuit, they would overwrite each other.
