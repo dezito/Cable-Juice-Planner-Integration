@@ -105,7 +105,9 @@ class ChargerMeterSource:
         """Compare the configured kWh meter with the record (run in a job, before any history is counted)."""
         configured = self._configured_charger_meter()
         source = self.charger_meter_source
-        if source is None or not configured:
+        # away from the charger nothing is counted, and the car may come back to another charger with its own meter
+        # (charger_unit.py): _charger_taken_back starts the count at the one that is configured then
+        if source is None or not configured or self.charger_was_away:
             return
         current = self._current_registry_id()
         if not source["entity_id"]:
@@ -205,12 +207,15 @@ class ChargerMeterSource:
 
     def _charger_taken_back(self) -> None:
         """The count starts at the meter's reading now. Without one the car stays away until it can be read."""
-        if self._configured_charger_meter():
+        if configured := self._configured_charger_meter():
             reading = self._charger_meter_reading()
-            if reading is None or self.charger_meter_pending():
+            if reading is None:
                 return
-            source = self.charger_meter_source or {"entity_id": self._configured_charger_meter(), "registry_id": None}
-            self.charger_meter_source = {**source, "since": self.now().replace(tzinfo=None), "baseline": reading}
+            source = self.charger_meter_source or {}
+            registry_id = self._current_registry_id()
+            if registry_id is None and source.get("entity_id") == configured:
+                registry_id = source.get("registry_id")
+            self.charger_meter_source = {"entity_id": configured, "registry_id": registry_id, "since": self.now().replace(tzinfo=None), "baseline": reading}
             if self.is_calculating_charging_loss():
                 self.charging_loss_charger_begin_kwh = reading
         anchor = self.virtual_charge_anchor

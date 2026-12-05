@@ -49,6 +49,7 @@ CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger
 CONF_CHARGER_NUMBER = "number"
 CONF_CHARGER_ENTITIES = "entities"  # kept in data, never in options: other code reads the options of car entries
 CONF_CHARGER_LIMITS = "limits"  # only the limits that are set (keys of CHARGER_LIMIT_KEYS)
+CONF_CHARGER_SETTINGS = "settings"  # charger data: the CHARGER_SHARED_KEYS a car on it had, for a car moved to it
 CONF_CHARGERS = "chargers"  # car entry data: the entry ids of its chargers
 CONF_DEFAULT_CHARGER = "default_charger"  # the one the user chose; also where the car is, unless CONF_CURRENT_CHARGER says else
 CONF_CURRENT_CHARGER = "current_charger"  # car entry data: another of its chargers, whose sensors and limits it has now

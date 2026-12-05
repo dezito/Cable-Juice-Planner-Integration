@@ -111,8 +111,10 @@ class CJPFlowPages:
                 self._queue = [step for step in self._queue if step != "charger"]
                 picked = user_input.get(CONF_OTHER_CHARGERS) or []
                 others = [entry_id for entry_id in chargers if entry_id in picked and entry_id != chosen.entry_id]
-                # a car that is away on a charger it may still use stays there: its sensors are not moved under it
-                stays = current == chosen.entry_id or (current != default and current in others)
+                # a car with several chargers is moved between them once it is set up again, with what it charged
+                # booked (charger_unit.async_move_car): its sensors are never changed under it here
+                linked = (car.data.get(CONF_CHARGERS) or []) if car is not None else []
+                stays = current == chosen.entry_id or ((bool(others) or len(linked) > 1) and current is not None)
                 if car is not None:
                     self._charger_links = (chosen.entry_id, others, current if stays else chosen.entry_id)
                 if stays:

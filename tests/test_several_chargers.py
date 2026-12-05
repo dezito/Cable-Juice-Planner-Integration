@@ -5,13 +5,14 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.cable_juice_planner.charger_unit import charger_entries, current_charger_id, sharing_cars
+from custom_components.cable_juice_planner.charger_unit import async_move_car, charger_entries, current_charger_id, sharing_cars
 from custom_components.cable_juice_planner.const import CONF_CHARGERS, CONF_CURRENT_CHARGER, CONF_DEFAULT_CHARGER
 
 from .conftest import MOCK_OPTIONS, async_setup, async_unload_and_join, form_defaults, make_entry, set_source_states
 from .test_charger_unit import _car_charger_menu, _finish, _publish
 
-OTHER_POWER = "sensor.other_charger_power"
+OTHER_POWER, OTHER_STATUS, OTHER_KWH = "sensor.other_charger_power", "sensor.other_charger_status", "sensor.other_charger_energy"
+OTHER = {"charger_power_entity_id": OTHER_POWER, "status_entity_id": OTHER_STATUS, "kwh_meter_entity_id": OTHER_KWH}
 
 
 @pytest.fixture(autouse=True)
@@ -19,11 +20,24 @@ def own_config_dir(hass: HomeAssistant, tmp_path) -> None:
     hass.config.config_dir = str(tmp_path)
 
 
+def _other_states(hass: HomeAssistant, status: str, kwh: float = 500.0) -> None:
+    hass.states.async_set(OTHER_STATUS, status)
+    hass.states.async_set(OTHER_POWER, "0", {"unit_of_measurement": "W", "device_class": "power"})
+    hass.states.async_set(OTHER_KWH, str(kwh), {"unit_of_measurement": "kWh", "device_class": "energy"})
+
+
+async def _settle(hass: HomeAssistant) -> None:
+    """A move books, writes and sets the car up again: each step starts the next one."""
+    for _ in range(5):
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
 async def _two_chargers(hass: HomeAssistant):
     """A car on charger 1, and charger 2 without a car on it (the car that made it is removed)."""
     set_source_states(hass)
+    _other_states(hass, "disconnected")
     car = make_entry("one")
-    maker = make_entry("two", {**MOCK_OPTIONS, "charger_power_entity_id": OTHER_POWER})
+    maker = make_entry("two", {**MOCK_OPTIONS, **OTHER})
     await async_setup(hass, car)
     await async_setup(hass, maker)
     mine, other = car.data[CONF_DEFAULT_CHARGER], maker.data[CONF_DEFAULT_CHARGER]
@@ -44,7 +58,8 @@ async def _give(hass: HomeAssistant, car, chargers: list[str], current: str | No
 
 async def test_a_car_moved_to_its_other_charger_keeps_both_links_when_it_is_set_up_again(hass: HomeAssistant) -> None:
     car, mine, other = await _two_chargers(hass)
-    await _give(hass, car, [mine, other], current=other, charger_power_entity_id=OTHER_POWER)
+    _other_states(hass, "connected")  # plugged in there: else it goes back to its default one
+    await _give(hass, car, [mine, other], current=other, **OTHER)
     await hass.config_entries.async_reload(car.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
 
@@ -78,6 +93,7 @@ async def _choose(hass: HomeAssistant, car, default: str, others: list[str] | No
     answer = {"chosen_charger": default} if others is None else {"chosen_charger": default, "other_chargers": others}
     result = await hass.config_entries.options.async_configure(result["flow_id"], answer)
     assert (await _finish(hass, result))["type"] is FlowResultType.CREATE_ENTRY
+    await _settle(hass)
 
 
 async def test_further_chargers_are_chosen_on_the_cars_charger_page(hass: HomeAssistant) -> None:
@@ -107,7 +123,8 @@ async def test_further_chargers_are_chosen_on_the_cars_charger_page(hass: HomeAs
 
 async def test_a_car_away_on_another_charger_is_only_moved_when_that_charger_is_taken_from_it(hass: HomeAssistant) -> None:
     car, mine, other = await _two_chargers(hass)
-    await _give(hass, car, [mine, other], current=other, charger_power_entity_id=OTHER_POWER)
+    _other_states(hass, "connected")
+    await _give(hass, car, [mine, other], current=other, **OTHER)
 
     await _choose(hass, car, mine, [other])
     assert current_charger_id(car) == other and car.options["charger_power_entity_id"] == OTHER_POWER
@@ -131,12 +148,42 @@ async def test_a_car_with_only_one_charger_to_choose_gets_the_page_as_before(has
 
 async def test_removing_the_charger_a_car_is_on_brings_it_back_to_its_default_one(hass: HomeAssistant) -> None:
     car, mine, other = await _two_chargers(hass)
-    await _give(hass, car, [mine, other], current=other, charger_power_entity_id=OTHER_POWER)
+    await _give(hass, car, [mine, other], current=other, **OTHER)
 
     await hass.config_entries.async_remove(other)
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass)
 
     assert car.data[CONF_CHARGERS] == [mine] and car.data[CONF_DEFAULT_CHARGER] == mine and CONF_CURRENT_CHARGER not in car.data
     assert car.options["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"]
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_moved_car_counts_the_new_chargers_meter_and_goes_back_when_it_is_unplugged(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    car.runtime_data.async_set_setting("calculate_charging_loss", False)
+    _other_states(hass, "connected", 700.0)
+    await hass.async_block_till_done()
+
+    await async_move_car(hass, car.entry_id, other)
+    await _settle(hass)
+
+    assert current_charger_id(car) == other and car.data[CONF_DEFAULT_CHARGER] == mine
+    assert {field: car.options[field] for field in OTHER} == OTHER
+    engine = car.runtime_data.engine
+    # taken up on the new charger: counted from its meter now, and not as a replaced meter
+    assert engine.charger_was_away is False and engine.charger_meter_changed_at_start is False
+    assert engine.charger_plugged is True  # what was plugged in there is processed as a plug-in
+    assert engine.charger_meter_source["entity_id"] == OTHER_KWH and engine.charger_meter_source["baseline"] == 700.0
+
+    _other_states(hass, "disconnected", 705.0)
+    await _settle(hass)
+
+    assert current_charger_id(car) == mine and CONF_CURRENT_CHARGER not in car.data
+    assert car.options["kwh_meter_entity_id"] == MOCK_OPTIONS["kwh_meter_entity_id"]
+    engine = car.runtime_data.engine
+    assert engine.charger_meter_source["entity_id"] == MOCK_OPTIONS["kwh_meter_entity_id"] and engine.charger_meter_changed_at_start is False
+    assert engine.charger_plugged is not True
 
     await async_unload_and_join(hass, car)

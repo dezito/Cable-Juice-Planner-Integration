@@ -37,6 +37,8 @@ _LOGGER = logging.getLogger(__name__)
 class CoordinatorEvents:
     """Triggers, charger and meter changes, settings changes and button presses."""
 
+    leaving_charger = False  # being moved to another of its chargers: what the charger measures is no longer its
+
     def _register_triggers(self) -> None:
         interval = min(int(self.config["cron_interval"]), 15)
         track = partial(async_track_time_change, self.hass)
@@ -66,12 +68,13 @@ class CoordinatorEvents:
                 listeners.setdefault(port, self._ev_port_changed)
         if listeners:
             self._unsubs.append(async_track_state_change_event(self.hass, list(listeners), partial(self._dispatch_state_change, listeners)))
-        self._was_away = self.charger_away()
+        # also a car that was moved to another charger (charger_unit.async_move_car): what is plugged in there is news
+        self._was_away = self.charger_away() or self.engine.charger_was_away
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._charger_links_changed))
 
     def charger_away(self) -> bool:
-        """Another car, or none known, is on the charger this car shares (charger_unit.py)."""
-        return charger_away(self.hass, self.entry)
+        """Another car, or none known, is on the charger this car shares, or the car is leaving it (charger_unit.py)."""
+        return self.leaving_charger or charger_away(self.hass, self.entry)
 
     @callback
     def _charger_links_changed(self) -> None:
