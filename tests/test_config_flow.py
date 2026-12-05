@@ -311,6 +311,7 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["legacy_prefix"] == "ev"
     assert result["data"]["initial_settings"]["min_daily_battery_level"] == 35.0
+    assert result["data"]["needs_charger"] is True  # an imported car gets its charger like any new one
     options = result["options"]
     assert options["power_voltage"] == 240.0
     assert options["battery_size"] == 69.0
@@ -495,6 +496,8 @@ async def test_a_restored_backup_wins_over_the_energy_dashboard(hass: HomeAssist
     result = await _finish_without_solar(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["restore_backup"] == name
+    # a backup holds no charger links (the ids would be foreign): the restored car gets its charger anew
+    assert result["data"]["needs_charger"] is True and "chargers" not in result["data"]
     assert result["options"]["production_entity_id"] == ""
     assert result["options"]["powerwall_watt_flow_entity_id"] == BACKUP_BATTERY
 

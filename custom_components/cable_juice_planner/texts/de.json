@@ -725,6 +725,8 @@
     "battery_chart_title": "Akku und Ladeplan",
     "battery_level": "Akkustand",
     "planned_charging": "Geplantes Laden",
+    "section_chargers": "Ladestation",
+    "help_chargers": "Zeigt die Ladestationen, denen dieses Fahrzeug zugeordnet ist. Jede Ladestation hat einen eigenen Eintrag unter Einstellungen → Geräte & Dienste → Cable Juice Planner, wo ihre Sensoren und Grenzen geändert werden können. Fahrzeuge mit denselben Ladesensoren teilen sich eine Ladestation, aber CJP weiß nicht, welches davon angeschlossen ist: Nutze CJP je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
     "section_charger_test": "Meine Ladeautomation testen",
     "section_price_check": "Preisprüfung",
     "price_check_show": "Preisprüfung anzeigen",

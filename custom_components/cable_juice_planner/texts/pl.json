@@ -725,6 +725,8 @@
     "battery_chart_title": "Bateria i plan ładowania",
     "battery_level": "Poziom baterii",
     "planned_charging": "Planowane ładowanie",
+    "section_chargers": "Ładowarka",
+    "help_chargers": "Pokazuje ładowarki przypisane do tego samochodu. Każda ładowarka ma własny wpis w Ustawienia → Urządzenia oraz usługi → Cable Juice Planner, gdzie można zmienić jej czujniki i limity. Samochody z tymi samymi czujnikami ładowarki współdzielą ją, ale CJP nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj CJP tylko dla jednego samochodu naraz.",
     "section_charger_test": "Przetestuj moją automatyzację ładowarki",
     "section_price_check": "Kontrola cen",
     "price_check_show": "Pokaż kontrolę cen",

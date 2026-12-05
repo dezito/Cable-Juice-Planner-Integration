@@ -449,7 +449,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
         (1, ["section_battery_levels"]), (1, ["section_virtual_ev"]), (1, ["section_charging_loss"]), (1, ["section_learning"]),
         (1, ["section_forecast_settings"]),
         (4, ["group_settings_help"]),
-        (1, ["section_charger_test"]), (1, ["section_price_check"]), (1, ["section_solar_check"]), (1, ["section_problem"]),
+        (1, ["section_chargers"]), (1, ["section_charger_test"]), (1, ["section_price_check"]), (1, ["section_solar_check"]), (1, ["section_problem"]),
     ]
     rows = {
         part["cards"][0]["heading"].strip("@").removeprefix("section_"):
@@ -459,6 +459,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     del rows["workplan"]  # checked card by card below
     assert rows == {
         "charging_method": ["charging_method", "offday_driving", "typical_daily_distance"],
+        "chargers": ["chargers"],
         "preheat": ["preheat_minutes_before"],
         "cheap": [
             "cheap_grid_charging", "very_cheap_grid_charging_max_battery_level", "ultra_cheap_grid_charging_max_battery_level",

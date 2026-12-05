@@ -1,14 +1,19 @@
 """Charger entries (charger_unit.py): automatic conversion, links and that no other code takes them for a car."""
 from __future__ import annotations
 
+import pytest
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cable_juice_planner.charger_unit import car_entries, charger_entries
 from custom_components.cable_juice_planner.const import (
     CONF_CHARGERS,
     CONF_DEFAULT_CHARGER,
     CONF_NEEDS_CHARGER,
+    DOMAIN,
 )
 from custom_components.cable_juice_planner.diagnostics import async_get_config_entry_diagnostics
 from custom_components.cable_juice_planner.utils.chargers import lower_priority_charger_power_entities
@@ -149,3 +154,45 @@ async def test_chargers_are_connected_via_the_grid_connection(hass: HomeAssistan
     await _unload(hass, car)
     await hass.config_entries.async_unload(site.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_a_restart_writes_nothing_and_a_charger_is_not_a_car_for_the_services(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+    data, modified = dict(car.data), (car.modified_at, charger.modified_at)
+
+    await hass.config_entries.async_reload(car.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert dict(car.data) == data and (car.modified_at, charger.modified_at) == modified
+
+    with pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(DOMAIN, "import_data", {"config_entry_id": charger.entry_id, "file": "any.json"}, blocking=True)
+    assert error.value.translation_key == "not_an_instance"
+
+    await _unload(hass, car)
+
+
+async def test_disabled_cars_and_chargers(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    await hass.config_entries.async_set_disabled_by(charger.entry_id, ConfigEntryDisabler.USER)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # a disabled charger stays the car's charger: no second one is made
+    await hass.config_entries.async_reload(car.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [entry.entry_id for entry in charger_entries(hass)] == [charger.entry_id]
+    assert car.data[CONF_CHARGERS] == [charger.entry_id]
+
+    second = MockConfigEntry(
+        domain=DOMAIN, version=2, title="off", data={"entity_prefix": "off"}, options=dict(MOCK_OPTIONS), disabled_by=ConfigEntryDisabler.USER
+    )
+    second.add_to_hass(hass)
+    await hass.async_block_till_done()
+    assert CONF_CHARGERS not in second.data  # a disabled car is converted when it is enabled and set up
+
+    await _unload(hass, car)

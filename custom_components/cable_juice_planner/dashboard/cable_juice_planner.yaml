@@ -1032,6 +1032,21 @@ views:
   - type: grid
     cards:
     - type: heading
+      heading: '@@section_chargers@@'
+      icon: mdi:ev-station
+    - type: markdown
+      content: "<details><summary>@@read_more@@</summary>\n\n@@help_chargers@@\n\n</details>"
+      grid_options: *id001
+    - type: entities
+      show_header_toggle: false
+      entities:
+      - entity: sensor.cjp_chargers
+        name:
+          type: entity
+      grid_options: *id001
+  - type: grid
+    cards:
+    - type: heading
       heading: '@@section_charger_test@@'
       icon: mdi:test-tube
     - type: markdown

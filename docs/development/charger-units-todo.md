@@ -37,7 +37,8 @@ A charger has at most one active car, a car is active on at most one charger.
 - [x] Charger fields stay in the car options (the engine still reads them)
 - [x] Sensors: grid connection shows chargers, charger shows cars, car shows chargers
 - [x] Removing a car or a charger leaves no stale links
-- [ ] PyScript import and backup restore end up with a charger (same flow end as a new car; not tested on its own)
+- [x] PyScript import and backup restore end up with a charger (a backup holds no charger links)
+- [x] The car's dashboard shows its chargers
 - [x] Translations (da, de, en, en-GB, pl, uk), icons
 - [x] Tests, `ha-dev` shows the structure
 - [x] Review (`cjp-reviewer`)
@@ -57,8 +58,8 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] A charger without cars stays (last car removed, or a car moved to another charger)
 - [ ] Names go stale until the next link change (renamed car; charger that followed new sensors keeps its title)
 - [ ] A linked car whose sensors become incomplete keeps its old link
-- [ ] A car prefix `charger_<n>` shares the entity ids of charger `<n>`
-- [ ] Tests: PyScript import, backup restore, `import_data` with a charger id, disabled entries, restart writes nothing
+- [x] A new car cannot take the prefix `charger_<n>` (existing ones are kept)
+- [x] Tests: PyScript import, backup restore, `import_data` with a charger id, disabled entries, restart writes nothing
 - [ ] Not verified on the oldest supported Home Assistant
 ## Stage 2: setting up and editing chargers
 
@@ -123,7 +124,6 @@ diagnostic sensors `*_chargers`, `cjp_charger_<n>_cars` and `cjp_site_chargers`.
 - A repair when two charger entries share only some sensors (today they are simply separate).
 - "Plugged in now" on car and charger: not built (needs stage 3).
 - Charger names come from the charger's device; without one they are `Charger <n>` in English.
-- The cars' dashboards do not show their chargers yet.
 - Most seeded `ha-dev` cars share the simulator's charger sensors, so conversion
   puts them on one charger. Good for testing that case; the two priority cars have
   their own power sensors.

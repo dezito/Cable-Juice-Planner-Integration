@@ -17,7 +17,7 @@ from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
 from .pages import CJPFlowPages
 from .options import CJPOptionsFlow, CJPSiteOptionsFlow
-from .schema import CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
+from .schema import CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
 ENERGY_OPTION_KEYS = {"solar_power": "production_entity_id", "battery_power": "powerwall_watt_flow_entity_id"}
@@ -98,7 +98,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
             icon = normalize_input(["dashboard_icon"], user_input)
             if errors := validate_step("instance", icon):
                 pass
-            elif not PREFIX_RE.match(prefix) or prefix in RESERVED_PREFIXES:
+            elif not PREFIX_RE.match(prefix) or prefix in RESERVED_PREFIXES or CHARGER_PREFIX_RE.match(prefix):
                 errors[CONF_ENTITY_PREFIX] = "invalid_prefix"
             elif prefix in used:
                 errors[CONF_ENTITY_PREFIX] = "prefix_in_use"
