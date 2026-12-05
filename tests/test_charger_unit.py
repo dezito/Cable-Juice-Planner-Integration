@@ -18,6 +18,7 @@ from custom_components.cable_juice_planner.const import (
     CONF_DEFAULT_CHARGER,
     CONF_NEEDS_CHARGER,
     DOMAIN,
+    build_config,
 )
 from custom_components.cable_juice_planner.diagnostics import async_get_config_entry_diagnostics
 from custom_components.cable_juice_planner.utils.chargers import lower_priority_charger_power_entities
@@ -297,3 +298,42 @@ async def test_a_car_is_given_another_charger_in_its_options(hass: HomeAssistant
     assert first.data[CONF_CHARGERS] == [mine] and first.data[CONF_DEFAULT_CHARGER] == mine
 
     await _unload(hass, first, second)
+
+
+@pytest.mark.parametrize(
+    ("car", "limit", "expected"),
+    [(16.0, None, 16.0), (16.0, 10.0, 10.0), (10.0, 16.0, 10.0), (16.0, "", 16.0), (16.0, 0, 16.0), (16.0, "unknown", 16.0)],
+)
+def test_the_lowest_of_the_car_and_its_charger_counts(car, limit, expected) -> None:
+    config = build_config({**MOCK_OPTIONS, "charging_max_amp": car, "charger_limit_max_amp": limit})
+    assert config["charger"]["charging_max_amp"] == expected
+
+
+def test_a_charger_without_limits_leaves_the_config_as_it_was() -> None:
+    one_phase = {**MOCK_OPTIONS, "charging_phases": 1.0}
+    assert build_config(one_phase)["charger"]["charging_phases"] == 1.0
+    assert build_config({**one_phase, "charger_limit_phases": 3.0})["charger"]["charging_phases"] == 1.0
+    assert build_config({**MOCK_OPTIONS, "charger_limit_phases": 1.0})["charger"]["charging_phases"] == 1.0
+
+
+async def test_the_chargers_limits_are_copied_to_its_cars_and_removed_with_it(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+    own = car.options.get("charging_max_amp")
+    assert "charger_limit_max_amp" not in car.options  # nothing is written until the user sets a limit
+
+    result = await hass.config_entries.options.async_init(charger.entry_id)
+    sensors = {field: value for field, value in charger.data["entities"].items() if value}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**sensors, "charger_limit_max_amp": 10})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert result["type"] is FlowResultType.CREATE_ENTRY and charger.options == {}
+    assert car.options["charger_limit_max_amp"] == 10.0 and car.options.get("charging_max_amp") == own
+    assert car.runtime_data.config["charger"]["charging_max_amp"] == 10.0
+
+    await hass.config_entries.async_remove(charger.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert "charger_limit_max_amp" not in car.options
+
+    await _unload(hass, car)

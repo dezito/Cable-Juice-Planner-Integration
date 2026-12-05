@@ -9,11 +9,11 @@ from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
-from ..charger_unit import async_assign_charger, async_set_charger_entities, car_label, cars_of, charger_entries, charger_key
+from ..charger_unit import async_assign_charger, async_set_charger, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
-from ..const import CONF_CHARGER_ENTITIES, CONF_CIRCUITS, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
+from ..const import CHARGER_LIMIT_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUITS, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
-from .schema import BACKUP_EXPORT, build_schema, normalize_input, site_options, site_schema
+from .schema import BACKUP_EXPORT, SELECTORS, build_schema, normalize_input, site_options, site_schema
 from .pages import CJPFlowPages
 
 
@@ -126,9 +126,12 @@ class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
     async def async_step_charger_unit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         keys = FLOW_STEPS["charger"]
         values = dict(self.config_entry.data.get(CONF_CHARGER_ENTITIES) or {})
+        limits = dict(self.config_entry.data.get(CONF_CHARGER_LIMITS) or {})
         errors: dict[str, str] = {}
         if user_input is not None:
             values = normalize_input(keys, user_input)
+            # an empty field is no limit, never a default
+            limits = {key: float(user_input[field]) for key, field in CHARGER_LIMIT_KEYS.items() if user_input.get(field) is not None}
             key = charger_key(values)
             if any(
                 entry.entry_id != self.config_entry.entry_id and charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key
@@ -136,12 +139,16 @@ class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
             ):
                 errors["base"] = "charger_exists"
             else:
-                async_set_charger_entities(self.hass, self.config_entry, values)
+                async_set_charger(self.hass, self.config_entry, values, limits)
                 return self.async_create_entry(data={})
         cars = ", ".join(car_label(car) for car in cars_of(self.hass, self.config_entry.entry_id))
-        return self.async_show_form(
-            step_id="charger_unit", data_schema=build_schema(keys, values), errors=errors, description_placeholders={"cars": cars or "–"}
+        schema = build_schema(keys, values).extend(
+            {
+                vol.Optional(field, description={"suggested_value": limits.get(key)}): SELECTORS[key]
+                for key, field in CHARGER_LIMIT_KEYS.items()
+            }
         )
+        return self.async_show_form(step_id="charger_unit", data_schema=schema, errors=errors, description_placeholders={"cars": cars or "–"})
 
 
 class CJPSiteOptionsFlow(OptionsFlow):

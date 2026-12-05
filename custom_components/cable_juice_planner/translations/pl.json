@@ -59,7 +59,7 @@
       },
       "charger_specs": {
         "title": "Ładowarka - parametry",
-        "description": "Do obliczenia, ile można naładować na godzinę, oraz dla czujników prądu.",
+        "description": "Do obliczenia, ile można naładować na godzinę, oraz dla czujników prądu. Fazy i maks. natężenie to to, z czego może korzystać samochód; własny limit ładowarki ustawia się na ładowarce. Obowiązuje niższa z tych dwóch wartości.",
         "data": {
           "power_voltage": "Napięcie sieci",
           "charging_phases": "Fazy",
@@ -746,15 +746,17 @@
         }
       },
       "charger_unit": {
-        "title": "Ładowarka - czujniki",
-        "description": "Te czujniki należą do ładowarki. Zmiana dotyczy samochodów, które z niej korzystają: {cars}.",
+        "title": "Ładowarka - czujniki i limity",
+        "description": "Te czujniki i limity należą do ładowarki. Zmiana dotyczy samochodów, które z niej korzystają: {cars}. Pozostaw limit pusty, gdy ładowarka go nie narzuca.",
         "data": {
           "status_entity_id": "Status ładowarki",
           "charger_power_entity_id": "Moc ładowania",
           "kwh_meter_entity_id": "Licznik kWh",
           "lifetime_kwh_meter_entity_id": "Licznik kWh (całkowity)",
           "enabled_entity_id": "Ładowarka włączona",
-          "cable_connected_entity_id": "Kabel podłączony"
+          "cable_connected_entity_id": "Kabel podłączony",
+          "charger_limit_phases": "Fazy ładowarki (limit)",
+          "charger_limit_max_amp": "Maks. natężenie ładowarki (limit)"
         },
         "data_description": {
           "status_entity_id": "Status ładowarki (Obsługiwane stany: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -831,7 +833,7 @@
       },
       "charger_specs": {
         "title": "Ładowarka - parametry",
-        "description": "Do obliczenia, ile można naładować na godzinę, oraz dla czujników prądu.",
+        "description": "Do obliczenia, ile można naładować na godzinę, oraz dla czujników prądu. Fazy i maks. natężenie to to, z czego może korzystać samochód; własny limit ładowarki ustawia się na ładowarce. Obowiązuje niższa z tych dwóch wartości.",
         "data": {
           "power_voltage": "Napięcie sieci",
           "charging_phases": "Fazy",

@@ -48,6 +48,7 @@ SIGNAL_SITE_UPDATE = "cable_juice_planner_site_update"
 CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger
 CONF_CHARGER_NUMBER = "number"
 CONF_CHARGER_ENTITIES = "entities"  # kept in data, never in options: other code reads the options of car entries
+CONF_CHARGER_LIMITS = "limits"  # only the limits that are set (keys of CHARGER_LIMIT_KEYS)
 CONF_CHARGERS = "chargers"  # car entry data: the entry ids of its chargers
 CONF_DEFAULT_CHARGER = "default_charger"
 CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet

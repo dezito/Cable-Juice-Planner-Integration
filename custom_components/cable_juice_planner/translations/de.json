@@ -59,7 +59,7 @@
       },
       "charger_specs": {
         "title": "Ladegerät - Daten",
-        "description": "Zur Berechnung, wie viel pro Stunde geladen werden kann, und für die Ampere-Sensoren.",
+        "description": "Zur Berechnung, wie viel pro Stunde geladen werden kann, und für die Ampere-Sensoren. Phasen und max. Ampere sind das, was das Fahrzeug nutzen kann; die eigene Grenze der Ladestation wird an der Ladestation eingestellt. Der niedrigere Wert gilt.",
         "data": {
           "power_voltage": "Netzspannung",
           "charging_phases": "Phasen",
@@ -746,15 +746,17 @@
         }
       },
       "charger_unit": {
-        "title": "Ladestation - Sensoren",
-        "description": "Diese Sensoren gehören zur Ladestation. Eine Änderung gilt für die Fahrzeuge, die sie nutzen: {cars}.",
+        "title": "Ladestation - Sensoren und Grenzen",
+        "description": "Diese Sensoren und Grenzen gehören zur Ladestation. Eine Änderung gilt für die Fahrzeuge, die sie nutzen: {cars}. Lass eine Grenze leer, wenn die Ladestation keine setzt.",
         "data": {
           "status_entity_id": "Ladestatus",
           "charger_power_entity_id": "Ladeleistung",
           "kwh_meter_entity_id": "kWh-Zähler",
           "lifetime_kwh_meter_entity_id": "Gesamt-kWh-Zähler",
           "enabled_entity_id": "Ladegerät aktiviert",
-          "cable_connected_entity_id": "Kabel angeschlossen"
+          "cable_connected_entity_id": "Kabel angeschlossen",
+          "charger_limit_phases": "Phasen der Ladestation (Grenze)",
+          "charger_limit_max_amp": "Max. Ampere der Ladestation (Grenze)"
         },
         "data_description": {
           "status_entity_id": "Ladezustand (Unterstützte Zustände: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -831,7 +833,7 @@
       },
       "charger_specs": {
         "title": "Ladegerät - Daten",
-        "description": "Zur Berechnung, wie viel pro Stunde geladen werden kann, und für die Ampere-Sensoren.",
+        "description": "Zur Berechnung, wie viel pro Stunde geladen werden kann, und für die Ampere-Sensoren. Phasen und max. Ampere sind das, was das Fahrzeug nutzen kann; die eigene Grenze der Ladestation wird an der Ladestation eingestellt. Der niedrigere Wert gilt.",
         "data": {
           "power_voltage": "Netzspannung",
           "charging_phases": "Phasen",

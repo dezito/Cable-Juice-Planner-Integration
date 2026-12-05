@@ -67,7 +67,10 @@ A charger has at most one active car, a car is active on at most one charger.
   The car's own sensor page stays (changing a shared charger's sensors there makes a new charger)
 - [x] Charger options flow: the charger owns its sensors (entry data, never options) and copies them to its cars
 - [ ] Move the other pure charger fields: `close_circuit_on_stop`, phase order, the two *in meter* flags
-- [ ] Split charger limits from car limits (phases, amps); the plan uses the lowest
+- [x] Charger limits (phases, max. amps; unset after conversion) are copied to `charger_limit_*` in the car options;
+  `build_config` takes the lowest of car and charger, so every reader of `config["charger"]` follows.
+  `_max_watt` in `utils/chargers.py` deliberately keeps the car's value (higher is the safe side)
+- [ ] Review of the limits with the strongest reviewer
 - [ ] Docs, including the wrong claim in `docs/migration.md` that the grid
   connection replaces "other cars on the charger"
 

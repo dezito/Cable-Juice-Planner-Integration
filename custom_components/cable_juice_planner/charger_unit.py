@@ -19,9 +19,11 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import (
     CHARGER_KEY_FIELDS,
+    CHARGER_LIMIT_KEYS,
     CIRCUIT_ENTITY_KEYS,
     CONF_CAR_NAME,
     CONF_CHARGER_ENTITIES,
+    CONF_CHARGER_LIMITS,
     CONF_CHARGER_NUMBER,
     CONF_CHARGER_UNIT,
     CONF_CHARGERS,
@@ -93,6 +95,21 @@ def _update_car(hass: HomeAssistant, car: ConfigEntry, data: dict[str, Any]) -> 
     hass.config_entries.async_update_entry(car, data=data)
 
 
+def with_charger_limits(options, charger: ConfigEntry | None) -> dict[str, Any]:
+    """A car's options with the copy of this charger's limits (none for no charger)."""
+    limits = (charger.data.get(CONF_CHARGER_LIMITS) or {}) if charger is not None else {}
+    result = {key: value for key, value in options.items() if key not in CHARGER_LIMIT_KEYS.values()}
+    return {**result, **{CHARGER_LIMIT_KEYS[key]: value for key, value in limits.items() if key in CHARGER_LIMIT_KEYS}}
+
+
+@callback
+def _copy_limits(hass: HomeAssistant, car: ConfigEntry, charger: ConfigEntry | None) -> None:
+    """Write the charger's limits to the car; only a change writes, and the car then reloads with it."""
+    options = with_charger_limits(car.options, charger)
+    if options != dict(car.options):
+        hass.config_entries.async_update_entry(car, options=options)
+
+
 def _charger_title(hass: HomeAssistant, entities: dict[str, str], number: int) -> str:
     """The name of the charger's device, else its number."""
     ent_reg = er.async_get(hass)
@@ -145,6 +162,8 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         old = hass.config_entries.async_get_entry(default) if default in linked else None
         if not car.data.get(CONF_NEEDS_CHARGER):
             if old is None or charger_key(old.data.get(CONF_CHARGER_ENTITIES) or {}) == key:
+                # e.g. restored options that hold the limits of another charger
+                _copy_limits(hass, car, old)
                 return
         entities = {field: car.options.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
         charger_id = next(
@@ -165,22 +184,23 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         data = {**car.data, CONF_CHARGERS: chargers, CONF_DEFAULT_CHARGER: charger_id}
         data.pop(CONF_NEEDS_CHARGER, None)
         _update_car(hass, car, data)
+        _copy_limits(hass, car, hass.config_entries.async_get_entry(charger_id))
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
 @callback
-def async_set_charger_entities(hass: HomeAssistant, charger: ConfigEntry, values: dict[str, str]) -> None:
-    """The user changed the charger's sensors: store them, then copy them to the cars it is the default charger of.
+def async_set_charger(hass: HomeAssistant, charger: ConfigEntry, values: dict[str, str], limits: dict[str, float]) -> None:
+    """The user changed the charger's sensors or limits: store them, then copy them to the cars it is the default charger of.
 
     One way only (charger -> car), and the charger first: a car reloaded by its new options then finds its
     charger already matching, so nothing is written back.
     """
     entities = {field: values.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
-    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_ENTITIES: entities})
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_ENTITIES: entities, CONF_CHARGER_LIMITS: limits})
     for car in cars_of(hass, charger.entry_id):
         if car.data.get(CONF_DEFAULT_CHARGER) != charger.entry_id:
             continue
-        options = {**car.options, **entities}
+        options = with_charger_limits({**car.options, **entities}, charger)
         if options != dict(car.options):
             hass.config_entries.async_update_entry(car, options=options)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
@@ -206,9 +226,12 @@ def async_unlink_charger(hass: HomeAssistant, charger_id: str) -> None:
             continue
         chargers = [entry_id for entry_id in linked if entry_id != charger_id]
         data = {**car.data, CONF_CHARGERS: chargers}
-        if car.data.get(CONF_DEFAULT_CHARGER) == charger_id:
+        was_default = car.data.get(CONF_DEFAULT_CHARGER) == charger_id
+        if was_default:
             data[CONF_DEFAULT_CHARGER] = chargers[0] if chargers else None
         _update_car(hass, car, data)
+        if was_default:
+            _copy_limits(hass, car, hass.config_entries.async_get_entry(data[CONF_DEFAULT_CHARGER]) if chargers else None)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 

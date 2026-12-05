@@ -59,7 +59,7 @@
       },
       "charger_specs": {
         "title": "Lader - specifikationer",
-        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne.",
+        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne. Faser og maks. ampere er det, bilen kan bruge; laderens egen grænse sættes på laderen. Den laveste af de to gælder.",
         "data": {
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
@@ -746,15 +746,17 @@
         }
       },
       "charger_unit": {
-        "title": "Lader - sensorer",
-        "description": "Sensorerne hører til laderen. En ændring gælder de biler, der bruger den: {cars}.",
+        "title": "Lader - sensorer og grænser",
+        "description": "Sensorerne og grænserne hører til laderen. En ændring gælder de biler, der bruger den: {cars}. Lad en grænse stå tom, når laderen ikke sætter nogen.",
         "data": {
           "status_entity_id": "Ladestatus",
           "charger_power_entity_id": "Ladeeffekt",
           "kwh_meter_entity_id": "kWh-måler",
           "lifetime_kwh_meter_entity_id": "Livstids-kWh-måler",
           "enabled_entity_id": "Lader aktiveret",
-          "cable_connected_entity_id": "Kabel tilsluttet"
+          "cable_connected_entity_id": "Kabel tilsluttet",
+          "charger_limit_phases": "Laderens faser (grænse)",
+          "charger_limit_max_amp": "Laderens maks. ampere (grænse)"
         },
         "data_description": {
           "status_entity_id": "Ladestatus (Understøttede tilstande: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -831,7 +833,7 @@
       },
       "charger_specs": {
         "title": "Lader - specifikationer",
-        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne.",
+        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne. Faser og maks. ampere er det, bilen kan bruge; laderens egen grænse sættes på laderen. Den laveste af de to gælder.",
         "data": {
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",

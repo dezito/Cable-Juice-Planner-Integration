@@ -59,7 +59,7 @@
       },
       "charger_specs": {
         "title": "Charger - specifications",
-        "description": "Used to calculate how much can be charged per hour and for the amps sensors.",
+        "description": "Used to calculate how much can be charged per hour and for the amps sensors. Phases and max. amps are what the car can use; set the charger's own limit on the charger. The lowest of the two counts.",
         "data": {
           "power_voltage": "Grid voltage",
           "charging_phases": "Phases",
@@ -746,15 +746,17 @@
         }
       },
       "charger_unit": {
-        "title": "Charger - sensors",
-        "description": "These sensors belong to the charger. A change applies to the cars that use it: {cars}.",
+        "title": "Charger - sensors and limits",
+        "description": "These sensors and limits belong to the charger. A change applies to the cars that use it: {cars}. Leave a limit empty when the charger sets none.",
         "data": {
           "status_entity_id": "Charger status",
           "charger_power_entity_id": "Charging power",
           "kwh_meter_entity_id": "kWh meter",
           "lifetime_kwh_meter_entity_id": "Lifetime kWh meter",
           "enabled_entity_id": "Charger enabled",
-          "cable_connected_entity_id": "Cable connected"
+          "cable_connected_entity_id": "Cable connected",
+          "charger_limit_phases": "Charger's phases (limit)",
+          "charger_limit_max_amp": "Charger's max. amps (limit)"
         },
         "data_description": {
           "status_entity_id": "Charger status (Supported states: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -831,7 +833,7 @@
       },
       "charger_specs": {
         "title": "Charger - specifications",
-        "description": "Used to calculate how much can be charged per hour and for the amps sensors.",
+        "description": "Used to calculate how much can be charged per hour and for the amps sensors. Phases and max. amps are what the car can use; set the charger's own limit on the charger. The lowest of the two counts.",
         "data": {
           "power_voltage": "Grid voltage",
           "charging_phases": "Phases",

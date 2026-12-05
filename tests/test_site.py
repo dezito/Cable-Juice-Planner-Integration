@@ -17,6 +17,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.cable_juice_planner import const
+from custom_components.cable_juice_planner.charger_unit import async_set_charger
+from custom_components.cable_juice_planner.const import CONF_CHARGER_ENTITIES, CONF_DEFAULT_CHARGER
 from custom_components.cable_juice_planner.const import CONF_CIRCUITS, DOMAIN, SITE_SENSORS
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.site import (
@@ -208,6 +210,20 @@ async def test_cars_on_one_circuit_publish_the_sum(hass: HomeAssistant) -> None:
     assert _circuit(hass, "b") == ([24, 24, 24], ["a", "b"])
     cars = hass.states.get("sensor.cjp_site_available_l1").attributes["cars"]
     assert [car["circuit"] for car in cars] == [["a", "b"], ["a", "b"]]
+    await _unload(hass, car_a, car_b, site)
+
+
+@pytest.mark.usefixtures("charges_at_max")
+async def test_the_charger_limit_lowers_a_car_and_leaves_the_rest_to_the_car_behind(hass: HomeAssistant) -> None:
+    """A 16 A car on a charger limited to 10 A never asks for more; the other car gets what is left of 24 A."""
+    site, car_a, car_b = await _setup_two_cars(hass)
+    charger = hass.config_entries.async_get_entry(car_a.data[CONF_DEFAULT_CHARGER])
+    async_set_charger(hass, charger, charger.data[CONF_CHARGER_ENTITIES], {"charging_max_amp": 10.0})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass)
+    assert car_a.options["charging_max_amp"] == MOCK_OPTIONS.get("charging_max_amp", car_a.options.get("charging_max_amp"))  # the car keeps its own
+    assert _amps(hass, "a") == [10, 10, 10]
+    assert _amps(hass, "b") == [14, 14, 14]
     await _unload(hass, car_a, car_b, site)
 
 
