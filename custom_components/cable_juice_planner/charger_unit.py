@@ -17,10 +17,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from .site import charger_devices
+from .site import charger_devices, update_circuits
 from .const import (
     CHARGER_KEY_FIELDS,
     CHARGER_LIMIT_KEYS,
+    CHARGER_SHARED_KEYS,
     CIRCUIT_ENTITY_KEYS,
     CONF_CAR_NAME,
     CONF_CIRCUITS,
@@ -37,6 +38,7 @@ from .const import (
     SIGNAL_CHARGER_LINKS,
     SITE_TITLE,
     TITLE,
+    default_options,
     is_car_entry,
     is_charger_entry,
 )
@@ -102,6 +104,23 @@ def with_charger_limits(options, charger: ConfigEntry | None) -> dict[str, Any]:
     limits = (charger.data.get(CONF_CHARGER_LIMITS) or {}) if charger is not None else {}
     result = {key: value for key, value in options.items() if key not in CHARGER_LIMIT_KEYS.values()}
     return {**result, **{CHARGER_LIMIT_KEYS[key]: value for key, value in limits.items() if key in CHARGER_LIMIT_KEYS}}
+
+
+@callback
+def shared_values(hass: HomeAssistant, charger_id: str) -> dict[str, Any]:
+    """The charger settings that all cars using it agree on (CHARGER_SHARED_KEYS).
+
+    The cars keep these in their own options (the engine and BattMind read them there), so there is nothing to store on
+    the charger: a setting the cars disagree on has no value, and none is picked for them.
+    """
+    cars = [car for car in cars_of(hass, charger_id) if car.data.get(CONF_DEFAULT_CHARGER) == charger_id]
+    result = {}
+    defaults = default_options()
+    for key in CHARGER_SHARED_KEYS:
+        values = {car.options.get(key, defaults.get(key)) for car in cars}
+        if len(values) == 1:
+            result[key] = values.pop()
+    return result
 
 
 @callback
@@ -196,7 +215,9 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
 
 
 @callback
-def async_set_charger(hass: HomeAssistant, charger: ConfigEntry, values: dict[str, str], limits: dict[str, float]) -> None:
+def async_set_charger(
+    hass: HomeAssistant, charger: ConfigEntry, values: dict[str, str], limits: dict[str, float], shared: dict[str, Any] | None = None
+) -> None:
     """The user changed the charger's sensors or limits: store them, then copy them to the cars it is the default charger of.
 
     One way only (charger -> car), and the charger first: a car reloaded by its new options then finds its
@@ -215,7 +236,7 @@ def async_set_charger(hass: HomeAssistant, charger: ConfigEntry, values: dict[st
     for car in cars_of(hass, charger.entry_id):
         if car.data.get(CONF_DEFAULT_CHARGER) != charger.entry_id:
             continue
-        options = with_charger_limits({**car.options, **changed}, charger)
+        options = with_charger_limits({**car.options, **changed, **(shared or {})}, charger)
         if options != dict(car.options):
             hass.config_entries.async_update_entry(car, options=options)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
@@ -241,12 +262,12 @@ def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new
         if car.data.get(CONF_DEFAULT_CHARGER) != charger_id:
             used_elsewhere |= charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS])
     circuits = site.options.get(CONF_CIRCUITS) or []
-    moved = []
-    for group in circuits:
-        if old_devices & set(group):
-            kept = [device for device in group if device not in old_devices - used_elsewhere]
-            group = [*kept, *sorted(new_devices - set(kept))]
-        moved.append(group)
+    group = next((group for group in circuits if old_devices & set(group)), None)
+    if group is None:
+        return
+    kept = [device for device in group if device not in old_devices - used_elsewhere]
+    # by the rules of the load balancing page: a device is in one circuit only, and a circuit needs two
+    moved = update_circuits(circuits, set(group), [*kept, *sorted(new_devices - set(kept))])
     if moved != circuits:
         hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: moved})
 

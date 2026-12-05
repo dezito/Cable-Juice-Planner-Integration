@@ -228,6 +228,21 @@ async def test_the_charger_limit_lowers_a_car_and_leaves_the_rest_to_the_car_beh
 
 
 @pytest.mark.usefixtures("charges_at_max")
+async def test_a_charger_limited_to_one_phase_asks_current_on_one_phase_only(hass: HomeAssistant) -> None:
+    """A 3-phase car on a charger limited to 1 phase asks for L1 only, so the car behind gets more on L2 and L3."""
+    site, car_a, car_b = await _setup_two_cars(hass)
+    charger = hass.config_entries.async_get_entry(car_a.data[CONF_DEFAULT_CHARGER])
+    async_set_charger(hass, charger, charger.data[CONF_CHARGER_ENTITIES], {"charging_phases": 1.0})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass)
+    assert car_a.runtime_data.config["charger"]["charging_phases"] == 1.0
+    amps = _amps(hass, "a")
+    assert amps[0] == 16 and not any(amps[1:])
+    assert _amps(hass, "b")[0] == 8  # what is left of 24 A on L1
+    await _unload(hass, car_a, car_b, site)
+
+
+@pytest.mark.usefixtures("charges_at_max")
 async def test_without_a_circuit_each_car_keeps_its_own_limit(hass: HomeAssistant) -> None:
     site, car_a, car_b = await _setup_two_cars(hass)
     assert _circuit(hass, "a") == ([16, 16, 16], None)

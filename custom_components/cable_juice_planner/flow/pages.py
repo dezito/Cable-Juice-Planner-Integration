@@ -11,7 +11,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from ..charger_unit import charger_entries, charger_key, with_charger_limits
+from ..charger_unit import charger_entries, charger_key, shared_values, with_charger_limits
 from ..const import CHARGER_NEW, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
@@ -95,6 +95,8 @@ class CJPFlowPages:
                 self._chosen_charger = chosen.entry_id
                 self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
                 self._options = with_charger_limits(self._options, chosen)
+                # the settings of the charger its cars agree on: the next pages show them
+                self._options.update(shared_values(self.hass, chosen.entry_id))  # type: ignore[attr-defined]
                 self._queue = [step for step in self._queue if step != "charger"]
             return await self._async_next()
         current = next(

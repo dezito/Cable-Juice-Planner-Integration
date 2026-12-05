@@ -51,6 +51,10 @@ A charger has at most one active car, a car is active on at most one charger.
   This is only that filter, not a restructuring of BattMind (no separate battery or inverter entries).
   It affects every installation with both integrations, also with a single charger and home battery.
 - [ ] Going back to an older version: it loads a charger entry as a car. Guard or release step needed.
+- [ ] **Solar rule for one phase (user decision needed):** with 1 effective phase `engine.py` / `solar.py` use
+  `charging_three_phase_min_amp * 3` (18 A at the defaults, not 6 A). It affects the estimated kWh price and the grid
+  allowance threshold of every 1-phase car today, and a phase limit lets any car hit it. Existing `develop` behaviour:
+  not changed on this branch
 
 ## From the review of stage 1 (not blocking)
 
@@ -66,7 +70,8 @@ A charger has at most one active car, a car is active on at most one charger.
 - [x] New car: pick a charger or set up another; a car's options have *Linked charger*.
   The car's own sensor page stays (changing a shared charger's sensors there makes a new charger)
 - [x] Charger options flow: the charger owns its sensors (entry data, never options) and copies them to its cars
-- [ ] Move the other pure charger fields: `close_circuit_on_stop`, phase order, the two *in meter* flags
+- [x] The charger page also changes `close_circuit_on_stop`, the phase order and the two *in meter* flags for all its cars
+  (kept in the car options; shown where the cars agree, nothing picked for them)
 - [x] Charger limits (phases, max. amps; unset after conversion) are copied to `charger_limit_*` in the car options;
   `build_config` takes the lowest of car and charger, so every reader of `config["charger"]` follows.
   `_max_watt` in `utils/chargers.py` deliberately keeps the car's value (higher is the safe side)
@@ -75,13 +80,10 @@ A charger has at most one active car, a car is active on at most one charger.
 
 ## From the review of stage 2 (not blocking)
 
-- [ ] A phase limit of 1 on a 3-phase car with solar follows the planner's existing rule for a 1-phase
-  car (`engine.py` / `solar.py`: the start threshold uses `charging_three_phase_min_amp * 3`). Check
-  whether that rule is intended before relying on a phase limit
 - [ ] `import_data` with configuration: the car runs a few seconds with the backup's copy of the limits
   until it is linked again
 - [ ] A charger that follows a car's new sensors keeps its limit (safe side, but easy to miss)
-- [ ] Not tested: a phase limit in the engine and with load balancing, a disabled car when a limit changes
+- [ ] Not tested: a disabled car when a limit changes (a phase limit with load balancing is tested)
 ## Stage 3: several cars on one charger
 
 - [ ] Choice of the plugged-in car on the charger, saved over restarts

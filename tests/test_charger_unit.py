@@ -412,3 +412,47 @@ async def test_choose_charger_of_a_car_without_one_of_its_sensors_and_of_a_remov
         pass
 
     await _unload(hass, first, second, third)
+
+
+async def test_the_charger_page_changes_a_setting_for_all_its_cars_and_picks_none_for_them(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first = make_entry("one", {**MOCK_OPTIONS, "close_circuit_on_stop": True})
+    second = make_entry("two")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    (charger,) = charger_entries(hass)
+    sensors = {field: value for field, value in charger.data["entities"].items() if value}
+
+    result = await hass.config_entries.options.async_init(charger.entry_id)
+    fields = {str(key) for key in result["data_schema"].schema}
+    assert "charger_in_house_meter" in fields
+    assert "close_circuit_on_stop" not in fields  # the cars disagree: it stays as each car has it
+    assert "site_phase_order" not in fields  # no grid connection
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**sensors, "charger_in_house_meter": False})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert first.options["charger_in_house_meter"] is False and second.options["charger_in_house_meter"] is False
+    assert first.options["close_circuit_on_stop"] is True and second.options.get("close_circuit_on_stop", False) is False
+    assert charger.options == {}
+
+    await _unload(hass, first, second)
+
+
+async def test_a_moved_circuit_keeps_a_device_in_one_circuit_only(hass: HomeAssistant) -> None:
+    old = register_charger(hass, "sensor.charger_power", "Old charger")
+    other = register_charger(hass, "sensor.other_charger_power", "Other charger")
+    new = register_charger(hass, "sensor.new_charger_power", "New charger")
+    extra = register_charger(hass, "sensor.extra_charger_power", "Extra charger")
+    set_source_states(hass)
+    site = make_site_entry(circuits=[[old, other], [new, extra]])
+    await async_setup(hass, site)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    async_set_charger(hass, charger, {**charger.data["entities"], "charger_power_entity_id": "sensor.new_charger_power"}, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert site.options["circuits"] == [[other, new]]  # the circuit of one device that was left is gone
+
+    await _unload(hass, car)
+    await hass.config_entries.async_unload(site.entry_id)
+    await hass.async_block_till_done()
