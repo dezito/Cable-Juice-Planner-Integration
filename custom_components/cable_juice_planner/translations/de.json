@@ -731,6 +731,26 @@
   },
   "options": {
     "step": {
+      "charger_unit": {
+        "title": "Ladestation - Sensoren",
+        "description": "Diese Sensoren gehören zur Ladestation. Eine Änderung gilt für die Fahrzeuge, die sie nutzen: {cars}.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeleistung",
+          "kwh_meter_entity_id": "kWh-Zähler",
+          "lifetime_kwh_meter_entity_id": "Gesamt-kWh-Zähler",
+          "enabled_entity_id": "Ladegerät aktiviert",
+          "cable_connected_entity_id": "Kabel angeschlossen"
+        },
+        "data_description": {
+          "status_entity_id": "Ladezustand (Unterstützte Zustände: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeleistung in Watt",
+          "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
+          "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
+          "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
+          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solarprognose",
         "description": "Welche Solarprognose nutzt du? Wähle Keine Prognose, wenn du keine Solarmodule oder keine Prognose hast.\n\n🧪 = noch nicht mit echten Daten bestätigt. Du kannst sie trotzdem wählen: Vergleiche die Prognose nach der Einrichtung auf dem Dashboard.",
@@ -1397,6 +1417,7 @@
       }
     },
     "error": {
+      "charger_exists": "Eine andere Ladestation verwendet diese Sensoren bereits.",
       "price_sensor_required": "Wähle diesen Sensor. Hast du ihn nicht, sende erneut ohne ihn ab, um zu den Preisanbietern zurückzugehen.",
       "price_sensor_not_chosen": "Ein erforderlicher Preissensor wurde nicht gewählt. Entferne den Haken beim Anbieter ohne Sensor, oder behalte ihn und wähle den Sensor auf seiner Seite.",
       "solcast_check_again": "Einige Solcast-Sensoren zum gewählten sind nicht bereit (siehe Liste). Sende erneut ab, um trotzdem fortzufahren.",

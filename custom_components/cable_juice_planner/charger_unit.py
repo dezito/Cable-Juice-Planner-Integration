@@ -169,6 +169,24 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
 
 
 @callback
+def async_set_charger_entities(hass: HomeAssistant, charger: ConfigEntry, values: dict[str, str]) -> None:
+    """The user changed the charger's sensors: store them, then copy them to the cars it is the default charger of.
+
+    One way only (charger -> car), and the charger first: a car reloaded by its new options then finds its
+    charger already matching, so nothing is written back.
+    """
+    entities = {field: values.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_ENTITIES: entities})
+    for car in cars_of(hass, charger.entry_id):
+        if car.data.get(CONF_DEFAULT_CHARGER) != charger.entry_id:
+            continue
+        options = {**car.options, **entities}
+        if options != dict(car.options):
+            hass.config_entries.async_update_entry(car, options=options)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+
+
+@callback
 def async_unlink_charger(hass: HomeAssistant, charger_id: str) -> None:
     """A removed charger leaves no link behind."""
     for car in car_entries(hass):

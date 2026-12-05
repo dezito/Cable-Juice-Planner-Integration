@@ -64,7 +64,8 @@ A charger has at most one active car, a car is active on at most one charger.
 ## Stage 2: setting up and editing chargers
 
 - [ ] New car: pick a charger or create one
-- [ ] Charger options flow owns the charger fields
+- [x] Charger options flow: the charger owns its sensors (entry data, never options) and copies them to its cars
+- [ ] Move the other pure charger fields: `close_circuit_on_stop`, phase order, the two *in meter* flags
 - [ ] Split charger limits from car limits (phases, amps); the plan uses the lowest
 - [ ] Docs, including the wrong claim in `docs/migration.md` that the grid
   connection replaces "other cars on the charger"

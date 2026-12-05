@@ -731,6 +731,26 @@
   },
   "options": {
     "step": {
+      "charger_unit": {
+        "title": "Ładowarka - czujniki",
+        "description": "Te czujniki należą do ładowarki. Zmiana dotyczy samochodów, które z niej korzystają: {cars}.",
+        "data": {
+          "status_entity_id": "Status ładowarki",
+          "charger_power_entity_id": "Moc ładowania",
+          "kwh_meter_entity_id": "Licznik kWh",
+          "lifetime_kwh_meter_entity_id": "Licznik kWh (całkowity)",
+          "enabled_entity_id": "Ładowarka włączona",
+          "cable_connected_entity_id": "Kabel podłączony"
+        },
+        "data_description": {
+          "status_entity_id": "Status ładowarki (Obsługiwane stany: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Moc ładowania (W)",
+          "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
+          "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
+          "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
+          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+        }
+      },
       "solar_forecast_source": {
         "title": "Prognoza solarna",
         "description": "Z której prognozy solarnej korzystasz? Jeśli nie masz paneli lub prognozy, wybierz Bez prognozy.\n\n🧪 = jeszcze niepotwierdzona na prawdziwych danych. Można ją wybrać: po konfiguracji porównaj prognozę na pulpicie.",
@@ -1397,6 +1417,7 @@
       }
     },
     "error": {
+      "charger_exists": "Inna ładowarka już używa tych czujników.",
       "price_sensor_required": "Wybierz ten czujnik. Jeśli go nie masz, zatwierdź ponownie bez niego, aby wrócić do dostawców cen.",
       "price_sensor_not_chosen": "Nie wybrano wymaganego czujnika ceny. Odznacz dostawcę bez czujnika albo zostaw go i wybierz czujnik na jego stronie.",
       "solcast_check_again": "Niektóre czujniki Solcast do wybranego nie są gotowe (zobacz listę). Zatwierdź ponownie, aby mimo to kontynuować.",

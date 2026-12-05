@@ -16,7 +16,7 @@ from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
 from .pages import CJPFlowPages
-from .options import CJPOptionsFlow, CJPSiteOptionsFlow
+from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
 from .schema import CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
@@ -49,13 +49,9 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         if config_entry.data.get(CONF_SITE):
             return CJPSiteOptionsFlow()
+        if is_charger_entry(config_entry):
+            return CJPChargerOptionsFlow()
         return CJPOptionsFlow()
-
-    @classmethod
-    @callback
-    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
-        # a charger entry has nothing to configure yet: its sensors come from the car
-        return not is_charger_entry(config_entry)
 
     async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
         """A charger entry, made by charger_unit.py (never started by the user)."""

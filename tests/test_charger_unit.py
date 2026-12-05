@@ -1,9 +1,12 @@
 """Charger entries (charger_unit.py): automatic conversion, links and that no other code takes them for a car."""
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
@@ -54,7 +57,7 @@ async def test_cars_with_the_same_sensors_share_one_charger(hass: HomeAssistant)
     # only the structure is new: the car keeps its options and writing the link did not reload it
     assert dict(first.options) == options and first.runtime_data is coordinator
     assert first.minor_version == 8
-    assert charger.options == {} and not charger.supports_options
+    assert charger.options == {} and charger.supports_options
     assert hass.states.get("sensor.cjp_charger_1_cars").state == "Cable Juice Planner (one), Cable Juice Planner (two)"
     assert hass.states.get("sensor.cjp_one_chargers").state == charger.title
     # a charger is not a car: nothing counts its sensors as another car's charger
@@ -196,3 +199,41 @@ async def test_disabled_cars_and_chargers(hass: HomeAssistant) -> None:
     assert CONF_CHARGERS not in second.data  # a disabled car is converted when it is enabled and set up
 
     await _unload(hass, car)
+
+
+async def test_editing_the_charger_copies_its_sensors_to_its_cars(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    other = make_entry("other", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.other_charger_power"})
+    for entry in (first, second, other):
+        await async_setup(hass, entry)
+    charger = next(entry for entry in charger_entries(hass) if entry.entry_id == first.data[CONF_DEFAULT_CHARGER])
+    coordinators = {entry.entry_id: entry.runtime_data for entry in (first, second, other)}
+
+    result = await hass.config_entries.options.async_init(charger.entry_id)
+    assert result["step_id"] == "charger_unit"
+    assert result["description_placeholders"]["cars"] == "Cable Juice Planner (one), Cable Juice Planner (two)"
+    sensors = {field: value for field, value in charger.data["entities"].items() if value}
+
+    # the sensors of another charger are refused, nothing changes
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**sensors, "charger_power_entity_id": "sensor.other_charger_power"}
+    )
+    assert result["errors"] == {"base": "charger_exists"}
+
+    with patch.object(hass.config_entries, "async_schedule_reload", wraps=hass.config_entries.async_schedule_reload) as reload:
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**sensors, "charger_power_entity_id": "sensor.new_charger_power"}
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert charger.options == {} and charger.data["entities"]["charger_power_entity_id"] == "sensor.new_charger_power"
+    for car in (first, second):
+        assert car.options["charger_power_entity_id"] == "sensor.new_charger_power"
+        assert car.data[CONF_CHARGERS] == [charger.entry_id]
+        assert car.runtime_data is not coordinators[car.entry_id]  # reloaded with the new sensor
+        assert [call.args[0] for call in reload.call_args_list].count(car.entry_id) == 1
+    assert other.options["charger_power_entity_id"] == "sensor.other_charger_power"
+    assert len(charger_entries(hass)) == 2
+
+    await _unload(hass, first, second, other)

@@ -69,8 +69,9 @@ Forecast.Solar and Helios Forecast.
 ### Charger
 
 Once a car has its status, power, kWh meter and lifetime kWh meter sensors, CJP makes a **charger
-entry** from them by itself; cars with the same four sensors share one entry. Nothing is set up in it
-yet: the charger fields are still changed on the car. The charger shows its cars
+entry** from them by itself; cars with the same four sensors share one entry. The charger's gear
+changes its sensors, for every car that uses it; the other charger fields are still changed on the
+car. The charger shows its cars
 (`sensor.cjp_charger_<number>_cars`), the car its chargers (`sensor.cjp_<prefix>_chargers`), and with
 a [shared grid connection](load-balancing.md) the chargers are connected through it
 (`sensor.cjp_site_chargers`). A charger entry you delete is not made again. Several cars sharing one

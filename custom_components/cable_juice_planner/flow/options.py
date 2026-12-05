@@ -9,10 +9,11 @@ from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
+from ..charger_unit import async_set_charger_entities, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
-from ..const import CONF_CIRCUITS, CONF_ENTITY_PREFIX, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
+from ..const import CONF_CHARGER_ENTITIES, CONF_CIRCUITS, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
-from .schema import BACKUP_EXPORT, site_options, site_schema
+from .schema import BACKUP_EXPORT, build_schema, normalize_input, site_options, site_schema
 from .pages import CJPFlowPages
 
 
@@ -102,6 +103,41 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._save_circuit()
         self._apply_price_scale()
         return self.async_create_entry(data=upgrade_options(self._options))
+
+
+class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
+    """Change a charger's sensors. The charger owns them: they are kept in its entry data (never in its options, which
+    other code reads as a car's) and copied into the options of the cars it is the default charger of."""
+
+    def __init__(self) -> None:
+        self._options: dict[str, Any] = {}
+        self._queue: list[str] = []
+        self._providers: list[str] = []
+        self._baseline = ("", "", "")
+        self._detections = {}
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self.async_step_charger_unit()
+
+    async def async_step_charger_unit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        keys = FLOW_STEPS["charger"]
+        values = dict(self.config_entry.data.get(CONF_CHARGER_ENTITIES) or {})
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = normalize_input(keys, user_input)
+            key = charger_key(values)
+            if any(
+                entry.entry_id != self.config_entry.entry_id and charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key
+                for entry in charger_entries(self.hass)
+            ):
+                errors["base"] = "charger_exists"
+            else:
+                async_set_charger_entities(self.hass, self.config_entry, values)
+                return self.async_create_entry(data={})
+        cars = ", ".join(car_label(car) for car in cars_of(self.hass, self.config_entry.entry_id))
+        return self.async_show_form(
+            step_id="charger_unit", data_schema=build_schema(keys, values), errors=errors, description_placeholders={"cars": cars or "–"}
+        )
 
 
 class CJPSiteOptionsFlow(OptionsFlow):

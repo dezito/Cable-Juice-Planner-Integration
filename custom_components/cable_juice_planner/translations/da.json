@@ -731,6 +731,26 @@
   },
   "options": {
     "step": {
+      "charger_unit": {
+        "title": "Lader - sensorer",
+        "description": "Sensorerne hører til laderen. En ændring gælder de biler, der bruger den: {cars}.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeeffekt",
+          "kwh_meter_entity_id": "kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Livstids-kWh-måler",
+          "enabled_entity_id": "Lader aktiveret",
+          "cable_connected_entity_id": "Kabel tilsluttet"
+        },
+        "data_description": {
+          "status_entity_id": "Ladestatus (Understøttede tilstande: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeeffekt i watt",
+          "kwh_meter_entity_id": "Brug Riemann-sum integral-sensor (integrationsmetode: Venstre Riemann-sum), hvis laderens kWh-måler er langsom (fx Easee); ellers brug laderens livstids-kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id, hvis du ikke vil bruge laderens livstids-kWh-måler",
+          "enabled_entity_id": "Valgfri: kontakt/sensor der viser om laderen er tændt (on/off). Er laderen slukket, sættes attributten charger_enabled på action-sensoren.",
+          "cable_connected_entity_id": "Bruges kun når laderen ikke har en status-sensor: afgør om bilen er tilsluttet."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solcelleprognose",
         "description": "Hvilken solcelleprognose bruger du? Vælg Ingen prognose, hvis du ikke har solceller eller en prognose.\n\n🧪 = endnu ikke bekræftet med rigtige data. Du kan godt vælge den: sammenlign prognosen på dashboardet efter opsætningen.",
@@ -1397,6 +1417,7 @@
       }
     },
     "error": {
+      "charger_exists": "En anden lader bruger allerede disse sensorer.",
       "price_sensor_required": "Vælg denne sensor. Har du den ikke, så send igen uden den for at gå tilbage til prisudbyderne.",
       "price_sensor_not_chosen": "En påkrævet prissensor blev ikke valgt. Fjern fluebenet ved udbyderen uden sensor, eller behold den og vælg sensoren på dens side.",
       "solcast_check_again": "Nogle Solcast-sensorer til den valgte er ikke klar (se listen). Send igen for at fortsætte alligevel.",
