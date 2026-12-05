@@ -51,10 +51,15 @@ A charger has at most one active car, a car is active on at most one charger.
   This is only that filter, not a restructuring of BattMind (no separate battery or inverter entries).
   It affects every installation with both integrations, also with a single charger and home battery.
 - [ ] Going back to an older version: it loads a charger entry as a car. Guard or release step needed.
-- [ ] **Solar rule for one phase (user decision needed):** with 1 effective phase `engine.py` / `solar.py` use
-  `charging_three_phase_min_amp * 3` (18 A at the defaults, not 6 A). It affects the estimated kWh price and the grid
-  allowance threshold of every 1-phase car today, and a phase limit lets any car hit it. Existing `develop` behaviour:
-  not changed on this branch
+
+## Fixed on this branch, still wrong on `develop`
+
+- [x] User decision: the solar trigger is each car's own lowest step (volts x amps x phases, `solar_min_watt`). It was
+  `charging_three_phase_min_amp * 3` for a 1-phase car, and the 1-phase minimum for a 3-phase car with 1-phase
+  charging off. It sets the estimated kWh price and the threshold of the grid allowance
+- [ ] Related, not changed: `solar_charging_kw()` (`battery.py`) takes the middle of the 1-phase range, also for a
+  car with 1-phase solar charging off (0.69 kW, where it charges at 3.45 kW or more). Used for the charging loss of
+  the expected sun
 
 ## From the review of stage 1 (not blocking)
 

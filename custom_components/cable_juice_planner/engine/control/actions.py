@@ -30,6 +30,10 @@ class ControlActions:
                 power_dict[watt] = {"amp": float(i), "phase": charger["charging_phases"], "watt": watt}
         return power_dict
 
+    def solar_min_watt(self) -> float:
+        """The lowest power this car charges the sun with: volt x amps x phases of its first step."""
+        return min((watt for watt in self.charging_power_dict() if watt > 0.0), default=float(self.max_watt_charging))
+
     def charging_amps_table(self) -> str | None:
         """Explanation and markdown table of the solar charging steps (None without solar).
 

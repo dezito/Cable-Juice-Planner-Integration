@@ -11,6 +11,7 @@ import json
 import math
 import re
 import zoneinfo
+from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -3678,6 +3679,53 @@ def test_charging_amps_table_uses_the_allowed_difference() -> None:
     table = engine.charging_amps_table()
     assert _amps_rows(table)[0] == (1355, 6, 1, 1380)
     assert "0 W" in table.splitlines()[0]
+
+
+@pytest.mark.parametrize(
+    ("options", "watt"),
+    [
+        ({}, 1380.0),  # 3 phases: starts on 1 phase, 6 A
+        ({"charging_phases": 1.0}, 1380.0),
+        ({"charger_limit_phases": 1.0}, 1380.0),  # a 3 phase car on a 1 phase charger
+        ({"charger_limit_phases": 1.0, "charging_single_phase_max_amp": 0.0}, 1150.0),  # the limit counts: 5 A on 1 phase
+        ({"charging_single_phase_min_amp": 8.0, "charging_phases": 1.0}, 1840.0),
+        ({"charging_single_phase_max_amp": 0.0}, 3450.0),  # no 1 phase charging: 5 A on 3 phases
+        ({"charging_single_phase_max_amp": 0.0, "charging_phases": 1.0}, 1150.0),
+        ({"charging_single_phase_min_amp": 0.0}, 230.0),  # the 0 W step is no charging
+    ],
+)
+def test_the_solar_trigger_is_the_lowest_power_of_the_car(options: dict, watt: float) -> None:
+    """volt x amps x phases of the car's own first solar step."""
+    engine = CJPEngine(const.build_config({**SOLAR_OPTIONS, **options}), "cjp_test", TEXTS)
+    assert engine.solar_charging_trigger_on == watt
+
+
+@pytest.mark.parametrize(("surplus", "allowed"), [(275.0, 0.0), (276.0, -100.0)])
+def test_the_grid_allowance_starts_at_a_fifth_of_the_cars_lowest_power(monkeypatch: pytest.MonkeyPatch, surplus: float, allowed: float) -> None:
+    engine = CJPEngine(const.build_config({**SOLAR_OPTIONS, "charging_phases": 1.0}), "cjp_test", TEXTS)
+    monkeypatch.setattr(engine, "power_values", lambda **_: defaultdict(float))
+    monkeypatch.setattr(engine, "local_energy_available", lambda **_: surplus)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(11, 6)), **PLUGGED_IN)
+    result = engine.run_job(snap, engine.max_local_energy_available_remaining_period)
+    assert result.error is None, result.error
+    [entry] = engine.max_local_energy_available_history.values()
+    assert entry["2. allow_grid_charging_above_solar_available"] == allowed
+
+
+def test_a_one_phase_car_is_priced_by_what_it_draws(monkeypatch: pytest.MonkeyPatch) -> None:
+    """6 A on 1 phase is real charging: not replaced by a higher assumed power."""
+    engine, run = _phase_run(monkeypatch, {"charging_phases": 1.0})
+    run(0, 3000)
+    monkeypatch.setattr(engine, "power_values", lambda **_: {"ev_used_consumption": 1380.0})
+    monkeypatch.setattr(engine, "local_energy_available", lambda **_: (400.0, 400.0, 400.0, 0.0))
+    monkeypatch.setattr(engine, "current_buy_price", lambda: 3.0)
+    monkeypatch.setattr(engine, "get_solar_sell_price", lambda **_: 0.5)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(11, 6)), **PLUGGED_IN)
+    result = engine.run_job(snap, engine.calc_kwh_price, 5)
+    assert result.error is None, result.error
+    grid_share = round((1380 - 400) / 1380, 2)
+    solar_share = round(400 / 1380, 2)
+    assert result.value == pytest.approx(grid_share * (3.0 - engine.price_provider.refund) + solar_share * 0.5, abs=0.002)
 
 
 def test_charging_amps_without_solar_only_in_the_startup_log() -> None:

@@ -120,10 +120,9 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         solar["charging_single_phase_max_amp"] = min(solar["charging_single_phase_max_amp"], charger["charging_max_amp"])
         solar["charging_single_phase_min_amp"] = min(solar["charging_single_phase_min_amp"], charger["charging_max_amp"])
         solar["charging_three_phase_min_amp"] = min(solar["charging_three_phase_min_amp"], charger["charging_max_amp"])
-        solar_min_amp = solar["charging_single_phase_min_amp"] if float(charger["charging_phases"]) > 1.0 else solar["charging_three_phase_min_amp"] * 3.0
-        self.solar_charging_trigger_on = abs(charger["power_voltage"] * solar_min_amp)
         self.max_watt_charging = (charger["power_voltage"] * charger["charging_phases"]) * charger["charging_max_amp"]
         self.max_kwh_charging = self.max_watt_charging / 1000
+        self.solar_charging_trigger_on = self.solar_min_watt()
 
         try:
             self.price_provider = create_price_provider(config)
