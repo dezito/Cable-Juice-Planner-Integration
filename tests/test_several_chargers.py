@@ -363,13 +363,23 @@ async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeA
     charger = hass.config_entries.async_get_entry(other)
     assert current_charger_id(car) == other and "none" in hass.states.get("select.cjp_charger_2_active_car").attributes["options"]
 
+    # the guest has charged 2 kWh before the user says so
+    data = {"Price": 2.0, "Cost": 0.0, "kWh": 0.0, "battery_level": 50.0, "manual": True}
+    await car.runtime_data.async_run_job("charging_history", data, "manual")
+    _other_states(hass, "charging", 502.0)
+    await _settle(hass)
     async_set_active_car(hass, charger, None)
     await _settle(hass)
     assert current_charger_id(car) == mine and active_car_id(hass, other) is None and charger.data[CONF_NO_CAR] is True
 
-    _other_states(hass, "charging")
+    def _booked() -> float:
+        return sum(entry.get("kWh", 0.0) for entry in car.runtime_data.engine.charging_history_db.values())
+
+    assert _booked() == pytest.approx(2.0, abs=0.05)
+    _other_states(hass, "charging", 510.0)
     await _settle(hass)
-    assert current_charger_id(car) == mine
+    await car.runtime_data.async_run_job("recalculate", include_forecast=True)
+    assert current_charger_id(car) == mine and _booked() == pytest.approx(2.0, abs=0.05)
     assert hass.states.get("sensor.cjp_charger_2_charger_action").state == "stop"
 
     _other_states(hass, "disconnected")  # the user's word held until here
@@ -498,6 +508,33 @@ async def test_two_automations_that_command_the_same_charger_open_a_repair(hass:
     (tmp_path / "automations.yaml").write_text(own, encoding="utf-8")
     await resident.runtime_data._async_check_charger_commands()
     assert issue not in ir.async_get(hass).issues
+
+    await async_unload_and_join(hass, car)
+    await async_unload_and_join(hass, resident)
+
+
+async def test_a_stored_no_car_choice_is_not_replaced_by_a_found_car_after_a_restart(hass: HomeAssistant, monkeypatch) -> None:
+    set_source_states(hass)
+    _other_states(hass, "disconnected")
+    car = make_entry("one")
+    resident = make_entry("two", {**MOCK_OPTIONS, **OTHER})
+    await async_setup(hass, car)
+    await async_setup(hass, resident)
+    mine, other = car.data[CONF_DEFAULT_CHARGER], resident.data[CONF_DEFAULT_CHARGER]
+    await _give(hass, car, [mine, other])
+    _other_states(hass, "connected")
+    await _settle(hass)
+    charger = hass.config_entries.async_get_entry(other)
+    async_set_active_car(hass, charger, None)
+    await _settle(hass)
+
+    unit = charger.runtime_data
+    unit._no_auto = False  # not kept over a restart; the choice on the entry is
+    monkeypatch.setattr(unit._detector, "reported", lambda: [car.entry_id])
+    monkeypatch.setattr(unit._detector, "is_home", lambda _car: True)
+    unit._evaluate_cars()
+    await _settle(hass)
+    assert active_car_id(hass, other) is None and charger.data[CONF_NO_CAR] is True
 
     await async_unload_and_join(hass, car)
     await async_unload_and_join(hass, resident)

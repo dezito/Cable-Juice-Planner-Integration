@@ -206,7 +206,7 @@ class ChargerUnit:
         Only while the charger surely shows something plugged in: the car's plug-in is processed from that.
         """
         cars = candidate_cars(self.hass, self.entry.entry_id)
-        if self._no_auto or not cars or self._current_status() not in PLUGGED_STATUS:
+        if self._no_auto or self.entry.data.get(CONF_NO_CAR) or not cars or self._current_status() not in PLUGGED_STATUS:
             return
         chosen = active_car_id(self.hass, self.entry.entry_id)
         if len(cars) == 1:

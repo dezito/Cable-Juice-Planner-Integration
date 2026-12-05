@@ -167,10 +167,12 @@ Limits:
 ### The charger's own action sensor
 
 Every charger also has `sensor.cjp_charger_<n>_charger_action`. It shows the decision of the car on the charger, with
-the same attributes as that car's sensor, and **stop** when no car on it is known or its car is not ready. Use it to
-have one automation per physical charger: choose it as *Charger action* in the blueprint and fill in the charger's
-actions only. Its `car_active` is always `false`, so the car's actions are skipped even when they are filled in; keep
-those in an automation of the car's own sensor, with the charger actions left empty.
+the same attributes as that car's sensor, and **stop** when no car on it is known or its car has not started. While
+that car is only set up again (e.g. after a changed option), the sensor keeps its last decision with its `updated`, so
+no stop is sent in the middle of a charge and the fail-safe still counts from it. Use it to have one automation per
+physical charger: choose it as *Charger action* in the blueprint and fill in the charger's actions only. Its
+`car_active` is always `false`, so the car's actions are skipped even when they are filled in; keep those in an
+automation of the car's own sensor, with the charger actions left empty.
 
 ### Several chargers for one car
 
@@ -185,7 +187,8 @@ the charger's automation commands it, so keep only the car's actions in that car
 when both have the charger's actions).
 
 - The car has the sensors, limits and settings of **one** charger at a time: its default one, or the one it is plugged
-  into. A change sets the car up again, which takes a moment; the charger's action sensor shows **stop** meanwhile.
+  into. A move to another charger sets the car up again, which takes a moment; the action sensors of the two chargers
+  show **stop** meanwhile.
 - Plugged in on another charger, the car is moved to it when no other car can use that charger and the car is not
   plugged in somewhere else. Else it takes its cable sensor and location (above), or your choice on the charger.
 - At the unplug it goes back to its default charger. The plan counts on that one.
