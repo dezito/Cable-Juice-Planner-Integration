@@ -2212,6 +2212,10 @@
     }
   },
   "issues": {
+    "shared_charger": {
+      "title": "{charger} wird von mehreren Fahrzeugen genutzt",
+      "description": "{charger} wird von {cars} genutzt.\n\n- Wähle bei jedem Anstecken am Ladegerät das angesteckte Fahrzeug. Bis dahin ist das Laden gestoppt.\n- Behalte eine Ladegerät-Automation pro Fahrzeug. Aktualisiere den Blueprint, wenn du gefragt wirst, damit nur das Fahrzeug am Ladegerät die Fahrzeugbefehle erhält.\n- Eigene Automationen dürfen nichts an das Fahrzeug senden, solange das Attribut `car_active` seiner Ladeaktion `false` ist."
+    },
     "fill_up_removed": {
       "title": "Der Schalter Fill up wurde durch eine Lademethode ersetzt",
       "description": "Der Schalter **{switch}** (Optimales Wochenladen) von {car} war eingeschaltet, als Cable Juice Planner aktualisiert wurde. Optimales Wochenladen ist jetzt eine Lademethode, und der Schalter wurde entfernt. Die Lademethode **{select}** wurde auf *Optimales Wochenladen* gesetzt, das Laden bleibt also wie zuvor.\n\nAutomationen in `automations.yaml`, die den Schalter verwenden: {automations}\n\nAutomationen, Skripte, Szenen und Dashboards, die `{switch}` verwendeten, müssen stattdessen `select.select_option` für `{select}` verwenden (Option `weekly`; die anderen Optionen sind `fremsynet` für Vorausschauendes AI-Laden, `smart`, `always` für Immer laden und `off` für Nicht laden).\n\nDie Reparatur bleibt, bis sie ignoriert wird."

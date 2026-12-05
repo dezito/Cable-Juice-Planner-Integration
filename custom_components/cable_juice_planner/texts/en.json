@@ -1,5 +1,10 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Choose the car on {charger}",
+      "message": "A car is plugged in at {charger}, but it cannot be told which one. Charging is stopped until you choose the car.",
+      "action": "Choose car"
+    },
     "common": {
       "distance_type": "mi",
       "distance_kwh": "Miles/kWh",

@@ -125,6 +125,9 @@ def charger_decision(action: Any, attributes: dict) -> str:
         f"{action}, {enabled}, mode {attributes.get('mode')}, {amps('')} A, "
         f"circuit {amps('circuit_')} A, limit {attributes.get('charging_limit')} %"
     )
+    # a shared charger another car is on: the car that gets it makes its automation run once for the whole decision
+    if attributes.get("car_active") is False:
+        decision += ", car not on the charger"
     # a forced stop changes the decision, so the automation sends stop again
     if attributes.get("stop_request"):
         decision += f", stop request {attributes['stop_request']}"

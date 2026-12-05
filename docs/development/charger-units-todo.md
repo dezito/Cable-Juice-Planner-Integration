@@ -98,9 +98,9 @@ A charger has at most one active car, a car is active on at most one charger.
   `active_car_id()`; a charger with one car always has it)
 - [x] One decision per charger: every car on it publishes the active car's on its own sensors, or the same stop when
   none is chosen (`published_charger_state()`). No new action entity: the existing automations keep working
-- [ ] Car commands separated from the charger automation, so one car is never
-  commanded while another is plugged in
-- [ ] Repair for setups that already share charger sensors (no car active until chosen)
+- [x] Car commands separated from the charger's, so one car is never commanded while another is plugged in (attribute
+  `car_active`, skipped by the blueprint)
+- [x] Repair for setups that already share charger sensors (no car active until chosen)
 - [x] A passive car sees nothing plugged in (`Snapshot.charger_away`) and books nothing of the charger; it books its
   own charge when it loses the charger, and counts the meter anew when it gets it (`charger_meter.py`). A real unplug
   drops the choice
@@ -110,7 +110,15 @@ A charger has at most one active car, a car is active on at most one charger.
   active car would close these
 - [x] Load balancing counts a shared charger once: one car stands for its power (`_counted_members()`), an away car
   asks for nothing, and the reservations of one charger's cars count as the largest, not the sum
-- [ ] Unknown car: publish an explicit stop (never `unknown` / `unavailable`, see the fail-safe below) and notify
+- [x] Unknown car: publish an explicit stop (never `unknown` / `unavailable`, see the fail-safe below) and notify
+- [x] Notification and repeated stop while no car is chosen (the charger entry watches its own status and power);
+  repair `shared_charger`; the blueprint skips the car actions while `car_active` is false
+- [ ] Known limits (documented in `docs/charger-control.md`): car-only setups cannot stop an unknown car, energy before
+  the choice is booked to nobody, an unseen unplug keeps the choice
+- [ ] Not atomic: the old car books and the new car takes its meter baseline in separate jobs; kWh charged between
+  them (normally seconds) can be counted twice or not at all
+- [ ] A shared circuit can publish the old circuit values on a car away for one automation run before the new ones
+- [ ] Not tested: a Home Assistant restart with a stored choice, on a running instance
 
 ## Stage 4: several chargers per car
 

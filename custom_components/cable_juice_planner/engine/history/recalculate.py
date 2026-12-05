@@ -15,8 +15,8 @@ class HistoryRecalculate:
 
     def charging_history_recalc_price(self) -> bool:
         db = self.charging_history_db
-        if not db:
-            return False
+        if not db or self.charger_elsewhere():
+            return False  # elsewhere: the shared charger's meter counts another car's charging
         now = self.now()
         sorted_keys = sorted(db.keys(), reverse=True)
         start = sorted_keys[0]

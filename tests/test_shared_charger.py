@@ -71,6 +71,30 @@ def test_a_car_away_from_the_charger_starts_no_session_and_sees_no_charging_with
     assert engine.charger_action == "stop" and engine.charger_stop_request == 0
 
 
+def test_the_hourly_price_recalculation_never_reads_the_meter_for_a_car_away(monkeypatch) -> None:
+    """The last charge of this hour must not grow by what another car charged after it."""
+    engine = _engine(monkeypatch, burst=None)
+    _book(engine, LAST_END_METER, away=True)
+    entry = {**engine.charging_history_db[next(iter(engine.charging_history_db))], "start_charger_meter": LAST_END_METER - 2.0}
+    start = NOW.replace(minute=0)
+    engine.charging_history_db = {start: dict(entry)}
+    result = _job(engine, engine.charging_history_recalc_price, meter=LAST_END_METER + 4.4, away=True, now=NOW.replace(minute=59))
+    assert result.value is False and engine.charging_history_db[start] == entry
+
+
+def test_a_session_that_cannot_be_closed_ends_as_it_was_counted(monkeypatch) -> None:
+    engine = _engine(monkeypatch, burst=None)
+    start = NOW - datetime.timedelta(minutes=10)
+    engine.charging_history_db[start] = {"ended": ">", "kWh": 1.5, "emoji": "", "end_charger_meter": LAST_END_METER}
+    engine.current_charging_session.update(start=start, charging_type="planned", start_charger_meter=LAST_END_METER - 1.5)
+    snap = snapshot(NOW)
+    snap.states[METER], snap.charger_away = "unavailable", True
+    assert engine.run_job(snap, engine.book_unbooked_charging, True).error is None
+
+    assert engine.current_charging_session["start"] is None
+    assert engine.charging_history_db[start]["ended"] != ">" and engine.charging_history_db[start]["kWh"] == 1.5
+
+
 def test_a_car_away_asks_load_balancing_for_nothing(monkeypatch) -> None:
     engine = _engine(monkeypatch, burst=None)
     monkeypatch.setattr(engine, "site_active", lambda: True)

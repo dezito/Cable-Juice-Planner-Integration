@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -228,7 +229,7 @@ async def test_cars_on_one_charger_publish_the_active_cars_decision(hass: HomeAs
     _publish(hass, first, "charge", 10, 70)
     await hass.async_block_till_done()
     assert _action(hass, "one").state == "stop" and _action(hass, "one").attributes["phase_1_amps"] == 0
-    assert _action(hass, "one").attributes["decision"] == _action(hass, "two").attributes["decision"].replace("limit 80", "limit 70")
+    assert _action(hass, "one").attributes["decision"] == _action(hass, "two").attributes["decision"].replace("limit 80 %", "limit 70 %, car not on the charger")
 
     await _unload(hass, first, second)
 
@@ -288,6 +289,62 @@ async def test_load_balancing_counts_a_shared_charger_once(hass: HomeAssistant) 
     assert [car.prefix for car in balancing._counted_members()] == ["two"]
 
     await _unload(hass, first, second, site)
+
+
+async def test_with_no_car_chosen_the_stop_is_asked_again_and_the_user_is_asked_once(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    (charger,) = charger_entries(hass)
+    unit = charger.runtime_data
+    status = MOCK_OPTIONS["status_entity_id"]
+    issue_id = f"shared_charger_{charger.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    assert unit.stop_requests == 0 and _action(hass, "one").attributes["car_active"] is False
+
+    with patch.object(unit, "_notify") as notify:
+        # a charger such as Easee may start by itself at the plug-in
+        hass.states.async_set(status, "awaiting_start")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert unit.stop_requests == 1 and notify.call_count == 1
+        for prefix in ("one", "two"):
+            state = _action(hass, prefix)
+            assert state.state == "stop" and state.attributes["stop_request"] == 1
+        hass.states.async_set(status, "charging")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert unit.stop_requests == 2 and notify.call_count == 1  # asked once for what is plugged in
+
+        await _choose_car(hass, "Cable Juice Planner (two)")
+        assert _action(hass, "two").attributes["car_active"] is True
+        assert _action(hass, "one").attributes["car_active"] is False
+        hass.states.async_set(status, "awaiting_start")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert unit.stop_requests == 2
+
+        # unplugged and plugged in again: asked again
+        hass.states.async_set(status, "disconnected")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        hass.states.async_set(status, "awaiting_start")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert unit.stop_requests == 3 and notify.call_count == 2
+
+    await _unload(hass, first, second)
+
+
+async def test_a_charger_with_one_car_asks_nothing_and_publishes_no_car_active(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+    hass.states.async_set(MOCK_OPTIONS["status_entity_id"], "charging")
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert charger.runtime_data.stop_requests == 0
+    assert "car_active" not in _action(hass, "one").attributes
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"shared_charger_{charger.entry_id}") is None
+
+    await _unload(hass, car)
 
 
 async def test_cars_set_up_at_the_same_time_get_one_charger(hass: HomeAssistant) -> None:

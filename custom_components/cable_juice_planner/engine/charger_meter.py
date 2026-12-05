@@ -146,10 +146,23 @@ class ChargerMeterSource:
             self._book_unbooked_charging(force=True)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not book the charging before the car left the charger: %s %s", err, type(err))
+        self._close_session_as_it_is()
         if self.is_calculating_charging_loss():
             self._stop_charging_loss("The charger was disconnected before charging completed")
         self.charger_was_away = True
         self.mark_dirty("runtime")
+
+    def _close_session_as_it_is(self) -> None:
+        """A session that could not be closed (the meter can't be read): end it with what it last counted, never with a
+        later reading, which would hold another car's charging."""
+        start = self.current_charging_session.get("start")
+        if start is None:
+            return
+        entry = self.charging_history_db.get(start)
+        if isinstance(entry, dict):
+            entry["ended"] = self.now().strftime("%H:%M")
+            self.mark_dirty("charging_history")
+        self.reset_current_charging_session()
 
     def _charger_taken_back(self) -> None:
         """The count starts at the meter's reading now. Without one the car stays away until it can be read."""

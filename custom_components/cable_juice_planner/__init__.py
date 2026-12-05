@@ -24,7 +24,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .management.automation_inputs import automations_using_entity
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
-from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, reload_key
+from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, reload_key, shared_issue_id
 from .const import (
     CONF_ENTITY_PREFIX,
     CONF_NEEDS_CHARGER,
@@ -260,6 +260,9 @@ async def _async_setup_charger(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """A charger: its device and the sensors that show its cars (charger_unit.py)."""
     unit = entry.runtime_data = ChargerUnit(hass, entry)
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHARGER_LINKS, unit.async_check_active_car))
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHARGER_LINKS, unit.async_check_shared_issue))
+    for unsub in unit.async_start_watching():
+        entry.async_on_unload(unsub)
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
@@ -458,6 +461,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         async_refresh_devices(hass)
         return
     if is_charger_entry(entry):
+        ir.async_delete_issue(hass, DOMAIN, shared_issue_id(entry.entry_id))
         async_unlink_charger(hass, entry.entry_id)
         return
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)

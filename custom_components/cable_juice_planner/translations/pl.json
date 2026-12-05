@@ -2212,6 +2212,10 @@
     }
   },
   "issues": {
+    "shared_charger": {
+      "title": "Z {charger} korzysta kilka samochodów",
+      "description": "Z {charger} korzystają {cars}.\n\n- Przy każdym podłączeniu wybierz na ładowarce podłączony samochód. Do tego czasu ładowanie jest zatrzymane.\n- Zachowaj jedną automatyzację ładowarki na samochód. Zaktualizuj schemat (blueprint), gdy pojawi się prośba, aby polecenia samochodu otrzymywał tylko ten przy ładowarce.\n- Własne automatyzacje nie mogą nic wysyłać do samochodu, gdy atrybut `car_active` jego akcji ładowania ma wartość `false`."
+    },
     "fill_up_removed": {
       "title": "Przełącznik Fill up został zastąpiony metodą ładowania",
       "description": "Przełącznik **{switch}** (Optymalne ładowanie tygodniowe) dla {car} był włączony podczas aktualizacji Cable Juice Planner. Optymalne ładowanie tygodniowe jest teraz metodą ładowania, a przełącznik został usunięty. Metodę ładowania **{select}** ustawiono na *Optymalne ładowanie tygodniowe*, więc ładowanie jest takie samo jak wcześniej.\n\nAutomatyzacje w `automations.yaml`, które używają przełącznika: {automations}\n\nAutomatyzacje, skrypty, sceny i pulpity, które używały `{switch}`, muszą zamiast tego używać `select.select_option` dla `{select}` (opcja `weekly`; pozostałe opcje to `fremsynet` dla Przewidującego ładowania AI, `smart`, `always` dla Zawsze ładuj i `off` dla Nie ładuj).\n\nNaprawa pozostaje, dopóki jej nie zignorujesz."

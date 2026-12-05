@@ -1,5 +1,10 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Fahrzeug an {charger} wählen",
+      "message": "An {charger} ist ein Fahrzeug angesteckt, aber nicht erkennbar welches. Das Laden ist gestoppt, bis du das Fahrzeug wählst.",
+      "action": "Fahrzeug wählen"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",

@@ -58,6 +58,7 @@ def _set_action(
     enabled: bool = True,
     limit: int = 0,
     stop_request: int = 0,
+    car_active: bool | None = None,  # only published on a charger several cars share
 ) -> None:
     """The charger action as the integration publishes it, incl. the decision the blueprint triggers on."""
     attributes: dict[str, Any] = {
@@ -68,6 +69,7 @@ def _set_action(
         "charging_limit": limit,
         "stop_request": stop_request,
         "updated": dt_util.now().isoformat(),
+        **({} if car_active is None else {"car_active": car_active}),
     }
     attributes["decision"] = charger_decision(state, attributes)
     hass.states.async_set(ACTION, state, attributes)
@@ -451,6 +453,32 @@ async def test_stop_is_sent_again_on_a_stop_request(hass: HomeAssistant, calls: 
     _set_action(hass, "stop", enabled=False, stop_request=1)
     await hass.async_block_till_done()
     assert calls == ["fail_charger_stop", "car_stop", "fail_amps", "disable"]
+
+
+async def test_a_car_that_is_not_on_a_shared_charger_gets_no_commands(hass: HomeAssistant, calls: list[str]) -> None:
+    """The charger gets every command; the car only while it is the one on the charger."""
+    _set_action(hass, "stop", car_active=False)
+    await _setup(hass, check_charging=False, car_limit_actions=_service("car_limit"), car_amps_actions=_service("car_limit"))
+    calls.clear()
+
+    _set_action(hass, "charge", limit=80, car_active=False)
+    await hass.async_block_till_done()
+    assert calls == ["enable", "fail_amps", "charger_start"]
+
+    calls.clear()
+    _set_action(hass, "stop", car_active=False)
+    await hass.async_block_till_done()
+    _set_action(hass, "stop", stop_request=1, car_active=False)
+    await hass.async_block_till_done()
+    assert calls and not [call for call in calls if call.startswith("car")]
+
+    # it gets the charger while it charges: the whole start, now with the car's commands
+    _set_action(hass, "charge", limit=80, car_active=False)
+    await hass.async_block_till_done()
+    calls.clear()
+    _set_action(hass, "charge", limit=80, car_active=True)
+    await hass.async_block_till_done()
+    assert "car_start" in calls and "car_limit" in calls
 
 
 async def test_stop_request_does_not_stop_charging(hass: HomeAssistant, calls: list[str]) -> None:

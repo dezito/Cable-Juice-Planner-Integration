@@ -7,20 +7,31 @@ its chargers and which of them is its default one.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+import datetime
 import logging
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 
 from .site import charger_devices, update_circuits
+from .utils.helpers import float_or_none
+from .utils.power import power_factor_to_w
 from .const import (
+    CHARGER_CHARGING_STATUS,
+    CHARGER_COMPLETED_STATUS,
     CHARGER_FACING_ATTRIBUTES,
     CHARGER_KEY_FIELDS,
+    CHARGER_NOT_READY_STATUS,
+    CHARGER_READY_STATUS,
     CHARGER_LIMIT_KEYS,
     CHARGER_SHARED_KEYS,
     CIRCUIT_ENTITY_KEYS,
@@ -43,11 +54,17 @@ from .const import (
     default_options,
     is_car_entry,
     is_charger_entry,
+    normalize_state,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 _LOCK_KEY = "charger_link_lock"
+SHARED_CHARGER_ISSUE = "shared_charger"
+PLUGGED_STATUS = CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS
+# with no car chosen: how often a charger that still draws is asked to stop again, and what counts as drawing
+HELD_CHECK_MINUTES = 5
+HELD_DRAW_WATT = 500
 
 
 class ChargerUnit:
@@ -57,6 +74,114 @@ class ChargerUnit:
         self.hass = hass
         self.entry = entry
         self.loaded = reload_key(entry)
+        self.stop_requests = 0  # counted up while no car is chosen: the automations send stop again
+        self._asked = False  # which car it is has been asked for, for what is plugged in now
+
+    # ------------------------------------------------------------------ #
+    # No car chosen: the cars see nothing plugged in (they are away), so the charger itself is watched
+    # ------------------------------------------------------------------ #
+
+    @callback
+    def async_start_watching(self) -> list[Callable[[], None]]:
+        entities = self.entry.data.get(CONF_CHARGER_ENTITIES) or {}
+        unsubs = [
+            async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._links_changed),
+            async_track_time_interval(self.hass, self._check_drawing, datetime.timedelta(minutes=HELD_CHECK_MINUTES)),
+        ]
+        if status_id := entities.get("status_entity_id"):
+            unsubs.append(async_track_state_change_event(self.hass, [status_id], self._status_changed))
+        return unsubs
+
+    def _held(self) -> bool:
+        """Several cars use the charger and none is chosen."""
+        return len(sharing_cars(self.hass, self.entry.entry_id)) > 1 and active_car_id(self.hass, self.entry.entry_id) is None
+
+    def _coordinator(self):
+        """A loaded car of the charger: it knows the charger's states and how the user is notified."""
+        cars = sharing_cars(self.hass, self.entry.entry_id)
+        return next((car.runtime_data for car in cars if getattr(car, "runtime_data", None) is not None), None)
+
+    def _status(self, state) -> str | None:
+        coordinator = self._coordinator()
+        if state is None or coordinator is None:
+            return None
+        return normalize_state(coordinator.canonical_status(state.state))
+
+    def _current_status(self) -> str | None:
+        status_id = (self.entry.data.get(CONF_CHARGER_ENTITIES) or {}).get("status_entity_id")
+        return self._status(self.hass.states.get(status_id)) if status_id else None
+
+    @callback
+    def _status_changed(self, event: Event) -> None:
+        new, old = self._status(event.data.get("new_state")), self._status(event.data.get("old_state"))
+        if new in CHARGER_NOT_READY_STATUS:
+            self._forget_question()
+        elif self._held() and new in PLUGGED_STATUS and new != old:
+            # plugged in (a charger such as Easee may start by itself then), or it started charging
+            if old in CHARGER_NOT_READY_STATUS or new in CHARGER_CHARGING_STATUS:
+                self._ask_stop()
+
+    @callback
+    def _links_changed(self) -> None:
+        """The cars or the choice changed: with something plugged in and no car chosen, charging stops now."""
+        if not self._held():
+            self._forget_question()
+        elif not self._asked and self._current_status() in PLUGGED_STATUS:
+            self._ask_stop()
+
+    @callback
+    def _check_drawing(self, _now) -> None:
+        """No car chosen and still charging: ask for the stop again."""
+        if not self._held():
+            return
+        entities = self.entry.data.get(CONF_CHARGER_ENTITIES) or {}
+        state = self.hass.states.get(entities.get("charger_power_entity_id") or "")
+        value = float_or_none(state.state) if state is not None else None
+        factor = power_factor_to_w(state.attributes.get("unit_of_measurement")) if value is not None else None
+        if self._current_status() in CHARGER_CHARGING_STATUS or (value is not None and factor and abs(value) * factor > HELD_DRAW_WATT):
+            self._ask_stop()
+
+    @callback
+    def _ask_stop(self) -> None:
+        coordinator = self._coordinator()
+        if coordinator is None:
+            return
+        self.stop_requests += 1
+        first, self._asked = not self._asked, True
+        _LOGGER.info("%s: no car chosen, asking for stop (request %s)", self.entry.title, self.stop_requests)
+        if first:
+            self._notify(coordinator)
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
+    def _notify(self, coordinator) -> None:
+        number = self.entry.data.get(CONF_CHARGER_NUMBER)
+        title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
+        message = coordinator.t("ui.charger_choice.message", charger=self.entry.title)
+        persistent_notification.async_create(self.hass, message, title=title, notification_id=f"cjp_charger_{number}_choose_car")
+        action = {"action": "URI", "title": coordinator.t("ui.charger_choice.action"), "uri": f"entityId:select.cjp_charger_{number}_active_car"}
+        self.entry.async_create_task(
+            self.hass, coordinator._async_notify({"message": message, "title": title, "data": {"actions": [action]}}), name="cjp_choose_car"
+        )
+
+    @callback
+    def _forget_question(self) -> None:
+        if self._asked:
+            self._asked = False
+            persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
+
+    @callback
+    def async_check_shared_issue(self) -> None:
+        """A repair while several cars use the charger: choose the car, and update the charger automations."""
+        issue_id = shared_issue_id(self.entry.entry_id)
+        cars = sharing_cars(self.hass, self.entry.entry_id)
+        if len(cars) < 2:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key=SHARED_CHARGER_ISSUE,
+            translation_placeholders={"charger": self.entry.title, "cars": ", ".join(car_label(car) for car in cars)},
+        )
 
     @callback
     def async_check_active_car(self) -> None:
@@ -70,6 +195,10 @@ class ChargerUnit:
         cars = [car.entry_id for car in sharing_cars(self.hass, self.entry.entry_id)]
         if chosen not in cars or len(cars) < 2:
             _store_active_car(self.hass, self.entry, None)
+
+
+def shared_issue_id(charger_id: str) -> str:
+    return f"{SHARED_CHARGER_ISSUE}_{charger_id}"
 
 
 def reload_key(entry: ConfigEntry) -> tuple:
@@ -147,7 +276,11 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
     else:
         entry = hass.config_entries.async_get_entry(source_id)
         source = getattr(entry, "runtime_data", None)
+    # on a shared charger the blueprint sends the car's own commands only to the car that is on it
+    shared = key == "charger_action" and charger_is_shared(hass, coordinator.entry)
     if source is coordinator and not held:
+        if shared and own:
+            own["car_active"] = True
         return coordinator.data.get(key), own
     value = source.data.get(key) if source is not None else None
     attributes: dict[str, Any] = {}
@@ -155,12 +288,17 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
         theirs = source.attributes.get(key) or {} if source is not None else {}
         attributes = {name: item for name, item in own.items() if name not in CHARGER_FACING_ATTRIBUTES}
         attributes.update({name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs})
+        if shared:
+            attributes["car_active"] = False
     if held and value is not None:
         # no car is chosen: stop, never the error mode (it charges at max), whatever that car's own plan says
         if key == "charger_action":
             value = "stop"
+            charger = hass.config_entries.async_get_entry(coordinator.entry.data.get(CONF_DEFAULT_CHARGER) or "")
+            unit = getattr(charger, "runtime_data", None)
             attributes.update(
-                charger_enabled=True, mode="normal", stop_request=0, site_limited=False, phase_1_amps=0, phase_2_amps=0, phase_3_amps=0
+                charger_enabled=True, mode="normal", stop_request=unit.stop_requests if unit is not None else 0, site_limited=False,
+                phase_1_amps=0, phase_2_amps=0, phase_3_amps=0,
             )
         else:
             value = 0

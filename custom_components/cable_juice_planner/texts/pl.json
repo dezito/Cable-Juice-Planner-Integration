@@ -1,5 +1,10 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Wybierz samochód przy {charger}",
+      "message": "Do {charger} podłączono samochód, ale nie wiadomo który. Ładowanie jest zatrzymane, dopóki nie wybierzesz samochodu.",
+      "action": "Wybierz samochód"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "km/kWh",

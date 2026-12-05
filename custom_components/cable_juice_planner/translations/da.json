@@ -2212,6 +2212,10 @@
     }
   },
   "issues": {
+    "shared_charger": {
+      "title": "{charger} bruges af flere biler",
+      "description": "{charger} bruges af {cars}.\n\n- Vælg den tilsluttede bil på laderen, hver gang der sættes i. Indtil da er opladningen stoppet.\n- Behold én lader-automation pr. bil. Opdater blueprintet, når du bliver bedt om det, så kun bilen i laderen får bilens kommandoer.\n- Egne automationer må ikke sende noget til bilen, mens attributten `car_active` på dens charger action er `false`."
+    },
     "fill_up_removed": {
       "title": "Kontakten Fill up er erstattet af en ladeform",
       "description": "Kontakten **{switch}** (Optimal ugeopladning) til {car} var tændt, da Cable Juice Planner blev opdateret. Optimal ugeopladning er nu en ladeform, og kontakten er fjernet. Ladeformen **{select}** er sat til *Optimal ugeopladning*, så opladningen er den samme som før.\n\nAutomationer i `automations.yaml`, der bruger kontakten: {automations}\n\nAutomationer, scripts, scener og dashboards, der brugte `{switch}`, skal i stedet bruge `select.select_option` på `{select}` (valget `weekly`; de andre valg er `fremsynet` for Fremsynet AI-opladning, `smart`, `always` for Lad altid og `off` for Lad ikke).\n\nReparationen bliver, til du ignorerer den."

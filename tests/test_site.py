@@ -319,6 +319,28 @@ async def test_the_active_car_is_not_limited_by_the_other_car_of_its_charger(sha
     assert site.snapshot_for(cars["c"], now)["live"] == [8.0, 8.0, 8.0]
 
 
+@pytest.mark.parametrize(("phases_b", "unknown", "house"), [(3, True, [8.0, 8.0, 8.0]), (1, True, [24.0, 24.0, 24.0]), (1, False, [8.0, 8.0, 8.0])])
+async def test_unlike_cars_with_none_chosen_take_nothing_off_the_house(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, phases_b: int, unknown: bool, house: list[float]
+) -> None:
+    """Which phases a shared charger draws on is not known: nothing is taken off a phase it may not use."""
+    site = CJPSite(hass, make_site_entry(phase_l1_entity_id="sensor.l1", phase_l2_entity_id="sensor.l2", phase_l3_entity_id="sensor.l3"))
+    cars = [FakeCar("a", 1), FakeCar("b", 2, phases=phases_b)]
+    for car in cars:
+        car.config["charger"].update(power_voltage=230.0, charging_max_amp=16, entity_ids={"charger_power_entity_id": "sensor.shared_power"})
+        site.register(car)
+        site.requests[car.entry.entry_id] = [0.0, 0.0, 0.0]
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars[0]])
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_source", lambda *_: ("a", unknown))
+    for phase in (1, 2, 3):
+        hass.states.async_set(f"sensor.l{phase}", "24", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.shared_power", "11040", {"unit_of_measurement": "W"})
+
+    assert site._house() == house
+    await site.async_stop()
+
+
 async def test_site_order_by_priority_then_urgency(fake_site) -> None:
     site, cars = fake_site
     assert site.order() == ["a", "b"]

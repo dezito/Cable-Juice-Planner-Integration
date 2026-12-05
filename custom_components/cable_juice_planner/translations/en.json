@@ -2212,6 +2212,10 @@
     }
   },
   "issues": {
+    "shared_charger": {
+      "title": "{charger} is used by several cars",
+      "description": "{charger} is used by {cars}.\n\n- At every plug-in, choose the plugged-in car on the charger. Until you do, charging is stopped.\n- Keep one charger automation per car. Update the blueprint when asked, so that only the car on the charger gets the car's commands.\n- Your own automations must send nothing to the car while the attribute `car_active` of its charger action is `false`."
+    },
     "fill_up_removed": {
       "title": "The Fill up switch has been replaced by a charging method",
       "description": "The switch **{switch}** (Optimal weekly charging) of {car} was on when Cable Juice Planner was updated. Optimal weekly charging is now a charging method, and the switch is removed. The charging method **{select}** has been set to *Optimal weekly charging*, so the charging is the same as before.\n\nAutomations in `automations.yaml` that use the switch: {automations}\n\nAutomations, scripts, scenes and dashboards that used `{switch}` must use `select.select_option` on `{select}` instead (option `weekly`; the other options are `fremsynet` for Foresighted AI charging, `smart`, `always` for Always charge and `off` for Do not charge).\n\nThe repair stays until you ignore it."

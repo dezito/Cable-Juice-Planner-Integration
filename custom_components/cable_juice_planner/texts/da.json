@@ -1,5 +1,10 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Vælg bil på {charger}",
+      "message": "Der er sat en bil i {charger}, men det kan ikke ses hvilken. Opladningen er stoppet, indtil du vælger bilen.",
+      "action": "Vælg bil"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",

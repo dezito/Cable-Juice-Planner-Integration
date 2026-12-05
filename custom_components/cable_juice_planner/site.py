@@ -519,6 +519,8 @@ class CJPSite:
         for coordinator in self._counted_members():
             if not self._in_meter(coordinator):
                 continue  # on its own meter: the phase sensors never measured it, so there is nothing to take off them
+            if self._unknown_phases(coordinator):
+                continue  # nothing is taken off a phase it may not draw on: the house counts higher, never lower
             if self._power_entity(coordinator) in outside_sensors:
                 continue  # one power sensor for a car inside and one outside: its reading holds the outside car too, so
                 # nothing is taken off the meter for it (the house counts higher, never lower)
@@ -622,7 +624,7 @@ class CJPSite:
         shared = any(self._power_entity(other) == entity_id for other in self._counted_members() if other is not coordinator)
         if not entity_id or shared or (watt := self._watt(entity_id)) is None:
             return request
-        worst = self._worst_case([coordinator], watt)
+        worst = self._worst_case(self._group_members(coordinator), watt)
         if not self._settled(coordinator):
             return [max(a, b) for a, b in zip(worst, request)]
         return worst
@@ -647,6 +649,20 @@ class CJPSite:
         if data.get(CONF_DEFAULT_CHARGER) and charger_is_shared(self.hass, entry):
             return data[CONF_DEFAULT_CHARGER]
         return entry.entry_id
+
+    def _group_members(self, coordinator: CJPCoordinator) -> list[CJPCoordinator]:
+        group = self._charger_group(coordinator)
+        return [other for other in self.members.values() if self._charger_group(other) == group] or [coordinator]
+
+    def _mixed_phases(self, coordinator: CJPCoordinator) -> bool:
+        """The cars of this car's shared charger charge on other phases than each other."""
+        return len({(int(car.config["charger"]["charging_phases"]), self._order(car)) for car in self._group_members(coordinator)}) > 1
+
+    def _unknown_phases(self, coordinator: CJPCoordinator) -> bool:
+        """Mixed cars and none chosen: which phases the charger would draw on is not known."""
+        from .charger_unit import charger_source  # noqa: PLC0415 - charger_unit imports this module
+
+        return self._mixed_phases(coordinator) and charger_source(self.hass, coordinator.entry)[1]
 
     def _counted_members(self) -> list[CJPCoordinator]:
         """One car per charger: on a shared one the active car, else the car the others publish the stop of."""
@@ -678,8 +694,10 @@ class CJPSite:
             # cars without a power sensor share nothing: each is its own group (not one group "")
             return self._power_entity(coordinator) or f"entry:{coordinator.entry.entry_id}"
 
+        # every car, also those away from a shared charger: they ask for nothing, but the phases they charge on count when
+        # it is not known which of them draws
         by_entity: dict[str, list[CJPCoordinator]] = {}
-        for coordinator in self._counted_members():
+        for coordinator in self.members.values():
             by_entity.setdefault(key(coordinator), []).append(coordinator)
         wanted = {key(coordinator) for coordinator in members} if members is not None else None
         for group, sharing in by_entity.items():
@@ -726,6 +744,8 @@ class CJPSite:
             # a car outside the phase meter is not in what the sensors show, so it counts as without phase sensors: with
             # what it was given until it is settled (a fresh 0 W right after a raise frees nothing), like the overload check
             if metered and self._in_meter(other):
+                if self._unknown_phases(other):
+                    continue  # not taken off the house (_house), so already counted there
                 draw = self._car_draw(other, self.requests.get(other.entry.entry_id) or [0.0, 0.0, 0.0])
             else:
                 draw = self._ahead_draw(other)
@@ -1071,7 +1091,9 @@ class CJPSite:
                 entity_id, lambda v, w=watt, cv=car_voltage, cp=car_phases, lim=limit: min(abs(v) * w / cv / cp, lim)
             ) if watt is not None else {}
             inside = self._in_meter(coordinator)
-            cars.append((self._order(coordinator)[:car_phases], draw, inside, inside and entity_id not in outside_sensors))
+            # (the history of a shared charger with unlike cars: which phases it drew on is not known, nothing is taken off)
+            subtract = inside and entity_id not in outside_sensors and not self._mixed_phases(coordinator)
+            cars.append((self._order(coordinator)[:car_phases], draw, inside, subtract))
         # the repair for a main fuse the house and the cars exceed: judged on the phases before the cars are taken off (the fuse
         # carries both). A car outside the phase meter is not in them, so its draw is added (it uses the same fuse).
         # An outside car whose statistics don't cover every hour (no or a wrong unit, missing hours) can't be added right: that
