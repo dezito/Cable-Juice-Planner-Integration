@@ -5,12 +5,8 @@ With **Dashboard in the sidebar** on (default), each car gets its own dashboard,
 haven't set up are removed. You choose the **Sidebar icon** of each car when you add it (default
 `mdi:ev-station`) and can change it under **Configure → General**.
 
-It needs these HACS frontend cards: [Mushroom](https://github.com/piitaya/lovelace-mushroom),
-[ApexCharts Card](https://github.com/RomRider/apexcharts-card),
-[Config Template Card](https://github.com/iantrich/config-template-card) and
-[card-mod](https://github.com/thomasloven/lovelace-card-mod) (only for styling). If Home Assistant can't find
-some of them, a persistent notification lists the missing cards with links to them, see
-[the cards are missing](faq-troubleshooting.md#the-dashboard-shows-errors-or-a-notification-says-cards-are-missing).
+Its cards come with the integration, so no HACS card is needed. A dashboard you edit in the UI keeps your edits; a saved
+copy with cards of an earlier version gets a repair, see [the dashboard shows errors](faq-troubleshooting.md#the-dashboard-shows-errors-or-a-repair-says-the-saved-dashboard-uses-old-cards).
 
 ## Overview
 
@@ -18,13 +14,12 @@ some of them, a persistent notification lists the missing cards with links to th
 |---|---|
 | **Battery level** | the forecast battery level with the planned charging hours |
 | **Electricity prices** | the prices with the solar forecast and the charging plan |
-| **Current rule** | the current charging rule |
 | **Manual / forced charging** | the switches – forced charging only while it is relevant |
-| **Status** | above the trip: battery level (and the [simulated one](cookbook.md#car-integration-that-updates-slowly) when it is on), charging limit, the charger's power and state, estimated range and kWh cost price |
+| **Status** | the battery level as a gauge: the car's, the [simulated one](cookbook.md#car-integration-that-updates-slowly) while the simulation is on, or without a car integration the virtual one. Under it the charger's action and the charging rule, and the charger's power as a chip. With a car integration, the tiles show the other battery level (the one the plan uses, or the car's own while the gauge shows the simulated one) and the charge limit, and also the charger's status, the kWh cost price, the estimated range, the next departure with the level expected at it and the share of departures that were ready in time. The plan boxes (next charge, next trip, the level at departure and the cheapest three hours of the real prices, none when only forecast prices lie ahead) are under the battery chart |
 | **Trip** | departure, arrival, target and preheating |
 | **Public charging** | only while a charge waits for its price |
-| **Charging history** | each charge with time, reason, %, kWh, price and price/kWh, and per month km, kWh, share from solar and price |
-| **Overview** | the plan with a reason for each hour, the departure plan (each row's price and the kWh bought for it, with their own cost when the row's price is a share or counts stored energy or solar, and a total of what the plan buys), the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. With the card_mod add-on installed, tables have no visible row or column borders and every other table row is slightly shaded, starting with the first row (not in a table with one row). The solar steps table under *Settings → Solar → Read more* has the same style |
+| **Charging history** | after the overview, above the trip: each charge with time, reason, %, kWh, price and price/kWh, and per month km, kWh, share from solar and price |
+| **Overview** | the plan with a reason for each hour, the departure plan (each row's price and the kWh bought for it, with their own cost when the row's price is a share or counts stored energy or solar, and a total of what the plan buys), the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. The tables have no visible borders and every other row is shaded, starting with the first row (not in a table with one row); the solar steps table under *Settings → Solar → Read more* has the same style |
 
 | Battery and charging plan | Electricity prices |
 | --- | --- |
@@ -490,7 +485,7 @@ leans the other way). The card says how many connections this concerns, their kW
 comparison without solar uses the same estimate for the table per month: a month gets a CJP figure and a difference only when
 every connection in it has one, and the table and the estimate line stay on the measured span.
 
-Charts under the results (they need the apexcharts-card, like the other charts) show the cost per month of the three, the
+Charts under the results (drawn by the integration's own charts, like the other charts) show the cost per month of the three, the
 difference per month of price-optimized charging and of charging at once against CJP (positive: CJP cheaper), and a line chart of the cumulative saving of CJP per
 month. The settings comparison
 has a monthly cost chart and a cumulative difference line, the comparison without solar monthly cost, price per kWh

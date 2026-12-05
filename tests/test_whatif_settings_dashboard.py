@@ -32,7 +32,7 @@ def _view(language: str) -> tuple[dict, str]:
 @functools.cache  # building the whole dashboard once per language: the tests render the card for many attributes
 def _content(language: str) -> str:
     view, _ = _view(language)
-    return next(c["content"] for c in _cards(view) if c.get("type") == "markdown" and "{% set s = r.settings %}" in c.get("content", ""))
+    return next(c["content"] for c in _cards(view) if c.get("type") in ("markdown", "custom:cjp-markdown-card") and "{% set s = r.settings %}" in c.get("content", ""))
 
 
 def _attributes() -> dict:
@@ -57,7 +57,7 @@ def test_the_view_has_a_scenario_b_section_with_its_entities_and_a_read_more() -
         "button.cjp_tesla_run_what_if_settings", "number.cjp_tesla_what_if_days", "number.cjp_tesla_what_if_start_battery_level",
     ):
         assert entity in entities, entity
-    headings = [c["heading"] for c in _cards(view) if c.get("type") == "heading"]
+    headings = [c["heading"] for c in _cards(view) if c.get("type") == "custom:cjp-heading-card"]
     assert "Reserve and maximum level" in headings
     explain = next(c["content"] for c in _cards(view) if "alternative daily reserve" in c.get("content", ""))
     # the Read more covers what is shown beneath it

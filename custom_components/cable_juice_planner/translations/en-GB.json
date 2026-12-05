@@ -570,7 +570,7 @@
         },
         "data_description": {
           "cron_interval": "Minutes between each check of the plan and the charging.",
-          "dashboard": "Adds a ready-made Cable Juice Planner dashboard to the sidebar for this instance. Needs the HACS cards mushroom, apexcharts-card, config-template-card and card-mod (optional). A notification lists missing cards.",
+          "dashboard": "Adds a ready-made Cable Juice Planner dashboard to the sidebar for this instance. It uses the cards that come with the integration, so no HACS card is needed.",
           "enable_diagnostic_file_log": "Writes a detailed log to cable_juice_planner_PREFIX.log in the config folder (2 MB per file, 3 rotations)."
         }
       },
@@ -1314,7 +1314,7 @@
         },
         "data_description": {
           "cron_interval": "Minutes between each check of the plan and the charging.",
-          "dashboard": "Adds a ready-made Cable Juice Planner dashboard to the sidebar for this instance. Needs the HACS cards mushroom, apexcharts-card, config-template-card and card-mod (optional). A notification lists missing cards.",
+          "dashboard": "Adds a ready-made Cable Juice Planner dashboard to the sidebar for this instance. It uses the cards that come with the integration, so no HACS card is needed.",
           "enable_diagnostic_file_log": "Writes a detailed log to cable_juice_planner_PREFIX.log in the config folder (2 MB per file, 3 rotations)."
         }
       },
@@ -2187,6 +2187,10 @@
     "circuit_zero_on_stop": {
       "title": "The circuit limit is set to 0 A when the car is stopped ({prefix})",
       "description": "The option **Set circuit limit to 0 A when stopped** is on for {prefix}. Every stop then also sets the circuit limit to 0 A, so a car that starts by itself on plug-in cannot charge.\n\nThis is only right while the charger is alone on its circuit. If another charger now shares the circuit (for example one that was added later), it gets no current while this car's plan says stop, which is most of the day. Check that no other charger is on the circuit. If one is, turn the option off, or link the chargers under **Chargers on the same circuit** on the Load balancing page: a linked circuit is never changed by this option. Cable Juice Planner cannot see chargers that are not linked.\n\nIf the charger really is alone, choose **Ignore** on this repair. It disappears by itself when the option is turned off. Turn the option off before you remove the integration or its automation, or the circuit stays at 0 A."
+    },
+    "dashboard_custom_old_cards": {
+      "title": "Saved dashboard uses old cards",
+      "description": "The saved copy of the Cable Juice Planner dashboard for {name} still uses cards of earlier versions (ApexCharts, Config Template or Timer Bar). The integration's own cards replace them, so the copy may show errors. Reset the dashboard with the Reset dashboard button of the integration to get the new cards, or edit the copy. The message goes away when the copy is clean or the dashboard is reset."
     }
   }
 }

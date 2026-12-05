@@ -56,7 +56,7 @@ def _block(view: dict, key: str, value: str) -> list[dict]:
     section: a section can hold several headings."""
     for section in view["sections"]:
         cards = section["cards"]
-        starts = [index for index, card in enumerate(cards) if card.get("type") == "heading"]
+        starts = [index for index, card in enumerate(cards) if card.get("type") == "custom:cjp-heading-card"]
         for start, stop in zip(starts, [*starts[1:], len(cards)]):
             if cards[start].get(key) == value:
                 return cards[start:stop]
@@ -123,12 +123,12 @@ def test_dashboard_for_a_car_without_solar() -> None:
     assert "sensor.ev_battery_level" in text
     dashboard = yaml.safe_load(text)
     assert [view["title"] for view in dashboard["views"]] == ["Oversigt", "Indstillinger", "Analyse", "What-if"]
-    headings = [card["heading"] for card in _cards(dashboard) if card.get("type") == "heading"]
+    headings = [card["heading"] for card in _cards(dashboard) if card.get("type") == "custom:cjp-heading-card"]
     # no solar, no virtual car: their sections are gone with their headings
     assert "Sol og husbatteri" not in headings and "Virtuel elbil" not in headings
     assert "Arbejdsplan" in headings and "Billig strøm" in headings
     # the overview markdown is shown as the integration writes it
-    contents = [card.get("content") for card in _cards(dashboard) if card.get("type") == "markdown"]
+    contents = [card.get("content") for card in _cards(dashboard) if card.get("type") in ("markdown", "custom:cjp-markdown-card")]
     assert "{{ state_attr('sensor.cjp_tesla_overview', 'overview') }}" in contents
     # the debug info badge depends on the owner's input_boolean, so it is removed without it
     assert "cable_juice_planner.debug_info" not in text
@@ -207,15 +207,23 @@ def test_every_language_has_every_text() -> None:
     assert {language: sorted(every - found) for language, found in keys.items() if every - found} == {}
 
 
+def _kinds(cards: list) -> list[str]:
+    """The kinds of cards: the integration's own cards by their kind, and both markdown cards (built-in or the integration's) as markdown."""
+    names = {"custom:cjp-heading-card": "heading", "custom:cjp-chart-card": "chart", "custom:cjp-markdown-card": "markdown", "markdown": "markdown"}
+    return [names[card["type"]] for card in cards]
+
+
 def test_dashboard_layout() -> None:
     config = const.build_config({**OPTIONS, "language": "da"})
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "binary_sensor.cjp_tesla_public_charging_session_done"}
     overview, settings, *_ = yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing))["views"]
-    headings = lambda view: [card["heading"] for card in _cards(view) if card.get("type") == "heading"]  # noqa: E731
-    # the charging history above the overview, like the old dashboard
-    contents = [card.get("content") for card in _cards(overview) if card.get("type") == "markdown"]
-    history = contents.index("{{ state_attr('sensor.cjp_tesla_charging_history', 'history') }}")
-    assert contents[history + 1] == "{{ state_attr('sensor.cjp_tesla_overview', 'overview') }}"
+    headings = lambda view: [card["heading"] for card in _cards(view) if card.get("type") == "custom:cjp-heading-card"]  # noqa: E731
+    # the charging history takes the place the status card had below the trip's section: the status card is on top,
+    # the overview follows the forced charging, and the history starts the next section
+    contents = [card.get("content") for card in _cards(overview) if card.get("type") in ("markdown", "custom:cjp-markdown-card")]
+    overview_index = contents.index("{{ state_attr('sensor.cjp_tesla_overview', 'overview') }}")
+    assert contents[overview_index + 1] == "{{ state_attr('sensor.cjp_tesla_charging_history', 'history') }}"
+    assert overview["sections"][1]["cards"][0]["type"] == "custom:cjp-status-card"
     # no rule twice in the settings: the modes with their own section are only there
     settings_ids = [row["entity"] for card in _cards(settings) if card.get("type") == "entities" for row in card["entities"] if "entity" in row]
     # manual and forced charging are only on the overview
@@ -229,10 +237,10 @@ def test_dashboard_layout() -> None:
     assert "Manuel ladning" in headings(overview)
     # status above the trip, manual charging below the trip, before the emoji description
     trip_section = next(section for section in overview["sections"] if "Manuel ladning" in headings(section))
-    assert headings(trip_section)[:2] == ["Status", "Tur"]
+    assert headings(trip_section)[:1] == ["Tur"]
     assert "emoji_description" in trip_section["cards"][-1].get("content", "")
     # the battery chart: the planned km per day, not the battery level history
-    chart = next(card for card in _cards(overview) if card.get("type") == "custom:apexcharts-card")
+    chart = next(card for card in _cards(overview) if card.get("type") == "custom:cjp-chart-card")
     assert [series.get("yaxis_id") for series in chart["series"]] == ["distance", "level", "charge"]
     for series in chart["series"]:
         generator = series["data_generator"]
@@ -243,7 +251,7 @@ def test_dashboard_layout() -> None:
     conditional = next(card for card in _cards(overview) if card.get("type") == "conditional" and "Offentlig ladning" in headings(card))
     assert conditional["conditions"] == [{"condition": "state", "entity": "binary_sensor.cjp_tesla_public_charging_session_done", "state": "on"}]
     # the queue: how many are waiting and which session the cost is for
-    queue = next(card["content"] for card in _cards(conditional) if card.get("type") == "markdown" and "public_charging_session'" in card.get("content", ""))
+    queue = next(card["content"] for card in _cards(conditional) if card.get("type") in ("markdown", "custom:cjp-markdown-card") and "public_charging_session'" in card.get("content", ""))
     assert "sessions | length > 1" in queue and "sessions[0].start_battery_level" in queue
     assert "@@" not in queue
 
@@ -333,17 +341,17 @@ def test_simulated_battery_level_on_the_dashboard() -> None:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "number.cjp_tesla_battery_level"}
     dashboard = yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing))
     overview, settings, *_ = dashboard["views"]
-    status = next(card for card in _cards(overview) if card.get("type") == "entities" and any(row.get("entity") == "sensor.ev_battery_level" for row in card["entities"]))
+    status = next(card for card in _cards(overview) if card.get("type") == "custom:cjp-status-card" and any(row.get("entity") == "sensor.ev_battery_level" for row in card["entities"]))
     assert [row["entity"] for row in status["entities"]][:2] == ["sensor.ev_battery_level", "number.cjp_tesla_battery_level"]
-    graph = next(card for card in _cards(dashboard) if card.get("type") == "history-graph" and any(row.get("entity") == "sensor.ev_battery_level" for row in card["entities"]))
+    graph = next(card for card in _cards(dashboard) if card.get("type") == "custom:cjp-chart-card" and any(row.get("entity") == "sensor.ev_battery_level" for row in card.get("entities", [])))
     assert "number.cjp_tesla_battery_level" in [row["entity"] for row in graph["entities"]]
     # forced charging follows the level the plan uses
     forced = next(c for c in _cards(overview) if c.get("type") == "conditional" and "forced_charging_daily_battery_level" in yaml.dump(c["card"]))
     assert {c["entity"] for branch in forced["conditions"][0]["conditions"] for c in branch["conditions"]} == {"number.cjp_tesla_battery_level"}
     # the virtual car section is named after the simulation, with its read more (only the battery level is left in it)
-    headings = [card["heading"] for card in _cards(settings) if card.get("type") == "heading"]
+    headings = [card["heading"] for card in _cards(settings) if card.get("type") == "custom:cjp-heading-card"]
     assert "Simuleret batteriniveau" in headings and "Virtuel elbil" not in headings
-    contents = [card["content"] for card in _cards(settings) if card.get("type") == "markdown"]
+    contents = [card["content"] for card in _cards(settings) if card.get("type") in ("markdown", "custom:cjp-markdown-card")]
     assert any("state_attr('number.cjp_tesla_battery_level', 'help')" in content for content in contents)
 
 
@@ -364,7 +372,7 @@ def test_settings_read_more_includes_each_help_group() -> None:
         "number.cjp_tesla_ev_charge_after_powerwall_battery_level",
     }
     settings = yaml.safe_load(render_dashboard(const.build_config(options), "tesla", "entry1", existing))["views"][1]
-    contents = [card["content"] for card in _cards(settings) if card.get("type") == "markdown"]
+    contents = [card["content"] for card in _cards(settings) if card.get("type") in ("markdown", "custom:cjp-markdown-card")]
     cheap_help = next(content for content in contents if "limits_help" in content)
     solar_help = next(content for content in contents if "{{ solar_help }}" in content)
     powerwall_help = next(content for content in contents if "{{ powerwall_help }}" in content)
@@ -421,7 +429,7 @@ def test_learning_and_forecast_settings_have_their_own_sections() -> None:
             ("section_forecast_settings", ["forecast-help", "forecast-type-description", "---", "price-help"]),
         ):
             block = _block(settings, "heading", texts[f"dashboard.{key}"])
-            read_more = next(card["content"] for card in block if card.get("type") == "markdown")
+            read_more = next(card["content"] for card in block if card.get("type") in ("markdown", "custom:cjp-markdown-card"))
             rendered_read_more = Environment().from_string(read_more).render(
                 state_attr=lambda entity, attribute: attributes.get((entity, attribute))
             )
@@ -438,7 +446,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     assert settings["max_columns"] == 4
     assert "dense_section_placement" not in settings  # dense placement pulls a section into a gap above its group heading
     layout = [
-        (part.get("column_span", 1), [card["heading"].strip("@") for card in part["cards"] if card["type"] == "heading"])
+        (part.get("column_span", 1), [card["heading"].strip("@") for card in part["cards"] if card["type"] == "custom:cjp-heading-card"])
         for part in settings["sections"]
     ]
     assert layout == [
@@ -506,7 +514,7 @@ def _sections_of(settings: dict) -> dict[str, list[str]]:
     for grid in (card for card in _cards(settings) if card.get("type") == "grid"):
         heading = None
         for card in grid["cards"]:
-            if card.get("type") == "heading":
+            if card.get("type") == "custom:cjp-heading-card":
                 heading = card["heading"]
             elif card.get("type") == "entities":
                 sections.setdefault(heading, []).extend(row if isinstance(row, str) else row["entity"] for row in card["entities"] if isinstance(row, str) or "entity" in row)
@@ -564,10 +572,10 @@ def test_settings_without_extras_leave_no_empty_section(climate: str, car: bool)
     headings = []
     for section in settings["sections"]:
         cards = section["cards"]
-        assert cards and cards[0]["type"] == "heading", section
+        assert cards and cards[0]["type"] == "custom:cjp-heading-card", section
         headings.append(cards[0]["heading"])
         if section.get("column_span") != 4:
-            assert any(card["type"] != "heading" and "<details><summary>Read more" not in card.get("content", "") for card in cards), cards[0]
+            assert any(card["type"] != "custom:cjp-heading-card" and "<details><summary>Read more" not in card.get("content", "") for card in cards), cards[0]
     assert ("Preheating" in headings) is bool(climate)
     assert ("Virtual EV" in headings) is not car
     assert {"Learning", "Charging loss", "Forecasts"} <= set(headings)
@@ -590,15 +598,16 @@ def test_preheating_has_its_own_help() -> None:
 
 
 def test_solar_read_more_has_the_table_style_of_overview_and_analysis() -> None:
-    """The solar steps table in "Read more" gets the same card-mod table style as the tables on Overview and Analysis."""
+    """The solar steps table in "Read more" gets the same table style as the tables on Overview and Analysis."""
     options = {**OPTIONS, "language": "da", "production_entity_id": "sensor.solar"}
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.solar", "switch.cjp_tesla_solar_charging"}
     views = yaml.safe_load(render_dashboard(const.build_config(options), "tesla", "entry1", existing))["views"]
-    cards = [card for view in views for card in _cards(view) if card.get("type") == "markdown"]
+    cards = [card for view in views for card in _cards(view) if card.get("type") in ("markdown", "custom:cjp-markdown-card")]
     solar = next(card for card in cards if "solar_help" in card["content"])
     overview = next(card for card in cards if "sensor.cjp_tesla_overview" in card["content"])
-    assert solar["card_mod"] == overview["card_mod"]
-    assert "table, th, td" in solar["card_mod"]["style"]["ha-markdown$"]
+    # the table style is the markdown card's own (no card-mod): both are the same card
+    assert solar["type"] == overview["type"] == "custom:cjp-markdown-card"
+    assert "card_mod" not in solar and "card_mod" not in overview
 
 
 def test_entity_help_uses_spaced_bold_italic_labels() -> None:
@@ -789,7 +798,7 @@ def test_analysis_sections_include_controls_for_their_graphs() -> None:
 def _price_charts(options: dict) -> list[str]:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.eds", "sensor.sl_price"}
     overview = yaml.safe_load(render_dashboard(const.build_config({**OPTIONS, "language": "da", **options}), "tesla", "entry1", existing))["views"][0]
-    return [s["entity"] for c in _cards(overview) if c.get("type") == "custom:apexcharts-card" for s in c["series"][:1] if s.get("yaxis_id") == "price"]
+    return [s["entity"] for c in _cards(overview) if c.get("type") == "custom:cjp-chart-card" for s in c["series"][:1] if s.get("yaxis_id") == "price"]
 
 
 def test_one_price_chart_stromligning_preferred() -> None:
@@ -805,13 +814,9 @@ def test_price_chart_tooltip_series_share_one_timeline() -> None:
         {"stromligning_buy_current_price": "sensor.sl_price"},
     ):
         overview = yaml.safe_load(render_dashboard(const.build_config({**OPTIONS, "language": "en", **options}), "tesla", "entry1", existing))["views"][0]
-        chart = next(card for card in _cards(overview) if card.get("type") == "custom:apexcharts-card" and card.get("series", [{}])[0].get("yaxis_id") == "price")
-        assert chart["apex_config"]["tooltip"]["enabledOnSeries"] == [0, 1, 2, 4]
-        assert chart["apex_config"]["tooltip"]["followCursor"] is True
-        assert chart["apex_config"]["tooltip"]["fixed"]["enabled"] is False
-        custom = chart["apex_config"]["tooltip"]["custom"]
-        assert "const indices = [0, 1, 2, 4];" in custom
-        assert custom.strip().endswith("}")
+        chart = next(card for card in _cards(overview) if card.get("type") == "custom:cjp-chart-card" and card.get("series", [{}])[0].get("yaxis_id") == "price")
+        assert chart["apex_config"]["tooltip"]["enabledOnSeries"] == [0, 1, 2, 4]  # the one tooltip option the card reads
+        assert not {"custom", "followCursor", "fixed", "shared", "intersect"} & set(chart["apex_config"]["tooltip"])
         for index in (0, 1, 2, 4):
             generator = chart["series"][index]["data_generator"]
             assert "const times = [...new Set(" in generator
@@ -827,16 +832,17 @@ def test_price_chart_tooltip_series_share_one_timeline() -> None:
         assert "data.push([start, 0]" not in planned["data_generator"]
 
 
-def test_every_chart_has_a_shared_non_intersecting_tooltip() -> None:
+def test_no_chart_sets_a_tooltip_option_the_card_ignores() -> None:
     config = const.build_config({**OPTIONS, "language": "en"})
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.price"}
     content = yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing))
-    charts = [card for card in _cards(content) if card.get("type") == "custom:apexcharts-card"]
+    # the charts with series (the history graphs have their own tooltip in the card)
+    charts = [card for card in _cards(content) if card.get("type") == "custom:cjp-chart-card" and "series" in card]
     assert charts
     for chart in charts:
-        tooltip = chart["apex_config"]["tooltip"]
-        assert tooltip["shared"] is True
-        assert tooltip["intersect"] is False
+        # the card draws its own tooltip: ApexCharts' shared, intersect, follow-cursor and custom options are not read
+        tooltip = (chart.get("apex_config") or {}).get("tooltip") or {}
+        assert not {"shared", "intersect", "followCursor", "fixed", "custom"} & set(tooltip), chart
 
 
 def test_price_forecast_chart_series_share_the_same_hours() -> None:
@@ -870,8 +876,8 @@ def test_charging_loss_section_on_analysis() -> None:
     text = render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing)
     assert "@@" not in text
     analysis = yaml.safe_load(text)["views"][2]
-    assert "Ladetab pr. effekt" in [c["heading"] for c in _cards(analysis) if c.get("type") == "heading"]
-    charts = [c for c in _cards(analysis) if c.get("type") == "custom:apexcharts-card" and c.get("graph_span") == "12h"]
+    assert "Ladetab pr. effekt" in [c["heading"] for c in _cards(analysis) if c.get("type") == "custom:cjp-heading-card"]
+    charts = [c for c in _cards(analysis) if c.get("type") == "custom:cjp-chart-card" and c.get("graph_span") == "12h"]
     # the loss by charging power (measurements and model) and what it is made of (fixed use + percentage loss)
     assert len(charts) == 2 and all(s["entity"] == "sensor.cjp_tesla_charging_loss_model" for c in charts for s in c["series"])
     assert [c["header"]["title"] for c in charts] == ["Tab mod ladeeffekt", "Hvad tabet består af"]
@@ -880,7 +886,7 @@ def test_charging_loss_section_on_analysis() -> None:
     assert "button.cjp_tesla_recalculate_charging_loss" in buttons
     assert "switch.cjp_tesla_calculate_charging_loss" not in buttons
     analysis_help = "\n".join(
-        card.get("content", "") for card in _cards(analysis) if card.get("type") == "markdown"
+        card.get("content", "") for card in _cards(analysis) if card.get("type") in ("markdown", "custom:cjp-markdown-card")
     )
     assert "Brug målt ladetab" not in analysis_help
     # without a car integration there is no loss to measure: the section is gone. The charging curve is learned there too,
@@ -921,11 +927,11 @@ def test_what_if_scenarios_that_need_drives_are_left_out_without_a_car() -> None
         return next(view for view in dashboard["views"] if view.get("path") == "what-if")
 
     with_car = what_if(render())
-    headings = [card.get("heading") for card in _cards(with_car) if card.get("type") == "heading"]
+    headings = [card.get("heading") for card in _cards(with_car) if card.get("type") == "custom:cjp-heading-card"]
     assert all(heading in headings for heading in [*needing_drives, *kept])
 
     virtual = what_if(render(usable_battery_level_entity_id=""))
-    headings = [card.get("heading") for card in _cards(virtual) if card.get("type") == "heading"]
+    headings = [card.get("heading") for card in _cards(virtual) if card.get("type") == "custom:cjp-heading-card"]
     assert not any(heading in headings for heading in needing_drives)
     assert all(heading in headings for heading in kept)
     dumped = yaml.safe_dump(virtual)
@@ -959,9 +965,9 @@ def test_economy_section_on_analysis() -> None:
     text = render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing)
     assert "@@" not in text
     analysis = yaml.safe_load(text)["views"][2]
-    headings = [c["heading"] for c in _cards(analysis) if c.get("type") == "heading"]
+    headings = [c["heading"] for c in _cards(analysis) if c.get("type") == "custom:cjp-heading-card"]
     assert headings[:2] == ["Resultater og plan", "Økonomi"]  # (the group heading first)
-    charts = [c for c in _cards(analysis) if c.get("type") == "custom:apexcharts-card" and c["series"][0]["entity"] == "sensor.cjp_tesla_economy"]
+    charts = [c for c in _cards(analysis) if c.get("type") == "custom:cjp-chart-card" and "series" in c and c["series"][0]["entity"] == "sensor.cjp_tesla_economy"]
     assert len(charts) == 2
     # the simulated subscription comparison lives on the What-if view, not under Economy
     analysis_text = yaml.safe_dump(analysis, allow_unicode=True)
@@ -975,7 +981,7 @@ def test_what_if_view_holds_the_subscription_comparison() -> None:
     assert "@@" not in text
     view = yaml.safe_load(text)["views"][3]
     assert view["path"] == "what-if" and view["title"] == "What-if" and view["icon"] == "mdi:flask-outline"
-    headings = [c["heading"] for c in _cards(view) if c.get("type") == "heading"]
+    headings = [c["heading"] for c in _cards(view) if c.get("type") == "custom:cjp-heading-card"]
     assert headings == ["CJP mod prisoptimeret opladning og opladning med det samme", "Reserve og maksimalt niveau", "Uden sol: planlagt fra nettet", "Bilens solenergi erstattet af nettet", "Fast månedlig ladepris"]
     entities = [row["entity"] for c in _cards(view) if c.get("type") == "entities" for row in c["entities"]]
     assert entities == [
@@ -989,7 +995,7 @@ def test_what_if_view_holds_the_subscription_comparison() -> None:
         "number.cjp_tesla_what_if_days", "number.cjp_tesla_what_if_start_battery_level", "button.cjp_tesla_run_what_if_no_solar",
         "number.cjp_tesla_subscription_monthly_price",
     ]
-    markdown = "\n".join(c.get("content", "") for c in _cards(view) if c.get("type") == "markdown")
+    markdown = "\n".join(c.get("content", "") for c in _cards(view) if c.get("type") in ("markdown", "custom:cjp-markdown-card"))
     # Read more covers the simulated nature, the price field, completed months and the recorded-history limit
     assert "ændrer aldrig den aktuelle plan" in markdown
     assert "0 slår det fra" in markdown and "0 slår sammenligningen fra" in markdown
@@ -1013,7 +1019,7 @@ def test_what_if_subscription_template_branches() -> None:
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     view = yaml.safe_load(render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing))["views"][3]
-    template = next(c["content"] for c in _cards(view) if c.get("type") == "markdown" and "subscription_total" in c.get("content", ""))
+    template = next(c["content"] for c in _cards(view) if c.get("type") in ("markdown", "custom:cjp-markdown-card") and "subscription_total" in c.get("content", ""))
     sensor = re.search(r"states\.sensor\.(\w+)\.attributes", template).group(1)
 
     def render(attributes: dict) -> str:
@@ -1049,7 +1055,7 @@ def test_analysis_sections() -> None:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": "da"}), "tesla", "entry1", existing)
     assert "@@" not in text
-    headings = [c["heading"] for c in _cards(yaml.safe_load(text)["views"][2]) if c.get("type") == "heading"]
+    headings = [c["heading"] for c in _cards(yaml.safe_load(text)["views"][2]) if c.get("type") == "custom:cjp-heading-card"]
     for heading in ("Ladeeffekt efter batteriniveau", "Kørsel og temperatur", "Klar til afgang", "Lært kørselsafstand", "Planlagt mod faktisk ladet", "Batterikapacitet"):
         assert heading in headings
 
@@ -1074,7 +1080,7 @@ def test_analysis_sections_without_a_car() -> None:
     existing = (_own("tesla") - no_ev_entities) | {"sensor.charger_status", "sensor.eds"}
     config = const.build_config({**OPTIONS, "language": "da", "usable_battery_level_entity_id": "", "energidataservice_buy_entity_id": "sensor.eds"})
     analysis = yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing))["views"][2]
-    headings = [c["heading"] for c in _cards(analysis) if c.get("type") == "heading"]
+    headings = [c["heading"] for c in _cards(analysis) if c.get("type") == "custom:cjp-heading-card"]
     # also the headings that share a section with one that needs the car stay
     for heading in ("Prisprognose", "Prognosens træfsikkerhed", "Planlagt mod faktisk ladet", "Lært afgang og hjemkomst", "Ladeeffekt efter batteriniveau"):
         assert heading in headings
@@ -1082,11 +1088,11 @@ def test_analysis_sections_without_a_car() -> None:
         assert heading not in headings
     # and their cards stay with them, without the cards of the removed heading
     planned = _block(analysis, "heading", "Planlagt mod faktisk ladet")
-    assert [card["type"] for card in planned] == ["heading", "markdown", "markdown", "custom:apexcharts-card"]
-    assert [card["type"] for card in _block(analysis, "heading", "Lært afgang og hjemkomst")] == ["heading", "markdown", "markdown"]
+    assert _kinds(planned) == ["heading", "markdown", "markdown", "chart"]
+    assert _kinds(_block(analysis, "heading", "Lært afgang og hjemkomst")) == ["heading", "markdown", "markdown"]
     dumped = yaml.safe_dump(analysis, allow_unicode=True)
     assert "a.departures" not in dumped and "learned_distance" not in dumped and "capacity_months" not in dumped
-    contents = [c.get("content", "") for c in _cards(analysis) if c.get("type") == "markdown"]
+    contents = [c.get("content", "") for c in _cards(analysis) if c.get("type") in ("markdown", "custom:cjp-markdown-card")]
     assert any("attributes.forecast or {}" in content and "Husets forbrug pr. time i kWh" in content for content in contents)
 
 
@@ -1097,7 +1103,7 @@ def _analysis_groups(dashboard: dict) -> list[tuple[str, list[str]]]:
     groups: list[tuple[str, list[str]]] = []
     for section in view["sections"]:
         cards = section.get("cards") or []
-        headings = [card for card in cards if card.get("type") == "heading"]
+        headings = [card for card in cards if card.get("type") == "custom:cjp-heading-card"]
         if len(cards) == 1 and headings and headings[0].get("heading_style") == "title":
             assert section["column_span"] == 4
             groups.append((headings[0]["heading"], []))
@@ -1127,8 +1133,8 @@ def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
     analysis = next(item for item in (view["views"] if isinstance(view, dict) else view) if item["path"] == "analysis")
     layout = [
         (part.get("column_span", 1), [
-            (card["heading"] if card["type"] == "heading" else card["title"]).strip("@").removeprefix("section_")
-            for card in part["cards"] if card["type"] in ("heading", "history-graph")
+            (card["heading"] if card["type"] == "custom:cjp-heading-card" else card["title"]).strip("@").removeprefix("section_")
+            for card in part["cards"] if card["type"] == "custom:cjp-heading-card" or (card["type"] == "custom:cjp-chart-card" and "entities" in card)
         ])
         for part in analysis["sections"]
     ]
@@ -1226,11 +1232,11 @@ async def test_sidebar_icon_follows_the_dashboard_icon_option(hass: HomeAssistan
 
 
 def _group(title: str) -> dict:
-    return {"type": "grid", "column_span": 4, "cards": [{"type": "heading", "heading": title, "heading_style": "title"}]}
+    return {"type": "grid", "column_span": 4, "cards": [{"type": "custom:cjp-heading-card", "heading": title, "heading_style": "title"}]}
 
 
 def _section(title: str, icon: str = "mdi:x") -> dict:
-    return {"type": "grid", "column_span": 2, "cards": [{"type": "heading", "heading": title, "icon": icon}, {"type": "markdown", "content": "x"}]}
+    return {"type": "grid", "column_span": 2, "cards": [{"type": "custom:cjp-heading-card", "heading": title, "icon": icon}, {"type": "markdown", "content": "x"}]}
 
 
 def test_a_group_heading_never_stands_alone() -> None:
@@ -1238,7 +1244,7 @@ def test_a_group_heading_never_stands_alone() -> None:
     from custom_components.cable_juice_planner.management.dashboard_build import _drop_empty_groups
 
     history = _section("History", "mdi:chart-line")
-    graphs = {"type": "grid", "cards": [{"type": "history-graph"}]}  # (a History whose heading was dropped as empty)
+    graphs = {"type": "grid", "cards": [{"type": "custom:cjp-chart-card", "entities": []}]}  # (a History whose heading was dropped as empty)
     sections = [_group("A"), _section("a1"), _group("B"), _group("C"), _section("c1"), _group("D"), history, _group("E")]
     kept = _drop_empty_groups({"views": [{"path": "analysis", "sections": sections}]})["views"][0]["sections"]
     assert [s["cards"][0]["heading"] for s in kept] == ["A", "a1", "C", "c1", "History"]
@@ -1250,3 +1256,11 @@ def test_a_group_heading_never_stands_alone() -> None:
     assert [s["cards"][0].get("heading") for s in kept] == ["A", "a1", "C", None]
     other = {"path": "what-if", "sections": [_group("A"), _group("B")]}
     assert _drop_empty_groups(other) == other
+
+
+@pytest.mark.parametrize("template", sorted(path.name for path in TEMPLATE_DIR.glob("*.yaml")))
+def test_every_read_more_body_is_markdown(template: str) -> None:
+    """A blank line after </summary>: without it the body is part of the HTML block and its markdown is not rendered."""
+    text = expand_includes((TEMPLATE_DIR / template).read_text(encoding="utf-8"))
+    contents = [node["content"] for node in _cards(yaml.safe_load(text)) if isinstance(node.get("content"), str)]
+    assert [content[:80] for content in contents if re.search(r"</summary>\n(?!\n)", content)] == []

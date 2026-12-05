@@ -19,6 +19,9 @@ At setup it is rewritten for this config entry:
   without sections; without a car also the analysis headings, with their cards, that only show its data
   and the What-if scenarios that replay recorded drives (A, B, no solar)
 * ``@@key@@`` placeholders -> ``dashboard.key`` of texts/<language>.json
+* live sensors for the cards (``live``: the battery level the plan uses, the charger power, the outdoor temperature),
+  the status card's simulated gauge (hero) while the simulation is on, the buy sensor of the plan chart (its cheapest hours' unit),
+  and the debug tab (only with the debug switch)
 
 The result is written to .storage and served as a Lovelace dashboard that can be edited in
 the UI: once the user saves it, the saved copy is shown instead of the generated one until
@@ -26,7 +29,6 @@ it is reset (reset_dashboard button, or deleting the config in the raw configura
 """
 from __future__ import annotations
 
-from collections.abc import Callable
 import json
 import logging
 import re
@@ -42,6 +44,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.json import cached_json_fragment, json_fragment
 from homeassistant.helpers.storage import Store
 
@@ -49,7 +52,7 @@ from ..const import CONF_CAR_NAME, DOMAIN, ENTITY_ID_PREFIX, PRICE_CORRECTION_MA
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..prices import price_chart_provider_name, price_dashboard_entities
-from .dashboard_cards import async_update_card_notification, async_watch_card_resources
+from ..prices.dashboard import CHART_ENTITY
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,6 +84,24 @@ EV_SECTIONS = (
 # (virtual EV) no drive is ever recorded or derived, so they never give a result: left out of the view.
 # The solar scenario (D) and the fixed monthly price do not use drives and stay.
 EV_WHAT_IF_SECTIONS = ("@@what_if_a_title@@", "@@what_if_b_title@@", "@@what_if_ns_title@@")
+# the integration's own cards (frontend/cjp-cards.js) the template uses; built-in types are accepted too
+HEADING_CARD = "custom:cjp-heading-card"
+MARKDOWN_CARD = "custom:cjp-markdown-card"
+STATUS_CARD = "custom:cjp-status-card"
+DEBUG_BOOLEAN = "input_boolean.dezito_show_debug_button"
+# the cards and styles of earlier versions: a saved copy of the dashboard that still has one needs a reset (repair)
+OLD_CARD_MARKERS = ("custom:apexcharts-card", "custom:config-template-card", "custom:timer-bar-card")
+DASHBOARD_ISSUE = "dashboard_custom_old_cards"
+# the x axis quantity of a chart (live_axis in the template) -> the live sensor the card reads for it
+LIVE_AXES = {"soc": "soc", "power": "charger_power", "temp": "temp"}
+
+
+def _is_heading(node: Any) -> bool:
+    return isinstance(node, dict) and node.get("type") in (HEADING_CARD, "heading")
+
+
+def _is_markdown(node: Any) -> bool:
+    return isinstance(node, dict) and node.get("type") in (MARKDOWN_CARD, "markdown")
 
 
 def dashboard_url(prefix: str) -> str:
@@ -101,10 +122,15 @@ def custom_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 class CJPDashboard(lovelace_dashboard.LovelaceYAML):
     """The generated YAML file, but editable: the frontend only offers editing in storage mode."""
 
-    def __init__(self, hass: HomeAssistant, url_path: str, config: dict[str, Any], store: Store[dict[str, Any]], custom: dict[str, Any] | None) -> None:
+    def __init__(
+        self, hass: HomeAssistant, url_path: str, config: dict[str, Any], store: Store[dict[str, Any]], custom: dict[str, Any] | None,
+        *, entry_id: str, name: str,
+    ) -> None:
         super().__init__(hass, url_path, config)
         self._store = store
         self._custom = custom
+        self._entry_id = entry_id
+        self._name = name
         self._custom_json: json_fragment | None = None
 
     @property
@@ -135,6 +161,7 @@ class CJPDashboard(lovelace_dashboard.LovelaceYAML):
         self._custom = config
         self._custom_json = None
         await self._store.async_save({"config": config})
+        _async_check_custom_copy(self.hass, self._entry_id, self._name, config)
         self._config_updated()
 
     async def async_delete(self) -> None:
@@ -142,6 +169,7 @@ class CJPDashboard(lovelace_dashboard.LovelaceYAML):
         self._custom = None
         self._custom_json = None
         await self._store.async_remove()
+        ir.async_delete_issue(self.hass, DOMAIN, dashboard_issue_id(self._entry_id))
         self._config_updated()
 
 
@@ -236,7 +264,7 @@ def _prune(node: Any, missing: set[str]) -> Any:
         # a text that shows an entity that does not exist (e.g. the car's analysis without a car)
         # (read more texts look for the help of several entities and show nothing when they are missing)
         content = str(node.get("content", ""))
-        if node.get("type") == "markdown" and "@@read_more@@" not in content and any(entity_id in content for entity_id in _own_missing(missing)):
+        if _is_markdown(node) and "@@read_more@@" not in content and any(entity_id in content for entity_id in _own_missing(missing)):
             return _DROP
         # (also visibility: without its entity the card must not end up always visible)
         if any(isinstance(cond, dict) and cond.get("entity") in missing for key in ("conditions", "visibility") for cond in node.get(key) or ()):
@@ -274,18 +302,18 @@ def _drop_empty_headings(node: Any) -> Any:
         return node
     node = {key: _drop_empty_headings(value) for key, value in node.items()}
     cards = node.get("cards")
-    if node.get("type") == "grid" and isinstance(cards, list) and any(card.get("type") == "heading" for card in cards):
+    if node.get("type") == "grid" and isinstance(cards, list) and any(_is_heading(card) for card in cards):
         kept: list = []
         block: list = []
-        for card in [*cards, {"type": "heading"}]:
-            if card.get("type") == "heading":
+        for card in [*cards, {"type": HEADING_CARD}]:
+            if _is_heading(card):
                 # only read more or fixed explanations left: nothing to show under the heading
                 read_more_only = all(
-                    c.get("type") == "markdown" and ("@@read_more@@" in str(c.get("content", "")) or "{" not in str(c.get("content", "")))
+                    _is_markdown(c) and ("@@read_more@@" in str(c.get("content", "")) or "{" not in str(c.get("content", "")))
                     for c in block[1:]
                 )
                 # (a group heading stands alone on purpose: _drop_empty_groups removes it)
-                if not block or block[0].get("type") != "heading" or block[0].get("heading_style") == "title" or not read_more_only:
+                if not block or not _is_heading(block[0]) or block[0].get("heading_style") == "title" or not read_more_only:
                     kept.extend(block)
                 block = [card]
             else:
@@ -310,7 +338,7 @@ def _is_group_heading(item: Any) -> bool:
     return (
         isinstance(item, dict) and item.get("type") == "grid" and item.get("column_span") == 4
         and isinstance(cards, list) and len(cards) == 1 and isinstance(cards[0], dict)
-        and cards[0].get("type") == "heading" and cards[0].get("heading_style") == "title"
+        and _is_heading(cards[0]) and cards[0].get("heading_style") == "title"
     )
 
 
@@ -320,7 +348,7 @@ def _starts_history(item: Any) -> bool:
     if not isinstance(item, dict) or item.get("type") != "grid":
         return False
     cards = [card for card in item.get("cards") or () if isinstance(card, dict)]
-    headings = [card for card in cards if card.get("type") == "heading"]
+    headings = [card for card in cards if _is_heading(card)]
     return not headings or any(card.get("icon") == "mdi:chart-line" for card in headings)
 
 
@@ -356,7 +384,7 @@ def _drop_block(node: Any, heading: str) -> Any:
     if node.get("type") == "grid" and isinstance(cards, list):
         kept, dropping = [], False
         for card in cards:
-            if isinstance(card, dict) and card.get("type") == "heading":
+            if _is_heading(card):
                 dropping = card.get("heading") == heading
             if not dropping:
                 kept.append(card)
@@ -392,9 +420,52 @@ def _rename_heading(node: Any, old: str, new: str, icon: str) -> Any:
     if isinstance(node, list):
         return [_rename_heading(item, old, new, icon) for item in node]
     if isinstance(node, dict):
-        if node.get("type") == "heading" and node.get("heading") == old:
+        if _is_heading(node) and node.get("heading") == old:
             return {**node, "heading": new, "icon": icon}
         return {key: _rename_heading(value, old, new, icon) for key, value in node.items()}
+    return node
+
+
+def live_sensors(config: dict[str, Any], own: str, existing: set[str]) -> dict[str, str]:
+    """The sensors the cards read for their live markers: the battery level the plan uses (the simulated one while
+    the battery level simulation is on), the charger power and the outdoor temperature. Only configured sensors that exist."""
+    # the level the plan uses: the simulated one while the simulation is on; else the car's; a virtual car (no car
+    # integration) has only its own battery level number
+    simulated = f"number.{own}_battery_level"
+    ev = config["ev_car"]["entity_ids"]
+    if is_battery_simulation_enabled(config) and simulated in existing:
+        soc = simulated
+    elif is_ev_configured(config):
+        soc = ev["usable_battery_level_entity_id"]
+    else:
+        soc = simulated
+    candidates = {
+        "soc": soc,
+        "charger_power": config["charger"]["entity_ids"]["charger_power_entity_id"],
+        "temp": config["forecast"]["entity_ids"]["outdoor_temp_entity_id"],
+    }
+    return {key: entity for key, entity in candidates.items() if entity and entity in existing}
+
+
+def apply_live(node: Any, live: dict[str, str], existing: set[str], hero: str | None = None) -> Any:
+    """The sensors of the cards: a chart whose x axis is a quantity (live_axis in the template) gets the one sensor it
+    reads for that axis. The status card's gauge is the simulated battery level while the simulation is on (hero);
+    a chart's price_sensor (the buy sensor of the price integration) gives its cheapest hours their unit, and is
+    dropped when it does not exist."""
+    if isinstance(node, list):
+        return [apply_live(item, live, existing, hero) for item in node]
+    if not isinstance(node, dict):
+        return node
+    node = {key: apply_live(value, live, existing, hero) for key, value in node.items()}
+    axis = node.pop("live_axis", None)
+    if node.get("type") == STATUS_CARD and hero:
+        node["hero"] = hero
+    if "price_sensor" in node:
+        price = node["price_sensor"]
+        if price in (None, CHART_ENTITY) or price not in existing:  # no price integration: the placeholder stays unmapped
+            node.pop("price_sensor", None)
+    if axis in LIVE_AXES and LIVE_AXES[axis] in live:
+        node["live"] = {LIVE_AXES[axis]: live[LIVE_AXES[axis]]}
     return node
 
 
@@ -458,6 +529,9 @@ def render_dashboard(
         # the plan uses, and its settings section is named after it
         template = _condition_entity(template, config["ev_car"]["entity_ids"]["usable_battery_level_entity_id"], simulated)
         template = _rename_heading(template, "@@section_virtual_ev@@", "@@section_simulated_battery@@", "mdi:battery-sync")
+    simulated = f"number.{own}_battery_level"
+    hero = simulated if is_battery_simulation_enabled(config) and simulated in existing else None
+    template = apply_live(template, live_sensors(config, own, existing), existing, hero)
     unconfigured ={source for source, target in mapping.items() if not target}
     missing = {entity_id for entity_id in _referenced_entities(template, set()) if entity_id not in existing} | unconfigured
     if not (is_ev_configured(config) and config["ev_car"]["entity_ids"]["climate_entity_id"]):
@@ -493,6 +567,9 @@ def render_dashboard(
         texts["dashboard.soc_power_samples"] = texts["dashboard.soc_power_samples_virtual"]
         texts["dashboard.soc_power_tapers"] = texts["dashboard.soc_power_tapers_virtual"]
     template = _translate(_drop_empty_groups(_drop_empty_sections(_drop_empty_headings(_prune(template, missing)))), texts)
+    if DEBUG_BOOLEAN in existing:
+        # the debug tab: every effect and state on demo data (frontend/cjp-cards.js); the developer's own switch only
+        template["views"].append({"title": "Effekter", "path": "effekter", "icon": "mdi:creation", "strategy": {"type": "custom:cjp-effects"}})
     return yaml.dump(template, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
 
 
@@ -504,17 +581,38 @@ def _write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
-async def async_setup_dashboard(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-    config: dict[str, Any],
-    prefix: str,
-    translate: Callable[..., str] | None = None,
-) -> None:
-    """Render the dashboard and add it to the sidebar until the entry unloads.
+def dashboard_issue_id(entry_id: str) -> str:
+    return f"{entry_id}_{DASHBOARD_ISSUE}"
 
-    With ``translate`` (the coordinator's ``t``) a persistent notification lists the HACS cards that are missing.
-    """
+
+def uses_old_cards(config: dict[str, Any]) -> bool:
+    """A saved copy that names a card or a style of an earlier version (the generated dashboard has none)."""
+    text = json.dumps(config, ensure_ascii=False)
+    return any(marker in text for marker in OLD_CARD_MARKERS)
+
+
+@callback
+def _async_check_custom_copy(hass: HomeAssistant, entry_id: str, name: str, config: dict[str, Any] | None) -> None:
+    """Raise the repair while the saved copy of the dashboard uses cards of earlier versions, delete it once the copy is
+    clean or the dashboard is reset. It only informs: a fix would drop the user's edits. Re-raising keeps an Ignore."""
+    issue_id = dashboard_issue_id(entry_id)
+    if config is not None and uses_old_cards(config):
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=DASHBOARD_ISSUE,
+            translation_placeholders={"name": name},
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+async def async_setup_dashboard(hass: HomeAssistant, entry: ConfigEntry, config: dict[str, Any], prefix: str) -> None:
+    """Render the dashboard and add it to the sidebar until the entry unloads."""
     lovelace = hass.data.get(LOVELACE_DATA)
     if lovelace is None:
         _LOGGER.warning("Lovelace is not loaded, the Cable Juice Planner dashboard is not available")
@@ -548,6 +646,7 @@ async def async_setup_dashboard(
 
     store = custom_store(hass, entry.entry_id)
     stored = await store.async_load()
+    _async_check_custom_copy(hass, entry.entry_id, entry.title, stored["config"] if stored else None)
     title = sidebar_title(prefix, entry.data.get(CONF_CAR_NAME))
     icon = dashboard_icon(config.get("dashboard_icon"))
     cjp_dashboard = CJPDashboard(
@@ -556,6 +655,8 @@ async def async_setup_dashboard(
         {"mode": MODE_STORAGE, "filename": str(path), "title": title, "icon": icon, "show_in_sidebar": True, "require_admin": False},
         store,
         stored["config"] if stored else None,
+        entry_id=entry.entry_id,
+        name=entry.title,
     )
     lovelace.dashboards[url_path] = cjp_dashboard
     frontend.async_register_built_in_panel(
@@ -578,13 +679,6 @@ async def async_setup_dashboard(
 
     entry.async_on_unload(_remove)
 
-    if translate is not None:
-        try:
-            await async_update_card_notification(hass, translate)
-            async_watch_card_resources(hass, entry, translate)
-        except Exception:  # noqa: BLE001 - the card check must never keep the dashboard from working
-            _LOGGER.exception("Could not check the dashboard cards")
-
 
 async def async_reset_dashboard(hass: HomeAssistant, prefix: str) -> None:
     """Drop the user's edits: the generated dashboard is shown again."""
@@ -595,5 +689,6 @@ async def async_reset_dashboard(hass: HomeAssistant, prefix: str) -> None:
 
 
 async def async_remove_dashboard_file(hass: HomeAssistant, entry_id: str) -> None:
+    ir.async_delete_issue(hass, DOMAIN, dashboard_issue_id(entry_id))
     await hass.async_add_executor_job(dashboard_file(hass, entry_id).unlink, True)
     await custom_store(hass, entry_id).async_remove()

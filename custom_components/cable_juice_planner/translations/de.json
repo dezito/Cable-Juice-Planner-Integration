@@ -570,7 +570,7 @@
         },
         "data_description": {
           "cron_interval": "Minuten zwischen den Prüfungen des Plans und des Ladens.",
-          "dashboard": "Fügt der Seitenleiste ein fertiges Cable Juice Planner Dashboard für diese Instanz hinzu. Benötigt die HACS-Karten mushroom, apexcharts-card, config-template-card und card-mod (optional). Eine Benachrichtigung listet fehlende Karten auf.",
+          "dashboard": "Fügt der Seitenleiste ein fertiges Cable Juice Planner Dashboard für diese Instanz hinzu. Es verwendet die Karten der Integration, daher sind keine HACS-Karten nötig.",
           "enable_diagnostic_file_log": "Schreibt ein detailliertes Log nach cable_juice_planner_PREFIX.log im Konfigurationsordner (2 MB pro Datei, 3 Rotationen)."
         }
       },
@@ -1314,7 +1314,7 @@
         },
         "data_description": {
           "cron_interval": "Minuten zwischen den Prüfungen des Plans und des Ladens.",
-          "dashboard": "Fügt der Seitenleiste ein fertiges Cable Juice Planner Dashboard für diese Instanz hinzu. Benötigt die HACS-Karten mushroom, apexcharts-card, config-template-card und card-mod (optional). Eine Benachrichtigung listet fehlende Karten auf.",
+          "dashboard": "Fügt der Seitenleiste ein fertiges Cable Juice Planner Dashboard für diese Instanz hinzu. Es verwendet die Karten der Integration, daher sind keine HACS-Karten nötig.",
           "enable_diagnostic_file_log": "Schreibt ein detailliertes Log nach cable_juice_planner_PREFIX.log im Konfigurationsordner (2 MB pro Datei, 3 Rotationen)."
         }
       },
@@ -2187,6 +2187,10 @@
     "circuit_zero_on_stop": {
       "title": "Das Limit des Stromkreises wird auf 0 A gesetzt, wenn das Auto gestoppt ist ({prefix})",
       "description": "Die Option **Limit des Stromkreises bei Stopp auf 0 A setzen** ist für {prefix} eingeschaltet. Jeder Stopp setzt dann auch das Limit des Stromkreises auf 0 A, sodass ein Auto, das beim Einstecken von selbst startet, nicht laden kann.\n\nDas stimmt nur, solange die Ladestation allein an ihrem Stromkreis hängt. Teilt jetzt eine andere Ladestation den Stromkreis (zum Beispiel eine später hinzugefügte), bekommt sie keinen Strom, solange der Plan dieses Autos Stopp sagt, also den größten Teil des Tages. Prüfen Sie, dass keine andere Ladestation am Stromkreis hängt. Falls doch, schalten Sie die Option aus oder verknüpfen Sie die Ladestationen unter **Ladegeräte am selben Stromkreis** auf der Seite Lastverteilung: ein verknüpfter Stromkreis wird von dieser Option nie verändert. Cable Juice Planner kann Ladestationen, die nicht verknüpft sind, nicht sehen.\n\nWenn die Ladestation wirklich allein ist, wählen Sie **Ignorieren** bei dieser Reparatur. Sie verschwindet von selbst, wenn die Option ausgeschaltet wird. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A."
+    },
+    "dashboard_custom_old_cards": {
+      "title": "Gespeichertes Dashboard nutzt alte Karten",
+      "description": "Die gespeicherte Kopie des Cable Juice Planner Dashboards für {name} nutzt noch Karten früherer Versionen (ApexCharts, Config Template oder Timer Bar). Die eigenen Karten der Integration ersetzen sie, daher kann die Kopie Fehler anzeigen. Setze das Dashboard mit dem Button Dashboard zurücksetzen der Integration zurück, um die neuen Karten zu erhalten, oder bearbeite die Kopie. Die Meldung verschwindet, wenn die Kopie sauber ist oder das Dashboard zurückgesetzt wird."
     }
   }
 }

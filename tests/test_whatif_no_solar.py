@@ -171,7 +171,7 @@ def _content(language: str) -> str:
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
     assert "@@" not in text
     view = yaml.safe_load(text)["views"][3]
-    return next(c["content"] for c in _cards(view) if c.get("type") == "markdown" and "states.sensor." in c.get("content", "") and "what_if_no_solar" in c["content"])
+    return next(c["content"] for c in _cards(view) if c.get("type") in ("markdown", "custom:cjp-markdown-card") and "states.sensor." in c.get("content", "") and "what_if_no_solar" in c["content"])
 
 
 def _attributes() -> dict:

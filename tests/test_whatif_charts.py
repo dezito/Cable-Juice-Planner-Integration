@@ -62,9 +62,9 @@ def test_the_sensor_publishes_the_points_of_its_charts() -> None:
 def _walk(node, wrappers=()):
     """(chart, the config-template cards around it) for every apexcharts card."""
     if isinstance(node, dict):
-        if node.get("type") == "custom:apexcharts-card":
+        if node.get("type") == "custom:cjp-chart-card":
             yield node, wrappers
-        inner = wrappers + (node,) if node.get("type") == "custom:config-template-card" else wrappers
+        inner = wrappers + (node,) if node.get("type") == "custom:cjp-template-card" else wrappers
         for value in node.values():
             yield from _walk(value, inner)
     elif isinstance(node, list):

@@ -114,11 +114,7 @@ The complete list is in [Features and charging rules](docs/features.md).
   [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/) or
   [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast)), a weather
   integration with `weather.get_forecasts` and a home battery. See [Getting started](docs/getting-started.md#1-check-what-you-need)
-- For the dashboard (install these HACS frontend cards): [Mushroom](https://github.com/piitaya/lovelace-mushroom),
-  [ApexCharts Card](https://github.com/RomRider/apexcharts-card),
-  [Config Template Card](https://github.com/iantrich/config-template-card) and
-  [card-mod](https://github.com/thomasloven/lovelace-card-mod) (only styling). If Home Assistant can't find
-  some of them, a persistent notification lists them with links
+- Nothing to install for the dashboard: its cards come with the integration (no HACS frontend cards)
 
 ### Works with any charger and car
 
@@ -200,7 +196,7 @@ See [Multiple cars](docs/load-balancing.md).
 
 Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner` (without prefix) or `/cjp-tesla`, with four views:
 
-- **Overview:** battery level forecast, prices with solar and the charging plan, current rule, status, trip, history
+- **Overview:** battery level forecast, prices with solar and the charging plan, status, forced charging, plan overview, charging history, trip, manual charging
 - **Settings:** charging rules; car, learning and forecasts; and test, checks and help, each section with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
 - **What-if:** simulated comparisons that never change the plan, e.g. against a price-optimized charger and charging at once ([details](docs/dashboard-analysis.md#what-if))

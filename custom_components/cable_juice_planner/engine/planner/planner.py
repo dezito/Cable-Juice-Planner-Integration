@@ -696,8 +696,11 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
         self.publish_temperature_efficiency(now)
         self.set_attr("current_charging_rule", "battery_forecast", self.battery_forecast_flow(charging_plan, chargeHours, now, driving))
         # the planned driving for the chart's bars, overlapping driving is added up there
+        # spread: true marks a day without work or trip driven spread over the day: it starts at now for today and at the
+        # day's midnight otherwise, so a departure check must skip it
         self.set_attr("current_charging_rule", "distance_forecast", [
-            {"time": max(planned["start"], now).isoformat(), "end": planned["end"].isoformat(), "km": round(planned["km"], 0)}
+            {"time": max(planned["start"], now).isoformat(), "end": planned["end"].isoformat(), "km": round(planned["km"], 0),
+             **({"spread": True} if planned.get("spread") else {})}
             for planned in driving if planned["end"] > max(planned["start"], now) and planned["km"] > 0.0
         ])
 
