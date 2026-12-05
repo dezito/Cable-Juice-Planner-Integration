@@ -2,6 +2,13 @@
   "title": "Cable Juice Planner",
   "config": {
     "step": {
+      "choose_charger": {
+        "title": "Ładowarka",
+        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj go tylko dla jednego samochodu naraz.",
+        "data": {
+          "chosen_charger": "Ładowarka"
+        }
+      },
       "solar_forecast_source": {
         "title": "Prognoza solarna",
         "description": "Z której prognozy solarnej korzystasz? Jeśli nie masz paneli lub prognozy, wybierz Bez prognozy.\n\n🧪 = jeszcze niepotwierdzona na prawdziwych danych. Można ją wybrać: po konfiguracji porównaj prognozę na pulpicie.",
@@ -731,6 +738,13 @@
   },
   "options": {
     "step": {
+      "choose_charger": {
+        "title": "Ładowarka",
+        "description": "Wybierz ładowarkę, z której korzysta ten samochód. Jej czujniki zostaną skopiowane do samochodu. Kilka samochodów może korzystać z tej samej ładowarki, ale Cable Juice Planner nie wie, który z nich jest podłączony: na jednej fizycznej ładowarce używaj go tylko dla jednego samochodu naraz.",
+        "data": {
+          "chosen_charger": "Ładowarka"
+        }
+      },
       "charger_unit": {
         "title": "Ładowarka - czujniki",
         "description": "Te czujniki należą do ładowarki. Zmiana dotyczy samochodów, które z niej korzystają: {cars}.",
@@ -769,6 +783,7 @@
         "title": "Cable Juice Planner",
         "description": "Wybierz, co zmienić. Integracja zostanie przeładowana po zapisaniu.",
         "menu_options": {
+          "choose_charger": "Przypisana ładowarka",
           "menu_general": "Ogólne",
           "menu_charger": "Ładowarka",
           "menu_ev": "Auto",
@@ -1460,6 +1475,11 @@
     }
   },
   "selector": {
+    "choose_charger": {
+      "options": {
+        "new": "Inna ładowarka (czujniki wybierzesz na następnej stronie)"
+      }
+    },
     "solar_forecast_sources": {
       "options": {
         "none": "Bez prognozy",

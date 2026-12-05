@@ -187,6 +187,17 @@ def async_set_charger_entities(hass: HomeAssistant, charger: ConfigEntry, values
 
 
 @callback
+def async_assign_charger(hass: HomeAssistant, car: ConfigEntry, charger_id: str) -> None:
+    """The user chose the car's charger: it becomes the default one, in place of the former default."""
+    default = car.data.get(CONF_DEFAULT_CHARGER)
+    others = [entry_id for entry_id in car.data.get(CONF_CHARGERS) or [] if entry_id not in (default, charger_id)]
+    data = {**car.data, CONF_CHARGERS: [charger_id, *others], CONF_DEFAULT_CHARGER: charger_id}
+    data.pop(CONF_NEEDS_CHARGER, None)
+    _update_car(hass, car, data)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+
+
+@callback
 def async_unlink_charger(hass: HomeAssistant, charger_id: str) -> None:
     """A removed charger leaves no link behind."""
     for car in car_entries(hass):

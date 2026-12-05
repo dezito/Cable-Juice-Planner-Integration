@@ -66,6 +66,7 @@ SPOT_PRICE_PROVIDERS = ("spotforecast", "elprognos", "wattcast")
 ENERGIDATASERVICE_URL = "https://github.com/MTrab/energidataservice"  # {eds_url} in the step descriptions
 EV_REQUIRED = ("usable_battery_level_entity_id", "estimated_battery_range_entity_id", "odometer_entity_id")
 CONFIG_FLOW_STEPS = [
+    "choose_charger",  # only shown when a charger exists
     "charger",
     "charger_specs",
     "load_balancing",

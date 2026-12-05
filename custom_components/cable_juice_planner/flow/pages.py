@@ -11,7 +11,8 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from ..const import ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
+from ..charger_unit import charger_entries, charger_key
+from ..const import CHARGER_NEW, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
@@ -42,6 +43,8 @@ class CJPFlowPages:
     _options: dict[str, Any]
     _queue: list[str]
     _providers: list[str]
+    # the existing charger chosen on the choose charger page, None for another one (or a page not shown)
+    _chosen_charger: str | None = None
     # the solar forecast chosen on the page before the solar page (not stored); None when that page was not shown
     _solar_source: str | None = None
     # why the price provider page is shown again (a price page was sent without a required sensor)
@@ -76,7 +79,43 @@ class CJPFlowPages:
         """The entry being changed (None while a new car is set up)."""
         return None
 
+    def _selectable_chargers(self) -> list[ConfigEntry]:
+        """The chargers a car can be given: those with a complete set of sensors."""
+        return [entry for entry in charger_entries(self.hass) if charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {})]  # type: ignore[attr-defined]
+
+    async def async_step_choose_charger(self, user_input=None) -> ConfigFlowResult:
+        """Use an existing charger (its sensors are copied to the car) or set up another one on the next page.
+
+        The car is linked from its sensors when it is set up (charger_unit.async_link_car), not here."""
+        chargers = {entry.entry_id: entry for entry in self._selectable_chargers()}
+        if user_input is not None:
+            self._chosen_charger = None
+            if chosen := chargers.get(user_input.get(CONF_CHOSEN_CHARGER)):
+                self._chosen_charger = chosen.entry_id
+                self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
+                self._queue = [step for step in self._queue if step != "charger"]
+            return await self._async_next()
+        current = next(
+            (entry_id for entry_id, entry in chargers.items() if charger_key(entry.data[CONF_CHARGER_ENTITIES]) == charger_key(self._options)),
+            CHARGER_NEW,
+        )
+        options = [selector.SelectOptionDict(value=entry_id, label=entry.title) for entry_id, entry in chargers.items()]
+        if self._new_entry:
+            options.append(selector.SelectOptionDict(value=CHARGER_NEW, label=CHARGER_NEW))
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_CHOSEN_CHARGER, default=CHARGER_NEW if self._new_entry else current): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.LIST, translation_key="choose_charger")
+                )
+            }
+        )
+        return self.async_show_form(step_id="choose_charger", data_schema=schema, description_placeholders=self._placeholders())  # type: ignore[attr-defined]
+
     def _page_enabled(self, step: str) -> bool:
+        if step == "choose_charger":
+            # a restored backup and an import bring their own sensors
+            own = getattr(self, "_restore_backup", None) is not None or getattr(self, "_legacy_prefix", None) is not None
+            return not own and bool(self._selectable_chargers())
         if step == "load_balancing":
             return self._site_exists()
         if step == "prices_energidataservice":

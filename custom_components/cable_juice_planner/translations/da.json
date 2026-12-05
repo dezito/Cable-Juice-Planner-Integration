@@ -2,6 +2,13 @@
   "title": "Cable Juice Planner",
   "config": {
     "step": {
+      "choose_charger": {
+        "title": "Lader",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader.",
+        "data": {
+          "chosen_charger": "Lader"
+        }
+      },
       "solar_forecast_source": {
         "title": "Solcelleprognose",
         "description": "Hvilken solcelleprognose bruger du? Vælg Ingen prognose, hvis du ikke har solceller eller en prognose.\n\n🧪 = endnu ikke bekræftet med rigtige data. Du kan godt vælge den: sammenlign prognosen på dashboardet efter opsætningen.",
@@ -731,6 +738,13 @@
   },
   "options": {
     "step": {
+      "choose_charger": {
+        "title": "Lader",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. Flere biler kan bruge samme lader, men Cable Juice Planner ved ikke, hvilken af dem der sidder i: brug den kun til én bil ad gangen pr. fysisk lader.",
+        "data": {
+          "chosen_charger": "Lader"
+        }
+      },
       "charger_unit": {
         "title": "Lader - sensorer",
         "description": "Sensorerne hører til laderen. En ændring gælder de biler, der bruger den: {cars}.",
@@ -769,6 +783,7 @@
         "title": "Cable Juice Planner",
         "description": "Vælg hvad der skal ændres. Integrationen genindlæses når du gemmer.",
         "menu_options": {
+          "choose_charger": "Tilsluttet lader",
           "menu_general": "Generelt",
           "menu_charger": "Lader",
           "menu_ev": "Elbil",
@@ -1460,6 +1475,11 @@
     }
   },
   "selector": {
+    "choose_charger": {
+      "options": {
+        "new": "En anden lader (vælg dens sensorer på næste side)"
+      }
+    },
     "solar_forecast_sources": {
       "options": {
         "none": "Ingen prognose",

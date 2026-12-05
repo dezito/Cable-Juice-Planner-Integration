@@ -2,6 +2,13 @@
   "title": "Cable Juice Planner",
   "config": {
     "step": {
+      "choose_charger": {
+        "title": "Ladestation",
+        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze es je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
+        "data": {
+          "chosen_charger": "Ladestation"
+        }
+      },
       "solar_forecast_source": {
         "title": "Solarprognose",
         "description": "Welche Solarprognose nutzt du? Wähle Keine Prognose, wenn du keine Solarmodule oder keine Prognose hast.\n\n🧪 = noch nicht mit echten Daten bestätigt. Du kannst sie trotzdem wählen: Vergleiche die Prognose nach der Einrichtung auf dem Dashboard.",
@@ -731,6 +738,13 @@
   },
   "options": {
     "step": {
+      "choose_charger": {
+        "title": "Ladestation",
+        "description": "Wähle die Ladestation, die dieses Fahrzeug nutzt. Ihre Sensoren werden in das Fahrzeug übernommen. Mehrere Fahrzeuge können dieselbe Ladestation nutzen, aber Cable Juice Planner weiß nicht, welches davon angeschlossen ist: Nutze es je physischer Ladestation nur für ein Fahrzeug gleichzeitig.",
+        "data": {
+          "chosen_charger": "Ladestation"
+        }
+      },
       "charger_unit": {
         "title": "Ladestation - Sensoren",
         "description": "Diese Sensoren gehören zur Ladestation. Eine Änderung gilt für die Fahrzeuge, die sie nutzen: {cars}.",
@@ -769,6 +783,7 @@
         "title": "Cable Juice Planner",
         "description": "Wähle, was geändert werden soll. Die Integration wird beim Speichern neu geladen.",
         "menu_options": {
+          "choose_charger": "Zugeordnete Ladestation",
           "menu_general": "Allgemein",
           "menu_charger": "Ladegerät",
           "menu_ev": "E-Auto",
@@ -1460,6 +1475,11 @@
     }
   },
   "selector": {
+    "choose_charger": {
+      "options": {
+        "new": "Eine andere Ladestation (Sensoren auf der nächsten Seite wählen)"
+      }
+    },
     "solar_forecast_sources": {
       "options": {
         "none": "Keine Prognose",

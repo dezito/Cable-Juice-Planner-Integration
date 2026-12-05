@@ -2,6 +2,13 @@
   "title": "Cable Juice Planner",
   "config": {
     "step": {
+      "choose_charger": {
+        "title": "Charger",
+        "description": "Choose the charger this car uses. Its sensors are copied to the car. Several cars can use the same charger, but Cable Juice Planner does not know which of them is plugged in: use it for only one car at a time on each physical charger.",
+        "data": {
+          "chosen_charger": "Charger"
+        }
+      },
       "solar_forecast_source": {
         "title": "Solar forecast",
         "description": "Which solar forecast do you use? Without solar panels or a forecast, choose No forecast.\n\n🧪 = not yet confirmed with real data. You can still choose it: compare the forecast on the dashboard after the setup.",
@@ -731,6 +738,13 @@
   },
   "options": {
     "step": {
+      "choose_charger": {
+        "title": "Charger",
+        "description": "Choose the charger this car uses. Its sensors are copied to the car. Several cars can use the same charger, but Cable Juice Planner does not know which of them is plugged in: use it for only one car at a time on each physical charger.",
+        "data": {
+          "chosen_charger": "Charger"
+        }
+      },
       "charger_unit": {
         "title": "Charger - sensors",
         "description": "These sensors belong to the charger. A change applies to the cars that use it: {cars}.",
@@ -769,6 +783,7 @@
         "title": "Cable Juice Planner",
         "description": "Choose what to change. The integration is reloaded when you save.",
         "menu_options": {
+          "choose_charger": "Linked charger",
           "menu_general": "General",
           "menu_charger": "Charger",
           "menu_ev": "EV",
@@ -1460,6 +1475,11 @@
     }
   },
   "selector": {
+    "choose_charger": {
+      "options": {
+        "new": "Another charger (choose its sensors on the next page)"
+      }
+    },
     "solar_forecast_sources": {
       "options": {
         "none": "No forecast",

@@ -63,7 +63,8 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] Not verified on the oldest supported Home Assistant
 ## Stage 2: setting up and editing chargers
 
-- [ ] New car: pick a charger or create one
+- [x] New car: pick a charger or set up another; a car's options have *Linked charger*.
+  The car's own sensor page stays (changing a shared charger's sensors there makes a new charger)
 - [x] Charger options flow: the charger owns its sensors (entry data, never options) and copies them to its cars
 - [ ] Move the other pure charger fields: `close_circuit_on_stop`, phase order, the two *in meter* flags
 - [ ] Split charger limits from car limits (phases, amps); the plan uses the lowest

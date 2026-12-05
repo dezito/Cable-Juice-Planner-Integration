@@ -54,6 +54,8 @@ CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
 # the sensors that identify a physical charger
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
+CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
+CHARGER_NEW = "new"
 
 
 def is_charger_entry(entry) -> bool:

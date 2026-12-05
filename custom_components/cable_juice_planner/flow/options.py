@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
-from ..charger_unit import async_set_charger_entities, car_label, cars_of, charger_entries, charger_key
+from ..charger_unit import async_assign_charger, async_set_charger_entities, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
 from ..const import CONF_CHARGER_ENTITIES, CONF_CIRCUITS, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
@@ -39,7 +39,8 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._providers = providers_from_options(self._options)
         self._set_baseline()
         self._detections = {}
-        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup"])
+        chargers = ["choose_charger"] if self._selectable_chargers() else []
+        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), *chargers, "backup"])
 
     async def async_step_backup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Export the data now, or replace it with a backup (the entry is reloaded)."""
@@ -102,6 +103,9 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
     async def _async_finish(self) -> ConfigFlowResult:
         self._save_circuit()
         self._apply_price_scale()
+        if self._chosen_charger:
+            # also for a car that has no charger any more, which its sensors alone would not link again
+            async_assign_charger(self.hass, self.config_entry, self._chosen_charger)
         return self.async_create_entry(data=upgrade_options(self._options))
 
 

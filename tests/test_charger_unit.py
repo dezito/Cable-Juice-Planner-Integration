@@ -13,6 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cable_juice_planner.charger_unit import car_entries, charger_entries
 from custom_components.cable_juice_planner.const import (
+    CHARGER_KEY_FIELDS,
     CONF_CHARGERS,
     CONF_DEFAULT_CHARGER,
     CONF_NEEDS_CHARGER,
@@ -25,10 +26,12 @@ from .conftest import (
     MOCK_OPTIONS,
     async_setup,
     async_unload_and_join,
+    form_defaults,
     make_entry,
     make_site_entry,
     set_source_states,
 )
+from .test_config_flow import _start_instance, _submit_defaults_until
 
 
 def _device(hass: HomeAssistant, entry):
@@ -237,3 +240,60 @@ async def test_editing_the_charger_copies_its_sensors_to_its_cars(hass: HomeAssi
     assert len(charger_entries(hass)) == 2
 
     await _unload(hass, first, second, other)
+
+
+async def test_a_new_car_can_take_an_existing_charger(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first = make_entry("one")
+    await async_setup(hass, first)
+    (charger,) = charger_entries(hass)
+
+    result = await _start_instance(hass, prefix="two")
+    assert result["step_id"] == "choose_charger"
+    assert form_defaults(result)["chosen_charger"] == "new"  # never shared without the user choosing it
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"chosen_charger": charger.entry_id})
+    assert result["step_id"] == "charger_specs"  # the sensor page is skipped
+    result = await _submit_defaults_until(hass, result, "ev")
+    assert result["step_id"] == "ev"
+    flow = hass.config_entries.flow._progress[result["flow_id"]]
+    assert {field: flow._options[field] for field in CHARGER_KEY_FIELDS} == {field: charger.data["entities"][field] for field in CHARGER_KEY_FIELDS}
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+    # another charger: the sensor page follows
+    result = await _start_instance(hass, prefix="three")
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"chosen_charger": "new"})
+    assert result["step_id"] == "charger"
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+    await _unload(hass, first)
+
+
+async def test_a_car_is_given_another_charger_in_its_options(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first = make_entry("one")
+    second = make_entry("two", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.other_charger_power"})
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    mine, other = first.data[CONF_DEFAULT_CHARGER], second.data[CONF_DEFAULT_CHARGER]
+
+    async def choose(charger_id: str) -> None:
+        result = await hass.config_entries.options.async_init(first.entry_id)
+        assert "choose_charger" in result["menu_options"]
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": charger_id})
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    await choose(other)
+    assert first.options["charger_power_entity_id"] == "sensor.other_charger_power"
+    assert first.data[CONF_CHARGERS] == [other] and first.data[CONF_DEFAULT_CHARGER] == other
+    assert len(charger_entries(hass)) == 2  # the former charger stays, nothing new is made
+
+    # also a car whose charger was removed (its sensors alone would not link it again)
+    await hass.config_entries.async_remove(other)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert first.data[CONF_CHARGERS] == []
+    await choose(mine)
+    assert first.data[CONF_CHARGERS] == [mine] and first.data[CONF_DEFAULT_CHARGER] == mine
+
+    await _unload(hass, first, second)
