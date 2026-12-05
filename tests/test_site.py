@@ -341,6 +341,29 @@ async def test_unlike_cars_with_none_chosen_take_nothing_off_the_house(
     await site.async_stop()
 
 
+@pytest.mark.parametrize("unknown", [False, True])
+async def test_a_shared_chargers_overdraw_stays_on_the_chosen_cars_phase(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, unknown: bool
+) -> None:
+    site = CJPSite(hass, make_site_entry())
+    cars = [FakeCar("a", 1, phases=1), FakeCar("b", 2, phases=3)]
+    for car in cars:
+        car.config["charger"].update(power_voltage=230.0, charging_max_amp=16, entity_ids={"charger_power_entity_id": "sensor.shared_power"})
+        site.register(car)
+    site.requests.update({"a": [6.0, 0.0, 0.0], "b": [0.0, 0.0, 0.0]})
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars[0]])
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_source", lambda *_: ("a", unknown))
+    hass.states.async_set("sensor.shared_power", "3680", {"unit_of_measurement": "W"})
+
+    for draw in (site._ahead_draw(cars[0]), site._cars_draw()):
+        if unknown:
+            assert draw[1] > 0.0 and draw[2] > 0.0
+        else:
+            assert [round(a, 1) for a in draw] == [15.4, 0.0, 0.0]  # all of it above the margin on its own phase
+    await site.async_stop()
+
+
 async def test_site_order_by_priority_then_urgency(fake_site) -> None:
     site, cars = fake_site
     assert site.order() == ["a", "b"]

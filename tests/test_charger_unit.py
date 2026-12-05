@@ -322,6 +322,12 @@ async def test_with_no_car_chosen_the_stop_is_asked_again_and_the_user_is_asked_
         await hass.async_block_till_done(wait_background_tasks=True)
         assert unit.stop_requests == 2
 
+        # (a cloud outage in between is no new plug-in)
+        hass.states.async_set(status, "unavailable")
+        hass.states.async_set(status, "awaiting_start")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert unit.stop_requests == 2
+
         # unplugged and plugged in again: asked again
         hass.states.async_set(status, "disconnected")
         await hass.async_block_till_done(wait_background_tasks=True)

@@ -6,7 +6,7 @@ import datetime
 import pytest
 
 from .test_engine import PLUGGED_IN, snapshot
-from .test_unbooked_charging import LAST_END_METER, METER, NOW, _engine, _new_entries
+from .test_unbooked_charging import LAST_END_METER, METER, NOW, _engine, _entry, _new_entries
 
 LATER = NOW + datetime.timedelta(hours=1)
 
@@ -82,17 +82,33 @@ def test_the_hourly_price_recalculation_never_reads_the_meter_for_a_car_away(mon
     assert result.value is False and engine.charging_history_db[start] == entry
 
 
-def test_a_session_that_cannot_be_closed_ends_as_it_was_counted(monkeypatch) -> None:
+@pytest.mark.parametrize(("counted", "kept"), [(1.5, True), (0.0, False)], ids=["counted so far", "a planned hour's own kWh"])
+def test_a_session_that_cannot_be_closed_ends_as_the_meter_counted(monkeypatch, counted: float, kept: bool) -> None:
     engine = _engine(monkeypatch, burst=None)
     start = NOW - datetime.timedelta(minutes=10)
-    engine.charging_history_db[start] = {"ended": ">", "kWh": 1.5, "emoji": "", "end_charger_meter": LAST_END_METER}
-    engine.current_charging_session.update(start=start, charging_type="planned", start_charger_meter=LAST_END_METER - 1.5)
+    engine.charging_history_db[start] = {
+        "ended": ">", "kWh": counted or 11.0, "emoji": "", "start_charger_meter": LAST_END_METER,
+        "end_charger_meter": LAST_END_METER + counted,
+    }
+    engine.current_charging_session.update(start=start, charging_type="planned", start_charger_meter=LAST_END_METER)
     snap = snapshot(NOW)
     snap.states[METER], snap.charger_away = "unavailable", True
     assert engine.run_job(snap, engine.book_unbooked_charging, True).error is None
 
     assert engine.current_charging_session["start"] is None
-    assert engine.charging_history_db[start]["ended"] != ">" and engine.charging_history_db[start]["kWh"] == 1.5
+    assert (start in engine.charging_history_db) is kept
+    if kept:
+        entry = engine.charging_history_db[start]
+        assert entry["ended"] != ">" and entry["kWh"] == counted and entry["left_charger"] is True
+
+
+@pytest.mark.parametrize(("left", "reopened"), [(False, True), (True, False)])
+def test_a_restart_does_not_reopen_a_charge_the_car_left_the_charger_after(monkeypatch, left: bool, reopened: bool) -> None:
+    engine = _engine(monkeypatch, burst=None)
+    session = {"start": NOW.replace(minute=0), "charging_type": ["planned"], "start_charger_meter": 98.0, "emoji": "2️⃣", "data": {}}
+    entry = _entry(ended="16:10", charging_session=session, **({"left_charger": True} if left else {}))
+    _job(engine, engine.load_charging_history, {NOW.replace(minute=0): entry}, None, meter=LAST_END_METER)
+    assert bool(engine.current_charging_session.get("start")) is reopened
 
 
 def test_a_car_away_asks_load_balancing_for_nothing(monkeypatch) -> None:

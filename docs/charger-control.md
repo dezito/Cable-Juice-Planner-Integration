@@ -137,6 +137,9 @@ Limits:
   keeps the choice. Check it then.
 - A car on a shared charger learns no charging loss from the recorder's history.
 - Test the charger automation on the car that is chosen.
+- When the cars of a charger charge on different phases, the house forecast of load balancing keeps their charging
+  (careful: the plan counts on less current in the hours they use to charge).
+
 ### Shared circuit
 
 For chargers controlled through a circuit limit, e.g. Easee chargers behind a master. Fill in **Set circuit

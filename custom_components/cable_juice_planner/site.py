@@ -624,7 +624,9 @@ class CJPSite:
         shared = any(self._power_entity(other) == entity_id for other in self._counted_members() if other is not coordinator)
         if not entity_id or shared or (watt := self._watt(entity_id)) is None:
             return request
-        worst = self._worst_case(self._group_members(coordinator), watt)
+        # the other cars' phases only while it is not known which of them draws
+        members = self._group_members(coordinator) if self._unknown_phases(coordinator) else [coordinator]
+        worst = self._worst_case(members, watt)
         if not self._settled(coordinator):
             return [max(a, b) for a, b in zip(worst, request)]
         return worst
@@ -694,11 +696,12 @@ class CJPSite:
             # cars without a power sensor share nothing: each is its own group (not one group "")
             return self._power_entity(coordinator) or f"entry:{coordinator.entry.entry_id}"
 
-        # every car, also those away from a shared charger: they ask for nothing, but the phases they charge on count when
-        # it is not known which of them draws
+        # of a shared charger the active car; all its cars while it is not known which of them draws, as their phases count
+        counted = {coordinator.entry.entry_id for coordinator in self._counted_members()}
         by_entity: dict[str, list[CJPCoordinator]] = {}
         for coordinator in self.members.values():
-            by_entity.setdefault(key(coordinator), []).append(coordinator)
+            if coordinator.entry.entry_id in counted or self._unknown_phases(coordinator):
+                by_entity.setdefault(key(coordinator), []).append(coordinator)
         wanted = {key(coordinator) for coordinator in members} if members is not None else None
         for group, sharing in by_entity.items():
             # a sensor shared with a car that is not asked for still counts all its cars (it shows them together): too

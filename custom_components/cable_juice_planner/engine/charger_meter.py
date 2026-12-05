@@ -147,22 +147,36 @@ class ChargerMeterSource:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not book the charging before the car left the charger: %s %s", err, type(err))
         self._close_session_as_it_is()
+        self._mark_last_entry_closed()
         if self.is_calculating_charging_loss():
             self._stop_charging_loss("The charger was disconnected before charging completed")
         self.charger_was_away = True
         self.mark_dirty("runtime")
 
     def _close_session_as_it_is(self) -> None:
-        """A session that could not be closed (the meter can't be read): end it with what it last counted, never with a
-        later reading, which would hold another car's charging."""
+        """A session that could not be closed (the meter can't be read): end it with what the meter last counted, never
+        with a later reading, which would hold another car's charging. Without a counted reading (a planned hour holds
+        the plan's kWh until it ends) the entry goes."""
         start = self.current_charging_session.get("start")
         if start is None:
             return
         entry = self.charging_history_db.get(start)
         if isinstance(entry, dict):
-            entry["ended"] = self.now().strftime("%H:%M")
+            begin, end = entry.get("start_charger_meter"), entry.get("end_charger_meter")
+            if _finite(begin) and _finite(end) and end - begin > 0.1:
+                entry["ended"] = self.now().strftime("%H:%M")
+            else:
+                del self.charging_history_db[start]
             self.mark_dirty("charging_history")
         self.reset_current_charging_session()
+
+    def _mark_last_entry_closed(self) -> None:
+        """A restart in the same clock hour reopens the newest entry (history/load.py): not one the car left the charger
+        after, it would count what the next car charges."""
+        keys = [key for key in self.charging_history_db if isinstance(key, datetime.datetime)]
+        if keys and isinstance(entry := self.charging_history_db[max(keys)], dict):
+            entry["left_charger"] = True
+            self.mark_dirty("charging_history")
 
     def _charger_taken_back(self) -> None:
         """The count starts at the meter's reading now. Without one the car stays away until it can be read."""

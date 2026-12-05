@@ -76,6 +76,7 @@ class ChargerUnit:
         self.loaded = reload_key(entry)
         self.stop_requests = 0  # counted up while no car is chosen: the automations send stop again
         self._asked = False  # which car it is has been asked for, for what is plugged in now
+        self._plugged: bool | None = None  # the last status that surely said so: unavailable in between is no new plug-in
 
     # ------------------------------------------------------------------ #
     # No car chosen: the cars see nothing plugged in (they are away), so the charger itself is watched
@@ -97,9 +98,9 @@ class ChargerUnit:
         return len(sharing_cars(self.hass, self.entry.entry_id)) > 1 and active_car_id(self.hass, self.entry.entry_id) is None
 
     def _coordinator(self):
-        """A loaded car of the charger: it knows the charger's states and how the user is notified."""
+        """A set up car of the charger (its texts are loaded): it knows the charger's states and how the user is notified."""
         cars = sharing_cars(self.hass, self.entry.entry_id)
-        return next((car.runtime_data for car in cars if getattr(car, "runtime_data", None) is not None), None)
+        return next((car.runtime_data for car in cars if getattr(getattr(car, "runtime_data", None), "texts", None)), None)
 
     def _status(self, state) -> str | None:
         coordinator = self._coordinator()
@@ -115,18 +116,23 @@ class ChargerUnit:
     def _status_changed(self, event: Event) -> None:
         new, old = self._status(event.data.get("new_state")), self._status(event.data.get("old_state"))
         if new in CHARGER_NOT_READY_STATUS:
+            self._plugged = False
             self._forget_question()
-        elif self._held() and new in PLUGGED_STATUS and new != old:
+        elif new in PLUGGED_STATUS:
+            was, self._plugged = self._plugged, True
             # plugged in (a charger such as Easee may start by itself then), or it started charging
-            if old in CHARGER_NOT_READY_STATUS or new in CHARGER_CHARGING_STATUS:
+            if self._held() and new != old and (was is not True or new in CHARGER_CHARGING_STATUS):
                 self._ask_stop()
 
     @callback
     def _links_changed(self) -> None:
         """The cars or the choice changed: with something plugged in and no car chosen, charging stops now."""
+        status = self._current_status()
+        if status in CHARGER_NOT_READY_STATUS or status in PLUGGED_STATUS:
+            self._plugged = status in PLUGGED_STATUS
         if not self._held():
             self._forget_question()
-        elif not self._asked and self._current_status() in PLUGGED_STATUS:
+        elif not self._asked and status in PLUGGED_STATUS:
             self._ask_stop()
 
     @callback
@@ -146,7 +152,12 @@ class ChargerUnit:
         coordinator = self._coordinator()
         if coordinator is None:
             return
-        self.stop_requests += 1
+        # above every car's own count: the blueprint sends stop when the number rises, also when it was a car's before
+        counts = [
+            (car.runtime_data.attributes.get("charger_action") or {}).get("stop_request") or 0
+            for car in sharing_cars(self.hass, self.entry.entry_id) if getattr(car, "runtime_data", None) is not None
+        ]
+        self.stop_requests = max([self.stop_requests, *counts]) + 1
         first, self._asked = not self._asked, True
         _LOGGER.info("%s: no car chosen, asking for stop (request %s)", self.entry.title, self.stop_requests)
         if first:
@@ -288,7 +299,7 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
         theirs = source.attributes.get(key) or {} if source is not None else {}
         attributes = {name: item for name, item in own.items() if name not in CHARGER_FACING_ATTRIBUTES}
         attributes.update({name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs})
-        if shared:
+        if shared and theirs:  # not before there is a decision: an attribute of its own would look like one
             attributes["car_active"] = False
     if held and value is not None:
         # no car is chosen: stop, never the error mode (it charges at max), whatever that car's own plan says
