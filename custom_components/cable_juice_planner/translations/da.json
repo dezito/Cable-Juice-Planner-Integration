@@ -2023,6 +2023,13 @@
       "site_house_l3": {
         "name": "Husets strøm L3"
       },
+      "charger_unit_action": {
+        "name": "Ladehandling",
+        "state": {
+          "charge": "Lad",
+          "stop": "Stop"
+        }
+      },
       "charger_cars": {
         "name": "Tilknyttede biler"
       },

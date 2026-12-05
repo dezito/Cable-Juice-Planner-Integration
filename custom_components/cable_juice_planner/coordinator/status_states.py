@@ -48,7 +48,8 @@ class CoordinatorStatusStates:
         """Read the automations and keep the states of the blueprint. True when they changed."""
         status_entity = self.config["charger"]["entity_ids"]["status_entity_id"]
         found = await self.hass.async_add_executor_job(
-            automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action"
+            automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action",
+            self.charger_action_sensor,
         )
         # before the comparison below: a reload that only changes these steps is kept too
         self.car_limit_steps = has_steps(found, *LIMIT_INPUTS)

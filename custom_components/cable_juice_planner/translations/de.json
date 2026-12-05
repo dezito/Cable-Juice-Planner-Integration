@@ -2023,6 +2023,13 @@
       "site_house_l3": {
         "name": "Hausstrom L3"
       },
+      "charger_unit_action": {
+        "name": "Ladegerät-Aktion",
+        "state": {
+          "charge": "Laden",
+          "stop": "Stopp"
+        }
+      },
       "charger_cars": {
         "name": "Zugeordnete Fahrzeuge"
       },

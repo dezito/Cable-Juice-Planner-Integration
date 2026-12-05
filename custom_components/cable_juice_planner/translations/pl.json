@@ -2023,6 +2023,13 @@
       "site_house_l3": {
         "name": "Prąd domu L3"
       },
+      "charger_unit_action": {
+        "name": "Akcja ładowarki",
+        "state": {
+          "charge": "Ładuj",
+          "stop": "Stop"
+        }
+      },
       "charger_cars": {
         "name": "Przypisane samochody"
       },

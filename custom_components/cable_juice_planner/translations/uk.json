@@ -2023,6 +2023,13 @@
       "site_house_l3": {
         "name": "Струм будинку L3"
       },
+      "charger_unit_action": {
+        "name": "Дія зарядного пристрою",
+        "state": {
+          "charge": "Заряджати",
+          "stop": "Стоп"
+        }
+      },
       "charger_cars": {
         "name": "Прив'язані автомобілі"
       },

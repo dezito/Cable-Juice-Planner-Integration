@@ -164,6 +164,14 @@ Limits:
 - When the cars of a charger charge on different phases, the house forecast of load balancing keeps their charging
   (careful: the plan counts on less current in the hours they use to charge).
 
+### The charger's own action sensor
+
+Every charger also has `sensor.cjp_charger_<n>_charger_action`. It shows the decision of the car on the charger, with
+the same attributes as that car's sensor, and **stop** when no car on it is known or its car is not ready. Use it to
+have one automation per physical charger: choose it as *Charger action* in the blueprint and fill in the charger's
+actions only. Its `car_active` is always `false`, so the car's actions are skipped even when they are filled in; keep
+those in an automation of the car's own sensor, with the charger actions left empty.
+
 ### Shared circuit
 
 For chargers controlled through a circuit limit, e.g. Easee chargers behind a master. Fill in **Set circuit

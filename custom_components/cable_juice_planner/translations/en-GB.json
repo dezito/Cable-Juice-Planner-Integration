@@ -2023,6 +2023,13 @@
       "site_house_l3": {
         "name": "House current L3"
       },
+      "charger_unit_action": {
+        "name": "Charger action",
+        "state": {
+          "charge": "Charge",
+          "stop": "Stop"
+        }
+      },
       "charger_cars": {
         "name": "Linked cars"
       },

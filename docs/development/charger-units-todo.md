@@ -128,9 +128,23 @@ A charger has at most one active car, a car is active on at most one charger.
 
 ## Stage 4: several chargers per car
 
-- [ ] Allowed chargers per car, switching between them
+User decisions: every charger gets its own action sensor, one charger automation per physical charger (the car's own
+commands stay in the car's automation); the extra chargers are only at home, on the same grid connection.
+
+Design: a switch writes the new charger's sensors and limits to the car's options, so the car reloads (BattMind, load
+balancing and the other cars' ignore lists read the options). The charger's sensor never goes unknown meanwhile.
+
+- [x] Slice 1: `sensor.cjp_charger_<n>_charger_action`, publishing the decision of the car on the charger, or stop.
+  The charger test, the health checks and the status aliases also find an automation that uses it
+- [ ] Slice 3 must also publish stop (not no decision) while a car with several chargers is not started, and refresh the
+  charger's sensor when a car unloads (it is only told when a car has started)
+- [ ] Slice 2: allowed chargers and default charger on the car's options page
+- [ ] Slice 3: switching. One car is active on at most one charger; a car with several chargers is placed only by
+  evidence or a choice; what is open on the former charger is booked before the options are written; the plug-in is
+  processed after the reload; the kWh meter of another charger is not a replaced meter
+- [ ] Slice 4: the charging history records the charger used
 - [ ] The plan uses the default charger when the car is not plugged in
-- [ ] Charging history records the charger used
+- [ ] Review with the strongest reviewer, full test suite
 
 ## Stage 5: find the plugged-in car automatically
 

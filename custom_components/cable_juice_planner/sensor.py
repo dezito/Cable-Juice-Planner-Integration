@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, car_label, cars_of, charger_entries, charger_source, chargers_of, published_charger_state
+from .charger_unit import ChargerUnit, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, published_charger_state, sharing_cars
 from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
@@ -37,7 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         async_add_entities([CJPSiteChargersSensor(entry)])
         return
     if isinstance(entry.runtime_data, ChargerUnit):
-        async_add_entities([CJPChargerCarsSensor(entry)])
+        async_add_entities([CJPChargerCarsSensor(entry), CJPChargerActionSensor(entry)])
         return
     coordinator: CJPCoordinator = entry.runtime_data
     async_add_entities([CJPCarChargersSensor(entry, coordinator)])
@@ -121,10 +121,9 @@ def charger_decision(action: Any, attributes: dict) -> str:
         return "/".join(str(attributes.get(f"{prefix}phase_{i}_amps", 0)) for i in (1, 2, 3))
 
     enabled = "enabled" if attributes.get("charger_enabled", True) else "disabled"
-    decision = (
-        f"{action}, {enabled}, mode {attributes.get('mode')}, {amps('')} A, "
-        f"circuit {amps('circuit_')} A, limit {attributes.get('charging_limit')} %"
-    )
+    decision = f"{action}, {enabled}, mode {attributes.get('mode')}, {amps('')} A, circuit {amps('circuit_')} A"
+    if "charging_limit" in attributes:  # the charge limit is a car's, a charger's sensor has none
+        decision += f", limit {attributes['charging_limit']} %"
     # a shared charger another car is on: the car that gets it makes its automation run once for the whole decision
     if attributes.get("car_active") is False:
         decision += ", car not on the charger"
@@ -280,6 +279,63 @@ class CJPChargerCarsSensor(CJPLinkSensor):
             ],
             "charger_entities": [entity_id for entity_id in self.entry.data.get(CONF_CHARGER_ENTITIES, {}).values() if entity_id],
         }
+
+
+class CJPChargerActionSensor(SensorEntity):
+    """What the automation of one physical charger reads: the decision of the car on it, else a stop (charger_unit.py)."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "charger_unit_action"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(CHARGER_ACTION_STATES)
+    _unrecorded_attributes = frozenset({"updated"})
+
+    def __init__(self, entry) -> None:
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_charger_unit_action"
+        self.entity_id = f"sensor.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_charger_action"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+        self._unsubs: list = []
+        self._last: dict[str, Any] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._follow))
+        self.async_on_remove(self._stop_following)
+        self._follow()
+
+    @callback
+    def _stop_following(self) -> None:
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+
+    @callback
+    def _follow(self) -> None:
+        """The cars or the choice changed: follow the decisions of the cars on this charger now."""
+        self._stop_following()
+        self._unsubs = [
+            async_dispatcher_connect(self.hass, SIGNAL_UPDATE.format(entry_id=car.entry_id), self._car_update)
+            for car in sharing_cars(self.hass, self.entry.entry_id)
+        ]
+        self._refresh()
+
+    @callback
+    def _car_update(self, key: Any) -> None:
+        if key == "charger_action":
+            self._refresh()
+
+    @callback
+    def _refresh(self) -> None:
+        value, attributes = charger_action_state(self.hass, self.entry.entry_id, self._last)
+        if "updated" in attributes:  # a car's decision, not the stop in place of one
+            self._last = attributes
+        self._attr_native_value = value if value in CHARGER_ACTION_STATES else None
+        if attributes:
+            # car_active false: an automation of this sensor never commands a car, whatever it has steps for
+            attributes = {**attributes, "decision": charger_decision(value, attributes), "car_active": False}
+        self._attr_extra_state_attributes = attributes
+        self.async_write_ha_state()
 
 
 class CJPCarChargersSensor(CJPLinkSensor):

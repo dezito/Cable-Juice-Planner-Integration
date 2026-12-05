@@ -31,8 +31,9 @@ STATUS_INPUT = "charger_status"
 STATE_INPUTS = {"charging_states": CHARGER_CHARGING_STATUS[0], "completed_states": CHARGER_COMPLETED_STATUS[0]}
 
 
-def automations_using_blueprint(path: str, action_sensor: str) -> list[dict]:
-    """The inputs of the automations in the file at path that use the charger blueprint for action_sensor.
+def automations_using_blueprint(path: str, *action_sensors: str) -> list[dict]:
+    """The inputs of the automations in the file at path that use the charger blueprint for one of action_sensors (a car's
+    own sensor, and its charger's: charger_unit.py).
 
     Blocking file I/O. [] when the file is missing or unreadable or holds no such automation."""
     if not os.path.isfile(path):
@@ -47,13 +48,13 @@ def automations_using_blueprint(path: str, action_sensor: str) -> list[dict]:
         blueprint = automation.get("use_blueprint") if isinstance(automation, dict) else None
         if not isinstance(blueprint, dict) or blueprint.get("path") != BLUEPRINT_PATH or not isinstance(blueprint.get("input"), dict):
             continue
-        if blueprint["input"].get(ACTION_INPUT) == action_sensor:
+        if blueprint["input"].get(ACTION_INPUT) in action_sensors:
             found.append(blueprint["input"])
     return found
 
 
-def blueprint_automation_ids(path: str, action_sensor: str) -> list[str] | None:
-    """The ids of the automations in the file at path that use the charger blueprint for action_sensor (health checks).
+def blueprint_automation_ids(path: str, *action_sensors: str) -> list[str] | None:
+    """The ids of the automations in the file at path that use the charger blueprint for one of action_sensors (health checks).
 
     Blocking file I/O, read only. [] when the file is missing or holds no such automation. None when the file exists but can't
     be read or isn't a list of automations (an empty file included): then it is not known whether the automation is still
@@ -72,7 +73,7 @@ def blueprint_automation_ids(path: str, action_sensor: str) -> list[str] | None:
         blueprint = automation.get("use_blueprint") if isinstance(automation, dict) else None
         if not isinstance(blueprint, dict) or blueprint.get("path") != BLUEPRINT_PATH or not isinstance(blueprint.get("input"), dict):
             continue
-        if blueprint["input"].get(ACTION_INPUT) == action_sensor and automation.get("id") is not None:
+        if blueprint["input"].get(ACTION_INPUT) in action_sensors and automation.get("id") is not None:
             ids.append(str(automation["id"]))
     return ids
 

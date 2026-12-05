@@ -407,6 +407,13 @@
       "site_house_l3": {
         "default": "mdi:home-lightning-bolt-outline"
       },
+      "charger_unit_action": {
+        "default": "mdi:ev-station",
+        "state": {
+          "charge": "mdi:ev-station",
+          "stop": "mdi:ev-plug-type2"
+        }
+      },
       "charger_cars": {
         "default": "mdi:car-multiple"
       },

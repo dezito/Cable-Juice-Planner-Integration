@@ -78,7 +78,10 @@ blueprint:
             The car's sensor.cjp_<prefix>_charger_action. The charging current per phase and
             the charge limit are read from its attributes (phase_1_amps, phase_2_amps,
             phase_3_amps, charging_limit). The automation runs when its decision attribute
-            changes: once per change, with everything that changed in that run.
+            changes: once per change, with everything that changed in that run. For one
+            automation per physical charger, choose the charger's
+            sensor.cjp_charger_<n>_charger_action instead and fill in only the charger's
+            actions: it never commands a car.
           selector:
             entity:
               filter:

@@ -29,6 +29,8 @@ from homeassistant.util import dt as dt_util
 from ..charger_unit import async_forget_unplugged_car
 from ..const import (
     CONF_CAR_NAME,
+    CONF_CHARGER_NUMBER,
+    CONF_DEFAULT_CHARGER,
     CONF_ENTITY_PREFIX,
     DOMAIN,
     HISTORY_BUFFER_HOURS,
@@ -213,6 +215,13 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     @property
     def site(self):
         return self.hass.data.get(DOMAIN, {}).get("site")
+
+    @property
+    def charger_action_sensor(self) -> str:
+        """The action sensor of the car's charger, "" without one: an automation of it acts on this car's decisions."""
+        default = self.entry.data.get(CONF_DEFAULT_CHARGER)
+        charger = self.hass.config_entries.async_get_entry(default) if default else None
+        return f"sensor.cjp_charger_{charger.data.get(CONF_CHARGER_NUMBER)}_charger_action" if charger is not None else ""
 
     def _lower_priority_chargers(self) -> list[str]:
         """The chargers of the cars with a lower priority than this one, from the options of the config entries."""

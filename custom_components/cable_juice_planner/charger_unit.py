@@ -445,6 +445,40 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
     return value, attributes
 
 
+def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, Any] | None) -> tuple[str | None, dict[str, Any]]:
+    """What the charger's own action sensor shows: the decision of the car on it, else a stop.
+
+    last: the attributes it showed for a car's decision before. None as state: nothing to say yet (Home Assistant is
+    starting, or a car alone on the charger has not started, as its own sensor).
+    """
+    cars = sharing_cars(hass, charger_id)
+    ready = {car.entry_id: car.runtime_data for car in cars if getattr(getattr(car, "runtime_data", None), "started", False)}
+    active = active_car_id(hass, charger_id)
+    source = ready.get(active) if active else None
+    if source is not None:
+        value = source.data.get("charger_action")
+        theirs = source.attributes.get("charger_action") or {}
+        if value is None or not theirs:
+            return None, {}
+        return value, {name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs}
+    held = active is None and len(cars) > 1
+    if not held and len(cars) == 1:
+        return None, {}
+    # the circuit's values are the same for every car of the charger: without them a circuit would be set to 0 A
+    base = next((item.attributes["charger_action"] for item in ready.values() if item.attributes.get("charger_action")), last) if held else last
+    if base is None:
+        return None, {}
+    charger = hass.config_entries.async_get_entry(charger_id)
+    unit = getattr(charger, "runtime_data", None)
+    # no "updated": the blueprint must not read an old calculation as a planner that is gone and charge in fail-safe
+    attributes = {name: base[name] for name in CHARGER_FACING_ATTRIBUTES if name in base and name != "updated"}
+    attributes.update(
+        charger_enabled=True, mode="normal", stop_request=unit.stop_requests if unit is not None else 0, site_limited=False,
+        phase_1_amps=0, phase_2_amps=0, phase_3_amps=0,
+    )
+    return "stop", attributes
+
+
 @callback
 def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False) -> None:
     data = {key: value for key, value in charger.data.items() if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO)}
