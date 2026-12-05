@@ -34,9 +34,8 @@ work day during the trip. A car that has not left yet is planned as at home whil
 away and is seen home again, the trip is forgotten and the car is planned as usual.
 
 "Seen home" is the car's location, or without a location the charger showing a car plugged in. A car without a car
-integration also counts as home when the charger shows a car plugged in, whatever its location says (unless
-another car on the charger is detected, see the setup's *other cars using this charger*; a guest car that is not
-detected ends the trip too).
+integration also counts as home when the charger shows a car plugged in, whatever its location says (the charger
+can't tell which car it is, so a guest car ends the trip too).
 
 The trip is also forgotten by **Reset trip charging**, and by entering a new departure before the remembered
 homecoming, unless the car's location shows it is still away.

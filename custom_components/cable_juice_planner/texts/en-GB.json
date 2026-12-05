@@ -208,7 +208,6 @@
       "restart_integration": "Entity “{entity_id}” is charging without a rule\nCheck the {integration} integration"
     },
     "charge_if_needed": {
-      "other_ev_connected": "Another EV is connected",
       "no_charging_modes_active": "No rules active\nNot charging",
       "charging_off": "The charging method is Do not charge",
       "charging_always": "Always charge {watt}W",
@@ -366,7 +365,6 @@
         "not_connected": "The test needs a car plugged in to the charger.",
         "completed": "The test needs a car that is not full: the charger says the charging is completed.",
         "not_ready": "The charger is not ready to charge right now.",
-        "other_ev": "Another car is using this charger.",
         "running": "A test is already running.",
         "stopped": "The test was stopped.",
         "no_charging": "The charger gave (almost) no power at the maximum current, so the other charging steps and the stop were not tried. Check that the car is plugged in and that the automation starts the charger.",
@@ -419,7 +417,8 @@
       "title": "Charging loss calculation",
       "calculated": "Charging loss calculated at {percentage}%",
       "failed": "Failed to calculate the charging loss",
-      "failed_title": "Error"
+      "failed_title": "Error",
+      "meter_changed": "The charger's kWh meter changed. Start the calculation again."
     },
     "site": {
       "limited": "Load balancing: {amps} A on {phases} phase(s)",

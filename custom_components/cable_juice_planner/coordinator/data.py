@@ -78,6 +78,7 @@ class CoordinatorData:
             circuit_linked=self._circuit_linked(),
             car_limit_steps=getattr(self, "car_limit_steps", None),
             charger_amps_steps=getattr(self, "charger_amps_steps", None),
+            charger_meter_registry_id=self._charger_meter_registry_id(),
         )
         # like the shared price cache of the PyScript version: refreshed at most once an hour
         if include_prices and (not self._price_snapshot_time or time.monotonic() - self._price_snapshot_time > PRICE_SNAPSHOT_SECONDS):
@@ -93,6 +94,12 @@ class CoordinatorData:
             # where the rows were read from: Solcast is told by the platform cached at the start, which the registry may not repeat
             snapshot.solar_source = "solcast_solar" if solcast else self._solar_source()
         return snapshot
+
+    def _charger_meter_registry_id(self) -> str | None:
+        """The entity registry id of the configured charger kWh meter (read here, on the event loop): None when it is not known."""
+        entity_id = self.config["charger"]["entity_ids"].get("kwh_meter_entity_id")
+        entry = er.async_get(self.hass).async_get(entity_id) if entity_id else None
+        return entry.id if entry is not None else None
 
     def _circuit_linked(self) -> bool:
         """Whether the car's charger is on a circuit of the site options (other chargers may share it, also one without a car

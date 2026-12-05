@@ -109,6 +109,61 @@ def test_a_price_on_the_day_after_the_plan_is_left_out_of_it(settings: dict) -> 
     assert engine.charger_mode == "normal"
 
 
+def test_a_failed_check_of_the_room_in_a_booked_hour_books_no_more_than_the_hour_holds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The booking itself takes what the hour already has off: never more than the charger can give."""
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    snap = snapshot(
+        datetime.datetime.combine(DAY, datetime.time(21, 30)),
+        level=10.0, settings={"charging_method": "fremsynet", "workplan_charging": True, "cheap_grid_charging": "on"}, **PLUGGED_IN,
+    )
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    book, check = CJPEngine.add_to_charge_hours, CJPEngine.kwh_available_in_hour
+    plan, failed = {}, {}
+
+    def recording(self, charge_hours, *args, **kwargs):
+        if not self.is_shadow:
+            plan["hours"] = charge_hours
+        return book(self, charge_hours, *args, **kwargs)
+
+    def failing(self, charge_hours, hour):
+        # only the check's own reading fails, once per booked hour: the booking right after it reads fine
+        if hour not in charge_hours or hour in failed:
+            return check(self, charge_hours, hour)
+        self.period_kwh_capacity = _broken(RuntimeError)
+        try:
+            failed[hour] = check(self, charge_hours, hour)
+        finally:
+            del self.period_kwh_capacity
+        return failed[hour]
+
+    monkeypatch.setattr(CJPEngine, "add_to_charge_hours", recording)
+    monkeypatch.setattr(CJPEngine, "kwh_available_in_hour", failing)
+    _run(engine, snap)
+    assert failed and all(answer == [False, False] for answer in failed.values())  # the callers go on to the booking
+    booked = {hour: value["kWh"] for hour, value in plan["hours"].items() if isinstance(hour, datetime.datetime)}
+    over = {hour: kwh for hour, kwh in booked.items() if kwh > engine.run_job(snap, engine.period_kwh_capacity, hour).value + 0.05}
+    assert booked and not over, over
+
+
+def test_a_partly_booked_hour_gets_only_its_rest_whatever_the_check_said() -> None:
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(21, 30)), level=10.0, **PLUGGED_IN)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    hour = datetime.datetime.combine(DAY + datetime.timedelta(days=1), datetime.time(2))
+    charge_hours: dict = {}
+
+    def book(kwh_needed: float) -> float:
+        # kwh_available False for a booked hour: what a failed check answers
+        result = engine.run_job(snap, lambda: engine.add_to_charge_hours(charge_hours, {}, kwh_needed, 0.0, 0.0, hour, 1.0, False, False, False))
+        assert result.error is None, result.error
+        return charge_hours[hour]["kWh"]
+
+    capacity = engine.run_job(snap, engine.period_kwh_capacity, hour).value
+    assert book(3.0) == pytest.approx(3.0)
+    assert book(100.0) == pytest.approx(capacity, abs=0.01)  # the rest, not the whole hour on top
+    assert book(100.0) == pytest.approx(capacity, abs=0.01)  # a full hour takes nothing more
+
+
 def test_a_failed_booking_of_an_hour_is_notified_and_skipped_whichever_line_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     """add_to_charge_hours handles its own errors. A failure in its first calls used to crash the handler itself."""
     engine, snap = _started("smart")

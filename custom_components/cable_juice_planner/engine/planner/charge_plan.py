@@ -373,7 +373,8 @@ class ChargePlan:
                 if kwh_diff < 0.0:
                     kwh = max(kwh + kwh_diff, 0.0)
 
-            if hour in chargeHours and (kwh_available or self.soc_power_learning_enabled()):
+            if hour in chargeHours:
+                # always, whatever the check of the room said (it answers False when it fails): never on top of what is booked
                 kwh -= chargeHours[hour]['kWh']
 
             if check_max_charging_plan and check_max_charging_plan['day'] is not None:

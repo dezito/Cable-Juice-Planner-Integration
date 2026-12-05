@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...const import WEATHER_CONDITION_DICT
+from ...prices.intervals import hourly_price_averages
 from ...utils.solcast import SOLCAST_ENDINGS
 from ...utils.solar_sources import CONFIRMED_SOLAR_SOURCES, solar_days
 from ...utils.helpers import (
@@ -173,6 +174,7 @@ class EnergyForecast:
             return {}
         forecast: dict = {}
         hour_prices = self.get_sell_prices()
+        hour_averages = hourly_price_averages(hour_prices)  # an hour of 15 minute prices is not its first quarter
         solcast = self._snap.solcast if self._snap else {}
         if self.get_integration(forecast_entity) == "solcast_solar":
             base_entity_id = strip_forecast_suffix(forecast_entity, SOLCAST_ENDINGS)
@@ -190,7 +192,7 @@ class EnergyForecast:
                     consumption = self.get_forecast_value(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0]), self.consumption_forecast_type)
                     available_kwh = round(max(watt - consumption, 0.0) / 1000.0, 3)
                     # hour_prices are sell prices already (ev.py calculated the sell price of them a second time)
-                    forecast[date] = (available_kwh, self.sell_value(hour_prices[date]))
+                    forecast[date] = (available_kwh, self.sell_value(hour_averages.get(date, hour_prices[date])))  # (a row off the hour: its own price)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.error("Error in forecast_task for %s: %s %s", entity_id, err, type(err))
         return forecast
@@ -242,6 +244,25 @@ class EnergyForecast:
 
         powerwall_charging_timestamps_dict: dict = {}
 
+        price_lists: dict = {}  # the hourly averages of the price lists, read once and only when the history lacks an hour
+
+        def listed_price(kind: str, read, date) -> float | None:
+            if kind not in price_lists:
+                price_lists[kind] = self._known_prices(read)
+            return price_lists[kind].get(date)
+
+        def sell_value_without_history(date) -> float:
+            """A coming hour the price history has nothing of (a new installation) is never free (user decision): the sell
+            price of the hour from the price list, else a fixed price as it is, else what a bought kWh costs then. 0.0 only
+            when that is unknown too."""
+            price = listed_price("sell", self.get_sell_prices, date)
+            if price is not None:
+                return self.sell_value(price)
+            if not using_grid_price:
+                return self.sell_value(0.0)
+            price = listed_price("buy", self.get_grid_prices, date)
+            return 0.0 if price is None else self.buy_value(price)
+
         def get_database_kwh(cloudiness, date) -> list:
             """[kWh, sell price, has history]; has history is False when neither the score nor its
             neighbours have measurements (the 0 kWh is then unknown, not a measured 0)."""
@@ -262,7 +283,8 @@ class EnergyForecast:
                     power_one_down_list = [self.get_forecast_value(power_one_down_list)] if power_one_down_list else []
                     power_one_up_list = [self.get_forecast_value(power_one_up_list)] if power_one_up_list else []
                     avg_power = max(average(power_list + power_list + power_list + power_one_down_list + power_one_up_list), 0.0)
-                    avg_sell_price = self.sell_value(self.get_price_forecast_value(self.kwh_avg_prices_db["history_sell"][hour][day_of_week]))
+                    history = self.kwh_avg_prices_db["history_sell"][hour][day_of_week]
+                    avg_sell_price = self.sell_value(self.get_price_forecast_value(history)) if history else sell_value_without_history(date)
                     return [avg_power / 1000, avg_sell_price, bool(power_list or power_one_down_list or power_one_up_list)]
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Cant get cloudiness: %s, hour: %s, day_of_week: %s. %s", cloudiness, hour, day_of_week, err)

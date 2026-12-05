@@ -1,9 +1,11 @@
 """A price that can't be calculated is never booked or valued as free."""
 from __future__ import annotations
 
+import datetime
+
 import pytest
 
-from .test_engine import PLUGGED_IN, snapshot
+from .test_engine import PLUGGED_IN, SAT, _solar_engine, _solcast_rows, snapshot
 from .test_unbooked_charging import LAST_END_METER, METER, _at, _engine
 
 
@@ -45,8 +47,7 @@ def test_a_recalculation_that_cannot_calculate_the_price_keeps_the_booked_one(mo
 
 @pytest.mark.parametrize(("production_price", "expected"), [(-1.0, 2.0), (1.25, 1.25), (-0.5, -0.5), (0.0, 0.0)])
 def test_the_solar_value_without_any_sell_price_or_price_history(monkeypatch, production_price: float, expected: float) -> None:
-    """A fixed price is the settlement with the unknown hourly price counted as 0. Without one the buy price of now is used,
-    but only without a price history at all: an engine has an empty list per hour, which reads as 0 (open decision)."""
+    """A fixed price is the settlement with the unknown hourly price counted as 0. Without one the buy price of now is used."""
     engine = _engine(monkeypatch, burst=None, sun=0.0)
     engine.config["solar"]["production_price"] = production_price
     engine.kwh_avg_prices_db = {}
@@ -54,6 +55,64 @@ def test_the_solar_value_without_any_sell_price_or_price_history(monkeypatch, pr
     monkeypatch.setattr(engine, "get_sell_prices", _fails)
     monkeypatch.setattr(engine.price_provider, "get_sell_price", _fails)
     assert engine.run_job(snapshot(_at(13, 0), **PLUGGED_IN), engine.get_solar_sell_price).value == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("production_price", "history", "expected"),
+    [
+        (-1.0, [], 2.0),  # a new installation: no price in the history is the buy price of now, never 0
+        (1.25, [], 1.25),
+        (-1.0, [0.0, 0.0], 0.0),  # a sell price of 0 that was measured is a price
+        (-1.0, [0.8], 0.8),
+        (1.25, [0.8], 0.45),  # with a fixed price: the settlement against the price of the history
+    ],
+)
+def test_the_solar_value_from_the_price_history(monkeypatch, production_price: float, history: list, expected: float) -> None:
+    engine = _engine(monkeypatch, burst=None, sun=0.0)
+    engine.config["solar"]["production_price"] = production_price
+    engine.kwh_avg_prices_db = {"history_sell": {hour: {day: list(history) for day in range(7)} for hour in range(24)}}
+    monkeypatch.setattr(engine, "current_buy_price", lambda: 2.0)
+    monkeypatch.setattr(engine, "get_sell_prices", _fails)
+    monkeypatch.setattr(engine.price_provider, "get_sell_price", _fails)
+    assert engine.run_job(snapshot(_at(13, 0), **PLUGGED_IN), engine.get_solar_sell_price).value == pytest.approx(expected)
+
+
+def _quarters(*prices: float) -> dict:
+    """Quarter prices for every hour of tomorrow."""
+    start = datetime.datetime.combine(SAT + datetime.timedelta(days=1), datetime.time(0))
+    return {start + datetime.timedelta(minutes=15 * slot): prices[slot % 4] for slot in range(96)}
+
+
+@pytest.mark.parametrize(
+    ("production_price", "history", "sell", "buy", "expected"),
+    [
+        # an empty history: the hour's own sell price (the average of its quarters, not the first one)
+        (-1.0, [], (1.0, 2.0, 3.0, 4.0), (9.0,) * 4, 2.5),
+        (4.0, [], (1.0, 2.0, 3.0, 4.0), (9.0,) * 4, 1.5),  # ... against a fixed price: the settlement
+        (4.0, [], None, (9.0,) * 4, 4.0),  # no sell price at all: a fixed price counts as it is
+        (-1.0, [], None, (2.0, 3.0, 3.0, 4.0), 2.9),  # ... and without one the hour's buy price, less the refund
+        (-1.0, [], None, None, 0.0),  # nothing known
+        # a history with this hour is used as before, also a measured 0
+        (-1.0, [0.0], (1.0,) * 4, (9.0,) * 4, 0.0),
+        (-1.0, [0.8], (1.0,) * 4, (9.0,) * 4, 0.8),
+        (4.0, [0.8], (1.0,) * 4, (9.0,) * 4, 3.2),
+    ],
+)
+def test_the_sell_value_of_the_solar_forecast_without_a_price_history(
+    monkeypatch, production_price: float, history: list, sell: tuple | None, buy: tuple | None, expected: float,
+) -> None:
+    engine, snap = _solar_engine("sensor.solcast_today", "solcast_solar", _solcast_rows())
+    engine.config["solar"]["production_price"] = production_price
+    monkeypatch.setattr(engine.price_provider, "refund", 0.1)
+    tomorrow = SAT + datetime.timedelta(days=1)
+    for hour in range(24):
+        engine.kwh_avg_prices_db["history_sell"][hour][tomorrow.weekday()] = list(history)
+    monkeypatch.setattr(engine, "get_sell_prices", lambda *args, **kwargs: _quarters(*sell) if sell else {})
+    monkeypatch.setattr(engine, "get_grid_prices", lambda *args, **kwargs: _quarters(*buy) if buy else {})
+    result = engine.run_job(snap, engine.local_energy_prediction)
+    assert result.error is None, result.error
+    values = engine.local_energy_prediction_db["solar_prediction"][1]["home"]["total_database_sell"]
+    assert values and values == pytest.approx([expected] * len(values))
 
 
 @pytest.mark.parametrize(("production_price", "expected"), [(-1.0, 1.0), (1.25, 0.25)])

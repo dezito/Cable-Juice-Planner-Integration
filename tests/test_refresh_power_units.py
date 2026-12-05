@@ -392,7 +392,7 @@ async def test_the_what_if_statistics_of_a_kwh_and_a_kw_charger_are_read_in_watt
         get_metadata,
         statistics_during_period,
     )
-    from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done  # noqa: PLC0415
+    from pytest_homeassistant.components.recorder.common import async_wait_recording_done  # noqa: PLC0415
 
     kwh_charger = "sensor.cjp_test_kwh_charger"
     kw_charger = "sensor.cjp_test_kw_charger"

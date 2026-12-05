@@ -50,6 +50,10 @@ class HistoryLoad:
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.error("Cant add last charging session to CURRENT_CHARGING_SESSION: %s (%s)", err, last_value)
 
+        # a changed kWh meter (charger_meter.py): after the open session is restored and before any of it is combined, so no
+        # old meter value is subtracted from the new one
+        self.sync_charger_meter_source()
+
         odometer_entity = self.config["ev_car"]["entity_ids"]["odometer_entity_id"]
         if self.is_entity_available(odometer_entity) and odometer_history is not None:
             added_odometer = False

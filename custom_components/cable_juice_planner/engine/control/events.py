@@ -49,7 +49,7 @@ class ControlEvents:
         That car is charged whatever a stale location says, so neither a remembered trip nor a night shift must stop it."""
         if self.is_ev_home():
             return True
-        if self.is_ev_configured() or self.other_ev_connected():
+        if self.is_ev_configured():
             return False
         status = self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], error_state="unavailable")
         return status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS
@@ -140,6 +140,7 @@ class ControlEvents:
         self.restore_sent_notices(runtime.get("sent_notices"))
         plugged = runtime.get("charger_plugged")
         self.charger_plugged = plugged if isinstance(plugged, bool) else None
+        self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then
         valid = isinstance(anchor, dict) and all(
@@ -194,6 +195,8 @@ class ControlEvents:
         self.load_charging_history(databases.get("charging_history"), odometer_history)
         self.update_learned_distances()
         self.load_charging_loss_db(databases.get("charging_loss"))
+        if self.charger_meter_changed_at_start:
+            self.drop_virtual_charge_power()  # the stored waiting measurements counted the old meter (loaded just above)
         self.load_economy_db(databases.get("economy"))
         self.update_learned_workplan()
         self.publish_economy()
@@ -261,7 +264,7 @@ class ControlEvents:
             # the test of the automation holds the current: no restart of the charger, no "charging without a rule"
             self._charger_test_publish()
             return
-        if self.is_charging() and not self.other_ev_connected():
+        if self.is_charging():
             self.wake_up_ev()
             if not self.is_ev_configured():
                 self.charging_power_to_emulated_battery_level()
@@ -317,8 +320,6 @@ class ControlEvents:
             self.track_charger_plugged(old_value)
         self.track_charger_plugged(value)
         if old_value in ENTITY_UNAVAILABLE_STATES or value in ENTITY_UNAVAILABLE_STATES:
-            return None
-        if self.other_ev_connected():
             return None
         if (value in CHARGER_NOT_READY_STATUS or old_value in CHARGER_NOT_READY_STATUS) and self._charger_restart_disabling():
             # a charger the restart (is_charging) disabled may report off or disconnected: not an unplug and a plug-in,
@@ -378,7 +379,7 @@ class ControlEvents:
             plugged = True
         else:
             return
-        if not self.is_entity_configured(self.config["charger"]["entity_ids"]["status_entity_id"]) or self.other_ev_connected():
+        if not self.is_entity_configured(self.config["charger"]["entity_ids"]["status_entity_id"]):
             return
         # a charger the restart (is_charging) disabled may report off or disconnected: not an unplug
         if plugged == self.charger_plugged or (not plugged and self._charger_restart_disabling()):
@@ -455,8 +456,6 @@ class ControlEvents:
     def charger_cable_changed(self, value, old_value) -> None:
         """state_trigger_charger_cable_connected (charger without a status entity)."""
         if not self.is_ev_configured() or old_value in ENTITY_UNAVAILABLE_STATES or value in ENTITY_UNAVAILABLE_STATES:
-            return
-        if self.other_ev_connected():
             return
         _LOGGER.info("Charger cable connected changed from %s to %s", old_value, value)
         self.wake_up_ev()

@@ -26,6 +26,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
 │   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models
+│   ├── charger_meter.py                 The charger kWh meter the history counts from: a changed entity restarts the count (runtime record `charger_meter`)
 │   ├── soc_power.py                     Charging power by battery level: the learner for a car with its integration, and the virtual EV's own (levels counted back from a done, the done check, the planning average)
 │   ├── workplan.py                      Learned departure and homecoming per weekday, and the times the plan uses
 │   ├── temperature_efficiency.py        km/kWh line against the outdoor temperature, moving the learned drives to the forecast
@@ -78,6 +79,7 @@ tests/                                   Pytest suite
 ├── test_temperature_efficiency.py       The plan's km/kWh at the forecast temperature: the line, the forecast, the plan, the callers
 ├── test_charger_test.py                 Charger automation test: judging, voltage, runner parts, charge limit step
 ├── test_unbooked_charging.py            Charging no session booked: a burst, the tail of a slow meter, the highest-price fallback, the meter chain
+├── test_charger_meter_change.py         A changed charger kWh meter: the count starts again from its reading, restarts and reloads, the missing record
 ├── test_deviations.py                   The month's charges that were not the usual ones: the kind of a charge, the ledger, the line of the monthly summary
 ├── test_virtual_soc_power.py            The virtual EV's charging curve: model, counting back, done check, slow notice, and the trip hours above the max level
 ├── test_dashboard.py                    Dashboard generation and content
@@ -98,6 +100,8 @@ docs/development/                        Contributor and agent reference (this f
 .github/workflows/validate.yml           CI: hassfest and HACS validation
 .github/workflows/release.yml            Attaches cable_juice_planner.zip to published releases
 .github/workflows/release-notes.yml      Draft release with notes written by Claude
+.github/dependabot.yml                   Weekly pull requests (to develop) for newer pinned actions
+SECURITY.md                              How to report a vulnerability privately
 pytest.ini / requirements_test.txt       Pytest configuration and pinned test deps
 ```
 

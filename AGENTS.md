@@ -435,6 +435,11 @@ place and extend them to new code:
   keep the old behaviour): off means the typical daily distance counts nowhere (days without work, charge limit, work
   days with 0 km), and no learned distance is used on days without work; a work day with 0 km keeps only its weekday's
   learned distance. Days off stay days off for the charging method.
+- When the sell price is missing, an empty price history for the hour is no price: the solar value falls on to a fixed
+  price as it is, else the buy price of now, 0 only when that is unknown too (user decision).
+- In the solar forecast an hour without price history takes the hour's listed sell price, then a fixed price, then that
+  hour's buy price less the refund, 0 only when none is known (user decision).
+- A charge without a known cost counts its kWh with a cost of 0 in the monthly summary's deviations (user decision).
 - No commands to the car/charger: publish action entities (charger_action
   charge/stop, phase amps, charging_limit, event entity for wake_up/preheat).
 - `power_values_to_db` / `load_power_values_db` only need a configured,
@@ -883,6 +888,13 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   made are never rewritten. The meter's lag between two planned hours is not corrected: use a Riemann sum of the power sensor as the
   meter. `combine.py` rebuilds the database on every booking, so a caller that holds `charging_history_db` must read it
   again after one.
+- The charger kWh meter the history counts from is recorded in the runtime state (`charger_meter`,
+  `engine/charger_meter.py`). Another configured entity is a changed meter: counting starts again from its first
+  reading, nothing is booked until then and no value of the old meter is subtracted (user decision). A rename with the
+  same registry id is no change (user decision). A missing or malformed record only records the configured meter. Code
+  that reads an earlier meter value uses `charger_meter_chain()` and `charger_meter_pending()`. A jump on the same entity
+  has no plausibility limit (user decision). The same entity id with a new registry id is not a changed meter (user
+  decision).
 - The charges that were not the plan's usual ones, per month, for the monthly summary (`engine/history/deviations.py`,
   `economy_db["deviations"] = {"since", "months": {"YYYY-MM": {kind: {kwh, cost, sessions}}}}`, 14 months): the history is
   merged per day after a week and loses what each charge was, so a charge is counted when its session ends
@@ -1007,6 +1019,8 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   (`number.set_value`), except `notify`/`script` services. Since 2026.10 a
   device has `config_entry_id`; `config_entries` is deprecated, so support
   both (minimum is 2025.12).
+- Any logged-in user may download a debug file, also through the signed link of the notification; only creating it
+  needs an admin (user decision). The gaps in free text are accepted (user decision).
 
 ### Planning notes
 
@@ -1279,6 +1293,19 @@ fixed number of `sleep(0)` yields. When calling the test venv's Python
 directly, put `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript
 import with `../ha-dev/dev.ps1 import-legacy` before adding the integration.
 
+Home Assistant version for tests (user decision): tests always run against the
+newest released Home Assistant Core, not the production installation's version
+and not the `hacs.json` minimum (that minimum is a separate decision).
+`requirements_test.txt` pins `pytest-homeassistant` (the test package Home
+Assistant publishes from core; its version equals the Core version, e.g.
+`pytest-homeassistant==2026.12.0`) and `home-assistant-frontend` to the exact
+version that Core release pins (`homeassistant/components/frontend/manifest.json`
+at the release tag). The old `pytest-homeassistant-custom-component` is no
+longer maintained; do not use it. When a newer Core release exists, bump both
+pins in Cable Juice Planner, BattMind and Degree Dealer together (they share the
+`ha-dev` test venv), run each full suite once, and fix or report what fails. If
+you notice the pins lag the newest release, say so and propose the bump.
+
 Keep test runs short (user decision). While fixing, run only the test files
 that cover the change; the Windows runner picks the number of workers (`'-n' '0'`
 only for debugging or one small file). After a failure rerun only what failed,
@@ -1330,6 +1357,10 @@ changes to integration metadata, translations, or HACS structure. Do not claim
 a check passed unless it was actually run. Ruff runs in CI for errors only
 (`F` and `E9`, pinned version). Don't introduce a formatter, more rules or
 automatic rewrites; follow the existing style.
+
+Versioned GitHub actions are pinned to a commit SHA with the version in a comment; Dependabot
+(`.github/dependabot.yml`, weekly, to `develop`) updates them. `hacs/action@main` and
+`home-assistant/actions/hassfest@master` deliberately follow the newest, and CI has no type checker (user decision).
 
 ## Before finishing a change
 

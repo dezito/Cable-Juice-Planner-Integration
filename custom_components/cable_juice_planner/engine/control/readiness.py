@@ -325,7 +325,7 @@ class ControlReadiness:
         Only the state now counts, not the history's last state for an unavailable one; unknown or unavailable is no
         unplug, so no reminder. A car plugged in within the last minutes was just unplugged, maybe to leave early.
         """
-        if self.other_ev_connected() or not self.is_ev_home():
+        if not self.is_ev_home():
             return False
         charger = self.config["charger"]["entity_ids"]
         car = self.config["ev_car"]["entity_ids"]
@@ -373,14 +373,14 @@ class ControlReadiness:
 
     def _plan_in_charge(self) -> bool:
         """Not while a restart of the charger runs or gave up (it notifies itself), nor the test of the automation, the
-        charging loss measurement, manual charging, no charging modes or another car on the charger: not the plan. Nor in
+        charging loss measurement, manual charging or no charging modes: not the plan. Nor in
         the hour after the test released the charger: it set the car's limit itself, and the car may still follow it."""
         released = self._minutes_since(self._charger_test_released_at)
         return not (
             self.restarting_charger or self.restarting_charger_count > 0 or self._charger_restart_gave_up
             or (released is not None and round(released) < NOT_FOLLOWING_AFTER_TEST)
             or self.charger_hold_active() or self.is_calculating_charging_loss() or self.no_charging_modes_active()
-            or self.manual_charging_enabled() or self.manual_charging_solar_enabled() or self.other_ev_connected()
+            or self.manual_charging_enabled() or self.manual_charging_solar_enabled()
         )
 
     def _after_a_set_departure(self, now: datetime.datetime, days: list[dict]) -> bool:
