@@ -71,6 +71,17 @@ def test_a_car_away_from_the_charger_starts_no_session_and_sees_no_charging_with
     assert engine.charger_action == "stop" and engine.charger_stop_request == 0
 
 
+def test_a_car_away_asks_load_balancing_for_nothing(monkeypatch) -> None:
+    engine = _engine(monkeypatch, burst=None)
+    monkeypatch.setattr(engine, "site_active", lambda: True)
+    monkeypatch.setattr(engine, "site_urgent", lambda: True)
+    monkeypatch.setattr(engine, "site_reservation", lambda: {"hour": [16, 16, 16]})
+    engine.charger_action, engine.current_charging_amps = "charge", [16, 16, 16]
+    result = _job(engine, engine.publish_site, meter=LAST_END_METER, away=True)
+    # the plan stays reserved: the site counts the cars of one charger together
+    assert result.site == {"reservation": {"hour": [16, 16, 16]}, "request": [0, 0, 0], "urgent": False}
+
+
 @pytest.mark.parametrize(("away", "expected"), [(False, True), (True, False)])
 def test_only_a_real_unplug_is_reported(monkeypatch, away: bool, expected: bool) -> None:
     """The choice of car is dropped at an unplug, not when another car is chosen."""

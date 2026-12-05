@@ -274,6 +274,22 @@ async def test_only_the_active_car_sees_the_plug_in_and_the_unplug_drops_the_cho
     await _unload(hass, first, second)
 
 
+async def test_load_balancing_counts_a_shared_charger_once(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    site, first, second = make_site_entry(), make_entry("one"), make_entry("two")
+    await async_setup(hass, site)
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    balancing = site.runtime_data
+
+    # none chosen: one of them stands for the charger
+    assert [car.prefix for car in balancing._counted_members()] == ["one"]
+    await _choose_car(hass, "Cable Juice Planner (two)")
+    assert [car.prefix for car in balancing._counted_members()] == ["two"]
+
+    await _unload(hass, first, second, site)
+
+
 async def test_cars_set_up_at_the_same_time_get_one_charger(hass: HomeAssistant) -> None:
     set_source_states(hass)
     first, second = make_entry("one"), make_entry("two")

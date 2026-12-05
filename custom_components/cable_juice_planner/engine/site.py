@@ -153,10 +153,13 @@ class Site:
 
     def publish_site(self) -> None:
         if self.site_active() and self._out is not None:
+            # a car away from a shared charger asks for nothing and goes ahead of nobody; its plan stays reserved (the site
+            # counts the cars of one charger together)
+            away = self._snap is not None and self._snap.charger_away
             self._out.site = {
                 "reservation": self.site_reservation(),
-                "request": [int(a) for a in self.current_charging_amps] if self.charger_action == "charge" else [0, 0, 0],
-                "urgent": self.site_urgent(),
+                "request": [int(a) for a in self.current_charging_amps] if self.charger_action == "charge" and not away else [0, 0, 0],
+                "urgent": not away and self.site_urgent(),
             }
 
     def site_limit(self) -> None:

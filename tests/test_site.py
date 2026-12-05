@@ -286,6 +286,39 @@ async def fake_site(hass: HomeAssistant):
     await site.async_stop()
 
 
+@pytest.fixture
+async def shared_charger_site(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch):
+    """Cars a (active) and b on one charger, car c on its own."""
+    site = CJPSite(hass, make_site_entry(fuse_l1=25, fuse_l2=25, fuse_l3=25, margin=1))
+    cars = {"a": FakeCar("a", 1), "b": FakeCar("b", 2), "c": FakeCar("c", 3)}
+    for car in cars.values():
+        site.register(car)
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared" if car.entry.entry_id in ("a", "b") else car.entry.entry_id)
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"], cars["c"]])
+    yield site, cars
+    await site.async_stop()
+
+
+async def test_the_cars_of_one_charger_reserve_it_once(shared_charger_site) -> None:
+    site, cars = shared_charger_site
+    hour = dt_util.now().replace(tzinfo=None, minute=0, second=0, microsecond=0)
+    for name, amps in (("a", 16), ("b", 10)):
+        site.update_from_result(cars[name], {"reservation": {hour: [amps] * 3}, "request": [0, 0, 0], "urgent": False})
+    now = dt_util.now().replace(tzinfo=None)
+    # the car on its own charger: the most one of the two reserved, not the sum
+    assert site.snapshot_for(cars["c"], now)["hour_capacity"][hour] == [8.0, 8.0, 8.0]
+    # the car behind on the same charger: they never charge at the same time
+    assert site.snapshot_for(cars["b"], now)["hour_capacity"][hour] == [24.0, 24.0, 24.0]
+
+
+async def test_the_active_car_is_not_limited_by_the_other_car_of_its_charger(shared_charger_site) -> None:
+    site, cars = shared_charger_site
+    site.update_from_result(cars["a"], {"reservation": {}, "request": [16, 16, 16], "urgent": False})
+    now = dt_util.now().replace(tzinfo=None)
+    assert site.snapshot_for(cars["b"], now)["live"] == [24.0, 24.0, 24.0]
+    assert site.snapshot_for(cars["c"], now)["live"] == [8.0, 8.0, 8.0]
+
+
 async def test_site_order_by_priority_then_urgency(fake_site) -> None:
     site, cars = fake_site
     assert site.order() == ["a", "b"]

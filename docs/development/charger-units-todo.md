@@ -108,7 +108,8 @@ A charger has at most one active car, a car is active on at most one charger.
   and gets no backfill of connections or drives (`refresh.py`). The solar share of the current hour, the status history
   behind *battery fully charged* and the What-if solar hours can still include another car's charging. A log of the
   active car would close these
-- [ ] Load balancing counts a shared charger once
+- [x] Load balancing counts a shared charger once: one car stands for its power (`_counted_members()`), an away car
+  asks for nothing, and the reservations of one charger's cars count as the largest, not the sum
 - [ ] Unknown car: publish an explicit stop (never `unknown` / `unavailable`, see the fail-safe below) and notify
 
 ## Stage 4: several chargers per car
