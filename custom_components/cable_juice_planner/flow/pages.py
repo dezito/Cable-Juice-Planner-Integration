@@ -88,7 +88,8 @@ class CJPFlowPages:
 
         The car is linked from its sensors when it is set up (charger_unit.async_link_car), not here."""
         chargers = {entry.entry_id: entry for entry in self._selectable_chargers()}
-        if user_input is not None:
+        # a charger removed while the page was open: the page again, with what there is now
+        if user_input is not None and (user_input.get(CONF_CHOSEN_CHARGER) in chargers or user_input.get(CONF_CHOSEN_CHARGER) == CHARGER_NEW):
             self._chosen_charger = None
             if chosen := chargers.get(user_input.get(CONF_CHOSEN_CHARGER)):
                 self._chosen_charger = chosen.entry_id
@@ -98,7 +99,8 @@ class CJPFlowPages:
             return await self._async_next()
         current = next(
             (entry_id for entry_id, entry in chargers.items() if charger_key(entry.data[CONF_CHARGER_ENTITIES]) == charger_key(self._options)),
-            CHARGER_NEW,
+            # "new" is only offered to a new car: else the first one, so the default is always one of the choices
+            CHARGER_NEW if self._new_entry else next(iter(chargers), CHARGER_NEW),
         )
         options = [selector.SelectOptionDict(value=entry_id, label=entry.title) for entry_id, entry in chargers.items()]
         if self._new_entry:

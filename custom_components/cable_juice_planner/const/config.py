@@ -503,7 +503,7 @@ def limited_by_charger(value, limit):
     try:
         number = float(limit)
         return min(value, type(value)(number)) if number > 0 else value
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return value
 
 

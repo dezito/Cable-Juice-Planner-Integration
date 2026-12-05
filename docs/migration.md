@@ -35,7 +35,7 @@ PyScript files but never changes them, and stores its own data in `.storage`.
 | `input_datetime.ev_last_full_charge` | `sensor.cjp_last_full_charge` (set by the integration) |
 | `input_button.ev_*` | `button.cjp_*` |
 | Charging commands (`charge_switch`, `charging_amps`, `wake_up`, dynamic limits, …) | [Action entities](charger-control.md#the-action-entities) + automation |
-| Other cars on the charger | [Shared grid connection](load-balancing.md) |
+| Other cars on the charger | no replacement for one physical charger yet: use CJP for only one car at a time on it. Several cars with a charger each on one main fuse: [Shared grid connection](load-balancing.md) |
 | `pyscript.ev_manual_add_public_charging_session` | `cable_juice_planner.manual_add_public_charging_session` |
 | Update scripts and `shell_command` | HACS |
 

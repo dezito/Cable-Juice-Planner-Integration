@@ -70,10 +70,18 @@ A charger has at most one active car, a car is active on at most one charger.
 - [x] Charger limits (phases, max. amps; unset after conversion) are copied to `charger_limit_*` in the car options;
   `build_config` takes the lowest of car and charger, so every reader of `config["charger"]` follows.
   `_max_watt` in `utils/chargers.py` deliberately keeps the car's value (higher is the safe side)
-- [ ] Review of the limits with the strongest reviewer
-- [ ] Docs, including the wrong claim in `docs/migration.md` that the grid
-  connection replaces "other cars on the charger"
+- [x] Review of the limits with the strongest reviewer; findings fixed
+- [x] Docs: getting started, and the wrong claim in `docs/migration.md`
 
+## From the review of stage 2 (not blocking)
+
+- [ ] A phase limit of 1 on a 3-phase car with solar follows the planner's existing rule for a 1-phase
+  car (`engine.py` / `solar.py`: the start threshold uses `charging_three_phase_min_amp * 3`). Check
+  whether that rule is intended before relying on a phase limit
+- [ ] `import_data` with configuration: the car runs a few seconds with the backup's copy of the limits
+  until it is linked again
+- [ ] A charger that follows a car's new sensors keeps its limit (safe side, but easy to miss)
+- [ ] Not tested: a phase limit in the engine and with load balancing, a disabled car when a limit changes
 ## Stage 3: several cars on one charger
 
 - [ ] Choice of the plugged-in car on the charger, saved over restarts

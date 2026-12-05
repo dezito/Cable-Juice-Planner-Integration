@@ -6,12 +6,12 @@ from unittest.mock import patch
 import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.cable_juice_planner.charger_unit import car_entries, charger_entries
+from custom_components.cable_juice_planner.charger_unit import async_set_charger, car_entries, charger_entries
 from custom_components.cable_juice_planner.const import (
     CHARGER_KEY_FIELDS,
     CONF_CHARGERS,
@@ -30,6 +30,7 @@ from .conftest import (
     form_defaults,
     make_entry,
     make_site_entry,
+    register_charger,
     set_source_states,
 )
 from .test_config_flow import _start_instance, _submit_defaults_until
@@ -337,3 +338,77 @@ async def test_the_chargers_limits_are_copied_to_its_cars_and_removed_with_it(ha
     assert "charger_limit_max_amp" not in car.options
 
     await _unload(hass, car)
+
+
+async def test_a_limit_does_not_take_away_a_cars_optional_sensor(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first = make_entry("one")
+    second = make_entry("two", {**MOCK_OPTIONS, "enabled_entity_id": "switch.charger_enabled"})
+    hass.states.async_set("switch.charger_enabled", "on")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    (charger,) = charger_entries(hass)
+    assert not charger.data["entities"]["enabled_entity_id"]  # taken from the first car
+
+    async_set_charger(hass, charger, charger.data["entities"], {"charging_max_amp": 10.0})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert second.options["enabled_entity_id"] == "switch.charger_enabled"
+    assert first.options["charger_limit_max_amp"] == second.options["charger_limit_max_amp"] == 10.0
+
+    # an emptied limit is removed from the cars
+    async_set_charger(hass, charger, charger.data["entities"], {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert "charger_limit_max_amp" not in first.options and "charger_limit_max_amp" not in second.options
+
+    await _unload(hass, first, second)
+
+
+async def test_new_sensors_of_another_device_keep_the_chargers_place_in_its_circuit(hass: HomeAssistant) -> None:
+    old = register_charger(hass, "sensor.charger_power", "Old charger")
+    other = register_charger(hass, "sensor.other_charger_power", "Other charger")
+    new = register_charger(hass, "sensor.new_charger_power", "New charger")
+    set_source_states(hass)
+    site = make_site_entry(circuits=[[old, other]])
+    await async_setup(hass, site)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    async_set_charger(hass, charger, {**charger.data["entities"], "charger_power_entity_id": "sensor.new_charger_power"}, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert site.options["circuits"] == [[other, new]]
+
+    await _unload(hass, car)
+    await hass.config_entries.async_unload(site.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_choose_charger_of_a_car_without_one_of_its_sensors_and_of_a_removed_one(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first = make_entry("one")
+    second = make_entry("two", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.other_charger_power"})
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    mine, other = first.data[CONF_DEFAULT_CHARGER], second.data[CONF_DEFAULT_CHARGER]
+    await hass.config_entries.async_remove(mine)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    result = await hass.config_entries.options.async_init(first.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+    assert form_defaults(result)["chosen_charger"] == other  # one of the choices
+
+    third = make_entry("three", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.third_charger_power"})
+    await async_setup(hass, third)
+    gone = third.data[CONF_DEFAULT_CHARGER]
+    result = await hass.config_entries.options.async_init(first.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+    await hass.config_entries.async_remove(gone)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # the removed one is no longer a choice: the form again or refused, never a silent "saved"
+    try:
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": gone})
+        assert result["type"] is FlowResultType.FORM
+    except InvalidData:
+        pass
+
+    await _unload(hass, first, second, third)

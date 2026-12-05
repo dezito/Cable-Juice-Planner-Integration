@@ -11,7 +11,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, list_backups
-from ..const import CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
+from ..charger_unit import charger_entries, charger_key, with_charger_limits
+from ..const import CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
@@ -197,6 +198,10 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         title = instance_title(self._prefix, self._car_name)
         self._save_circuit()
         self._apply_price_scale()
+        # the car has the limits of the charger its sensors belong to from its first setup (not an old copy of a backup)
+        key = charger_key(self._options)
+        charger = next((entry for entry in charger_entries(self.hass) if key and charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key), None)
+        self._options = with_charger_limits(self._options, charger)
         return self.async_create_entry(
             title=title,
             data={

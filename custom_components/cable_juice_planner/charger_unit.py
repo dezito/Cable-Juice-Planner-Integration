@@ -17,11 +17,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
+from .site import charger_devices
 from .const import (
     CHARGER_KEY_FIELDS,
     CHARGER_LIMIT_KEYS,
     CIRCUIT_ENTITY_KEYS,
     CONF_CAR_NAME,
+    CONF_CIRCUITS,
     CONF_CHARGER_ENTITIES,
     CONF_CHARGER_LIMITS,
     CONF_CHARGER_NUMBER,
@@ -162,6 +164,11 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         old = hass.config_entries.async_get_entry(default) if default in linked else None
         if not car.data.get(CONF_NEEDS_CHARGER):
             if old is None or charger_key(old.data.get(CONF_CHARGER_ENTITIES) or {}) == key:
+                if old is not None and key is not None and [entry.entry_id for entry in cars_of(hass, old.entry_id)] == [car.entry_id]:
+                    # alone on it: an optional sensor chosen on the car's page is the charger's as well
+                    entities = {field: car.options.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
+                    if entities != old.data.get(CONF_CHARGER_ENTITIES):
+                        hass.config_entries.async_update_entry(old, data={**old.data, CONF_CHARGER_ENTITIES: entities})
                 # e.g. restored options that hold the limits of another charger
                 _copy_limits(hass, car, old)
                 return
@@ -193,17 +200,55 @@ def async_set_charger(hass: HomeAssistant, charger: ConfigEntry, values: dict[st
     """The user changed the charger's sensors or limits: store them, then copy them to the cars it is the default charger of.
 
     One way only (charger -> car), and the charger first: a car reloaded by its new options then finds its
-    charger already matching, so nothing is written back.
+    charger already matching, so nothing is written back. Only the sensors the user changed are copied: a car may
+    have an optional sensor the charger's own copy does not know, which setting a limit must not take away.
     """
+    old = charger.data.get(CONF_CHARGER_ENTITIES) or {}
     entities = {field: values.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
-    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_ENTITIES: entities, CONF_CHARGER_LIMITS: limits})
+    changed = {field: value for field, value in entities.items() if value != (old.get(field) or "")}
+    data = {**charger.data, CONF_CHARGER_ENTITIES: entities}
+    if limits or CONF_CHARGER_LIMITS in data:
+        data[CONF_CHARGER_LIMITS] = limits
+    if changed:
+        _move_circuit(hass, charger.entry_id, old, entities)
+    hass.config_entries.async_update_entry(charger, data=data)
     for car in cars_of(hass, charger.entry_id):
         if car.data.get(CONF_DEFAULT_CHARGER) != charger.entry_id:
             continue
-        options = with_charger_limits({**car.options, **entities}, charger)
+        options = with_charger_limits({**car.options, **changed}, charger)
         if options != dict(car.options):
             hass.config_entries.async_update_entry(car, options=options)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+
+
+@callback
+def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new: dict[str, str]) -> None:
+    """A charger on a shared circuit that gets sensors of another device keeps its place in the circuit.
+
+    The circuits are lists of device ids in the grid connection. Without this the new device would be outside the
+    circuit, and its cars would no longer share the circuit's limit.
+    """
+    site = next((entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.data.get(CONF_SITE)), None)
+    if site is None:
+        return
+    old_devices = charger_devices(hass, old.values())
+    new_devices = charger_devices(hass, new.values())
+    if old_devices == new_devices or not new_devices:
+        return
+    # a device that another car still reads stays where it is
+    used_elsewhere = set()
+    for car in car_entries(hass):
+        if car.data.get(CONF_DEFAULT_CHARGER) != charger_id:
+            used_elsewhere |= charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS])
+    circuits = site.options.get(CONF_CIRCUITS) or []
+    moved = []
+    for group in circuits:
+        if old_devices & set(group):
+            kept = [device for device in group if device not in old_devices - used_elsewhere]
+            group = [*kept, *sorted(new_devices - set(kept))]
+        moved.append(group)
+    if moved != circuits:
+        hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: moved})
 
 
 @callback
