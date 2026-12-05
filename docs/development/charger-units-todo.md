@@ -119,6 +119,12 @@ A charger has at most one active car, a car is active on at most one charger.
   them (normally seconds) can be counted twice or not at all
 - [ ] A shared circuit can publish the old circuit values on a car away for one automation run before the new ones
 - [ ] Not tested: a Home Assistant restart with a stored choice, on a running instance
+- [ ] Low findings of the last review: a car away while the history loads loses an open entry as *unfinished*
+  (`load.py`); a reopened entry left with an unreadable meter keeps only what was counted before the restart; booking
+  from the power without any price costs 0, and such a session has no monthly deviation; a wrong or stale choice with
+  unlike cars and no phase sensors counts the draw on the chosen car's phases only
+- [ ] Not tested: the stop count above the cars' own, `_book_from_power` without price or power
+- [ ] `AGENTS.md` (*Load balancing*) does not describe how a shared charger is counted
 
 ## Stage 4: several chargers per car
 
