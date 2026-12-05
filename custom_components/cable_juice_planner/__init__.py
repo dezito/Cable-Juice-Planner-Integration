@@ -17,14 +17,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.restore_state import async_get as async_get_restore_data
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .management.automation_inputs import automations_using_entity
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
-from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger
+from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, reload_key
 from .const import (
     CONF_ENTITY_PREFIX,
     CONF_NEEDS_CHARGER,
@@ -70,7 +70,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CJPConfigEntry = ConfigEntry[CJPCoordinator]
 SITE_PLATFORMS = ["sensor"]
-CHARGER_PLATFORMS = ["sensor"]
+CHARGER_PLATFORMS = ["sensor", "select"]
 REMOVED_ENTITIES = (("number", "solar_sell_fixed_price"), ("switch", "deactivate_script"), ("button", "restart_script"))
 
 SERVICE_SCHEMA = vol.Schema({vol.Optional("config_entry_id"): cv.string})
@@ -258,7 +258,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
 
 async def _async_setup_charger(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """A charger: its device and the sensors that show its cars (charger_unit.py)."""
-    entry.runtime_data = ChargerUnit(hass, entry)
+    unit = entry.runtime_data = ChargerUnit(hass, entry)
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHARGER_LINKS, unit.async_check_active_car))
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
@@ -269,9 +270,15 @@ async def _async_setup_charger(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     async_refresh_devices(hass)
     await hass.config_entries.async_forward_entry_setups(entry, CHARGER_PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
+    entry.async_on_unload(entry.add_update_listener(_async_charger_updated))
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
     return True
+
+
+async def _async_charger_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload for everything but the chosen car, which the entities read as they are."""
+    if (unit := getattr(entry, "runtime_data", None)) is None or reload_key(entry) != unit.loaded:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -436,6 +443,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await entry.runtime_data.async_unload()
+        # also a car that was disabled: its charger has one car less
+        async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
         # the panel goes away with the entry; a reload creates the notification again if cards are still missing
         async_dismiss_card_notification(hass, entry)
     return unloaded

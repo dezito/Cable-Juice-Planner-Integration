@@ -1813,6 +1813,12 @@
       }
     },
     "select": {
+      "charger_active_car": {
+        "name": "Podłączony samochód",
+        "state": {
+          "none": "Nie wybrano"
+        }
+      },
       "charging_method": {
         "name": "Metoda ładowania",
         "state": {

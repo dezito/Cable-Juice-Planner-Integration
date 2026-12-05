@@ -4,12 +4,25 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import CHARGING_METHOD_WEEKLY, DEFAULT_CHARGING_METHOD, MIGRATED_CHARGING_METHOD, PRIMARY_SELECT_SETTINGS, SELECT_SETTINGS
+from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, car_label, sharing_cars
+from .const import (
+    CAR_NONE,
+    CHARGING_METHOD_WEEKLY,
+    CONF_CHARGER_NUMBER,
+    DEFAULT_CHARGING_METHOD,
+    DOMAIN,
+    MIGRATED_CHARGING_METHOD,
+    PRIMARY_SELECT_SETTINGS,
+    SELECT_SETTINGS,
+    SIGNAL_CHARGER_LINKS,
+)
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity
 
@@ -18,8 +31,57 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    if isinstance(entry.runtime_data, ChargerUnit):
+        async_add_entities([CJPActiveCarSelect(entry)])
+        return
     coordinator: CJPCoordinator = entry.runtime_data
     async_add_entities(CJPSelect(coordinator, key, info) for key, info in SELECT_SETTINGS.items())
+
+
+class CJPActiveCarSelect(SelectEntity):
+    """The car plugged in on a charger (charger_unit.py). A charger with one car always has that car."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "charger_active_car"
+
+    def __init__(self, entry) -> None:
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_active_car"
+        self.entity_id = f"select.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_active_car"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
+
+    @callback
+    def _update(self) -> None:
+        self.async_write_ha_state()
+
+    def _cars(self) -> dict[str, str]:
+        """Option -> entry id of the cars on the charger, the names kept apart."""
+        cars: dict[str, str] = {}
+        for car in sharing_cars(self.hass, self.entry.entry_id):
+            label = name = car_label(car)
+            number = 1
+            while label in cars or label == CAR_NONE:
+                number += 1
+                label = f"{name} ({number})"
+            cars[label] = car.entry_id
+        return cars
+
+    @property
+    def options(self) -> list[str]:
+        cars = list(self._cars())
+        return cars if len(cars) == 1 else [*cars, CAR_NONE]
+
+    @property
+    def current_option(self) -> str:
+        active = active_car_id(self.hass, self.entry.entry_id)
+        return next((label for label, entry_id in self._cars().items() if entry_id == active), CAR_NONE)
+
+    async def async_select_option(self, option: str) -> None:
+        async_set_active_car(self.hass, self.entry, self._cars().get(option))
 
 
 class CJPSelect(CJPUpdatingEntity, SelectEntity, RestoreEntity):

@@ -23,6 +23,7 @@ from .const import (
     CHARGER_LIMIT_KEYS,
     CHARGER_SHARED_KEYS,
     CIRCUIT_ENTITY_KEYS,
+    CONF_ACTIVE_CAR,
     CONF_CAR_NAME,
     CONF_CIRCUITS,
     CONF_CHARGER_ENTITIES,
@@ -54,6 +55,58 @@ class ChargerUnit:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
+        self.loaded = reload_key(entry)
+
+    @callback
+    def async_check_active_car(self) -> None:
+        """Drop a choice that no longer holds: the car left the charger, or only one car uses it now.
+
+        Else a car that comes back later would be taken for the plugged-in one without being chosen.
+        """
+        chosen = self.entry.data.get(CONF_ACTIVE_CAR)
+        if chosen is None:
+            return
+        cars = [car.entry_id for car in sharing_cars(self.hass, self.entry.entry_id)]
+        if chosen not in cars or len(cars) < 2:
+            _store_active_car(self.hass, self.entry, None)
+
+
+def reload_key(entry: ConfigEntry) -> tuple:
+    """What the charger's entities are made from: the chosen car changes without a reload."""
+    return entry.title, {key: value for key, value in entry.data.items() if key != CONF_ACTIVE_CAR}, dict(entry.options)
+
+
+@callback
+def sharing_cars(hass: HomeAssistant, charger_id: str) -> list[ConfigEntry]:
+    """The cars that use this charger now: it is their default one and they are not disabled."""
+    return [car for car in cars_of(hass, charger_id) if car.data.get(CONF_DEFAULT_CHARGER) == charger_id and not car.disabled_by]
+
+
+@callback
+def active_car_id(hass: HomeAssistant, charger_id: str) -> str | None:
+    """The car on this charger: its only one, else the one the user chose. None when it cannot be told."""
+    cars = [car.entry_id for car in sharing_cars(hass, charger_id)]
+    if len(cars) == 1:
+        return cars[0]
+    charger = hass.config_entries.async_get_entry(charger_id)
+    chosen = charger.data.get(CONF_ACTIVE_CAR) if charger is not None else None
+    return chosen if chosen in cars else None
+
+
+@callback
+def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None) -> None:
+    data = {key: value for key, value in charger.data.items() if key != CONF_ACTIVE_CAR}
+    if car_id is not None:
+        data[CONF_ACTIVE_CAR] = car_id
+    if data != dict(charger.data):
+        hass.config_entries.async_update_entry(charger, data=data)
+
+
+@callback
+def async_set_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None) -> None:
+    """The user's choice of the car plugged in on this charger (None: not chosen)."""
+    _store_active_car(hass, charger, car_id)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
 def charger_key(values) -> tuple[str, ...] | None:

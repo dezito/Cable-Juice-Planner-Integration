@@ -94,7 +94,8 @@ A charger has at most one active car, a car is active on at most one charger.
 
 ## Stage 3: several cars on one charger
 
-- [ ] Choice of the plugged-in car on the charger, saved over restarts
+- [x] Choice of the plugged-in car on the charger, saved over restarts (`select.cjp_charger_<n>_active_car`,
+  `active_car_id()`; a charger with one car always has it)
 - [ ] `charger_action` on the charger; the car's sensor keeps mirroring it
 - [ ] Car commands separated from the charger automation, so one car is never
   commanded while another is plugged in

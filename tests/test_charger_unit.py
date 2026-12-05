@@ -12,9 +12,10 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.cable_juice_planner.charger_unit import async_set_charger, car_entries, charger_entries
+from custom_components.cable_juice_planner.charger_unit import active_car_id, async_set_charger, car_entries, charger_entries
 from custom_components.cable_juice_planner.const import (
     CHARGER_KEY_FIELDS,
+    CONF_ACTIVE_CAR,
     CONF_CHARGERS,
     CONF_DEFAULT_CHARGER,
     CONF_NEEDS_CHARGER,
@@ -35,6 +36,8 @@ from .conftest import (
     set_source_states,
 )
 from .test_config_flow import _submit_defaults_until
+
+CAR_SELECT = "select.cjp_charger_1_active_car"
 
 
 @pytest.fixture(autouse=True)
@@ -98,6 +101,74 @@ async def test_cars_with_the_same_sensors_share_one_charger(hass: HomeAssistant)
     diagnostics = await async_get_config_entry_diagnostics(hass, charger)
     assert diagnostics["charger"] is True and diagnostics["cars"] == 2
     assert MOCK_OPTIONS["status_entity_id"] not in str(diagnostics)
+
+    await _unload(hass, first, second)
+
+
+async def _choose_car(hass: HomeAssistant, option: str) -> None:
+    await hass.services.async_call("select", "select_option", {"entity_id": CAR_SELECT, "option": option}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_a_charger_with_one_car_has_that_car(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    state = hass.states.get(CAR_SELECT)
+    assert state.state == "Cable Juice Planner (one)" and state.attributes["options"] == [state.state]
+    assert active_car_id(hass, charger.entry_id) == car.entry_id
+    assert CONF_ACTIVE_CAR not in charger.data
+
+    await _unload(hass, car)
+
+
+async def test_a_second_car_on_a_charger_is_not_assumed_and_the_choice_is_kept(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    (charger,) = charger_entries(hass)
+    unit = charger.runtime_data
+
+    # which of the two is plugged in cannot be told
+    assert hass.states.get(CAR_SELECT).state == "none"
+    assert active_car_id(hass, charger.entry_id) is None
+
+    await _choose_car(hass, "Cable Juice Planner (two)")
+    assert active_car_id(hass, charger.entry_id) == second.entry_id
+    assert hass.states.get(CAR_SELECT).state == "Cable Juice Planner (two)"
+    # the choice is stored, without reloading the charger
+    assert charger.data[CONF_ACTIVE_CAR] == second.entry_id and charger.runtime_data is unit
+
+    assert await hass.config_entries.async_reload(charger.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) == second.entry_id
+
+    await _choose_car(hass, "none")
+    assert active_car_id(hass, charger.entry_id) is None and CONF_ACTIVE_CAR not in charger.data
+
+    await _unload(hass, first, second)
+
+
+async def test_a_car_that_left_a_charger_is_not_chosen_again_when_it_comes_back(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    (charger,) = charger_entries(hass)
+    await _choose_car(hass, "Cable Juice Planner (two)")
+
+    await hass.config_entries.async_set_disabled_by(second.entry_id, ConfigEntryDisabler.USER)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # alone on the charger it is the other car, and the former choice is forgotten
+    assert active_car_id(hass, charger.entry_id) == first.entry_id
+    assert CONF_ACTIVE_CAR not in charger.data
+
+    await hass.config_entries.async_set_disabled_by(second.entry_id, None)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) is None
 
     await _unload(hass, first, second)
 

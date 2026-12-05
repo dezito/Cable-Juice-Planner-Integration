@@ -52,6 +52,8 @@ CONF_CHARGER_LIMITS = "limits"  # only the limits that are set (keys of CHARGER_
 CONF_CHARGERS = "chargers"  # car entry data: the entry ids of its chargers
 CONF_DEFAULT_CHARGER = "default_charger"
 CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
+CONF_ACTIVE_CAR = "active_car"  # charger entry data: the car chosen as plugged in, on a charger several cars use
+CAR_NONE = "none"  # the option of the charger's select: no car chosen
 # the sensors that identify a physical charger
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"

@@ -1813,6 +1813,12 @@
       }
     },
     "select": {
+      "charger_active_car": {
+        "name": "Tilsluttet bil",
+        "state": {
+          "none": "Ikke valgt"
+        }
+      },
       "charging_method": {
         "name": "Ladeform",
         "state": {

@@ -1813,6 +1813,12 @@
       }
     },
     "select": {
+      "charger_active_car": {
+        "name": "Plugged-in car",
+        "state": {
+          "none": "Not chosen"
+        }
+      },
       "charging_method": {
         "name": "Charging method",
         "state": {

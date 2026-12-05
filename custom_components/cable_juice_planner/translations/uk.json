@@ -1813,6 +1813,12 @@
       }
     },
     "select": {
+      "charger_active_car": {
+        "name": "Підключений автомобіль",
+        "state": {
+          "none": "Не вибрано"
+        }
+      },
       "charging_method": {
         "name": "Спосіб заряджання",
         "state": {
