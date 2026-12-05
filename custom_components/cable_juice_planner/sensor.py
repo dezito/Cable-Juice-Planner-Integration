@@ -5,7 +5,7 @@ import datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import MATCH_ALL, UnitOfElectricCurrent
+from homeassistant.const import MATCH_ALL, EntityCategory, UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -14,7 +14,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CHARGER_ACTION_STATES, CHARGER_TEST_STATUSES, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_SITE_UPDATE, SITE_SENSORS, SITE_TITLE
+from .charger_unit import ChargerUnit, car_label, cars_of, charger_entries, chargers_of
+from .const import CHARGER_ACTION_STATES, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
 from .site import CJPSite
@@ -33,8 +34,13 @@ REMOVED_WITHOUT_SOLAR = ("solar_over_production_current_hour", "solar_charged_pe
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     if isinstance(entry.runtime_data, CJPSite):
         async_add_entities(CJPSiteSensor(entry.runtime_data, key) for key in SITE_SENSORS)
+        async_add_entities([CJPSiteChargersSensor(entry)])
+        return
+    if isinstance(entry.runtime_data, ChargerUnit):
+        async_add_entities([CJPChargerCarsSensor(entry)])
         return
     coordinator: CJPCoordinator = entry.runtime_data
+    async_add_entities([CJPCarChargersSensor(entry, coordinator)])
     # no solar panels in the setup: no unavailable entity left behind
     if not requirement_met(coordinator, "solar"):
         ent_reg = er.async_get(hass)
@@ -161,6 +167,84 @@ class CJPChargerTestSensor(CJPUpdatingEntity, SensorEntity, RestoreEntity):
 
 class CJPUnrecordedSensor(CJPSensor):
     _unrecorded_attributes = frozenset({MATCH_ALL})
+
+
+class CJPLinkSensor(SensorEntity):
+    """Names of what an entry is connected to (charger_unit.py): car - charger - grid connection."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, entry, key: str, entity_id: str) -> None:
+        self.entry = entry
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self.entity_id = entity_id
+        # the device of the entry already exists (car entities, the site sensors, the charger setup)
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
+
+    @callback
+    def _update(self) -> None:
+        self.async_write_ha_state()
+
+    def _names(self) -> list[str]:
+        raise NotImplementedError
+
+    @property
+    def native_value(self) -> str | None:
+        value = ", ".join(self._names())
+        if len(value) > MAX_STATE_LENGTH:
+            return value[: MAX_STATE_LENGTH - 1] + "…"
+        return value or None
+
+
+class CJPChargerCarsSensor(CJPLinkSensor):
+    """The cars linked to a charger."""
+
+    def __init__(self, entry) -> None:
+        super().__init__(entry, "charger_cars", f"sensor.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_cars")
+
+    def _names(self) -> list[str]:
+        return [car_label(car) for car in cars_of(self.hass, self.entry.entry_id)]
+
+    @property
+    def extra_state_attributes(self):
+        return {
+            "cars": [
+                {"name": car_label(car), "default_charger": car.data.get(CONF_DEFAULT_CHARGER) == self.entry.entry_id}
+                for car in cars_of(self.hass, self.entry.entry_id)
+            ],
+            "charger_entities": [entity_id for entity_id in self.entry.data.get(CONF_CHARGER_ENTITIES, {}).values() if entity_id],
+        }
+
+
+class CJPCarChargersSensor(CJPLinkSensor):
+    """The chargers of a car."""
+
+    def __init__(self, entry, coordinator: CJPCoordinator) -> None:
+        super().__init__(entry, "car_chargers", f"sensor.{coordinator.object_prefix}_chargers")
+
+    def _names(self) -> list[str]:
+        return [charger.title for charger in chargers_of(self.hass, self.entry)]
+
+    @property
+    def extra_state_attributes(self):
+        default = self.entry.data.get(CONF_DEFAULT_CHARGER)
+        return {"default_charger": next((charger.title for charger in chargers_of(self.hass, self.entry) if charger.entry_id == default), None)}
+
+
+class CJPSiteChargersSensor(CJPLinkSensor):
+    """The chargers behind the grid connection."""
+
+    def __init__(self, entry) -> None:
+        super().__init__(entry, "site_chargers", "sensor.cjp_site_chargers")
+
+    def _names(self) -> list[str]:
+        return [charger.title for charger in charger_entries(self.hass)]
 
 
 class CJPSiteSensor(SensorEntity):

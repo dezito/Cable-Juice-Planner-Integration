@@ -68,6 +68,15 @@ Forecast.Solar and Helios Forecast.
 
 ### Charger
 
+Once a car has its status, power, kWh meter and lifetime kWh meter sensors, CJP makes a **charger
+entry** from them by itself; cars with the same four sensors share one entry. Nothing is set up in it
+yet: the charger fields are still changed on the car. The charger shows its cars
+(`sensor.cjp_charger_<number>_cars`), the car its chargers (`sensor.cjp_<prefix>_chargers`), and with
+a [shared grid connection](load-balancing.md) the chargers are connected through it
+(`sensor.cjp_site_chargers`). A charger entry you delete is not made again. Several cars sharing one
+charger entry does **not** mean CJP knows which of them is plugged in: charge only one car with CJP
+per physical charger.
+
 | Field | How to set it |
 |---|---|
 | Status | the charger's status sensor (`charging`, `completed`, `awaiting_start`, `disconnected` …; case does not matter). Other states for charging or done can be added in the [charger blueprint](charger-control.md#charging-state) |

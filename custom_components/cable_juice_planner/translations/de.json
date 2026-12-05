@@ -1910,6 +1910,15 @@
       "site_house_l3": {
         "name": "Hausstrom L3"
       },
+      "charger_cars": {
+        "name": "Zugeordnete Fahrzeuge"
+      },
+      "car_chargers": {
+        "name": "Zugeordnete Ladestationen"
+      },
+      "site_chargers": {
+        "name": "Angeschlossene Ladestationen"
+      },
       "last_full_charge": {
         "name": "Letzte Vollladung"
       },

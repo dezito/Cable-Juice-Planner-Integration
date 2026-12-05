@@ -11,7 +11,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from ..const import ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, object_prefix, price_scale
+from ..const import ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
@@ -535,7 +535,7 @@ class CJPFlowPages:
             if device in users:
                 users[device].append(object_prefix(self._placeholders().get("prefix")))
         for entry in self.hass.config_entries.async_entries(DOMAIN):  # type: ignore[attr-defined]
-            if entry.data.get(CONF_SITE) or entry.entry_id == this_entry:
+            if not is_car_entry(entry) or entry.entry_id == this_entry:
                 continue
             for device in charger_devices(self.hass, [entry.options.get(key) for key in CIRCUIT_ENTITY_KEYS]):  # type: ignore[attr-defined]
                 if device in users:

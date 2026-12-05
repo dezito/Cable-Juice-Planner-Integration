@@ -41,3 +41,25 @@ CIRCUIT_ENTITY_KEYS = (
 SITE_HOURS_AHEAD = 24 * 8
 SITE_SENSORS = ("site_available_l1", "site_available_l2", "site_available_l3", "site_house_l1", "site_house_l2", "site_house_l3")
 SIGNAL_SITE_UPDATE = "cable_juice_planner_site_update"
+
+# --------------------------------------------------------------------------- #
+# Charger entries (charger_unit.py)
+# --------------------------------------------------------------------------- #
+CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger
+CONF_CHARGER_NUMBER = "number"
+CONF_CHARGER_ENTITIES = "entities"  # kept in data, never in options: other code reads the options of car entries
+CONF_CHARGERS = "chargers"  # car entry data: the entry ids of its chargers
+CONF_DEFAULT_CHARGER = "default_charger"
+CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
+# the sensors that identify a physical charger
+CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
+SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
+
+
+def is_charger_entry(entry) -> bool:
+    return bool(entry.data.get(CONF_CHARGER_UNIT))
+
+
+def is_car_entry(entry) -> bool:
+    """Neither the grid connection nor a charger."""
+    return not entry.data.get(CONF_SITE) and not entry.data.get(CONF_CHARGER_UNIT)

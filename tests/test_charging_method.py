@@ -158,7 +158,7 @@ def _issue(hass: HomeAssistant, entry):
 async def test_an_update_with_fill_up_on_chooses_weekly_removes_the_switch_and_says_so(hass: HomeAssistant, mock_entry) -> None:
     old = await _setup_from_version_6(hass, mock_entry, fill_up="on")
     assert _method(hass) == "weekly"
-    assert mock_entry.minor_version == 7
+    assert mock_entry.minor_version == 8
     assert er.async_get(hass).async_get(old.entity_id) is None and hass.states.get(FILL_UP) is None
     issue = _issue(hass, mock_entry)
     assert issue is not None and issue.translation_key == FILL_UP_REMOVED_ISSUE and issue.is_persistent and not issue.is_fixable
@@ -294,7 +294,7 @@ async def test_the_repair_of_a_switch_that_was_on_says_so_when_no_automation_use
 
 async def test_an_update_with_fill_up_off_removes_the_switch_without_a_repair(hass: HomeAssistant, mock_entry, config_dir: Path) -> None:
     old = await _setup_from_version_6(hass, mock_entry, fill_up="off")
-    assert _method(hass) == "fremsynet" and mock_entry.minor_version == 7
+    assert _method(hass) == "fremsynet" and mock_entry.minor_version == 8
     assert er.async_get(hass).async_get(old.entity_id) is None
     assert _issue(hass, mock_entry) is None
     await async_unload_and_join(hass, mock_entry)
@@ -302,7 +302,7 @@ async def test_an_update_with_fill_up_off_removes_the_switch_without_a_repair(ha
 
 async def test_an_update_without_a_fill_up_switch_leaves_nothing_behind(hass: HomeAssistant, mock_entry, config_dir: Path) -> None:
     await _setup_from_version_6(hass, mock_entry, fill_up=None)
-    assert _method(hass) == "fremsynet" and _issue(hass, mock_entry) is None and mock_entry.minor_version == 7
+    assert _method(hass) == "fremsynet" and _issue(hass, mock_entry) is None and mock_entry.minor_version == 8
     await async_unload_and_join(hass, mock_entry)
 
 
@@ -504,7 +504,7 @@ async def test_the_method_of_the_switch_is_kept_when_the_setup_after_the_update_
         set_source_states(hass)
         assert not await hass.config_entries.async_setup(mock_entry.entry_id)
         await _settle(hass)
-    assert mock_entry.minor_version == 7 and mock_entry.data[MIGRATED_CHARGING_METHOD] == "weekly"
+    assert mock_entry.minor_version == 8 and mock_entry.data[MIGRATED_CHARGING_METHOD] == "weekly"
     assert await hass.config_entries.async_reload(mock_entry.entry_id)
     await _settle(hass)
     assert _method(hass) == "weekly" and MIGRATED_CHARGING_METHOD not in mock_entry.data

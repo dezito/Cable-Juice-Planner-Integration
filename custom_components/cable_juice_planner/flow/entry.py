@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, list_backups
-from ..const import CONF_ENTITY_PREFIX, CONF_SITE, SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
+from ..const import CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
@@ -27,7 +27,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
     """Handle the Cable Juice Planner config flow."""
 
     VERSION = 2
-    MINOR_VERSION = 7
+    MINOR_VERSION = 8
     _new_entry = True
 
     def __init__(self) -> None:
@@ -50,6 +50,18 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         if config_entry.data.get(CONF_SITE):
             return CJPSiteOptionsFlow()
         return CJPOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        # a charger entry has nothing to configure yet: its sensors come from the car
+        return not is_charger_entry(config_entry)
+
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
+        """A charger entry, made by charger_unit.py (never started by the user)."""
+        if not (import_data.get("data") or {}).get(CONF_CHARGER_UNIT):
+            return self.async_abort(reason="unknown")
+        return self.async_create_entry(title=import_data["title"], data=import_data["data"])
 
     def _placeholders(self) -> dict[str, str]:
         return {"prefix": self._prefix}
@@ -82,7 +94,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             prefix = normalize_prefix(user_input.get(CONF_ENTITY_PREFIX))
-            used = {normalize_prefix(entry.data.get(CONF_ENTITY_PREFIX)) for entry in self._async_current_entries() if not entry.data.get(CONF_SITE)}
+            used = {normalize_prefix(entry.data.get(CONF_ENTITY_PREFIX)) for entry in self._async_current_entries() if is_car_entry(entry)}
             icon = normalize_input(["dashboard_icon"], user_input)
             if errors := validate_step("instance", icon):
                 pass
@@ -197,6 +209,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
                 "legacy_prefix": self._legacy_prefix,
                 "initial_settings": self._initial_settings,
                 "restore_backup": self._restore_backup,
+                CONF_NEEDS_CHARGER: True,
             },
             options=self._options,
         )

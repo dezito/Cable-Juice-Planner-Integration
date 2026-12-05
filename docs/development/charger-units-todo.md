@@ -1,0 +1,129 @@
+# Charger units: work plan (branch `feature/charger-units`)
+
+Living task list for splitting chargers out of the car entries. Update it with
+every change on the branch. Remove it, or turn what stays into documentation,
+before the branch is merged.
+
+## Target model
+
+- **Grid connection** (optional): main fuse, phases, circuits. Shows its chargers.
+- **Charger** (required): charger sensors and limits. Shows the grid connection,
+  its cars and which car is plugged in.
+- **Car**: battery, car sensors and limits, plan, history, dashboard. Shows its
+  chargers, its default charger and where it is plugged in now.
+
+A charger has at most one active car, a car is active on at most one charger.
+
+## User decisions
+
+- Existing setups are converted automatically, as far as at all possible.
+- A new car needs a charger. One is created only when there is no matching one.
+- A car can use several chargers.
+- Cars and chargers are separate devices. The links are visible from both sides,
+  also between the grid connection and its chargers. A charger holds no car data.
+
+## Open
+
+- [ ] Decide what happens when it cannot be told which car is plugged in
+  (stage 3). Recommended: stop and notify. Alternative: keep the last car.
+
+## Stage 1: charger entry and automatic conversion (no change in behaviour)
+
+- [x] One helper that tells car, charger and grid entries apart, used wherever
+  entries are listed (today everything that is not the grid entry is a car)
+- [x] Charger entry type with its own device, `via_device` to the grid connection
+- [x] Automatic, repeatable conversion: one charger per set of charger sensors
+- [x] Car stores a **list** of charger ids plus a default charger
+- [x] Charger fields stay in the car options (the engine still reads them)
+- [x] Sensors: grid connection shows chargers, charger shows cars, car shows chargers
+- [x] Removing a car or a charger leaves no stale links
+- [ ] PyScript import and backup restore end up with a charger (same flow end as a new car; not tested on its own)
+- [x] Translations (da, de, en, en-GB, pl, uk), icons
+- [x] Tests, `ha-dev` shows the structure
+- [x] Review (`cjp-reviewer`)
+
+## Blocks merging
+
+- [ ] **BattMind takes a charger entry for a car** (`coordinator/data.py` `_ev_charging_snapshot`, and
+  `utils/cjp.py`): it must skip entries with `charger_unit` in their data, released no later than this,
+  with a test. Needs a change in the BattMind repository. User decision: do not change BattMind yet.
+  This is only that filter, not a restructuring of BattMind (no separate battery or inverter entries).
+  It affects every installation with both integrations, also with a single charger and home battery.
+- [ ] Going back to an older version: it loads a charger entry as a car. Guard or release step needed.
+
+## From the review of stage 1 (not blocking)
+
+- [x] A charger entry is only created from a charger payload; two cars set up at once get one charger (test)
+- [ ] A charger without cars stays (last car removed, or a car moved to another charger)
+- [ ] Names go stale until the next link change (renamed car; charger that followed new sensors keeps its title)
+- [ ] A linked car whose sensors become incomplete keeps its old link
+- [ ] A car prefix `charger_<n>` shares the entity ids of charger `<n>`
+- [ ] Tests: PyScript import, backup restore, `import_data` with a charger id, disabled entries, restart writes nothing
+- [ ] Not verified on the oldest supported Home Assistant
+## Stage 2: setting up and editing chargers
+
+- [ ] New car: pick a charger or create one
+- [ ] Charger options flow owns the charger fields
+- [ ] Split charger limits from car limits (phases, amps); the plan uses the lowest
+- [ ] Docs, including the wrong claim in `docs/migration.md` that the grid
+  connection replaces "other cars on the charger"
+
+## Stage 3: several cars on one charger
+
+- [ ] Choice of the plugged-in car on the charger, saved over restarts
+- [ ] `charger_action` on the charger; the car's sensor keeps mirroring it
+- [ ] Car commands separated from the charger automation, so one car is never
+  commanded while another is plugged in
+- [ ] Repair for setups that already share charger sensors (no car active until chosen)
+- [ ] A passive car neither commands the charger nor books its charging (see risks)
+- [ ] Load balancing counts a shared charger once
+
+## Stage 4: several chargers per car
+
+- [ ] Allowed chargers per car, switching between them
+- [ ] The plan uses the default charger when the car is not plugged in
+- [ ] Charging history records the charger used
+
+## Stage 5: find the plugged-in car automatically
+
+- [ ] Only on positive evidence from the car. A car without cable or location
+  sensors is never chosen by ruling out the others
+
+## Known risks
+
+- **Blueprint fail-safe:** an unknown or unavailable `charger_action` starts
+  charging after the fail-safe delay. A passive or replaced sensor must not do that.
+- **Passive car side effects** to switch off: enabling the charger in
+  `ready_to_charge`, `charging_without_rule`, the restart in `is_charging`, the
+  forced stop on plug-in, manual charging reset on unplug, `wake_up_ev`, session
+  and virtual battery booking, charging loss, charger test, notices and repairs,
+  site request and reservation.
+- `other_ev_connected` reads an option nothing sets any more: replace it, do not
+  build on it.
+- `_house()` in `site.py` subtracts a power sensor shared by two cars twice.
+- **Going back to `develop`:** older code accepts entries with a higher minor
+  version, but would load a charger entry as a car. Charger entries must be
+  removed first; in `ha-dev` use `dev.ps1 reset`.
+
+## Seeing it in ha-dev
+
+This branch lives in the worktree `Claude/Cable-Juice-Planner-Integration-charger-units`. A second dev
+instance runs it on <http://localhost:8124> (login `dev` / `dev`); the normal one on 8123 is untouched.
+
+```powershell
+$env:HA_DEV_INSTANCE = 'charger-units'
+..\ha-dev\dev.ps1 up        # first time; then: restart | reset | stop | down
+..\ha-dev\run_tests_windows.ps1 cjp
+```
+
+Settings → Devices & services → Cable Juice Planner. The links show on the device pages and in the
+diagnostic sensors `*_chargers`, `cjp_charger_<n>_cars` and `cjp_site_chargers`.
+## Not yet decided or checked
+
+- A repair when two charger entries share only some sensors (today they are simply separate).
+- "Plugged in now" on car and charger: not built (needs stage 3).
+- Charger names come from the charger's device; without one they are `Charger <n>` in English.
+- The cars' dashboards do not show their chargers yet.
+- Most seeded `ha-dev` cars share the simulator's charger sensors, so conversion
+  puts them on one charger. Good for testing that case; the two priority cars have
+  their own power sensors.

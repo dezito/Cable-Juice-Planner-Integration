@@ -1910,6 +1910,15 @@
       "site_house_l3": {
         "name": "House current L3"
       },
+      "charger_cars": {
+        "name": "Linked cars"
+      },
+      "car_chargers": {
+        "name": "Chargers"
+      },
+      "site_chargers": {
+        "name": "Connected chargers"
+      },
       "last_full_charge": {
         "name": "Last full charge"
       },

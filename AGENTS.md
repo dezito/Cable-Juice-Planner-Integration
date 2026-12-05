@@ -252,6 +252,8 @@ These rules apply to code, tests, documentation, and the dashboard.
 Agents record lasting decisions and findings for this repository here (not in
 private agent memory). Update or remove a note when it stops being true.
 
+- Charger-units refactor (`feature/charger-units`): plan, decisions and status in
+  `docs/development/charger-units-todo.md`.
 - Window values (`engine/history/history.py`, `History._interpolate`) hold every sensor state until the next row
   (`hold=True`). Never draw lines between rows: a sensor writes a row only when its state changes, so lines turned a
   power that jumps between 0 and several kW into far too much energy. A row that is no finite number ends the hold

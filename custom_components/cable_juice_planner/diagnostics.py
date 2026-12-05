@@ -12,6 +12,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .charger_unit import ChargerUnit, cars_of
+from .const import CONF_CHARGER_ENTITIES
 from .coordinator import CJPCoordinator
 from .management.debug_export import Redactor, async_debug_data, jsonable
 
@@ -20,6 +22,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     runtime = entry.runtime_data
     if isinstance(runtime, CJPCoordinator):
         data, redactor = await async_debug_data(hass, runtime, dt_util.now(), databases=False)
+    elif isinstance(runtime, ChargerUnit):
+        options = dict(entry.data)
+        data = {"charger": True, "options": options, "cars": len(cars_of(hass, entry.entry_id))}
+        # "cjp": only the integration's own entity ids are kept ("charger" would keep every sensor.charger_*)
+        redactor = Redactor("cjp", options.get(CONF_CHARGER_ENTITIES) or {}, [])
     else:
         options = {**entry.data, **entry.options}
         cars = [

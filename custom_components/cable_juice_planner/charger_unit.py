@@ -1,0 +1,206 @@
+"""Charger entries: a charger of its own, which cars are linked to.
+
+A car entry keeps its charger options (the engine reads them). The charger entry is made from
+them and shows the structure: grid connection - charger - cars. A car stores the entry ids of
+its chargers and which of them is its default one.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any
+
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+from .const import (
+    CHARGER_KEY_FIELDS,
+    CIRCUIT_ENTITY_KEYS,
+    CONF_CAR_NAME,
+    CONF_CHARGER_ENTITIES,
+    CONF_CHARGER_NUMBER,
+    CONF_CHARGER_UNIT,
+    CONF_CHARGERS,
+    CONF_DEFAULT_CHARGER,
+    CONF_NEEDS_CHARGER,
+    CONF_SITE,
+    DOMAIN,
+    MANUFACTURER,
+    SIGNAL_CHARGER_LINKS,
+    SITE_TITLE,
+    TITLE,
+    is_car_entry,
+    is_charger_entry,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+_LOCK_KEY = "charger_link_lock"
+
+
+class ChargerUnit:
+    """Runtime data of a charger entry."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+
+
+def charger_key(values) -> tuple[str, ...] | None:
+    """What identifies a physical charger. None when one of the sensors is not set: empty fields never match."""
+    key = tuple(values.get(field) or "" for field in CHARGER_KEY_FIELDS)
+    return key if all(key) else None
+
+
+@callback
+def car_entries(hass: HomeAssistant) -> list[ConfigEntry]:
+    return [entry for entry in hass.config_entries.async_entries(DOMAIN) if is_car_entry(entry)]
+
+
+@callback
+def charger_entries(hass: HomeAssistant) -> list[ConfigEntry]:
+    entries = [entry for entry in hass.config_entries.async_entries(DOMAIN) if is_charger_entry(entry)]
+    return sorted(entries, key=lambda entry: entry.data.get(CONF_CHARGER_NUMBER, 0))
+
+
+def car_label(entry: ConfigEntry) -> str:
+    return entry.data.get(CONF_CAR_NAME) or entry.title
+
+
+@callback
+def cars_of(hass: HomeAssistant, charger_id: str) -> list[ConfigEntry]:
+    return [entry for entry in car_entries(hass) if charger_id in (entry.data.get(CONF_CHARGERS) or [])]
+
+
+@callback
+def chargers_of(hass: HomeAssistant, car: ConfigEntry) -> list[ConfigEntry]:
+    linked = car.data.get(CONF_CHARGERS) or []
+    return [entry for entry in charger_entries(hass) if entry.entry_id in linked]
+
+
+@callback
+def _update_car(hass: HomeAssistant, car: ConfigEntry, data: dict[str, Any]) -> None:
+    """Write the links of a car without reloading it: the engine does not read them."""
+    if data == dict(car.data):
+        return
+    coordinator = getattr(car, "runtime_data", None)
+    if coordinator is not None and car.update_listeners:
+        coordinator.ignore_next_update = True
+    hass.config_entries.async_update_entry(car, data=data)
+
+
+def _charger_title(hass: HomeAssistant, entities: dict[str, str], number: int) -> str:
+    """The name of the charger's device, else its number."""
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    name = None
+    for field in CHARGER_KEY_FIELDS:
+        entity = ent_reg.async_get(entities.get(field) or "")
+        device = dev_reg.async_get(entity.device_id) if entity and entity.device_id else None
+        if device and (name := device.name_by_user or device.name):
+            break
+    title = f"{TITLE} – {name or f'Charger {number}'}"
+    if any(entry.title == title for entry in charger_entries(hass)):
+        title = f"{title} ({number})"
+    return title
+
+
+async def _async_create_charger(hass: HomeAssistant, entities: dict[str, str]) -> str | None:
+    number = max((entry.data.get(CONF_CHARGER_NUMBER, 0) for entry in charger_entries(hass)), default=0) + 1
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_IMPORT},
+        data={
+            "title": _charger_title(hass, entities, number),
+            "data": {CONF_CHARGER_UNIT: True, CONF_CHARGER_NUMBER: number, CONF_CHARGER_ENTITIES: entities},
+        },
+    )
+    if result["type"] is not FlowResultType.CREATE_ENTRY:
+        _LOGGER.warning("Could not create a charger entry: %s", result.get("reason"))
+        return None
+    return result["result"].entry_id
+
+
+async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
+    """Give a car that waits for one its charger, and follow a changed charger selection.
+
+    Serialized, so cars that start at the same time and use the same charger get one entry.
+    A car is only given a charger while it is marked: a charger the user removes does not come back.
+    """
+    lock = hass.data.setdefault(DOMAIN, {}).setdefault(_LOCK_KEY, asyncio.Lock())
+    async with lock:
+        car = hass.config_entries.async_get_entry(car_id)
+        if car is None or not is_car_entry(car):
+            return
+        key = charger_key(car.options)
+        if key is None:
+            # no complete charger sensors: a marked car stays marked until it has them
+            return
+        linked = [entry.entry_id for entry in chargers_of(hass, car)]
+        default = car.data.get(CONF_DEFAULT_CHARGER)
+        old = hass.config_entries.async_get_entry(default) if default in linked else None
+        if not car.data.get(CONF_NEEDS_CHARGER):
+            if old is None or charger_key(old.data.get(CONF_CHARGER_ENTITIES) or {}) == key:
+                return
+        entities = {field: car.options.get(field) or "" for field in CIRCUIT_ENTITY_KEYS}
+        charger_id = next(
+            (entry.entry_id for entry in charger_entries(hass) if charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key), None
+        )
+        if charger_id is None and old is not None and [entry.entry_id for entry in cars_of(hass, old.entry_id)] == [car.entry_id]:
+            # only this car uses it: the charger follows the car's new sensors
+            hass.config_entries.async_update_entry(old, data={**old.data, CONF_CHARGER_ENTITIES: entities})
+            charger_id = old.entry_id
+        if charger_id is None:
+            charger_id = await _async_create_charger(hass, entities)
+        car = hass.config_entries.async_get_entry(car_id)
+        if charger_id is None or car is None:
+            return
+        chargers = [entry_id for entry_id in linked if entry_id != default]
+        if charger_id not in chargers:
+            chargers.insert(0, charger_id)
+        data = {**car.data, CONF_CHARGERS: chargers, CONF_DEFAULT_CHARGER: charger_id}
+        data.pop(CONF_NEEDS_CHARGER, None)
+        _update_car(hass, car, data)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+
+
+@callback
+def async_unlink_charger(hass: HomeAssistant, charger_id: str) -> None:
+    """A removed charger leaves no link behind."""
+    for car in car_entries(hass):
+        linked = car.data.get(CONF_CHARGERS) or []
+        if charger_id not in linked:
+            continue
+        chargers = [entry_id for entry_id in linked if entry_id != charger_id]
+        data = {**car.data, CONF_CHARGERS: chargers}
+        if car.data.get(CONF_DEFAULT_CHARGER) == charger_id:
+            data[CONF_DEFAULT_CHARGER] = chargers[0] if chargers else None
+        _update_car(hass, car, data)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+
+
+@callback
+def async_refresh_devices(hass: HomeAssistant) -> None:
+    """The charger devices are connected via the grid connection, when there is one."""
+    dev_reg = dr.async_get(hass)
+    site = next((entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.data.get(CONF_SITE)), None)
+    site_device_id = None
+    if site is not None:
+        # made here when the grid connection is not set up yet: a charger must not point at a missing device
+        site_device_id = dev_reg.async_get_or_create(
+            config_entry_id=site.entry_id,
+            identifiers={(DOMAIN, site.entry_id)},
+            name=SITE_TITLE,
+            manufacturer=MANUFACTURER,
+            model=SITE_TITLE,
+            entry_type=dr.DeviceEntryType.SERVICE,
+        ).id
+    for charger in charger_entries(hass):
+        # by config entry: a charger entry has one device (async_get_device is deprecated in new releases)
+        for device in dr.async_entries_for_config_entry(dev_reg, charger.entry_id):
+            if device.via_device_id != site_device_id:
+                dev_reg.async_update_device(device.id, via_device_id=site_device_id)

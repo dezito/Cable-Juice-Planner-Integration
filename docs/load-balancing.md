@@ -216,6 +216,7 @@ charger entities have no device cannot be linked. A charger can be on one circui
 |---|---|
 | `sensor.cjp_site_available_l1` … `_l3` | current per phase not given to any car (the `cars` attribute shows the order, each car's request, what is available to it now – where unused current of the cars ahead counts – and the cars sharing its circuit) |
 | `sensor.cjp_site_house_l1` … `_l3` | the house's current per phase, excluding the cars |
+| `sensor.cjp_site_chargers` | the [charger entries](getting-started.md#charger) behind the grid connection |
 
 The current per car is in its own [action entities](charger-control.md#the-action-entities) – the
 blueprint needs no changes for load balancing, only for a [shared circuit](#shared-circuit-eg-easee-master).

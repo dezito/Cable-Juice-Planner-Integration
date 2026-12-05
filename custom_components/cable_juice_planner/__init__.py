@@ -14,18 +14,25 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.restore_state import async_get as async_get_restore_data
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .management.automation_inputs import automations_using_entity
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
+from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger
 from .const import (
     CONF_ENTITY_PREFIX,
+    CONF_NEEDS_CHARGER,
     CONF_SITE,
     DOMAIN,
+    SIGNAL_CHARGER_LINKS,
+    is_car_entry,
+    is_charger_entry,
     PLATFORMS,
     SERVICE_ADD_PUBLIC_CHARGING,
     SERVICE_DEBUG_INFO,
@@ -39,6 +46,7 @@ from .const import (
     CHARGING_METHOD_WEEKLY,
     FILL_UP_REMOVED_ISSUE,
     FILL_UP_UNUSED_ISSUE,
+    MANUFACTURER,
     MIGRATED_CHARGING_METHOD,
     MIGRATED_LAST_FULL_CHARGE,
     normalize_prefix,
@@ -62,6 +70,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CJPConfigEntry = ConfigEntry[CJPCoordinator]
 SITE_PLATFORMS = ["sensor"]
+CHARGER_PLATFORMS = ["sensor"]
 REMOVED_ENTITIES = (("number", "solar_sell_fixed_price"), ("switch", "deactivate_script"), ("button", "restart_script"))
 
 SERVICE_SCHEMA = vol.Schema({vol.Optional("config_entry_id"): cv.string})
@@ -146,7 +155,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def _import_data(call: ServiceCall) -> None:
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
-        if entry is None or entry.domain != DOMAIN or entry.data.get(CONF_SITE):
+        if entry is None or entry.domain != DOMAIN or not is_car_entry(entry):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="not_an_instance",
@@ -215,6 +224,8 @@ async def _async_run_after_home_assistant_started(
 async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     if entry.data.get(CONF_SITE):
         return await _async_setup_site(hass, entry)
+    if is_charger_entry(entry):
+        return await _async_setup_charger(hass, entry)
     coordinator = CJPCoordinator(hass, entry)
     entry.runtime_data = coordinator
     await coordinator.async_setup()
@@ -239,6 +250,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     else:
         async_dismiss_card_notification(hass, entry)
     coordinator.async_start()
+    # after the update listener is added: writing the link must not reload the car. The entry's task: an unload waits for it
+    entry.async_create_task(hass, async_link_car(hass, entry.entry_id), name=f"cjp_{coordinator.prefix}_link_charger")
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    return True
+
+
+async def _async_setup_charger(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """A charger: its device and the sensors that show its cars (charger_unit.py)."""
+    entry.runtime_data = ChargerUnit(hass, entry)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=entry.title,
+        manufacturer=MANUFACTURER,
+        model="Charger",
+        entry_type=dr.DeviceEntryType.SERVICE,
+    )
+    async_refresh_devices(hass)
+    await hass.config_entries.async_forward_entry_setups(entry, CHARGER_PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
     return True
 
 
@@ -262,7 +294,19 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _async_migrate_removed_co2(hass, entry)
     if entry.version == 2 and entry.minor_version < 7:
         await _async_migrate_removed_fill_up(hass, entry)
+    if entry.version == 2 and entry.minor_version < 8:
+        _async_migrate_charger_units(hass, entry)
     return True
+
+
+@callback
+def _async_migrate_charger_units(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Version 2.8: chargers are entries of their own. A car is marked and gets its charger when it is set up."""
+    data = dict(entry.data)
+    if is_car_entry(entry):
+        data[CONF_NEEDS_CHARGER] = True
+    hass.config_entries.async_update_entry(entry, data=data, minor_version=8)
+    _LOGGER.info("Migrated Cable Juice Planner entry %s to version 2.8 (charger entries)", entry.title)
 
 
 async def _async_migrate_removed_fill_up(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -369,6 +413,7 @@ async def _async_setup_site(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, SITE_PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
     await _async_run_after_home_assistant_started(hass, entry, site.async_start, "cjp_site_startup")
+    async_refresh_devices(hass)
     return True
 
 
@@ -383,6 +428,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool
             hass.data.get(DOMAIN, {}).pop("site", None)
             await entry.runtime_data.async_stop()
         return unloaded
+    if is_charger_entry(entry):
+        return await hass.config_entries.async_unload_platforms(entry, CHARGER_PLATFORMS)
     # a running test of the charger automation puts the plan back first: with the entities gone nothing can publish it
     if (coordinator := getattr(entry, "runtime_data", None)) is not None:
         await coordinator.async_unload_charger_test()
@@ -399,7 +446,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         # the site's own repair (an unload keeps it, like every repair)
         ir.async_delete_issue(hass, DOMAIN, phase_units_issue_id(entry.entry_id))
         ir.async_delete_issue(hass, DOMAIN, fuse_issue_id(entry.entry_id))
+        async_refresh_devices(hass)
         return
+    if is_charger_entry(entry):
+        async_unlink_charger(hass, entry.entry_id)
+        return
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
     from .management.storage import CJPStorage  # noqa: PLC0415
 
     async_dismiss_card_notification(hass, entry)

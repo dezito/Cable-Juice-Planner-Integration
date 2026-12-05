@@ -1910,6 +1910,15 @@
       "site_house_l3": {
         "name": "Prąd domu L3"
       },
+      "charger_cars": {
+        "name": "Przypisane samochody"
+      },
+      "car_chargers": {
+        "name": "Przypisane ładowarki"
+      },
+      "site_chargers": {
+        "name": "Podłączone ładowarki"
+      },
       "last_full_charge": {
         "name": "Ostatnie pełne ładowanie"
       },

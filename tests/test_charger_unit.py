@@ -1,0 +1,151 @@
+"""Charger entries (charger_unit.py): automatic conversion, links and that no other code takes them for a car."""
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+
+from custom_components.cable_juice_planner.charger_unit import car_entries, charger_entries
+from custom_components.cable_juice_planner.const import (
+    CONF_CHARGERS,
+    CONF_DEFAULT_CHARGER,
+    CONF_NEEDS_CHARGER,
+)
+from custom_components.cable_juice_planner.diagnostics import async_get_config_entry_diagnostics
+from custom_components.cable_juice_planner.utils.chargers import lower_priority_charger_power_entities
+
+from .conftest import (
+    MOCK_OPTIONS,
+    async_setup,
+    async_unload_and_join,
+    make_entry,
+    make_site_entry,
+    set_source_states,
+)
+
+
+def _device(hass: HomeAssistant, entry):
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return device
+
+
+async def _unload(hass: HomeAssistant, *entries) -> None:
+    for entry in entries:
+        await async_unload_and_join(hass, entry)
+
+
+async def test_cars_with_the_same_sensors_share_one_charger(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    await async_setup(hass, first)
+    coordinator = first.runtime_data
+    options = dict(first.options)
+    await async_setup(hass, second)
+
+    (charger,) = charger_entries(hass)
+    for car in (first, second):
+        assert car.data[CONF_CHARGERS] == [charger.entry_id]
+        assert car.data[CONF_DEFAULT_CHARGER] == charger.entry_id
+        assert CONF_NEEDS_CHARGER not in car.data
+    # only the structure is new: the car keeps its options and writing the link did not reload it
+    assert dict(first.options) == options and first.runtime_data is coordinator
+    assert first.minor_version == 8
+    assert charger.options == {} and not charger.supports_options
+    assert hass.states.get("sensor.cjp_charger_1_cars").state == "Cable Juice Planner (one), Cable Juice Planner (two)"
+    assert hass.states.get("sensor.cjp_one_chargers").state == charger.title
+    # a charger is not a car: nothing counts its sensors as another car's charger
+    assert [entry.entry_id for entry in car_entries(hass)] == [first.entry_id, second.entry_id]
+    assert lower_priority_charger_power_entities(hass, first.entry_id, None, 0) == [MOCK_OPTIONS["charger_power_entity_id"]]
+    diagnostics = await async_get_config_entry_diagnostics(hass, charger)
+    assert diagnostics["charger"] is True and diagnostics["cars"] == 2
+    assert MOCK_OPTIONS["status_entity_id"] not in str(diagnostics)
+
+    await _unload(hass, first, second)
+
+
+async def test_cars_set_up_at_the_same_time_get_one_charger(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    second.add_to_hass(hass)
+    # setting up the first entry of the domain sets up every entry added so far, as at a start of Home Assistant
+    await async_setup(hass, first)
+
+    (charger,) = charger_entries(hass)
+    assert first.data[CONF_CHARGERS] == second.data[CONF_CHARGERS] == [charger.entry_id]
+
+    await _unload(hass, first, second)
+
+
+async def test_a_partly_different_charger_is_its_own(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    first = make_entry("one")
+    second = make_entry("two", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.other_charger_power"})
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+
+    assert len(charger_entries(hass)) == 2
+    assert first.data[CONF_CHARGERS] != second.data[CONF_CHARGERS]
+
+    await _unload(hass, first, second)
+
+
+async def test_incomplete_sensors_give_no_charger_until_they_are_set(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one", {**MOCK_OPTIONS, "lifetime_kwh_meter_entity_id": ""})
+    await async_setup(hass, car)
+    assert not charger_entries(hass) and car.data[CONF_NEEDS_CHARGER] is True
+
+    hass.config_entries.async_update_entry(car, options=dict(MOCK_OPTIONS))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(charger_entries(hass)) == 1 and CONF_NEEDS_CHARGER not in car.data
+
+    await _unload(hass, car)
+
+
+async def test_changed_sensors_update_the_charger_only_this_car_uses(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    hass.config_entries.async_update_entry(car, options={**MOCK_OPTIONS, "charger_power_entity_id": "sensor.new_charger_power"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert [entry.entry_id for entry in charger_entries(hass)] == [charger.entry_id]
+    assert charger_entries(hass)[0].data["entities"]["charger_power_entity_id"] == "sensor.new_charger_power"
+
+    await _unload(hass, car)
+
+
+async def test_a_removed_charger_does_not_come_back(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    await hass.config_entries.async_remove(charger.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert car.data[CONF_CHARGERS] == [] and car.data[CONF_DEFAULT_CHARGER] is None
+
+    await hass.config_entries.async_reload(car.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not charger_entries(hass)
+
+    await _unload(hass, car)
+
+
+async def test_chargers_are_connected_via_the_grid_connection(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+    assert _device(hass, charger).via_device_id is None
+
+    # added after the charger
+    site = make_site_entry()
+    await async_setup(hass, site)
+    assert _device(hass, charger).via_device_id == _device(hass, site).id
+    assert hass.states.get("sensor.cjp_site_chargers").state == charger.title
+
+    await _unload(hass, car)
+    await hass.config_entries.async_unload(site.entry_id)
+    await hass.async_block_till_done()

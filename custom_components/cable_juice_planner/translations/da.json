@@ -1910,6 +1910,15 @@
       "site_house_l3": {
         "name": "Husets strøm L3"
       },
+      "charger_cars": {
+        "name": "Tilknyttede biler"
+      },
+      "car_chargers": {
+        "name": "Tilknyttede ladere"
+      },
+      "site_chargers": {
+        "name": "Tilsluttede ladere"
+      },
       "last_full_charge": {
         "name": "Sidste fulde opladning"
       },
