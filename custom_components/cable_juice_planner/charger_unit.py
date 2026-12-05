@@ -154,6 +154,10 @@ class ChargerUnit:
         self._see_charger(new)
         if new in CHARGER_NOT_READY_STATUS:
             self._forget_question()
+            # a chosen car that is still starting does not see this unplug (a started one drops the choice itself)
+            if was and (chosen := self.entry.data.get(CONF_ACTIVE_CAR)) and not self._ready(chosen):
+                _store_active_car(self.hass, self.entry, None)
+                async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
         elif new in PLUGGED_STATUS:
             # plugged in (a charger such as Easee may start by itself then), it started charging, or the car was lost
             # while the status said nothing and nobody has been asked
@@ -173,7 +177,7 @@ class ChargerUnit:
 
         Only while the charger surely shows something plugged in: the car's plug-in is processed from that.
         """
-        cars = {car.entry_id: car for car in sharing_cars(self.hass, self.entry.entry_id)}
+        cars = sharing_cars(self.hass, self.entry.entry_id)
         if self._no_auto or len(cars) < 2 or self._current_status() not in PLUGGED_STATUS:
             return
         reported = self._detector.reported()
@@ -187,10 +191,15 @@ class ChargerUnit:
             if self._cancel_ask:
                 self._cancel_ask()
                 self._ask_later(None)
-        elif reported and self._detector.is_home(reported[0]) and getattr(cars.get(reported[0]), "runtime_data", None) is not None:
+        elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]):
             _LOGGER.info("%s: car found from its cable sensor", self.entry.title)
             _store_active_car(self.hass, self.entry, reported[0], auto=True)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    def _ready(self, car_id: str) -> bool:
+        """The car has started: it has a decision to publish and follows its plug-in and unplug."""
+        entry = self.hass.config_entries.async_get_entry(car_id)
+        return bool(getattr(getattr(entry, "runtime_data", None), "started", False))
 
     @callback
     def _drop_found_car(self, reason: str) -> None:
@@ -231,6 +240,7 @@ class ChargerUnit:
         self._detector.async_watch(sharing_cars(self.hass, self.entry.entry_id))
         status = self._current_status()
         self._see_charger(status)
+        self._evaluate_cars()  # e.g. the car that reported its plug-in has started now
         if not self._held():
             self._forget_question()
         elif not self._asked and status in PLUGGED_STATUS:

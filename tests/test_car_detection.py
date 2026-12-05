@@ -6,11 +6,12 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.cable_juice_planner.charger_unit import active_car_id, charger_entries
-from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO
+from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, SIGNAL_CHARGER_LINKS
 
 from .conftest import MOCK_OPTIONS, async_setup, async_unload_and_join, make_entry, set_source_states
 
@@ -235,6 +236,36 @@ async def test_a_found_car_dropped_while_the_charger_says_nothing_is_asked_about
         # (the first request was at the plug-in, before the car was found)
         assert unit.stop_requests == 2 and notify.call_count == 1
 
+    await _unload(hass, cars)
+
+
+async def test_a_car_still_starting_is_chosen_only_once_it_has_started(hass: HomeAssistant) -> None:
+    """Chosen before, it would have no decision to publish: the charger's cars would all go unknown (fail-safe)."""
+    charger, cars = await _setup(hass)
+    cars[1].runtime_data.started = False
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["two"], "on")
+    assert active_car_id(hass, charger.entry_id) is None
+    assert hass.states.get("sensor.cjp_two_charger_action").state == "stop"
+
+    cars[1].runtime_data.started = True
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)  # as the car does when it has started
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+
+    await _unload(hass, cars)
+
+
+async def test_an_unplug_the_chosen_car_cannot_see_while_starting_forgets_it(hass: HomeAssistant) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["two"], "on")
+    cars[1].runtime_data.started = False  # e.g. reloading
+
+    await _set(hass, STATUS, "disconnected")
+    assert CONF_ACTIVE_CAR not in charger.data
+
+    cars[1].runtime_data.started = True
     await _unload(hass, cars)
 
 

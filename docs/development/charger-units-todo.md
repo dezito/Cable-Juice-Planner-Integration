@@ -137,8 +137,10 @@ A charger has at most one active car, a car is active on at most one charger.
 - [x] Only on positive evidence from the car (`car_detection.py`): its cable sensor seen to go from unplugged to
   plugged within 15 minutes of the charger's plug-in, its location home, and the only one. A car without a cable sensor
   or location is never chosen by ruling out the others; the charge port door does not count
-- [ ] Seen in `ha-dev`: an unplug while the chosen car is still starting (about a minute after a restart) is not
-  processed by it, so the choice is kept until the next unplug
+- [x] Seen in `ha-dev`: only a car that has started is found (chosen earlier, every car on the charger published no
+  decision, which the blueprint's fail-safe ends in charging), and the charger forgets a choice at an unplug the chosen
+  car cannot see because it is still starting
+- [ ] A car the user chooses while it is not started still leaves the charger's cars without a decision until it has
 - [ ] Low findings of the review (all end stopped or keep what was chosen): after a restart a found car whose cable
   already shows out is not checked again; after a quick swap of cars, reports that came before the former car was
   forgotten are not used

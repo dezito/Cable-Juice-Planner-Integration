@@ -22,7 +22,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.util import dt as dt_util
 
 from ..management.backup import async_load_backup, async_restore_databases, pending_restores
-from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES, MIGRATED_LAST_FULL_CHARGE, PRICE_CORRECTION_MAX, SIGNAL_HELP_VALUES_CHANGED, TITLE, normalize_language, price_scale
+from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES, MIGRATED_LAST_FULL_CHARGE, PRICE_CORRECTION_MAX, SIGNAL_CHARGER_LINKS, SIGNAL_HELP_VALUES_CHANGED, TITLE, normalize_language, price_scale
 from ..engine import CJPEngine
 from ..management.dependency_checks import DependencyWatcher
 from ..management.health_checks import HealthWatcher
@@ -334,6 +334,8 @@ class CoordinatorLifecycle:
                 ]
             self._register_triggers()
             self.started = True
+            # its charger may be waiting for this car (charger_unit.py)
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             # the first time the whole history, then every hour the last day
             backfill = not self.engine.charging_loss_backfilled() or not self.engine.soc_power_statistics_read()
             self._background(self._async_charging_loss_refresh(backfill=backfill), "charging_loss_history")
