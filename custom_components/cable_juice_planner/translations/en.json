@@ -745,22 +745,24 @@
           "chosen_charger": "Charger"
         }
       },
+      "init_charger": {
+        "title": "Charger",
+        "menu_options": {
+          "charger_unit": "Charger - sensors",
+          "charger_unit_specs": "Charger - specifications",
+          "charger_unit_load_balancing": "Load balancing"
+        }
+      },
       "charger_unit": {
-        "title": "Charger - sensors and limits",
-        "description": "These sensors and limits belong to the charger. A change applies to the cars that use it: {cars}. Leave a limit empty when the charger sets none.",
+        "title": "Charger - sensors",
+        "description": "These sensors belong to the charger. A change applies to the cars that use it: {cars}.",
         "data": {
           "status_entity_id": "Charger status",
           "charger_power_entity_id": "Charging power",
           "kwh_meter_entity_id": "kWh meter",
           "lifetime_kwh_meter_entity_id": "Lifetime kWh meter",
           "enabled_entity_id": "Charger enabled",
-          "cable_connected_entity_id": "Cable connected",
-          "charger_limit_phases": "Charger's phases (limit)",
-          "charger_limit_max_amp": "Charger's max. amps (limit)",
-          "close_circuit_on_stop": "Set circuit limit to 0 A when stopped",
-          "charger_in_house_meter": "House consumption includes this car's charger",
-          "site_phase_order": "Charger phase order",
-          "charger_in_phase_meter": "Phase sensors include this car's charger"
+          "cable_connected_entity_id": "Cable connected"
         },
         "data_description": {
           "status_entity_id": "Charger status (Supported states: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -768,11 +770,37 @@
           "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
           "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
           "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
-          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected.",
+          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+        }
+      },
+      "charger_unit_specs": {
+        "title": "Charger - specifications",
+        "description": "A change applies to the cars that use this charger: {cars}. An empty field leaves each car as it is. Leave a limit empty when the charger sets none; CJP uses the lowest of the car's value and the limit.",
+        "data": {
+          "power_voltage": "Grid voltage",
+          "close_circuit_on_stop": "Set circuit limit to 0 A when stopped",
+          "charger_in_house_meter": "House consumption includes this car's charger",
+          "charger_limit_phases": "Charger's phases (limit)",
+          "charger_limit_max_amp": "Charger's max. amps (limit)"
+        },
+        "data_description": {
+          "power_voltage": "Mains voltage",
           "close_circuit_on_stop": "Only if this charger is alone on its circuit, with no other charger sharing the circuit limit. On: when the plan stops, the circuit limit is also set to 0 A (needs 'Set circuit current' in the charger automation). Easee resets the charger's own limit to max at every plug-in, but not the circuit's, so a car that starts by itself on plug-in no longer charges. Off (default): the circuit limit is left at the max at a stop. A circuit you linked under Load balancing is never changed by this. While Home Assistant is down, a plugged-in car does not charge until Home Assistant is running again. Turn it off before you remove the integration or its automation, or the circuit stays at 0 A.",
-          "charger_in_house_meter": "On (default): the house consumption sensor also measures this car's charger, so Cable Juice Planner subtracts the charger from it. Turn off if the charger has its own meter that the house consumption sensor does not include, behind the same grid connection as the solar (not a separate connection): the charger is then not subtracted, neither here nor by the cars behind or by BattMind, and the cars behind this one (or with the same priority) add its charging to their house consumption instead, as one meter would. Without a number from the charger power sensor the charger counts with its most. If unsure, leave it on: a repair tells you when the history shows a house consumption under half of what the charger draws.",
+          "charger_in_house_meter": "On (default): the house consumption sensor also measures this car's charger, so Cable Juice Planner subtracts the charger from it. Turn off if the charger has its own meter that the house consumption sensor does not include, behind the same grid connection as the solar (not a separate connection): the charger is then not subtracted, neither here nor by the cars behind or by BattMind, and the cars behind this one (or with the same priority) add its charging to their house consumption instead, as one meter would. Without a number from the charger power sensor the charger counts with its most. If unsure, leave it on: a repair tells you when the history shows a house consumption under half of what the charger draws."
+        }
+      },
+      "charger_unit_load_balancing": {
+        "title": "Load balancing",
+        "description": "A change applies to the cars that use this charger: {cars}. An empty field leaves each car as it is.\n\nChargers on this circuit:\n{circuit}",
+        "data": {
+          "site_phase_order": "Charger phase order",
+          "charger_in_phase_meter": "Phase sensors include this car's charger",
+          "site_circuit": "Chargers on the same circuit"
+        },
+        "data_description": {
           "site_phase_order": "Which grid phases the charger L1/L2/L3 are connected to (L2-L3-L1 = charger L1 is house L2). Single phase charging uses charger L1.",
-          "charger_in_phase_meter": "On (default): the phase current sensors of the shared grid connection also measure this car's charger. Turn off if the charger is on its own meter that the phase sensors do not include (but behind the same main fuse): its draw is then added to the measured phase current in the overload check and the main fuse check, and is not taken off the measured current to get the house, so the protection is never lower. If you are unsure, let the car charge and watch the phase sensors: if they rise by what it draws, they include it. Turning it off is the safe side for the fuse, but for a charger that the sensors do measure it counts twice: the car then gets less current, and the main fuse repair may appear. Without phase sensors the setting has no effect. Without a reading from the charger's power sensor the car counts with the current it was given."
+          "charger_in_phase_meter": "On (default): the phase current sensors of the shared grid connection also measure this car's charger. Turn off if the charger is on its own meter that the phase sensors do not include (but behind the same main fuse): its draw is then added to the measured phase current in the overload check and the main fuse check, and is not taken off the measured current to get the house, so the protection is never lower. If you are unsure, let the car charge and watch the phase sensors: if they rise by what it draws, they include it. Turning it off is the safe side for the fuse, but for a charger that the sensors do measure it counts twice: the car then gets less current, and the main fuse repair may appear. Without phase sensors the setting has no effect. Without a reading from the charger's power sensor the car counts with the current it was given.",
+          "site_circuit": "Only for chargers sharing one circuit limit (e.g. Easee chargers behind a master). Select this car's charger and the other chargers on the circuit. The selection is shared: the other cars of the circuit get the same change. Leave empty if the charger has its own circuit."
         }
       },
       "solar_forecast_source": {
@@ -793,7 +821,6 @@
         "title": "Cable Juice Planner",
         "description": "Choose what to change. The integration is reloaded when you save.",
         "menu_options": {
-          "choose_charger": "Linked charger",
           "menu_general": "General",
           "menu_charger": "Charger",
           "menu_ev": "EV",
@@ -1538,6 +1565,13 @@
     "backup_action": {
       "options": {
         "export": "Export now"
+      }
+    },
+    "charger_switch": {
+      "options": {
+        "keep": "As each car has it",
+        "on": "On",
+        "off": "Off"
       }
     }
   },

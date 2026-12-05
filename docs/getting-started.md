@@ -69,18 +69,24 @@ Forecast.Solar and Helios Forecast.
 ### Charger
 
 Once a car has its status, power, kWh meter and lifetime kWh meter sensors, CJP makes a **charger
-entry** from them by itself; cars with the same four sensors share one entry. The charger's gear
-changes its sensors, for every car that uses it, and can set the charger's own limit of phases and
-max. amps (empty: no limit). CJP uses the lowest of the car's value and the charger's. It also changes
-*circuit limit 0 A when stopped*, the two *in meter* switches and the phase order for all its cars,
-the switches where they agree on them. A new car can take an existing charger (its sensor page is then skipped), and *Linked charger*
-in a car's gear gives it another one. The charger shows its cars
-(`sensor.cjp_charger_<number>_cars`), the car its chargers (`sensor.cjp_<prefix>_chargers`), and with
-a [shared grid connection](load-balancing.md) the chargers are connected through it
+entry** from them by itself; cars with the same four sensors share one entry. The first car sets the
+sensors on the pages below. After that:
+
+- **The charger's gear** has *Charger - sensors*, *Charger - specifications* (voltage, circuit limit
+  0 A when stopped, *in house meter*, and the charger's own limit of phases and max. amps) and, with a
+  [shared grid connection](load-balancing.md), *Load balancing* (phase order, *in phase meter* and the
+  chargers on the same circuit). A change applies to all cars using the charger. A setting the cars
+  disagree on is empty, or *as each car has it*, until you choose a value. CJP uses the lowest of the
+  car's phases and amps and the charger's limit (empty: no limit).
+- **A car's gear → Charger** chooses its charger, then asks only for what is the car's: phases, max.
+  amps, charging loss and its load balancing priority. *Another charger* sets a new one up from sensors.
+- **A new car** can take an existing charger; its sensor page is then skipped.
+
+The charger shows its cars (`sensor.cjp_charger_<number>_cars`), the car its chargers
+(`sensor.cjp_<prefix>_chargers`), and with a grid connection the chargers are connected through it
 (`sensor.cjp_site_chargers`). A charger entry you delete is not made again. Several cars sharing one
 charger entry does **not** mean CJP knows which of them is plugged in: charge only one car with CJP
 per physical charger.
-
 | Field | How to set it |
 |---|---|
 | Status | the charger's status sensor (`charging`, `completed`, `awaiting_start`, `disconnected` …; case does not matter). Other states for charging or done can be added in the [charger blueprint](charger-control.md#charging-state) |

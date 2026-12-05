@@ -745,22 +745,24 @@
           "chosen_charger": "Lader"
         }
       },
+      "init_charger": {
+        "title": "Lader",
+        "menu_options": {
+          "charger_unit": "Lader - sensorer",
+          "charger_unit_specs": "Lader - specifikationer",
+          "charger_unit_load_balancing": "Lastfordeling"
+        }
+      },
       "charger_unit": {
-        "title": "Lader - sensorer og grænser",
-        "description": "Sensorerne og grænserne hører til laderen. En ændring gælder de biler, der bruger den: {cars}. Lad en grænse stå tom, når laderen ikke sætter nogen.",
+        "title": "Lader - sensorer",
+        "description": "Sensorerne hører til laderen. En ændring gælder de biler, der bruger den: {cars}.",
         "data": {
           "status_entity_id": "Ladestatus",
           "charger_power_entity_id": "Ladeeffekt",
           "kwh_meter_entity_id": "kWh-måler",
           "lifetime_kwh_meter_entity_id": "Livstids-kWh-måler",
           "enabled_entity_id": "Lader aktiveret",
-          "cable_connected_entity_id": "Kabel tilsluttet",
-          "charger_limit_phases": "Laderens faser (grænse)",
-          "charger_limit_max_amp": "Laderens maks. ampere (grænse)",
-          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop",
-          "charger_in_house_meter": "Husets forbrug indeholder denne bils lader",
-          "site_phase_order": "Laderens fasefølge",
-          "charger_in_phase_meter": "Fasesensorerne indeholder denne bils lader"
+          "cable_connected_entity_id": "Kabel tilsluttet"
         },
         "data_description": {
           "status_entity_id": "Ladestatus (Understøttede tilstande: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -768,11 +770,37 @@
           "kwh_meter_entity_id": "Brug Riemann-sum integral-sensor (integrationsmetode: Venstre Riemann-sum), hvis laderens kWh-måler er langsom (fx Easee); ellers brug laderens livstids-kWh-måler",
           "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id, hvis du ikke vil bruge laderens livstids-kWh-måler",
           "enabled_entity_id": "Valgfri: kontakt/sensor der viser om laderen er tændt (on/off). Er laderen slukket, sættes attributten charger_enabled på action-sensoren.",
-          "cable_connected_entity_id": "Bruges kun når laderen ikke har en status-sensor: afgør om bilen er tilsluttet.",
+          "cable_connected_entity_id": "Bruges kun når laderen ikke har en status-sensor: afgør om bilen er tilsluttet."
+        }
+      },
+      "charger_unit_specs": {
+        "title": "Lader - specifikationer",
+        "description": "En ændring gælder de biler, der bruger laderen: {cars}. Et tomt felt lader hver bil være, som den er. Lad en grænse stå tom, når laderen ikke sætter nogen; CJP bruger den laveste af bilens værdi og grænsen.",
+        "data": {
+          "power_voltage": "Netspænding",
+          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop",
+          "charger_in_house_meter": "Husets forbrug indeholder denne bils lader",
+          "charger_limit_phases": "Laderens faser (grænse)",
+          "charger_limit_max_amp": "Laderens maks. ampere (grænse)"
+        },
+        "data_description": {
+          "power_voltage": "Netspænding",
           "close_circuit_on_stop": "Kun hvis denne lader står alene på sit kredsløb, uden andre ladere der deler kredsløbsgrænsen. Til: når planen stopper, sættes kredsløbsgrænsen også til 0 A (kræver 'Set circuit current' i laderens automation). Easee nulstiller laderens egen grænse til max ved hver tilslutning, men ikke kredsløbets, så en bil, der starter af sig selv ved tilslutning, ikke længere lader. Fra (standard): kredsløbsgrænsen står på max ved stop. Et kredsløb, du har koblet sammen under Lastfordeling, ændres aldrig af dette. Er Home Assistant nede, lader en tilsluttet bil først, når Home Assistant kører igen. Slå det fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A.",
-          "charger_in_house_meter": "Til (standard): husets forbrugssensor måler også denne bils lader, så Cable Juice Planner trækker laderen fra. Slå fra, hvis laderen har sin egen måler, som husets forbrugssensor ikke indeholder, bag samme nettilslutning som solcellerne (ikke en separat tilslutning): så trækkes laderen ikke fra, hverken her, af bilerne bagved eller af BattMind, og bilerne bag denne (eller med samme prioritet) lægger i stedet dens ladning til deres husforbrug, som én måler ville. Uden et tal fra laderens effektsensor tæller laderen med sin maksimale effekt. Er du i tvivl, så lad den være slået til: en reparation fortæller dig, når historikken viser et husforbrug under halvdelen af det, laderen bruger.",
+          "charger_in_house_meter": "Til (standard): husets forbrugssensor måler også denne bils lader, så Cable Juice Planner trækker laderen fra. Slå fra, hvis laderen har sin egen måler, som husets forbrugssensor ikke indeholder, bag samme nettilslutning som solcellerne (ikke en separat tilslutning): så trækkes laderen ikke fra, hverken her, af bilerne bagved eller af BattMind, og bilerne bag denne (eller med samme prioritet) lægger i stedet dens ladning til deres husforbrug, som én måler ville. Uden et tal fra laderens effektsensor tæller laderen med sin maksimale effekt. Er du i tvivl, så lad den være slået til: en reparation fortæller dig, når historikken viser et husforbrug under halvdelen af det, laderen bruger."
+        }
+      },
+      "charger_unit_load_balancing": {
+        "title": "Lastfordeling",
+        "description": "En ændring gælder de biler, der bruger laderen: {cars}. Et tomt felt lader hver bil være, som den er.\n\nLadere på denne kreds:\n{circuit}",
+        "data": {
+          "site_phase_order": "Laderens fasefølge",
+          "charger_in_phase_meter": "Fasesensorerne indeholder denne bils lader",
+          "site_circuit": "Ladere på samme kreds"
+        },
+        "data_description": {
           "site_phase_order": "Hvilke net-faser laderens L1/L2/L3 sidder på (L2-L3-L1 = laderens L1 er husets L2). 1-fase-ladning belaster laderens L1.",
-          "charger_in_phase_meter": "Til (standard): fasesensorerne på den fælles nettilslutning måler også denne bils lader. Slå fra, hvis laderen sidder på sin egen måler, som fasesensorerne ikke indeholder (men bag samme hovedsikring): dens træk lægges så oven i den målte fasestrøm i overbelastningstjekket og hovedsikringstjekket og trækkes ikke fra den målte strøm for at finde huset, så beskyttelsen aldrig bliver lavere. Er du i tvivl, så lad bilen lade og se på fasesensorerne: stiger de med det, bilen trækker, indeholder de den. At slå den fra er den sikre side for sikringen, men for en lader, som sensorerne måler, tæller den dobbelt: bilen får så mindre strøm, og reparationen om hovedsikringen kan dukke op. Uden fasesensorer har indstillingen ingen virkning. Uden en måling fra laderens effektsensor tæller bilen med den strøm, den har fået."
+          "charger_in_phase_meter": "Til (standard): fasesensorerne på den fælles nettilslutning måler også denne bils lader. Slå fra, hvis laderen sidder på sin egen måler, som fasesensorerne ikke indeholder (men bag samme hovedsikring): dens træk lægges så oven i den målte fasestrøm i overbelastningstjekket og hovedsikringstjekket og trækkes ikke fra den målte strøm for at finde huset, så beskyttelsen aldrig bliver lavere. Er du i tvivl, så lad bilen lade og se på fasesensorerne: stiger de med det, bilen trækker, indeholder de den. At slå den fra er den sikre side for sikringen, men for en lader, som sensorerne måler, tæller den dobbelt: bilen får så mindre strøm, og reparationen om hovedsikringen kan dukke op. Uden fasesensorer har indstillingen ingen virkning. Uden en måling fra laderens effektsensor tæller bilen med den strøm, den har fået.",
+          "site_circuit": "Kun for ladere, der deler én kredsgrænse (f.eks. Easee-ladere bag en master). Vælg denne bils lader og de andre ladere på kredsen. Valget er fælles: de andre biler på kredsen får samme ændring. Lad feltet være tomt, hvis laderen har sin egen kreds."
         }
       },
       "solar_forecast_source": {
@@ -793,7 +821,6 @@
         "title": "Cable Juice Planner",
         "description": "Vælg hvad der skal ændres. Integrationen genindlæses når du gemmer.",
         "menu_options": {
-          "choose_charger": "Tilsluttet lader",
           "menu_general": "Generelt",
           "menu_charger": "Lader",
           "menu_ev": "Elbil",
@@ -1538,6 +1565,13 @@
     "backup_action": {
       "options": {
         "export": "Eksportér nu"
+      }
+    },
+    "charger_switch": {
+      "options": {
+        "keep": "Som hver bil har det",
+        "on": "Til",
+        "off": "Fra"
       }
     }
   },

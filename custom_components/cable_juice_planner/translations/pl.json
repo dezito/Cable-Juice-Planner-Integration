@@ -745,22 +745,24 @@
           "chosen_charger": "Ładowarka"
         }
       },
+      "init_charger": {
+        "title": "Ładowarka",
+        "menu_options": {
+          "charger_unit": "Ładowarka - czujniki",
+          "charger_unit_specs": "Ładowarka - parametry",
+          "charger_unit_load_balancing": "Równoważenie obciążenia"
+        }
+      },
       "charger_unit": {
-        "title": "Ładowarka - czujniki i limity",
-        "description": "Te czujniki i limity należą do ładowarki. Zmiana dotyczy samochodów, które z niej korzystają: {cars}. Pozostaw limit pusty, gdy ładowarka go nie narzuca.",
+        "title": "Ładowarka - czujniki",
+        "description": "Te czujniki należą do ładowarki. Zmiana dotyczy samochodów, które z niej korzystają: {cars}.",
         "data": {
           "status_entity_id": "Status ładowarki",
           "charger_power_entity_id": "Moc ładowania",
           "kwh_meter_entity_id": "Licznik kWh",
           "lifetime_kwh_meter_entity_id": "Licznik kWh (całkowity)",
           "enabled_entity_id": "Ładowarka włączona",
-          "cable_connected_entity_id": "Kabel podłączony",
-          "charger_limit_phases": "Fazy ładowarki (limit)",
-          "charger_limit_max_amp": "Maks. natężenie ładowarki (limit)",
-          "close_circuit_on_stop": "Ustaw limit obwodu na 0 A przy zatrzymaniu",
-          "charger_in_house_meter": "Zużycie domu obejmuje ładowarkę tego samochodu",
-          "site_phase_order": "Kolejność faz ładowarki",
-          "charger_in_phase_meter": "Czujniki faz obejmują ładowarkę tego samochodu"
+          "cable_connected_entity_id": "Kabel podłączony"
         },
         "data_description": {
           "status_entity_id": "Status ładowarki (Obsługiwane stany: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -768,11 +770,37 @@
           "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
           "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
           "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
-          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone.",
+          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+        }
+      },
+      "charger_unit_specs": {
+        "title": "Ładowarka - parametry",
+        "description": "Zmiana dotyczy samochodów korzystających z tej ładowarki: {cars}. Puste pole pozostawia każdy samochód bez zmian. Pozostaw limit pusty, gdy ładowarka go nie narzuca; CJP stosuje niższą z wartości samochodu i limitu.",
+        "data": {
+          "power_voltage": "Napięcie sieci",
+          "close_circuit_on_stop": "Ustaw limit obwodu na 0 A przy zatrzymaniu",
+          "charger_in_house_meter": "Zużycie domu obejmuje ładowarkę tego samochodu",
+          "charger_limit_phases": "Fazy ładowarki (limit)",
+          "charger_limit_max_amp": "Maks. natężenie ładowarki (limit)"
+        },
+        "data_description": {
+          "power_voltage": "Napięcie sieciowe",
           "close_circuit_on_stop": "Tylko jeśli ta ładowarka jest sama na swoim obwodzie i żadna inna ładowarka nie dzieli limitu obwodu. Włączone: gdy plan się zatrzymuje, limit obwodu jest też ustawiany na 0 A (wymaga 'Set circuit current' w automatyzacji ładowarki). Easee przy każdym podłączeniu przywraca własny limit ładowarki do maksimum, ale nie limit obwodu, więc samochód, który sam zaczyna ładować po podłączeniu, już nie ładuje. Wyłączone (domyślnie): limit obwodu pozostaje na maksimum przy zatrzymaniu. Obwód połączony w sekcji Rozdział mocy nigdy nie jest tym zmieniany. Gdy Home Assistant nie działa, podłączony samochód nie ładuje, dopóki Home Assistant nie zacznie znowu działać. Wyłącz tę opcję przed usunięciem integracji lub jej automatyzacji, inaczej obwód pozostanie na 0 A.",
-          "charger_in_house_meter": "Włączone (domyślnie): czujnik zużycia domu mierzy też ładowarkę tego samochodu, więc Cable Juice Planner odejmuje od niego ładowarkę. Wyłącz, jeśli ładowarka ma własny licznik, którego czujnik zużycia domu nie obejmuje, za tym samym przyłączem sieciowym co instalacja słoneczna (nie osobne przyłącze): wtedy ładowarka nie jest odejmowana ani tutaj, ani przez samochody za nim, ani przez BattMind, a samochody za tym (lub o tym samym priorytecie) zamiast tego doliczają jej ładowanie do zużycia domu, jak zrobiłby to jeden licznik. Bez liczby z czujnika mocy ładowarki ładowarka liczy się ze swoją największą mocą. W razie wątpliwości zostaw włączone: naprawa poinformuje, gdy historia pokaże zużycie domu poniżej połowy tego, co pobiera ładowarka.",
+          "charger_in_house_meter": "Włączone (domyślnie): czujnik zużycia domu mierzy też ładowarkę tego samochodu, więc Cable Juice Planner odejmuje od niego ładowarkę. Wyłącz, jeśli ładowarka ma własny licznik, którego czujnik zużycia domu nie obejmuje, za tym samym przyłączem sieciowym co instalacja słoneczna (nie osobne przyłącze): wtedy ładowarka nie jest odejmowana ani tutaj, ani przez samochody za nim, ani przez BattMind, a samochody za tym (lub o tym samym priorytecie) zamiast tego doliczają jej ładowanie do zużycia domu, jak zrobiłby to jeden licznik. Bez liczby z czujnika mocy ładowarki ładowarka liczy się ze swoją największą mocą. W razie wątpliwości zostaw włączone: naprawa poinformuje, gdy historia pokaże zużycie domu poniżej połowy tego, co pobiera ładowarka."
+        }
+      },
+      "charger_unit_load_balancing": {
+        "title": "Równoważenie obciążenia",
+        "description": "Zmiana dotyczy samochodów korzystających z tej ładowarki: {cars}. Puste pole pozostawia każdy samochód bez zmian.\n\nŁadowarki w tym obwodzie:\n{circuit}",
+        "data": {
+          "site_phase_order": "Kolejność faz ładowarki",
+          "charger_in_phase_meter": "Czujniki faz obejmują ładowarkę tego samochodu",
+          "site_circuit": "Ładowarki w tym samym obwodzie"
+        },
+        "data_description": {
           "site_phase_order": "Do których faz sieci podłączone są L1/L2/L3 ładowarki. Ładowanie jednofazowe używa L1 ładowarki.",
-          "charger_in_phase_meter": "Włączone (domyślnie): czujniki prądu faz wspólnego przyłącza sieciowego mierzą też ładowarkę tego samochodu. Wyłącz, jeśli ładowarka ma własny licznik, którego czujniki faz nie obejmują (ale jest za tym samym bezpiecznikiem głównym): jej pobór jest wtedy dodawany do zmierzonego prądu fazy w kontroli przeciążenia i kontroli bezpiecznika głównego, a nie jest odejmowany od zmierzonego prądu przy obliczaniu domu, więc ochrona nigdy nie jest słabsza. Jeśli nie masz pewności, pozwól samochodowi się ładować i obserwuj czujniki faz: jeśli rosną o tyle, ile pobiera, obejmują ją. Wyłączenie jest bezpieczne dla bezpiecznika, ale ładowarka, którą czujniki mierzą, jest wtedy liczona dwa razy: samochód dostaje mniej prądu i może pojawić się naprawa dotycząca bezpiecznika głównego. Bez czujników faz ustawienie nie ma wpływu. Bez odczytu z czujnika mocy ładowarki samochód liczy się z prądem, który otrzymał."
+          "charger_in_phase_meter": "Włączone (domyślnie): czujniki prądu faz wspólnego przyłącza sieciowego mierzą też ładowarkę tego samochodu. Wyłącz, jeśli ładowarka ma własny licznik, którego czujniki faz nie obejmują (ale jest za tym samym bezpiecznikiem głównym): jej pobór jest wtedy dodawany do zmierzonego prądu fazy w kontroli przeciążenia i kontroli bezpiecznika głównego, a nie jest odejmowany od zmierzonego prądu przy obliczaniu domu, więc ochrona nigdy nie jest słabsza. Jeśli nie masz pewności, pozwól samochodowi się ładować i obserwuj czujniki faz: jeśli rosną o tyle, ile pobiera, obejmują ją. Wyłączenie jest bezpieczne dla bezpiecznika, ale ładowarka, którą czujniki mierzą, jest wtedy liczona dwa razy: samochód dostaje mniej prądu i może pojawić się naprawa dotycząca bezpiecznika głównego. Bez czujników faz ustawienie nie ma wpływu. Bez odczytu z czujnika mocy ładowarki samochód liczy się z prądem, który otrzymał.",
+          "site_circuit": "Tylko dla ładowarek ze wspólnym limitem obwodu (np. ładowarki Easee za masterem). Wybierz ładowarkę tego auta i pozostałe ładowarki w obwodzie. Wybór jest wspólny: pozostałe auta w obwodzie otrzymują tę samą zmianę. Pozostaw puste, jeśli ładowarka ma własny obwód."
         }
       },
       "solar_forecast_source": {
@@ -793,7 +821,6 @@
         "title": "Cable Juice Planner",
         "description": "Wybierz, co zmienić. Integracja zostanie przeładowana po zapisaniu.",
         "menu_options": {
-          "choose_charger": "Przypisana ładowarka",
           "menu_general": "Ogólne",
           "menu_charger": "Ładowarka",
           "menu_ev": "Auto",
@@ -1538,6 +1565,13 @@
     "backup_action": {
       "options": {
         "export": "Eksportuj teraz"
+      }
+    },
+    "charger_switch": {
+      "options": {
+        "keep": "Tak jak ma każdy samochód",
+        "on": "Wł.",
+        "off": "Wył."
       }
     }
   },

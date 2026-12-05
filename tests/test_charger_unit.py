@@ -41,6 +41,27 @@ def _device(hass: HomeAssistant, entry):
     return device
 
 
+async def _charger_page(hass: HomeAssistant, entry_id: str, page: str):
+    result = await hass.config_entries.options.async_init(entry_id)
+    assert result["type"] is FlowResultType.MENU
+    return await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": page})
+
+
+async def _car_charger_menu(hass: HomeAssistant, entry_id: str):
+    result = await hass.config_entries.options.async_init(entry_id)
+    assert "choose_charger" not in result["menu_options"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "menu_charger"})
+    assert result["step_id"] == "choose_charger"
+    return result
+
+
+async def _finish(hass: HomeAssistant, result):
+    while result["type"] is FlowResultType.FORM:
+        result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return result
+
+
 async def _unload(hass: HomeAssistant, *entries) -> None:
     for entry in entries:
         await async_unload_and_join(hass, entry)
@@ -215,8 +236,9 @@ async def test_editing_the_charger_copies_its_sensors_to_its_cars(hass: HomeAssi
     charger = next(entry for entry in charger_entries(hass) if entry.entry_id == first.data[CONF_DEFAULT_CHARGER])
     coordinators = {entry.entry_id: entry.runtime_data for entry in (first, second, other)}
 
-    result = await hass.config_entries.options.async_init(charger.entry_id)
+    result = await _charger_page(hass, charger.entry_id, "charger_unit")
     assert result["step_id"] == "charger_unit"
+    assert "charger_limit_max_amp" not in {str(key) for key in result["data_schema"].schema}
     assert result["description_placeholders"]["cars"] == "Cable Juice Planner (one), Cable Juice Planner (two)"
     sensors = {field: value for field, value in charger.data["entities"].items() if value}
 
@@ -279,12 +301,10 @@ async def test_a_car_is_given_another_charger_in_its_options(hass: HomeAssistant
     mine, other = first.data[CONF_DEFAULT_CHARGER], second.data[CONF_DEFAULT_CHARGER]
 
     async def choose(charger_id: str) -> None:
-        result = await hass.config_entries.options.async_init(first.entry_id)
-        assert "choose_charger" in result["menu_options"]
-        result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+        result = await _car_charger_menu(hass, first.entry_id)
         result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": charger_id})
-        assert result["type"] is FlowResultType.CREATE_ENTRY
-        await hass.async_block_till_done(wait_background_tasks=True)
+        assert result["step_id"] == "charger_specs"  # no sensor page
+        assert (await _finish(hass, result))["type"] is FlowResultType.CREATE_ENTRY
 
     await choose(other)
     assert first.options["charger_power_entity_id"] == "sensor.other_charger_power"
@@ -325,9 +345,8 @@ async def test_the_chargers_limits_are_copied_to_its_cars_and_removed_with_it(ha
     own = car.options.get("charging_max_amp")
     assert "charger_limit_max_amp" not in car.options  # nothing is written until the user sets a limit
 
-    result = await hass.config_entries.options.async_init(charger.entry_id)
-    sensors = {field: value for field, value in charger.data["entities"].items() if value}
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**sensors, "charger_limit_max_amp": 10})
+    result = await _charger_page(hass, charger.entry_id, "charger_unit_specs")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**form_defaults(result), "charger_limit_max_amp": 10})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert result["type"] is FlowResultType.CREATE_ENTRY and charger.options == {}
     assert car.options["charger_limit_max_amp"] == 10.0 and car.options.get("charging_max_amp") == own
@@ -393,15 +412,13 @@ async def test_choose_charger_of_a_car_without_one_of_its_sensors_and_of_a_remov
     await hass.config_entries.async_remove(mine)
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    result = await hass.config_entries.options.async_init(first.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+    result = await _car_charger_menu(hass, first.entry_id)
     assert form_defaults(result)["chosen_charger"] == other  # one of the choices
 
     third = make_entry("three", {**MOCK_OPTIONS, "charger_power_entity_id": "sensor.third_charger_power"})
     await async_setup(hass, third)
     gone = third.data[CONF_DEFAULT_CHARGER]
-    result = await hass.config_entries.options.async_init(first.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
+    result = await _car_charger_menu(hass, first.entry_id)
     await hass.config_entries.async_remove(gone)
     await hass.async_block_till_done(wait_background_tasks=True)
     # the removed one is no longer a choice: the form again or refused, never a silent "saved"
@@ -416,26 +433,94 @@ async def test_choose_charger_of_a_car_without_one_of_its_sensors_and_of_a_remov
 
 async def test_the_charger_page_changes_a_setting_for_all_its_cars_and_picks_none_for_them(hass: HomeAssistant) -> None:
     set_source_states(hass)
-    first = make_entry("one", {**MOCK_OPTIONS, "close_circuit_on_stop": True})
+    first = make_entry("one", {**MOCK_OPTIONS, "close_circuit_on_stop": True, "power_voltage": 240.0})
     second = make_entry("two")
     await async_setup(hass, first)
     await async_setup(hass, second)
     (charger,) = charger_entries(hass)
-    sensors = {field: value for field, value in charger.data["entities"].items() if value}
+    options = (dict(first.options), dict(second.options))
 
+    # without a grid connection there is no load balancing page
     result = await hass.config_entries.options.async_init(charger.entry_id)
-    fields = {str(key) for key in result["data_schema"].schema}
-    assert "charger_in_house_meter" in fields
-    assert "close_circuit_on_stop" not in fields  # the cars disagree: it stays as each car has it
-    assert "site_phase_order" not in fields  # no grid connection
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**sensors, "charger_in_house_meter": False})
+    assert result["menu_options"] == ["charger_unit", "charger_unit_specs"]
+    # pressing Submit changes nothing: the switch and the voltage the cars disagree on stay as each car has them
+    result = await _charger_page(hass, charger.entry_id, "charger_unit_specs")
+    assert form_defaults(result)["close_circuit_on_stop"] == "keep"
+    assert form_defaults(result).get("power_voltage") is None
+    await _finish(hass, result)
+    assert (dict(first.options), dict(second.options)) == options
+
+    result = await _charger_page(hass, charger.entry_id, "charger_unit_specs")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "charger_in_house_meter": False, "close_circuit_on_stop": "off", "power_voltage": 230}
+    )
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert first.options["charger_in_house_meter"] is False and second.options["charger_in_house_meter"] is False
-    assert first.options["close_circuit_on_stop"] is True and second.options.get("close_circuit_on_stop", False) is False
+    for car in (first, second):
+        assert car.options["charger_in_house_meter"] is False
+        assert car.options["close_circuit_on_stop"] is False
+        assert car.options["power_voltage"] == 230.0
     assert charger.options == {}
 
     await _unload(hass, first, second)
 
+
+async def test_the_circuit_is_chosen_on_the_chargers_load_balancing_page(hass: HomeAssistant) -> None:
+    mine = register_charger(hass, "sensor.charger_power", "My charger")
+    other = register_charger(hass, "sensor.other_charger_power", "Other charger")
+    set_source_states(hass)
+    site = make_site_entry()
+    await async_setup(hass, site)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+
+    result = await _charger_page(hass, charger.entry_id, "charger_unit_load_balancing")
+    assert result["description_placeholders"]["circuit"] == "–"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**form_defaults(result), "site_circuit": [other]})
+    assert result["errors"] == {"site_circuit": "circuit_own_charger_missing"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "site_circuit": [mine, other], "site_phase_order": "L2-L3-L1"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert site.options["circuits"] == [[mine, other]]
+    assert car.options["site_phase_order"] == "L2-L3-L1" and "site_circuit" not in car.options
+
+    # the linked car's own load balancing page only has its priority
+    result = await _car_charger_menu(hass, car.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert [str(key) for key in result["data_schema"].schema] == ["charging_phases", "charging_max_amp", "charging_loss"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert result["step_id"] == "load_balancing"
+    assert [str(key) for key in result["data_schema"].schema] == ["site_priority"]
+    await _finish(hass, result)
+    assert site.options["circuits"] == [[mine, other]]  # the car's page leaves the circuit alone
+
+    await _unload(hass, car)
+    await hass.config_entries.async_unload(site.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_another_charger_chosen_on_a_car_is_set_up_from_its_sensors(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (first,) = charger_entries(hass)
+
+    result = await _car_charger_menu(hass, car.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": "new"})
+    assert result["step_id"] == "charger"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "charger_power_entity_id": "sensor.new_charger_power"}
+    )
+    await _finish(hass, result)
+
+    assert len(charger_entries(hass)) == 2  # the former one is left as it was
+    assert first.data["entities"]["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"]
+    assert car.data[CONF_DEFAULT_CHARGER] != first.entry_id and car.data[CONF_CHARGERS] == [car.data[CONF_DEFAULT_CHARGER]]
+    assert CONF_NEEDS_CHARGER not in car.data
+
+    await _unload(hass, car)
 
 async def test_a_moved_circuit_keeps_a_device_in_one_circuit_only(hass: HomeAssistant) -> None:
     old = register_charger(hass, "sensor.charger_power", "Old charger")
@@ -468,10 +553,8 @@ async def test_choosing_the_cars_own_charger_again_changes_nothing(hass: HomeAss
     await async_setup(hass, second)
     options = dict(second.options)
 
-    result = await hass.config_entries.options.async_init(second.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "choose_charger"})
-    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
-    await hass.async_block_till_done(wait_background_tasks=True)
+    result = await _car_charger_menu(hass, second.entry_id)
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert second.options["enabled_entity_id"] == options["enabled_entity_id"] == "switch.charger_enabled"
 

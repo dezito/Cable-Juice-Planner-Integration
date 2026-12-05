@@ -68,7 +68,8 @@ A charger has at most one active car, a car is active on at most one charger.
 ## Stage 2: setting up and editing chargers
 
 - [x] New car: pick a charger or set up another; a car's options have *Linked charger*.
-  The car's own sensor page stays (changing a shared charger's sensors there makes a new charger)
+  The car's *Charger* menu chooses a charger and has only the car's own fields; the charger has menus for sensors,
+  specifications and load balancing
 - [x] Charger options flow: the charger owns its sensors (entry data, never options) and copies them to its cars
 - [x] The charger page also changes `close_circuit_on_stop`, the phase order and the two *in meter* flags for all its cars
   (kept in the car options; shown where the cars agree, nothing picked for them)
@@ -83,8 +84,7 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] `import_data` with configuration: the car runs a few seconds with the backup's copy of the limits
   until it is linked again
 - [ ] A charger that follows a car's new sensors keeps its limit (safe side, but easy to miss)
-- [ ] Not tested: a disabled car when a limit changes (a phase limit with load balancing is tested)- [ ] The charger page says `this car's charger` in labels and does not explain a switch hidden because its cars disagree
-- [ ] Not tested: a circuit move with a device another car reads, sensors without a device, a disabled car
+- [ ] Not tested: a disabled car when a limit changes (a phase limit with load balancing is tested)- [ ] Not tested: a circuit move with a device another car reads, sensors without a device, a disabled car
 
 ## Stage 3: several cars on one charger
 

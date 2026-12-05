@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..charger_unit import charger_entries, charger_key, shared_values, with_charger_limits
-from ..const import CHARGER_NEW, CONF_DEFAULT_CHARGER, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
+from ..const import CAR_BALANCING_KEYS, CAR_SPEC_KEYS, CHARGER_NEW, CONF_DEFAULT_CHARGER, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
@@ -45,6 +45,10 @@ class CJPFlowPages:
     _providers: list[str]
     # the existing charger chosen on the choose charger page, None for another one (or a page not shown)
     _chosen_charger: str | None = None
+    # an existing charger was chosen: the car's pages then ask only for what is the car's (not the charger's)
+    _car_only: bool = False
+    # an existing car chose another charger: made from the sensors on the next page
+    _other_charger: bool = False
     # the solar forecast chosen on the page before the solar page (not stored); None when that page was not shown
     _solar_source: str | None = None
     # why the price provider page is shown again (a price page was sent without a required sensor)
@@ -97,25 +101,26 @@ class CJPFlowPages:
         # a charger removed while the page was open: the page again, with what there is now
         if user_input is not None and (user_input.get(CONF_CHOSEN_CHARGER) in chargers or user_input.get(CONF_CHOSEN_CHARGER) == CHARGER_NEW):
             self._chosen_charger = None
-            if chosen := chargers.get(user_input.get(CONF_CHOSEN_CHARGER)):
-                if chosen.entry_id == self._current_charger():
-                    # the car's own charger again: nothing is copied over what the car has
-                    return await self._async_next()
-                self._chosen_charger = chosen.entry_id
-                self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
-                self._options = with_charger_limits(self._options, chosen)
-                # the settings of the charger its cars agree on: the next pages show them
-                self._options.update(shared_values(self.hass, chosen.entry_id))  # type: ignore[attr-defined]
+            chosen = chargers.get(user_input.get(CONF_CHOSEN_CHARGER))
+            self._car_only = chosen is not None
+            self._other_charger = chosen is None and not self._new_entry
+            if chosen is not None:
                 self._queue = [step for step in self._queue if step != "charger"]
+                # the car's own charger again: nothing is copied over what the car has
+                if chosen.entry_id != self._current_charger():
+                    self._chosen_charger = chosen.entry_id
+                    self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
+                    self._options = with_charger_limits(self._options, chosen)
+                    # the settings of the charger its cars agree on
+                    self._options.update(shared_values(self.hass, chosen.entry_id))  # type: ignore[attr-defined]
             return await self._async_next()
         current = next(
             (entry_id for entry_id, entry in chargers.items() if charger_key(entry.data[CONF_CHARGER_ENTITIES]) == charger_key(self._options)),
-            # "new" is only offered to a new car: else the first one, so the default is always one of the choices
+            # for a car whose sensors match none: the first one, never "another" by pressing Submit
             CHARGER_NEW if self._new_entry else next(iter(chargers), CHARGER_NEW),
         )
         options = [selector.SelectOptionDict(value=entry_id, label=entry.title) for entry_id, entry in chargers.items()]
-        if self._new_entry:
-            options.append(selector.SelectOptionDict(value=CHARGER_NEW, label=CHARGER_NEW))
+        options.append(selector.SelectOptionDict(value=CHARGER_NEW, label=CHARGER_NEW))
         schema = vol.Schema(
             {
                 vol.Required(CONF_CHOSEN_CHARGER, default=CHARGER_NEW if self._new_entry else current): selector.SelectSelector(
@@ -191,6 +196,8 @@ class CJPFlowPages:
     def _page_keys(self, step: str) -> list[str]:
         """The fields of a page; the fee page also asks for the VAT and the surcharge when a wholesale price provider is chosen."""
         keys = FLOW_STEPS[step]
+        if self._car_only and step == "charger_specs":
+            return list(CAR_SPEC_KEYS)
         if step == "price_fees" and any(name in self._providers for name in SPOT_PRICE_PROVIDERS):
             return [*keys, "spot_vat", "spot_surcharge"]
         return keys
@@ -531,8 +538,9 @@ class CJPFlowPages:
         return await self._async_page("charger_specs", user_input)
 
     async def async_step_load_balancing(self, user_input=None) -> ConfigFlowResult:
-        """Priority, phase order and the chargers sharing the car's circuit."""
-        keys = FLOW_STEPS["load_balancing"]
+        """Priority, phase order and the chargers sharing the car's circuit (only the priority for a linked charger,
+        whose own pages have the rest)."""
+        keys = list(CAR_BALANCING_KEYS) if self._car_only else FLOW_STEPS["load_balancing"]
         own = self._own_charger_devices()
         site = self._site_entry()
         current = self._circuit if self._circuit is not None else circuit_of(site.options.get(CONF_CIRCUITS) if site else [], own)
@@ -541,6 +549,9 @@ class CJPFlowPages:
         if user_input is not None:
             values = normalize_input(keys, user_input)
             selected = [device for device in user_input.get(CONF_CIRCUIT) or [] if device]
+            if self._car_only:
+                self._options.update(values)
+                return await self._async_next()
             if selected and not own:
                 errors[CONF_CIRCUIT] = "circuit_no_charger_device"
             elif selected and not own & set(selected):
@@ -551,9 +562,9 @@ class CJPFlowPages:
                 return await self._async_next()
             values_for_form.update(values)
             current = selected
-        schema = build_schema(keys, values_for_form).extend(
-            {vol.Optional(CONF_CIRCUIT, description={"suggested_value": current}): self._circuit_selector()}
-        )
+        schema = build_schema(keys, values_for_form)
+        if not self._car_only:
+            schema = schema.extend({vol.Optional(CONF_CIRCUIT, description={"suggested_value": current}): self._circuit_selector()})
         return self.async_show_form(  # type: ignore[attr-defined]
             step_id="load_balancing",
             data_schema=schema,

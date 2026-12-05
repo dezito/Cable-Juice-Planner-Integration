@@ -745,22 +745,24 @@
           "chosen_charger": "Ladestation"
         }
       },
+      "init_charger": {
+        "title": "Ladestation",
+        "menu_options": {
+          "charger_unit": "Ladestation - Sensoren",
+          "charger_unit_specs": "Ladestation - Daten",
+          "charger_unit_load_balancing": "Lastverteilung"
+        }
+      },
       "charger_unit": {
-        "title": "Ladestation - Sensoren und Grenzen",
-        "description": "Diese Sensoren und Grenzen gehören zur Ladestation. Eine Änderung gilt für die Fahrzeuge, die sie nutzen: {cars}. Lass eine Grenze leer, wenn die Ladestation keine setzt.",
+        "title": "Ladestation - Sensoren",
+        "description": "Diese Sensoren gehören zur Ladestation. Eine Änderung gilt für die Fahrzeuge, die sie nutzen: {cars}.",
         "data": {
           "status_entity_id": "Ladestatus",
           "charger_power_entity_id": "Ladeleistung",
           "kwh_meter_entity_id": "kWh-Zähler",
           "lifetime_kwh_meter_entity_id": "Gesamt-kWh-Zähler",
           "enabled_entity_id": "Ladegerät aktiviert",
-          "cable_connected_entity_id": "Kabel angeschlossen",
-          "charger_limit_phases": "Phasen der Ladestation (Grenze)",
-          "charger_limit_max_amp": "Max. Ampere der Ladestation (Grenze)",
-          "close_circuit_on_stop": "Limit des Stromkreises bei Stopp auf 0 A setzen",
-          "charger_in_house_meter": "Hausverbrauch enthält das Ladegerät dieses Autos",
-          "site_phase_order": "Phasenfolge des Ladegeräts",
-          "charger_in_phase_meter": "Phasensensoren enthalten das Ladegerät dieses Autos"
+          "cable_connected_entity_id": "Kabel angeschlossen"
         },
         "data_description": {
           "status_entity_id": "Ladezustand (Unterstützte Zustände: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
@@ -768,11 +770,37 @@
           "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
           "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
           "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
-          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist.",
+          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+        }
+      },
+      "charger_unit_specs": {
+        "title": "Ladestation - Daten",
+        "description": "Eine Änderung gilt für die Fahrzeuge, die diese Ladestation nutzen: {cars}. Ein leeres Feld lässt jedes Fahrzeug, wie es ist. Lass eine Grenze leer, wenn die Ladestation keine setzt; CJP nimmt den niedrigeren Wert von Fahrzeug und Grenze.",
+        "data": {
+          "power_voltage": "Netzspannung",
+          "close_circuit_on_stop": "Limit des Stromkreises bei Stopp auf 0 A setzen",
+          "charger_in_house_meter": "Hausverbrauch enthält das Ladegerät dieses Autos",
+          "charger_limit_phases": "Phasen der Ladestation (Grenze)",
+          "charger_limit_max_amp": "Max. Ampere der Ladestation (Grenze)"
+        },
+        "data_description": {
+          "power_voltage": "Netzspannung",
           "close_circuit_on_stop": "Nur wenn diese Ladestation allein an ihrem Stromkreis hängt und keine andere Ladestation das Limit des Stromkreises teilt. An: Stoppt der Plan, wird das Limit des Stromkreises ebenfalls auf 0 A gesetzt (erfordert 'Set circuit current' in der Automation der Ladestation). Easee setzt das eigene Limit der Ladestation bei jedem Einstecken auf das Maximum zurück, nicht aber das des Stromkreises, sodass ein Auto, das beim Einstecken von selbst startet, nicht mehr lädt. Aus (Standard): Das Limit des Stromkreises bleibt bei einem Stopp auf dem Maximum. Ein Stromkreis, den Sie unter Lastverteilung verknüpft haben, wird dadurch nie verändert. Ist Home Assistant ausgefallen, lädt ein eingestecktes Auto erst wieder, wenn Home Assistant läuft. Schalten Sie die Option aus, bevor Sie die Integration oder ihre Automation entfernen, sonst bleibt der Stromkreis auf 0 A.",
-          "charger_in_house_meter": "Ein (Standard): Der Hausverbrauchssensor misst auch das Ladegerät dieses Autos, daher zieht Cable Juice Planner das Ladegerät davon ab. Ausschalten, wenn das Ladegerät einen eigenen Zähler hat, den der Hausverbrauchssensor nicht enthält, hinter demselben Netzanschluss wie die Solaranlage (kein separater Anschluss): Dann wird das Ladegerät nicht abgezogen, weder hier noch von den Autos dahinter oder von BattMind, und die Autos hinter diesem (oder mit derselben Priorität) zählen sein Laden stattdessen zu ihrem Hausverbrauch, wie es ein Zähler täte. Ohne eine Zahl vom Leistungssensor des Ladegeräts zählt das Ladegerät mit seiner höchsten Leistung. Im Zweifel eingeschaltet lassen: Eine Reparatur meldet sich, wenn der Verlauf einen Hausverbrauch zeigt, der unter der Hälfte dessen liegt, was das Ladegerät bezieht.",
+          "charger_in_house_meter": "Ein (Standard): Der Hausverbrauchssensor misst auch das Ladegerät dieses Autos, daher zieht Cable Juice Planner das Ladegerät davon ab. Ausschalten, wenn das Ladegerät einen eigenen Zähler hat, den der Hausverbrauchssensor nicht enthält, hinter demselben Netzanschluss wie die Solaranlage (kein separater Anschluss): Dann wird das Ladegerät nicht abgezogen, weder hier noch von den Autos dahinter oder von BattMind, und die Autos hinter diesem (oder mit derselben Priorität) zählen sein Laden stattdessen zu ihrem Hausverbrauch, wie es ein Zähler täte. Ohne eine Zahl vom Leistungssensor des Ladegeräts zählt das Ladegerät mit seiner höchsten Leistung. Im Zweifel eingeschaltet lassen: Eine Reparatur meldet sich, wenn der Verlauf einen Hausverbrauch zeigt, der unter der Hälfte dessen liegt, was das Ladegerät bezieht."
+        }
+      },
+      "charger_unit_load_balancing": {
+        "title": "Lastverteilung",
+        "description": "Eine Änderung gilt für die Fahrzeuge, die diese Ladestation nutzen: {cars}. Ein leeres Feld lässt jedes Fahrzeug, wie es ist.\n\nLadestationen an diesem Stromkreis:\n{circuit}",
+        "data": {
+          "site_phase_order": "Phasenfolge des Ladegeräts",
+          "charger_in_phase_meter": "Phasensensoren enthalten das Ladegerät dieses Autos",
+          "site_circuit": "Ladegeräte am selben Stromkreis"
+        },
+        "data_description": {
           "site_phase_order": "An welchen Netzphasen L1/L2/L3 des Ladegeräts angeschlossen sind. Einphasiges Laden belastet L1 des Ladegeräts.",
-          "charger_in_phase_meter": "Ein (Standard): Die Phasenstromsensoren des gemeinsamen Netzanschlusses messen auch das Ladegerät dieses Autos. Ausschalten, wenn das Ladegerät an einem eigenen Zähler hängt, den die Phasensensoren nicht enthalten (aber hinter derselben Hauptsicherung): Sein Bezug wird dann im Überlastungstest und in der Hauptsicherungsprüfung zum gemessenen Phasenstrom addiert und nicht vom gemessenen Strom abgezogen, um das Haus zu erhalten, sodass der Schutz nie geringer wird. Wenn Sie unsicher sind, lassen Sie das Auto laden und beobachten Sie die Phasensensoren: Steigen sie um das, was es bezieht, enthalten sie es. Ausschalten ist für die Sicherung die sichere Seite, aber ein Ladegerät, das die Sensoren messen, zählt dann doppelt: Das Auto bekommt weniger Strom, und die Reparatur zur Hauptsicherung kann erscheinen. Ohne Phasensensoren hat die Einstellung keine Wirkung. Ohne Messwert vom Leistungssensor des Ladegeräts zählt das Auto mit dem Strom, den es erhalten hat."
+          "charger_in_phase_meter": "Ein (Standard): Die Phasenstromsensoren des gemeinsamen Netzanschlusses messen auch das Ladegerät dieses Autos. Ausschalten, wenn das Ladegerät an einem eigenen Zähler hängt, den die Phasensensoren nicht enthalten (aber hinter derselben Hauptsicherung): Sein Bezug wird dann im Überlastungstest und in der Hauptsicherungsprüfung zum gemessenen Phasenstrom addiert und nicht vom gemessenen Strom abgezogen, um das Haus zu erhalten, sodass der Schutz nie geringer wird. Wenn Sie unsicher sind, lassen Sie das Auto laden und beobachten Sie die Phasensensoren: Steigen sie um das, was es bezieht, enthalten sie es. Ausschalten ist für die Sicherung die sichere Seite, aber ein Ladegerät, das die Sensoren messen, zählt dann doppelt: Das Auto bekommt weniger Strom, und die Reparatur zur Hauptsicherung kann erscheinen. Ohne Phasensensoren hat die Einstellung keine Wirkung. Ohne Messwert vom Leistungssensor des Ladegeräts zählt das Auto mit dem Strom, den es erhalten hat.",
+          "site_circuit": "Nur für Ladegeräte mit gemeinsamer Stromkreisgrenze (z. B. Easee-Ladegeräte hinter einem Master). Wähle das Ladegerät dieses Autos und die anderen Ladegeräte des Stromkreises. Die Auswahl ist gemeinsam: Die anderen Autos des Stromkreises erhalten dieselbe Änderung. Leer lassen, wenn das Ladegerät einen eigenen Stromkreis hat."
         }
       },
       "solar_forecast_source": {
@@ -793,7 +821,6 @@
         "title": "Cable Juice Planner",
         "description": "Wähle, was geändert werden soll. Die Integration wird beim Speichern neu geladen.",
         "menu_options": {
-          "choose_charger": "Zugeordnete Ladestation",
           "menu_general": "Allgemein",
           "menu_charger": "Ladegerät",
           "menu_ev": "E-Auto",
@@ -1538,6 +1565,13 @@
     "backup_action": {
       "options": {
         "export": "Jetzt exportieren"
+      }
+    },
+    "charger_switch": {
+      "options": {
+        "keep": "Wie bei jedem Fahrzeug",
+        "on": "Ein",
+        "off": "Aus"
       }
     }
   },

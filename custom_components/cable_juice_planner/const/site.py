@@ -57,9 +57,15 @@ CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
 CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
 CHARGER_NEW = "new"
-# settings of the physical charger that each car keeps in its options; the charger page changes them for all its cars
-CHARGER_SHARED_KEYS = ("close_circuit_on_stop", "charger_in_house_meter", "site_phase_order", "charger_in_phase_meter")
-SITE_ONLY_SHARED_KEYS = ("site_phase_order", "charger_in_phase_meter")  # without a grid connection they do nothing
+# settings of the physical charger that each car keeps in its options; the charger's pages change them for all its cars
+CHARGER_SPEC_SHARED_KEYS = ("power_voltage", "close_circuit_on_stop", "charger_in_house_meter")
+CHARGER_BALANCING_SHARED_KEYS = ("site_phase_order", "charger_in_phase_meter")  # only with a grid connection
+CHARGER_SHARED_KEYS = (*CHARGER_SPEC_SHARED_KEYS, *CHARGER_BALANCING_SHARED_KEYS)
+# what a car linked to a charger still has on its own charger pages
+CAR_SPEC_KEYS = ("charging_phases", "charging_max_amp", "charging_loss")
+CAR_BALANCING_KEYS = ("site_priority",)
+# a switch the cars of a charger disagree on: left as each car has it unless the user picks a value
+SWITCH_KEEP, SWITCH_ON, SWITCH_OFF = "keep", "on", "off"
 
 
 def is_charger_entry(entry) -> bool:

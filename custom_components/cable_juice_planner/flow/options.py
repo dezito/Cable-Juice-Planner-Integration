@@ -9,11 +9,12 @@ from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
-from ..charger_unit import async_assign_charger, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
+from ..charger_unit import async_assign_charger, async_mark_for_new_charger, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
-from ..const import CHARGER_LIMIT_KEYS, CHARGER_SHARED_KEYS, SITE_ONLY_SHARED_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUITS, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
+from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SPEC_SHARED_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
-from .schema import BACKUP_EXPORT, SELECTORS, build_schema, normalize_input, site_options, site_schema
+from ..site import circuit_of
+from .schema import BACKUP_EXPORT, BOOLEAN, SELECTORS, build_schema, normalize_input, site_options, site_schema
 from .pages import CJPFlowPages
 
 
@@ -39,8 +40,9 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._providers = providers_from_options(self._options)
         self._set_baseline()
         self._detections = {}
-        chargers = ["choose_charger"] if self._selectable_chargers() else []
-        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), *chargers, "backup"])
+        self._car_only = self._other_charger = False
+        self._chosen_charger = None
+        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup"])
 
     async def async_step_backup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Export the data now, or replace it with a backup (the entry is reloaded)."""
@@ -80,7 +82,9 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         return await self._async_menu("general")
 
     async def async_step_menu_charger(self, user_input=None) -> ConfigFlowResult:
-        return await self._async_menu("charger")
+        """With chargers to choose from, the car picks one instead of its sensors; "another" shows the sensor page."""
+        self._queue = ["choose_charger", *OPTIONS_MENU["charger"]]
+        return await self._async_next()
 
     async def async_step_menu_ev(self, user_input=None) -> ConfigFlowResult:
         return await self._async_menu("ev")
@@ -106,12 +110,18 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         if self._chosen_charger:
             # also for a car that has no charger any more, which its sensors alone would not link again
             async_assign_charger(self.hass, self.config_entry, self._chosen_charger)
+        elif self._other_charger:
+            async_mark_for_new_charger(self.hass, self.config_entry)
         return self.async_create_entry(data=upgrade_options(self._options))
 
 
 class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
-    """Change a charger's sensors. The charger owns them: they are kept in its entry data (never in its options, which
-    other code reads as a car's) and copied into the options of the cars it is the default charger of."""
+    """A charger's own pages: sensors, specifications and load balancing.
+
+    The charger keeps its sensors and limits in its entry data (never in its options, which other code reads as a
+    car's) and they are copied to the cars it is the default charger of. The other settings live in those cars'
+    options: a page shows what they agree on and changes only what the user changes, for all of them.
+    """
 
     def __init__(self) -> None:
         self._options: dict[str, Any] = {}
@@ -120,27 +130,38 @@ class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
         self._baseline = ("", "", "")
         self._detections = {}
 
+    def _this_entry_id(self) -> str | None:
+        return self.config_entry.entry_id
+
+    def _entities(self) -> dict[str, str]:
+        return dict(self.config_entry.data.get(CONF_CHARGER_ENTITIES) or {})
+
+    def _limits(self) -> dict[str, float]:
+        return dict(self.config_entry.data.get(CONF_CHARGER_LIMITS) or {})
+
+    def _cars(self) -> str:
+        return ", ".join(car_label(car) for car in cars_of(self.hass, self.config_entry.entry_id)) or "–"
+
+    def _finish(self, entities: dict[str, str], limits: dict[str, float], shared: dict[str, Any]) -> ConfigFlowResult:
+        async_set_charger(self.hass, self.config_entry, entities, limits, shared)
+        return self.async_create_entry(data={})
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self.async_step_charger_unit()
+        return await self.async_step_init_charger()
+
+    async def async_step_init_charger(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The menu, with a step id of its own for its own texts (init is the car's menu)."""
+        pages = ["charger_unit", "charger_unit_specs"]
+        if self._site_exists():
+            pages.append("charger_unit_load_balancing")
+        return self.async_show_menu(step_id="init_charger", menu_options=pages)
 
     async def async_step_charger_unit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         keys = FLOW_STEPS["charger"]
-        values = dict(self.config_entry.data.get(CONF_CHARGER_ENTITIES) or {})
-        limits = dict(self.config_entry.data.get(CONF_CHARGER_LIMITS) or {})
+        values = self._entities()
         errors: dict[str, str] = {}
-        # the cars' settings of this charger: shown where they all agree (a list also where they don't, left empty)
-        common = shared_values(self.hass, self.config_entry.entry_id)
-        has_cars = bool(cars_of(self.hass, self.config_entry.entry_id))
-        shown = [
-            key for key in CHARGER_SHARED_KEYS
-            if has_cars and (key in common or key == "site_phase_order") and (key not in SITE_ONLY_SHARED_KEYS or self._site_exists())
-        ]
         if user_input is not None:
             values = normalize_input(keys, user_input)
-            # only what the user changed reaches the cars
-            shared = {key: user_input[key] for key in shown if user_input.get(key) is not None and user_input[key] != common.get(key)}
-            # an empty field is no limit, never a default
-            limits = {key: float(user_input[field]) for key, field in CHARGER_LIMIT_KEYS.items() if user_input.get(field) is not None}
             key = charger_key(values)
             if any(
                 entry.entry_id != self.config_entry.entry_id and charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key
@@ -148,24 +169,83 @@ class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
             ):
                 errors["base"] = "charger_exists"
             else:
-                async_set_charger(self.hass, self.config_entry, values, limits, shared)
-                return self.async_create_entry(data={})
-        cars = ", ".join(car_label(car) for car in cars_of(self.hass, self.config_entry.entry_id))
-        schema = build_schema(keys, values).extend(
-            {
-                vol.Optional(field, description={"suggested_value": limits.get(key)}): SELECTORS[key]
-                for key, field in CHARGER_LIMIT_KEYS.items()
-            }
+                return self._finish(values, self._limits(), {})
+        return self.async_show_form(
+            step_id="charger_unit", data_schema=build_schema(keys, values), errors=errors, description_placeholders={"cars": self._cars()}
         )
-        schema = schema.extend(
-            {
-                (vol.Optional(key, description={"suggested_value": common.get(key)}) if key == "site_phase_order" else vol.Optional(key, default=bool(common[key]))):
-                SELECTORS[key]
-                for key in shown
-            }
-        )
-        return self.async_show_form(step_id="charger_unit", data_schema=schema, errors=errors, description_placeholders={"cars": cars or "–"})
 
+    def _shared_fields(self, keys) -> tuple[dict, dict[str, Any]]:
+        """Fields for settings the cars keep: what they agree on is shown, else empty (a switch: "as each car has it")."""
+        common = shared_values(self.hass, self.config_entry.entry_id)
+        fields: dict = {}
+        shown: dict[str, Any] = {}
+        if not cars_of(self.hass, self.config_entry.entry_id):
+            return fields, shown
+        for key in keys:
+            if SELECTORS[key] is BOOLEAN:
+                if key in common:
+                    shown[key] = bool(common[key])
+                    fields[vol.Optional(key, default=shown[key])] = BOOLEAN
+                else:
+                    shown[key] = SWITCH_KEEP
+                    fields[vol.Optional(key, default=SWITCH_KEEP)] = selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=[SWITCH_KEEP, SWITCH_ON, SWITCH_OFF], translation_key="charger_switch")
+                    )
+            else:
+                shown[key] = common.get(key)
+                fields[vol.Optional(key, description={"suggested_value": common.get(key)})] = SELECTORS[key]
+        return fields, shown
+
+    def _changed(self, shown: dict[str, Any], user_input: dict[str, Any]) -> dict[str, Any]:
+        """Only what the user changed from what was shown, as option values."""
+        changed = {}
+        for key, before in shown.items():
+            value = user_input.get(key)
+            if value is None or value in (before, SWITCH_KEEP):
+                continue
+            if SELECTORS[key] is BOOLEAN:
+                value = value is True or value == SWITCH_ON
+            changed.update(normalize_input([key], {key: value}))
+        return changed
+
+    async def async_step_charger_unit_specs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        fields, shown = self._shared_fields(CHARGER_SPEC_SHARED_KEYS)
+        if user_input is not None:
+            # an empty limit field is no limit, never a default
+            limits = {key: float(user_input[field]) for key, field in CHARGER_LIMIT_KEYS.items() if user_input.get(field) is not None}
+            return self._finish(self._entities(), limits, self._changed(shown, user_input))
+        limits = self._limits()
+        fields.update(
+            {vol.Optional(field, description={"suggested_value": limits.get(key)}): SELECTORS[key] for key, field in CHARGER_LIMIT_KEYS.items()}
+        )
+        return self.async_show_form(step_id="charger_unit_specs", data_schema=vol.Schema(fields), description_placeholders={"cars": self._cars()})
+
+    async def async_step_charger_unit_load_balancing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Phase order, the phase meter and the chargers sharing this charger's circuit."""
+        self._options = self._entities()
+        own = self._own_charger_devices()
+        site = self._site_entry()
+        current = circuit_of(site.options.get(CONF_CIRCUITS) if site else [], own)
+        fields, shown = self._shared_fields(CHARGER_BALANCING_SHARED_KEYS)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            selected = [device for device in user_input.get(CONF_CIRCUIT) or [] if device]
+            if selected and not own:
+                errors[CONF_CIRCUIT] = "circuit_no_charger_device"
+            elif selected and not own & set(selected):
+                errors[CONF_CIRCUIT] = "circuit_own_charger_missing"
+            else:
+                self._circuit = selected
+                self._save_circuit()
+                return self._finish(self._entities(), self._limits(), self._changed(shown, user_input))
+            current = selected
+        fields[vol.Optional(CONF_CIRCUIT, description={"suggested_value": current})] = self._circuit_selector()
+        return self.async_show_form(
+            step_id="charger_unit_load_balancing",
+            data_schema=vol.Schema(fields),
+            errors=errors,
+            description_placeholders={"cars": self._cars(), "circuit": self._circuit_text(current, set())},
+        )
 
 class CJPSiteOptionsFlow(OptionsFlow):
     """Change the shared grid connection."""
