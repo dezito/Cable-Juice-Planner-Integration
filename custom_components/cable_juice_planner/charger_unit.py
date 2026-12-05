@@ -23,7 +23,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 
 from .car_detection import ASK_AFTER, CONTRADICTION_AFTER, CarDetector
-from .site import charger_devices, update_circuits
+from .site import charger_devices, circuit_of, update_circuits
 from .utils.helpers import float_or_none
 from .utils.power import power_factor_to_w
 from .const import (
@@ -101,7 +101,7 @@ class ChargerUnit:
         ]
         if status_id := entities.get("status_entity_id"):
             unsubs.append(async_track_state_change_event(self.hass, [status_id], self._status_changed))
-        self._detector.async_watch(sharing_cars(self.hass, self.entry.entry_id))
+        self._detector.async_watch(candidate_cars(self.hass, self.entry.entry_id))
         unsubs.append(self._stop_detecting)
         return unsubs
 
@@ -118,12 +118,31 @@ class ChargerUnit:
         self._cancel_ask = self._cancel_contradiction = None
 
     def _held(self) -> bool:
-        """Several cars use the charger and none is chosen."""
-        return len(sharing_cars(self.hass, self.entry.entry_id)) > 1 and active_car_id(self.hass, self.entry.entry_id) is None
+        """Which car is on the charger cannot be told: several can use it, or its one car is on another, and none is chosen."""
+        return bool(candidate_cars(self.hass, self.entry.entry_id)) and active_car_id(self.hass, self.entry.entry_id) is None
+
+    def _free_car(self) -> str | None:
+        """The one car that can use this charger, when it is on another one and surely not plugged in there."""
+        cars = candidate_cars(self.hass, self.entry.entry_id)
+        if len(cars) != 1 or self._no_auto:
+            return None
+        current = current_charger_id(cars[0])
+        if current == self.entry.entry_id or not self._ready(cars[0].entry_id) or not _surely_unplugged(self.hass, current):
+            return None
+        return cars[0].entry_id
+
+    def _plugged_elsewhere(self, car_id: str) -> bool:
+        """The car is taken to be the one plugged in on another charger: it is not on this one too."""
+        car = self.hass.config_entries.async_get_entry(car_id)
+        current = current_charger_id(car) if car is not None else None
+        return (
+            current is not None and current != self.entry.entry_id
+            and active_car_id(self.hass, current) == car_id and not _surely_unplugged(self.hass, current)
+        )
 
     def _coordinator(self):
         """A set up car of the charger (its texts are loaded): it knows the charger's states and how the user is notified."""
-        cars = sharing_cars(self.hass, self.entry.entry_id)
+        cars = candidate_cars(self.hass, self.entry.entry_id)
         return next((car.runtime_data for car in cars if getattr(getattr(car, "runtime_data", None), "texts", None)), None)
 
     def _status(self, state) -> str | None:
@@ -159,13 +178,16 @@ class ChargerUnit:
             self.hass.loop.call_soon(async_place_cars, self.hass)  # a car that was here may go back to its default one
             self._forget_question()
             # a chosen car that is still starting does not see this unplug (a started one drops the choice itself)
-            if was and (chosen := self.entry.data.get(CONF_ACTIVE_CAR)) and not self._ready(chosen):
+            chosen = self.entry.data.get(CONF_ACTIVE_CAR)
+            entry = self.hass.config_entries.async_get_entry(chosen) if chosen else None
+            # nor one that is not moved here yet
+            if was and chosen and (not self._ready(chosen) or entry is None or current_charger_id(entry) != self.entry.entry_id):
                 _store_active_car(self.hass, self.entry, None)
                 async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
         elif new in PLUGGED_STATUS:
             # plugged in (a charger such as Easee may start by itself then), it started charging, or the car was lost
             # while the status said nothing and nobody has been asked
-            if self._held() and new != old and (was is not True or not self._asked or new in CHARGER_CHARGING_STATUS):
+            if self._held() and self._free_car() is None and new != old and (was is not True or not self._asked or new in CHARGER_CHARGING_STATUS):
                 self._ask_stop()
             if new != old:
                 # after the cars' own listeners have seen this status: choosing a car now is a plug-in of its own for it
@@ -181,11 +203,17 @@ class ChargerUnit:
 
         Only while the charger surely shows something plugged in: the car's plug-in is processed from that.
         """
-        cars = sharing_cars(self.hass, self.entry.entry_id)
-        if self._no_auto or len(cars) < 2 or self._current_status() not in PLUGGED_STATUS:
+        cars = candidate_cars(self.hass, self.entry.entry_id)
+        if self._no_auto or not cars or self._current_status() not in PLUGGED_STATUS:
+            return
+        chosen = active_car_id(self.hass, self.entry.entry_id)
+        if len(cars) == 1:
+            # the plug-in itself tells it: no other car can use this charger
+            if chosen is None and (free := self._free_car()) is not None:
+                _store_active_car(self.hass, self.entry, free, auto=True)
+                async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             return
         reported = self._detector.reported()
-        chosen = active_car_id(self.hass, self.entry.entry_id)
         if chosen is not None:
             if self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and any(car != chosen for car in reported):
                 self._drop_found_car("another car reports a plug-in too")
@@ -195,7 +223,7 @@ class ChargerUnit:
             if self._cancel_ask:
                 self._cancel_ask()
                 self._ask_later(None)
-        elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]):
+        elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]) and not self._plugged_elsewhere(reported[0]):
             _LOGGER.info("%s: car found from its cable sensor", self.entry.title)
             _store_active_car(self.hass, self.entry, reported[0], auto=True)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
@@ -242,13 +270,13 @@ class ChargerUnit:
     def _links_changed(self) -> None:
         """The cars or the choice changed: with something plugged in and no car chosen, charging stops now."""
         async_place_cars(self.hass)
-        self._detector.async_watch(sharing_cars(self.hass, self.entry.entry_id))
+        self._detector.async_watch(candidate_cars(self.hass, self.entry.entry_id))
         status = self._current_status()
         self._see_charger(status)
         self._evaluate_cars()  # e.g. the car that reported its plug-in has started now
         if not self._held():
             self._forget_question()
-        elif not self._asked and status in PLUGGED_STATUS:
+        elif not self._asked and status in PLUGGED_STATUS and self._free_car() is None:
             self._ask_stop()
 
     @callback
@@ -318,7 +346,7 @@ class ChargerUnit:
     def async_check_shared_issue(self) -> None:
         """A repair while several cars use the charger: choose the car, and update the charger automations."""
         issue_id = shared_issue_id(self.entry.entry_id)
-        cars = sharing_cars(self.hass, self.entry.entry_id)
+        cars = candidate_cars(self.hass, self.entry.entry_id)
         if len(cars) < 2:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return
@@ -336,8 +364,9 @@ class ChargerUnit:
         chosen = self.entry.data.get(CONF_ACTIVE_CAR)
         if chosen is None:
             return
-        cars = [car.entry_id for car in sharing_cars(self.hass, self.entry.entry_id)]
-        if chosen not in cars or len(cars) < 2:
+        cars = {car.entry_id: car for car in candidate_cars(self.hass, self.entry.entry_id)}
+        # a car with one charger that is alone on it needs no choice; one with several keeps it until the unplug
+        if chosen not in cars or (len(cars) < 2 and not _several_chargers(cars[chosen])):
             _store_active_car(self.hass, self.entry, None)
 
 
@@ -376,14 +405,32 @@ def sharing_cars(hass: HomeAssistant, charger_id: str) -> list[ConfigEntry]:
 
 
 @callback
+def candidate_cars(hass: HomeAssistant, charger_id: str) -> list[ConfigEntry]:
+    """The cars that can be on this charger: those that can use it and those on it now, but not disabled ones."""
+    return [
+        car for car in car_entries(hass)
+        if not car.disabled_by and (charger_id in (car.data.get(CONF_CHARGERS) or []) or current_charger_id(car) == charger_id)
+    ]
+
+
+def _several_chargers(car: ConfigEntry) -> bool:
+    return len(car.data.get(CONF_CHARGERS) or []) > 1
+
+
+def charger_history_mixed(hass: HomeAssistant, car: ConfigEntry) -> bool:
+    """Which charger and which car a past hour of the recorder belongs to cannot be told for this car."""
+    return _several_chargers(car) or charger_is_shared(hass, car)
+
+
+@callback
 def active_car_id(hass: HomeAssistant, charger_id: str) -> str | None:
     """The car on this charger: its only one, else the one the user chose. None when it cannot be told."""
-    cars = [car.entry_id for car in sharing_cars(hass, charger_id)]
-    if len(cars) == 1:
-        return cars[0]
+    cars = candidate_cars(hass, charger_id)
+    if len(cars) == 1 and current_charger_id(cars[0]) == charger_id:
+        return cars[0].entry_id
     charger = hass.config_entries.async_get_entry(charger_id)
     chosen = charger.data.get(CONF_ACTIVE_CAR) if charger is not None else None
-    return chosen if chosen in cars else None
+    return chosen if any(car.entry_id == chosen for car in cars) else None
 
 
 @callback
@@ -397,9 +444,10 @@ def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
     charger_id = current_charger_id(car)
     cars = sharing_cars(hass, charger_id) if charger_id else []
     ids = [other.entry_id for other in cars]
-    if len(ids) < 2 or car.entry_id not in ids:
+    if car.entry_id not in ids or len(candidate_cars(hass, charger_id)) < 2:
         return car.entry_id, False
-    if active := active_car_id(hass, charger_id):
+    # a car chosen here that is still to be moved here has its decision for another charger: stop until then
+    if (active := active_car_id(hass, charger_id)) in ids:
         return active, False
     loaded = [other.entry_id for other in cars if getattr(other, "runtime_data", None) is not None]
     return (loaded or ids)[0], True
@@ -408,7 +456,7 @@ def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
 def charger_is_shared(hass: HomeAssistant, car: ConfigEntry) -> bool:
     """Other cars use this car's charger too: what the charger shows is not always this car's."""
     charger_id = current_charger_id(car)
-    ids = [other.entry_id for other in sharing_cars(hass, charger_id)] if charger_id else []
+    ids = [other.entry_id for other in candidate_cars(hass, charger_id)] if charger_id else []
     return len(ids) > 1 and car.entry_id in ids
 
 
@@ -476,18 +524,20 @@ def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, A
     starting, a car alone on the charger has not started, as its own sensor, or no car can use the charger).
     """
     cars = sharing_cars(hass, charger_id)
+    candidates = candidate_cars(hass, charger_id)
     # without a car on it, the cars that can use it give the stop its circuit values
-    known = cars or [car for car in cars_of(hass, charger_id) if not car.disabled_by]
+    known = cars or candidates
     ready = {car.entry_id: car.runtime_data for car in known if getattr(getattr(car, "runtime_data", None), "started", False)}
     active = active_car_id(hass, charger_id)
-    source = ready.get(active) if active else None
+    source = ready.get(active) if any(car.entry_id == active for car in cars) else None
     if source is not None:
         value = source.data.get("charger_action")
         theirs = source.attributes.get("charger_action") or {}
         if value is None or not theirs:
             return None, {}
         return value, {name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs}
-    if len(cars) == 1:
+    # one car with one charger, still starting: nothing, as its own sensor
+    if len(candidates) == 1 and len(cars) == 1 and not _several_chargers(cars[0]):
         return None, {}
     # the circuit's values are the same for every car of the charger: without them a circuit would be set to 0 A
     fresh = next((item.attributes["charger_action"] for item in ready.values() if item.attributes.get("charger_action")), None)
@@ -503,7 +553,35 @@ def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, A
         charger_enabled=True, mode="normal", stop_request=unit.stop_requests if unit is not None else 0, site_limited=False,
         phase_1_amps=0, phase_2_amps=0, phase_3_amps=0,
     )
+    if not cars:
+        attributes.update(_empty_charger_circuit(hass, charger_id, list(ready.values())))
     return "stop", attributes
+
+
+def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) -> dict[str, int]:
+    """The circuit limit of a charger no car is on: the values of a car elsewhere are of another charger.
+
+    In a shared circuit it is the circuit's sum, from a car on one of its chargers, else 0 (none of them charges). A
+    charger of its own is left open at its maximum, or closed when its cars had it closed on stop.
+    """
+    charger = hass.config_entries.async_get_entry(charger_id)
+    site = next((entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.data.get(CONF_SITE)), None)
+    group = set(
+        circuit_of(site.options.get(CONF_CIRCUITS), charger_devices(hass, (charger.data.get(CONF_CHARGER_ENTITIES) or {}).values()))
+    ) if site is not None and charger is not None else set()
+    keys = [f"circuit_phase_{phase}_amps" for phase in (1, 2, 3)]
+    if group:
+        for car in car_entries(hass):
+            coordinator = getattr(car, "runtime_data", None)
+            theirs = (coordinator.attributes.get("charger_action") or {}) if getattr(coordinator, "started", False) else {}
+            if all(key in theirs for key in keys) and group & charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS]):
+                return {key: theirs[key] for key in keys}
+        return dict.fromkeys(keys, 0)
+    if shared_values(hass, charger_id).get("close_circuit_on_stop") is True or not ready:
+        return dict.fromkeys(keys, 0) if ready else {}
+    limit = (charger.data.get(CONF_CHARGER_LIMITS) or {}).get("charging_max_amp") if charger is not None else None
+    amps = int(float(limit or max(item.config["charger"]["charging_max_amp"] for item in ready)))
+    return dict.fromkeys(keys, amps)
 
 
 @callback
@@ -515,6 +593,11 @@ def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | N
             data[CONF_ACTIVE_CAR_AUTO] = True
     if data != dict(charger.data):
         hass.config_entries.async_update_entry(charger, data=data)
+    if car_id is None:
+        return
+    for other in charger_entries(hass):
+        if other.entry_id != charger.entry_id and other.data.get(CONF_ACTIVE_CAR) == car_id:
+            _store_active_car(hass, other, None)
 
 
 @callback

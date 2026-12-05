@@ -11,7 +11,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, car_label, sharing_cars
+from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, candidate_cars, car_label
 from .const import (
     CAR_NONE,
     CHARGING_METHOD_WEEKLY,
@@ -61,7 +61,7 @@ class CJPActiveCarSelect(SelectEntity):
     def _cars(self) -> dict[str, str]:
         """Option -> entry id of the cars on the charger, the names kept apart."""
         cars: dict[str, str] = {}
-        for car in sharing_cars(self.hass, self.entry.entry_id):
+        for car in candidate_cars(self.hass, self.entry.entry_id):
             label = name = car_label(car)
             number = 1
             while label in cars or label == CAR_NONE:
@@ -73,7 +73,7 @@ class CJPActiveCarSelect(SelectEntity):
     @property
     def options(self) -> list[str]:
         cars = list(self._cars())
-        return cars if len(cars) == 1 else [*cars, CAR_NONE]
+        return cars if len(cars) == 1 and self.current_option != CAR_NONE else [*cars, CAR_NONE]
 
     @property
     def current_option(self) -> str:

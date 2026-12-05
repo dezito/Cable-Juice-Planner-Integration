@@ -328,7 +328,7 @@ class CJPChargerActionSensor(SensorEntity):
     @callback
     def _refresh(self) -> None:
         value, attributes = charger_action_state(self.hass, self.entry.entry_id, self._last)
-        if "updated" in attributes:  # a car's decision, not the stop in place of one
+        if attributes:  # for a stop while the car on it is not ready
             self._last = attributes
         self._attr_native_value = value if value in CHARGER_ACTION_STATES else None
         if attributes:
