@@ -150,6 +150,9 @@ def remove_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Delete all repairs of a config entry (it was removed): the ones of this watcher and of the health checks."""
     for issue in (ISSUE_STROMLIGNING, ISSUE_SOLCAST, ISSUE_FORECAST_ONLY, *HEALTH_ISSUES):
         ir.async_delete_issue(hass, DOMAIN, f"{entry_id}_{issue}")
+    # the saved-copy repair of the dashboard (management/dashboard_build.py); a failed backup below must not keep it
+    from .dashboard_build import dashboard_issue_id  # noqa: PLC0415 - the dashboard module imports the price package
+    ir.async_delete_issue(hass, DOMAIN, dashboard_issue_id(entry_id))
 
 
 @callback

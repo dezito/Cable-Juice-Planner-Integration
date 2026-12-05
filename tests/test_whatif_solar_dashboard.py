@@ -28,7 +28,7 @@ def _view(language: str) -> dict:
 
 @functools.cache  # building the whole dashboard once per language: the tests render the card for many attributes
 def _content(language: str) -> str:
-    return next(c["content"] for c in _cards(_view(language)) if c.get("type") == "markdown" and SOLAR_CARD in c.get("content", ""))
+    return next(c["content"] for c in _cards(_view(language)) if c.get("type") in ("markdown", "custom:cjp-markdown-card") and SOLAR_CARD in c.get("content", ""))
 
 
 def _result(**kwargs) -> dict:
@@ -46,7 +46,7 @@ async def _render(hass: HomeAssistant, language: str, result: dict | None) -> st
 
 def test_the_view_has_a_scenario_d_section_that_asks_for_nothing_and_reads_its_own_sensor() -> None:
     view = _view("en")
-    headings = [c["heading"] for c in _cards(view) if c.get("type") == "heading"]
+    headings = [c["heading"] for c in _cards(view) if c.get("type") == "custom:cjp-heading-card"]
     assert "EV solar energy replaced by grid energy" in headings
     content = _content("en")
     assert "what_if_solar.attributes" in content

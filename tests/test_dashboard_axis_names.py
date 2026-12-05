@@ -1,4 +1,7 @@
-"""Charts with more than one visible y-axis name each axis; charts with one axis stay without a name."""
+"""Charts with more than one visible y-axis name each axis; charts with one axis stay without a name.
+
+The names are drawn by cjp-chart-card itself, above the plot (its own axis text), so the chart carries no
+ApexCharts events; the names come from yaxis[].apex_config.title."""
 from __future__ import annotations
 
 import json
@@ -31,7 +34,7 @@ def _charts():
     content = yaml.safe_load(template_text({}))
     return [
         n for n in _nodes(content)
-        if n.get("type") == "custom:apexcharts-card" and isinstance(n.get("yaxis"), list) and all(isinstance(a, dict) for a in n["yaxis"])
+        if n.get("type") == "custom:cjp-chart-card" and isinstance(n.get("yaxis"), list) and all(isinstance(a, dict) for a in n["yaxis"])
     ]
 
 
@@ -56,7 +59,7 @@ def test_every_visible_axis_of_a_chart_with_several_axes_has_a_name() -> None:
     for chart in several:
         for axis in _visible(chart):
             title = _title(axis)
-            assert title and title["rotate"] == -90 and re.fullmatch(r"@@\w+@@|%|kWh", title["text"]), axis
+            assert title and re.fullmatch(r"@@\w+@@|%|kWh", title["text"]) and set(title) <= {"text", "style"}, axis
         assert all(_title(axis) is None for axis in chart["yaxis"] if axis not in _visible(chart))
 
 
@@ -67,23 +70,13 @@ def test_charts_with_one_visible_axis_have_no_name() -> None:
             assert not _events(chart)
 
 
-def test_the_names_are_placed_by_the_same_code_in_every_chart() -> None:
-    """The names are put above the plot after every draw: ApexCharts alone centres them beside the axis."""
-    codes = set()
-    for chart in _charts():
-        if len(_visible(chart)) > 1:
-            events = _events(chart)
-            assert set(events) == {"mounted", "updated"}
-            codes.update(events.values())
-    assert len(codes) == 1
-    code = codes.pop()
-    assert code.startswith("EVAL:function(chart)") and ".apexcharts-yaxis-title-text" in code
-    assert "${" not in code and "@@" not in code  # config-template-card and the placeholders leave it alone
-    assert "try {" in code and "catch (error)" in code  # a failure here would leave the card without data
+def test_no_chart_carries_apexcharts_events() -> None:
+    """The card draws the names itself: ApexCharts events (which it does not run) would only be dead configuration."""
+    assert all(_events(chart) is None for chart in _charts())
 
 
 def test_the_charts_keep_their_height() -> None:
-    heights = [chart["apex_config"]["chart"].get("height") for chart in _charts() if len(_visible(chart)) > 1]
+    heights = [((chart.get("apex_config") or {}).get("chart") or {}).get("height") for chart in _charts() if len(_visible(chart)) > 1]
     assert heights.count("300px") == 1  # the price chart
 
 
@@ -103,16 +96,14 @@ def test_an_axis_named_by_a_unit_shows_the_unit_of_its_series() -> None:
     assert sorted(named) == ["charge", "distance", "solar"]
 
 
-def test_the_coloured_axis_names_have_the_colour_of_their_series() -> None:
-    """The names of the three axes of the battery chart have the colours of their curves."""
-    coloured = []
+def test_the_axis_names_hold_only_the_text_the_card_draws() -> None:
+    """The card draws a name as its text above the plot, in its series' colour when title.style.color gives one (the
+    battery chart, a user decision): it reads no rotation or font, so none is written."""
     for chart in _charts():
         for axis in chart["yaxis"]:
-            color = ((_title(axis) or {}).get("style") or {}).get("color")
-            if color:
-                assert {series["color"] for series in _series(chart, axis)} == {color}, axis
-                coloured.append(axis["id"])
-    assert sorted(coloured) == ["charge", "distance", "level"]
+            if _title(axis):
+                assert set(_title(axis)) <= {"text", "style"}, axis
+                assert set(_title(axis).get("style", {"color": "#000"})) == {"color"}, axis
 
 
 def test_every_language_has_short_axis_names() -> None:
@@ -139,10 +130,23 @@ def test_the_distance_axis_shows_the_same_unit_as_its_series(language: str, dist
     content = yaml.safe_load(render_dashboard(config, "tesla", "entry1", existing, distance=distance))
     chart = next(
         n for n in _nodes(content)
-        if n.get("type") == "custom:apexcharts-card" and isinstance(n.get("yaxis"), list)
+        if n.get("type") == "custom:cjp-chart-card" and isinstance(n.get("yaxis"), list)
         and any(axis.get("id") == "distance" for axis in n["yaxis"] if isinstance(axis, dict))
     )
     series = next(series["unit"] for series in chart["series"] if series.get("yaxis_id") == "distance")
     titles = {axis["id"]: _title(axis)["text"] for axis in chart["yaxis"]}
     assert titles["distance"] == series == unit
     assert titles["level"] == "%"  # the rendering fills in {placeholders} and leaves the percent sign alone
+
+
+def test_an_axis_title_colour_is_the_colour_of_its_series() -> None:
+    """The battery chart's axis names are coloured like their series (a user decision); a colour without a series of that
+    colour on the axis would mislead."""
+    coloured = 0
+    for chart in _charts():
+        for axis in chart["yaxis"]:
+            colour = ((_title(axis) or {}).get("style") or {}).get("color")
+            if colour:
+                coloured += 1
+                assert colour in {series.get("color") for series in chart["series"] if isinstance(series, dict) and series.get("yaxis_id") == axis.get("id")}, axis
+    assert coloured == 3

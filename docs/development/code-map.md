@@ -42,6 +42,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── verification.py                  The self test of each price provider on its own prices (the same file in both repositories)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
+│   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
 │   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
 ├── utils/                               Shared utilities and datetime/time platform implementations
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
@@ -53,6 +54,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── translations/ texts/                 HA strings and user-facing descriptions
 ├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
 │   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
+├── frontend/                            cjp-cards.js: the dashboard cards (their shared regions are the same file as in BattMind)
 └── manifest.json                        HA integration metadata
 
 tests/                                   Pytest suite
@@ -83,6 +85,12 @@ tests/                                   Pytest suite
 ├── test_deviations.py                   The month's charges that were not the usual ones: the kind of a charge, the ledger, the line of the monthly summary
 ├── test_virtual_soc_power.py            The virtual EV's charging curve: model, counting back, done check, slow notice, and the trip hours above the max level
 ├── test_dashboard.py                    Dashboard generation and content
+├── test_dashboard_bundled_cards.py   The generated dashboard uses only the bundled cards and built-in types; the status card in the charging rule's place, the debug tab, the live sensors
+├── test_dashboard_repair.py          The repair for a saved copy of the dashboard that still uses cards of an earlier version
+├── test_frontend_cards.py               The bundled cards: one URL for every car, unload and reload, the served file, the content hash, the shared regions and the text tables in every language
+├── test_frontend_js.py                  Runs the JavaScript tests in `tests/frontend/` with Node (skipped without Node; `CARDS_JS_RUNTIME`)
+├── test_frontend_shared.py              The shared regions, `tests/frontend/` and `dashboard-cards.md` equal the sibling repository's (when checked out)
+├── frontend/                            JavaScript tests of the dashboard cards (the same folder in both repositories; `README.md` there)
 ├── test_solar_forecast.py               utils/solar_forecast.py (the same file as in BattMind)
 ├── test_solar_forecast_sources.py       The solar forecast of the snapshot: Solcast, Forecast.Solar, Helios Forecast, debug replay
 ├── test_weather_forecast_fetch.py       The weather forecast of the snapshot: also without solar with a weather entity, never without one

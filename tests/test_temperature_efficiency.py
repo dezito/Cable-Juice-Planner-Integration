@@ -411,7 +411,7 @@ def _plan_card(language: str = "en") -> str:
 
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"})
     assert "@@" not in text, language
-    found = [card["content"] for card in _all_cards(yaml.safe_load(text)) if card.get("type") == "markdown" and "temperature_adjustment" in card.get("content", "")]
+    found = [card["content"] for card in _all_cards(yaml.safe_load(text)) if card.get("type") in ("markdown", "custom:cjp-markdown-card") and "temperature_adjustment" in card.get("content", "")]
     assert len(found) == 1, language
     return found[0]
 

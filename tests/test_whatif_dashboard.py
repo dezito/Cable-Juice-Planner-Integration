@@ -23,7 +23,7 @@ def _card(language: str) -> tuple[str, str]:
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
     assert "@@" not in text
     view = yaml.safe_load(text)["views"][3]
-    content = next(c["content"] for c in _cards(view) if c.get("type") == "markdown" and "{% set r = a.result %}" in c.get("content", ""))
+    content = next(c["content"] for c in _cards(view) if c.get("type") in ("markdown", "custom:cjp-markdown-card") and "{% set r = a.result %}" in c.get("content", ""))
     sensor = re.search(r"states\.(sensor\.\w+)\.attributes", content).group(1)
     return content, sensor
 
@@ -212,7 +212,7 @@ def test_every_chart_is_hidden_when_its_sensor_says_it_has_no_points() -> None:
     wrapped = {
         c["card"]["card"]["header"]["title"]: c
         for c in _cards(view)
-        if c.get("type") == "custom:config-template-card" and c["card"].get("type") == "conditional"
+        if c.get("type") == "custom:cjp-template-card" and c["card"].get("type") == "conditional"
     }
     prefix = "sensor.cjp_tesla_"
     expected = {
@@ -244,7 +244,7 @@ def test_the_what_if_view_has_monthly_charts_read_from_the_result_sensors() -> N
     text = render_dashboard(const.build_config({**OPTIONS, "language": "en"}), "tesla", "entry1", existing)
     assert "@@" not in text
     view = yaml.safe_load(text)["views"][3]
-    charts = [c for c in _cards(view) if c.get("type") == "custom:apexcharts-card"]
+    charts = [c for c in _cards(view) if c.get("type") == "custom:cjp-chart-card"]
     what_if, settings, no_solar, solar = (f"sensor.cjp_tesla_what_if{suffix}" for suffix in ("", "_settings", "_no_solar", "_solar"))
     # (title, type, series entities, series names) in the order of the view: the scenarios in turn
     assert [(c["header"]["title"], c["all_series_config"]["type"], {s["entity"] for s in c["series"]}, [s["name"] for s in c["series"]]) for c in charts] == [
@@ -260,7 +260,7 @@ def test_the_what_if_view_has_monthly_charts_read_from_the_result_sensors() -> N
         ("Cumulative solar advantage (completed months)", "line", {solar}, ["Solar advantage"]),
         ("Recorded cost against the fixed price per month", "line", {"sensor.cjp_tesla_economy"}, ["Recorded cost", "Subscription"]),
     ]
-    wrappers = [c for c in _cards(view) if c.get("type") == "custom:config-template-card" and c["card"].get("type") == "conditional"]
+    wrappers = [c for c in _cards(view) if c.get("type") == "custom:cjp-template-card" and c["card"].get("type") == "conditional"]
     assert [w["card"]["card"] for w in wrappers] == charts  # every chart is hidden by its own points
     for wrapper in wrappers:
         # the time axis follows the months of the result of the chart's own sensor, from the first month to the end of this one
@@ -291,8 +291,8 @@ def test_a_chart_whose_sensor_is_missing_is_removed_with_its_wrapper() -> None:
     existing -= {"sensor.cjp_tesla_what_if_solar", "sensor.cjp_tesla_economy"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": "en"}), "tesla", "entry1", existing)
     view = yaml.safe_load(text)["views"][3]
-    wrappers = [c for c in _cards(view) if c.get("type") == "custom:config-template-card" and c["card"].get("type") == "conditional"]
-    charts = [c for c in _cards(view) if c.get("type") == "custom:apexcharts-card"]
+    wrappers = [c for c in _cards(view) if c.get("type") == "custom:cjp-template-card" and c["card"].get("type") == "conditional"]
+    charts = [c for c in _cards(view) if c.get("type") == "custom:cjp-chart-card"]
     # no wrapper is left without its chart, no chart without its wrapper, and none reads a sensor that does not exist
     assert wrappers and [w["card"]["card"] for w in wrappers] == charts
     assert not {w["entities"][0] for w in wrappers} & {"sensor.cjp_tesla_what_if_solar", "sensor.cjp_tesla_economy"}
