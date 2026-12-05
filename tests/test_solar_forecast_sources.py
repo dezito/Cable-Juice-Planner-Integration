@@ -18,7 +18,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, MockModule, mock_integration, mock_platform
+from pytest_homeassistant.common import MockConfigEntry, MockModule, mock_integration, mock_platform
 
 from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.coordinator import data as coordinator_data

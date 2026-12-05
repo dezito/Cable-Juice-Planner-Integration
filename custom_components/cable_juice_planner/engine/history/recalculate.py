@@ -53,6 +53,12 @@ class HistoryRecalculate:
 
             end_charger_meter = float(self.get_state(self.config["charger"]["entity_ids"]["kwh_meter_entity_id"], float_type=True))
             added_kwh = end_charger_meter - start_charger_meter
+            since = self.charger_meter_since()
+            if self.charger_meter_pending() or (since is not None and start < since) or added_kwh < 0.0:
+                # the entry counts the old kWh meter (a change of the meter, not read yet or before it), or the meter reads less than
+                # its start: left as it is
+                _LOGGER.warning("Not recalculating the current hour: the kWh meter reads %s, the entry started at %s with %s", end_charger_meter, start, start_charger_meter)
+                return False
             added_percentage = self.kwh_to_percentage(added_kwh, include_charging_loss=True)
 
             kwh_from_local_energy = solar_kwh_of_local_energy = powerwall_kwh_of_local_energy = 0.0

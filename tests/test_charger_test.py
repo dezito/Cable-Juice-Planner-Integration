@@ -1322,7 +1322,7 @@ async def test_the_release_after_a_plan_the_site_had_stopped_puts_back_the_stop_
         assert _published(hass)[0] == "stop" and _published(hass)[2] == (0, 0, 0)
         site["live"] = [16, 16, 16]
         await coordinator.async_run_job("charger_test_hold", "charge", 10, 3, 600)
-        with patch.object(type(engine), "other_ev_connected", return_value=True):
+        with patch.object(type(engine), "_charge_if_needed", return_value=None):
             await coordinator.async_run_job("charger_test_release", include_forecast=True)
         assert _published(hass)[0] == "stop" and _published(hass)[2] == (0, 0, 0)
 
@@ -1336,7 +1336,7 @@ async def test_the_release_does_not_put_back_requested_amps_the_site_never_saw(h
     engine.requested_charger_amps, engine.requested_circuit_amps = [0, 0, 0], [0, 0, 0]
     with _site(engine, [16, 16, 16]):
         await coordinator.async_run_job("charger_test_hold", "charge", 10, 3, 600)
-        with patch.object(type(engine), "other_ev_connected", return_value=True):
+        with patch.object(type(engine), "_charge_if_needed", return_value=None):
             await coordinator.async_run_job("charger_test_release", include_forecast=True)
         assert _published(hass) == ("charge", True, (16, 16, 16))
 
@@ -1400,7 +1400,7 @@ async def test_a_hold_that_ran_out_while_the_site_applies_its_limit_puts_back_th
 
 
 async def test_the_release_puts_back_what_the_plan_asked_for_not_what_the_site_allowed_then(hass, charger_entry) -> None:
-    """With another car on the charger the plan returns early: the site's job must find the plan's amps, not the clamped ones."""
+    """A plan that returns early: the site's job must find the plan's amps, not the clamped ones."""
     coordinator = charger_entry.runtime_data
     engine = coordinator.engine
     with _site(engine, [6, 6, 6]) as site:
@@ -1408,7 +1408,7 @@ async def test_the_release_puts_back_what_the_plan_asked_for_not_what_the_site_a
         await coordinator.async_run_job("set_charger_phase_limits", [16, 16, 16], [16, 16, 16])
         assert engine.current_charging_amps == [6, 6, 6]
         await coordinator.async_run_job("charger_test_hold", "charge", 10, 3, 600)
-        with patch.object(type(engine), "other_ev_connected", return_value=True):
+        with patch.object(type(engine), "_charge_if_needed", return_value=None):
             await coordinator.async_run_job("charger_test_release", include_forecast=True)
             site["live"] = [16, 16, 16]
             await coordinator.async_run_job("site_limit")
@@ -1421,7 +1421,7 @@ def _published(hass: HomeAssistant) -> tuple:
 
 
 async def test_the_release_puts_back_what_was_published_before_also_when_the_plan_returns_early(hass, charger_entry) -> None:
-    """With another car on the charger the plan publishes nothing: the test's own values must not stay."""
+    """A plan that publishes nothing: the test's own values must not stay."""
     coordinator = charger_entry.runtime_data
     engine = coordinator.engine
     await coordinator.async_run_job("charge_trigger", include_forecast=True)
@@ -1429,7 +1429,7 @@ async def test_the_release_puts_back_what_was_published_before_also_when_the_pla
     for kind, amps in (("charge", 10), ("stop", 0), ("charge", 7)):  # the first hold is what is put back
         await coordinator.async_run_job("charger_test_hold", kind, amps, 3, 600)
     assert _published(hass)[0] == "charge" and _published(hass)[2] == (7, 7, 7)
-    with patch.object(type(engine), "other_ev_connected", return_value=True):
+    with patch.object(type(engine), "_charge_if_needed", return_value=None):
         await coordinator.async_run_job("charger_test_release", include_forecast=True)
     assert _published(hass) == before and engine._charger_saved is None
 
@@ -1766,7 +1766,7 @@ async def test_a_restart_during_the_limit_step_tells_the_user_to_check_the_car(h
 async def test_a_restart_during_the_limit_step_is_restored_by_the_sensor(hass) -> None:
     """Through the sensor's own restore: a saved "running" state with the test limit out comes back as stopped."""
     from homeassistant.core import State  # noqa: PLC0415
-    from pytest_homeassistant_custom_component.common import mock_restore_cache  # noqa: PLC0415
+    from pytest_homeassistant.common import mock_restore_cache  # noqa: PLC0415
 
     mock_restore_cache(hass, [State(RESULT, "running", {"steps": [], "limit_put_back": {"ok": None, "limit": 80}})])
     set_source_states(hass, charger_status="charging")

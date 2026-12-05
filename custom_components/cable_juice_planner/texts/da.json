@@ -208,7 +208,6 @@
       "restart_integration": "Entiteten „{entity_id}“ lader uden grund\nTjek {integration}-integrationen"
     },
     "charge_if_needed": {
-      "other_ev_connected": "En anden elbil er forbundet",
       "no_charging_modes_active": "Ingen laderegler er aktive\nLader ikke",
       "charging_off": "Ladeformen er Lad ikke",
       "charging_always": "Lad altid {watt}W",
@@ -366,7 +365,6 @@
         "not_connected": "Testen kræver en bil, der er tilsluttet laderen.",
         "completed": "Testen kræver en bil, der ikke er fuld: laderen siger, at opladningen er afsluttet.",
         "not_ready": "Laderen er ikke klar til at lade lige nu.",
-        "other_ev": "En anden bil bruger denne lader.",
         "running": "En test kører allerede.",
         "stopped": "Testen blev stoppet.",
         "no_charging": "Laderen gav (næsten) ingen effekt ved maksimal strøm, så de andre ladetrin og stoppet blev ikke prøvet. Tjek, at bilen er tilsluttet, og at automationen starter laderen.",
@@ -419,7 +417,8 @@
       "title": "Beregning af ladetab",
       "calculated": "Ladetab beregnet til {percentage}%",
       "failed": "Beregningen af ladetab mislykkedes",
-      "failed_title": "Fejl"
+      "failed_title": "Fejl",
+      "meter_changed": "Laderens kWh-måler er skiftet. Start beregningen igen."
     },
     "site": {
       "limited": "Lastfordeling: {amps} A på {phases} fase(r)",

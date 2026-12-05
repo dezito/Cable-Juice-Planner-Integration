@@ -17,6 +17,9 @@ own entry, at the time and the price of the hours it was charged in.
 - Energy the power does not explain and a meter that went back are left as they were: carried into the next session. What
   a charger test charged is left out for good: it is no entry (the test says so in its result), so it is missing from the
   history, as it always was.
+- After a change of the charger's kWh meter setting (another entity, ``charger_meter.py``) the energy counts from the new
+  meter's reading at the change, in either direction; nothing of the old meter is subtracted, and the entry is keyed no earlier
+  than the change.
 
 The entry is keyed after the newest entry and inside the connection it belongs to (the economy counts the entries of a
 connection by their time), and marked ``booked_late`` so the hourly recalculation (recalculate.py) leaves its price alone.
@@ -70,6 +73,7 @@ class HistoryUnbooked:
         of the last entry (the next planned hour) takes the seconds in between itself, as before. True when an entry was
         added. Never raises."""
         try:
+            self.sync_charger_meter_source()
             return self._book_unbooked_charging(force, at_session_start)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not book the charging that no session booked: %s %s", err, type(err))
@@ -102,7 +106,7 @@ class HistoryUnbooked:
             return False
         last_key = max(keys)
         last = db[last_key]
-        end_meter = last.get("end_charger_meter")
+        end_meter = self.charger_meter_chain(last_key, last)  # the old meter's entries count from the new meter's reading
         if last.get("ended") == ">" or not _finite(end_meter):
             return False
         last_end = self._entry_end_time(last_key, last)
@@ -112,6 +116,9 @@ class HistoryUnbooked:
             floor = self._unbooked_floor = None  # the meter went back, or an entry came after the test: nothing to keep out any more
         if floor is not None and floor[0] > from_meter:
             from_meter, from_time = floor[0], max(last_end, floor[1])
+        since = self.charger_meter_since()
+        if since is not None and last_end < since:
+            from_time = max(from_time, since)  # counted from the new meter: the time before the change is not its charging
         minutes_after_last = self._minutes_since(last_end)
         if at_session_start and minutes_after_last is not None and minutes_after_last <= UNBOOKED_CONTINUES_MINUTES:
             return False  # the next planned hour: the seconds between two sessions are the session's own, as before
@@ -183,6 +190,8 @@ class HistoryUnbooked:
         connection = self._connection_start(ended)
         if connection is not None and candidate < connection <= ended:
             candidate = connection  # a price interval starts before the plug-in: the entry belongs to the connection
+        if since is not None and candidate < since:
+            candidate = since  # booked no earlier than the change of the kWh meter: the entry is the new meter's
         # before now (a session that starts in this job is keyed now), and after the newest entry; never over another entry
         key = max(min(candidate.replace(microsecond=0), now - datetime.timedelta(seconds=1)), last_key + datetime.timedelta(seconds=1))
         while key in db:

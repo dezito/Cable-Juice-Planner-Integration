@@ -525,15 +525,6 @@ class ControlSchedule:
             self._charging_no_rule_noted = False
         return False
 
-    def other_ev_connected(self) -> bool:
-        charger_status = self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], error_state="disconnected")
-        if charger_status not in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS:
-            return False
-        for entity_id in self.config["charger"]["entity_ids"]["other_ev_using_this_charger_entity_ids"]:
-            if self.get_state(entity_id, try_history=False, error_state="off") in EV_PLUGGED_STATES:
-                return True
-        return False
-
     def current_hour_in_charge_hours(self):
         now = naive_timestamp(self.now())
         interval = price_interval_at(self.get_grid_prices(), now)
@@ -600,10 +591,6 @@ class ControlSchedule:
             # ev.py ran these two as parallel tasks; the short one usually finished first
             inverter_watt, inverter_watt_solar_only = self.max_local_energy_available_remaining_period()
             self.cheap_grid_charge_hours(force_recalculate)
-
-            if self.other_ev_connected():
-                self.set_charging_rule(f"⛔{t('ui.charge_if_needed.other_ev_connected')}")
-                return None
 
             inverter_amps = self.calc_charging_amps(inverter_watt, max_allowed=config["solar"]["inverter_discharging_power_limit"])[:-1]
 

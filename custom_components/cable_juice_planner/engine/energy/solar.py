@@ -7,7 +7,6 @@ from copy import deepcopy
 
 from ...const import POWERWALL_CHARGING_TRIGGER, POWERWALL_DISCHARGING_TRIGGER, SOLAR_PRODUCTION_TRIGGER
 from ...utils.helpers import (
-    average,
     get_closest_key,
     limit_dict_size,
     reset_time_to_hour,
@@ -310,7 +309,7 @@ class EnergySolar:
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("Cant set solar_charged_percentage: %s", err)
 
-    def get_solar_sell_price(self, set_entity_attr=False, get_avg_offline_sell_price=False):  # noqa: C901
+    def get_solar_sell_price(self, set_entity_attr=False):  # noqa: C901
         if not self.is_solar_configured():
             return 0.0
         day_of_week = self.now().weekday()
@@ -319,13 +318,6 @@ class EnergySolar:
         try:
             sell_price = float(production_price)
             entity_price = sell_price
-            if get_avg_offline_sell_price:
-                sun_events = self.get_sun_events()
-                return self.sell_value(average([
-                    self.get_price_forecast_value(self.kwh_avg_prices_db["history_sell"][hour][day_of_week])
-                    for hour in range(sun_events["sunrise"].hour, sun_events["sunset"].hour)
-                ]))
-
             sell_data = self.price_provider.get_sell_price(self.now())
             solar_sell_price = sell_data["price"]
             details = sell_data.get("details", {})
@@ -405,8 +397,10 @@ class EnergySolar:
                 pass
             if sell_price is None:
                 try:
-                    sell_price = self.sell_value(self.get_price_forecast_value(self.kwh_avg_prices_db["history_sell"][self.now().hour][day_of_week]))
-                    using_text = "database forecast"
+                    history = self.kwh_avg_prices_db["history_sell"][self.now().hour][day_of_week]
+                    if history:  # an empty list (a new installation) is no price, not a price of 0
+                        sell_price = self.sell_value(self.get_price_forecast_value(history))
+                        using_text = "database forecast"
                 except Exception:  # noqa: BLE001
                     pass
             if sell_price is None:

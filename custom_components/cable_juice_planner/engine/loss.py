@@ -514,7 +514,7 @@ class Loss:
         if self.is_ev_configured():
             return
         self._watch_virtual_charge_meter()
-        if self.charger_action != "charge" or self.charger_hold_active() or self.other_ev_connected():
+        if self.charger_action != "charge" or self.charger_hold_active():
             return
         interval = min(int(self.config["cron_interval"]), 15)  # as the planner runs (coordinator/events.py)
         # full current, and charging, since a while before the interval: the car ramps up after both, and solar steps, load
@@ -639,7 +639,7 @@ class Loss:
     def _complete_virtual_charge_power(self) -> None:
         self._watch_virtual_charge_meter()
         pending = self.charging_loss_db.get("virtual_soc_power_pending", [])
-        if self.is_ev_configured() or not pending or self.charger_action != "charge" or self.charger_hold_active():
+        if self.is_ev_configured() or not pending or self.charger_action != "charge" or self.charger_hold_active() or self.charger_meter_pending():
             return
         meter = self.charger_meter_kwh()
         if meter is None:

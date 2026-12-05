@@ -104,6 +104,8 @@ same way. A slot without a price in the price list (like the minute before midni
 the price history. With one price in that time, or when a slot lacks a sensor reading or any price, the whole of it is
 priced as one, at the price of the moment of booking. The sensor *kwh_cost_price* shows the price of now.
 
+**A changed kWh meter:** when the charger's kWh meter setting names another sensor (a new charger, a replaced meter), counting starts again from the first reading of that sensor, once CJP can read it. Until then (the new sensor has neither a state nor a value in its history) nothing is booked and no session is completed; a state, or else the last value in its history, is the first reading. The change is noticed when CJP starts (after the reload that follows the setting, or a restart), and it is kept, so a restart before the first new charge does not lose it. Renaming the sensor's entity id and choosing the new id is not a change, as long as Home Assistant knows it as the same sensor (it has a unique id): the count goes on. Choosing another sensor of the same charger is a change: the energy between the last entry and the change is not counted. Entries already in the history are not changed, and no value of the old meter is subtracted from the new one. A charging session that is open at the change counts from the new reading. A running charging-loss measurement is stopped and switched off (turn it on again to measure), the virtual battery level counted from the old meter starts again, and the waiting measurements of a virtual EV's charging curve are dropped. Another device that takes exactly the same entity id is not detected.
+
 **Charging that no session booked:** a car or charger that starts charging by itself (for example at the plug-in) and is
 stopped within minutes has no session of its own, and the charger's kWh meter can lag behind the last session. What the
 meter shows after the newest entry of the history is booked as an entry of its own, at the time and at the price of the
@@ -329,16 +331,19 @@ daily minimum, or the max. recommended limit.
   this applies.
 - **The solar forecast integration missing** (Solcast, Forecast.Solar or Helios Forecast, or an hour it does not
   cover): the solar forecast uses CJP's own history with the weather forecast; an hour with neither counts as no sun.
-- **The calculation fails,** also a departure's charging or the *Smart* method: `mode: error`, and the action becomes
-  `charge` with max. current and the max. recommended charge limit; CJP does not carry on with the old plan. A single
-  hour that can't be booked, and an error in another charging rule (the typical daily distance on days off, weekly,
-  cheap or full charging), are notified or logged, and the plan goes on without those hours. At the 4th failure in a
-  row, the integration is reloaded.
+- **The calculation fails,** also in a charging rule (a departure's charging, the *Smart* method, the typical daily
+  distance on days off, weekly, cheap or full charging): `mode: error`, and the action becomes `charge` with max.
+  current and the max. recommended charge limit; CJP does not carry on with the old plan. Some errors inside a single
+  hour are only notified, and the plan goes on. At the 4th failure in a row, the integration is reloaded.
 - **The price of a charge can't be calculated:** the session is booked at the highest buy price of its time (less the
   *Refund*). The hourly recalculation keeps the price already booked. Only when there is no price at all is it booked
   at 0: the What-if reads that as a missing price, but the monthly economy counts it as free.
-- **The sell price is missing** (the value of the solar power the car takes): the cached sell price, then the price
-  history. Without either, a fixed sell price counts as it is, and without a fixed price the solar power is valued at 0.
+- **The sell price is missing** (the value of the solar power the car takes now): the cached sell price, then the price
+  history. Without either, a fixed sell price counts as it is, and without a fixed price the solar power is valued at
+  what a bought kWh costs now (the buy price less the *Refund*), and at 0 only when that is unknown too. In the solar
+  forecast of the coming days, an hour the price history has nothing of takes its sell price from the price list; without
+  one, a fixed sell price as it is, and without a fixed price what a bought kWh costs in that hour (less the *Refund*),
+  0 only when that is unknown too.
 - **The charger doesn't charge although it should:** it is stopped and started again (or `charger_enabled`
   toggled off and on), up to 3 times, with notifications along the way. Then, as a fail-safe, the action is
   `charge` at max. current in every hour until it charges, is done or the cable is unplugged, unless every

@@ -1,0 +1,179 @@
+"""Which kWh meter the charging history counts from: the charger's kWh meter setting.
+
+The entity the history is counted from is recorded (with the entity registry id of that entity, ``registry_id``, when Home Assistant
+knows it) and compared with the configured entity at every start, at the start of every job and on every booking:
+
+- the same entity id: nothing changes; the registry id is kept up to date when it is known;
+- another entity id with the same registry id, known on both sides: a rename of the same sensor. The record takes the new entity id
+  and nothing else changes: the count goes on;
+- any other entity id (a new charger, a replaced meter, another registry id, or a registry id that is not known): a changed
+  meter. Counting starts again from its first reading (``since`` is the time of that reading, ``baseline`` its value). Until that
+  reading is there the change is pending: nothing is booked and no session is completed.
+
+The entries closed before the change count from the baseline, never from their old end meter, and no value of the old meter is
+subtracted from the new one. A missing or malformed record means: the configured meter is recorded, nothing changes (existing users,
+backups, the PyScript import). The same entity id with another registry id is no change.
+"""
+from __future__ import annotations
+
+import datetime
+import logging
+import math
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _finite(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _time(value) -> datetime.datetime | None:
+    if isinstance(value, datetime.datetime):
+        return value.replace(tzinfo=None)
+    if isinstance(value, str):
+        try:
+            return datetime.datetime.fromisoformat(value).replace(tzinfo=None)
+        except ValueError:
+            return None
+    return None
+
+
+def _registry_id(value) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+class ChargerMeterSource:
+    """The recorded kWh meter: {"entity_id", "registry_id" (None when not known), "since" (naive local time of the change or None),
+    "baseline" (kWh at the change or None)}."""
+
+    charger_meter_source: dict | None = None
+    charger_meter_loaded: bool = False  # the record is loaded (startup): only then is the meter compared at the start of a job
+    charger_meter_changed_at_start: bool = False  # committed during this start: virtual EV measurements loaded after it are dropped again
+
+    def charger_meter_state(self) -> dict | None:
+        """The record for the runtime state."""
+        source = self.charger_meter_source
+        if not source:
+            return None
+        return {"entity_id": source["entity_id"], "registry_id": source.get("registry_id"), "since": source["since"], "baseline": source["baseline"]}
+
+    def charger_meter_load(self, stored) -> None:
+        """Restore the record. Missing or malformed: the configured meter is recorded and nothing changes."""
+        valid = (
+            isinstance(stored, dict)
+            and isinstance(stored.get("entity_id"), str)
+            and (stored.get("since") is None or _time(stored.get("since")) is not None)
+            and (stored.get("baseline") is None or _finite(stored.get("baseline")))
+        )
+        self.charger_meter_loaded = True
+        if valid:
+            self.charger_meter_source = {
+                "entity_id": stored["entity_id"],
+                "registry_id": _registry_id(stored.get("registry_id")),
+                "since": _time(stored.get("since")),
+                "baseline": None if stored.get("baseline") is None else float(stored["baseline"]),
+            }
+            return
+        self.charger_meter_source = {"entity_id": self._configured_charger_meter() or "", "registry_id": None, "since": None, "baseline": None}
+        self.mark_dirty("runtime")
+
+    def charger_meter_since(self) -> datetime.datetime | None:
+        """When the counting started again (the first reading of the new meter), None when it never did."""
+        source = self.charger_meter_source
+        return source["since"] if source else None
+
+    def charger_meter_pending(self) -> bool:
+        """A changed meter whose first reading is not taken yet: nothing counted from the old chain can be completed."""
+        return self._meter_changed(self._current_registry_id())
+
+    def charger_meter_chain(self, key, entry: dict) -> float | None:
+        """The meter the charging after this entry counts from. An entry closed before the change counts from the new meter's reading at
+        the change; one closed after it has its own end meter, which is the new meter's. None while the change is pending."""
+        if self.charger_meter_pending():
+            return None
+        end_meter = entry.get("end_charger_meter")
+        since = self.charger_meter_since()
+        if since is None or not isinstance(key, datetime.datetime):
+            return end_meter if _finite(end_meter) else None
+        if entry.get("ended") == ">" or self._entry_end_time(key, entry) >= since:
+            return end_meter if _finite(end_meter) else None
+        baseline = self.charger_meter_source["baseline"]
+        return baseline if _finite(baseline) else None
+
+    def sync_charger_meter_source(self) -> None:
+        """Compare the configured kWh meter with the record (run in a job, before any history is counted)."""
+        configured = self._configured_charger_meter()
+        source = self.charger_meter_source
+        if source is None or not configured:
+            return
+        current = self._current_registry_id()
+        if not source["entity_id"]:
+            self._store_source({**source, "entity_id": configured}, current)
+            return
+        if not self._meter_changed(current):
+            if source["entity_id"] != configured:  # a rename of the same sensor: only its entity id changes
+                source = {**source, "entity_id": configured}
+            self._store_source(source, current)
+            return
+        reading = self._charger_meter_reading()
+        if reading is not None:
+            self._charger_meter_changed(configured, reading, current)
+
+    def _meter_changed(self, current_registry_id: str | None) -> bool:
+        """The configured entity is another one than the recorded one, and not a rename of it (the same registry id on both sides)."""
+        source = self.charger_meter_source
+        configured = self._configured_charger_meter()
+        if not source or not source["entity_id"] or not configured or source["entity_id"] == configured:
+            return False
+        stored = source.get("registry_id")
+        return not (stored is not None and current_registry_id is not None and stored == current_registry_id)
+
+    def _store_source(self, source: dict, registry_id: str | None) -> None:
+        """The record with the registry id of the configured meter, when it is known: a known id is never replaced by None."""
+        if registry_id is not None:
+            source = {**source, "registry_id": registry_id}
+        if source != self.charger_meter_source:
+            self.charger_meter_source = source
+            self.mark_dirty("runtime")
+
+    def _charger_meter_changed(self, configured: str, reading: float, registry_id: str | None) -> None:
+        now = self.now().replace(tzinfo=None)
+        previous = self.charger_meter_source["entity_id"]
+        self.charger_meter_source = {"entity_id": configured, "registry_id": registry_id, "since": now, "baseline": reading}
+        self.mark_dirty("runtime")
+        self.charger_meter_changed_at_start = True
+        _LOGGER.warning("The charger's kWh meter changed from %s to %s: counting starts again from its first reading (%s)", previous, configured, reading)
+        anchor = self.virtual_charge_anchor
+        if isinstance(anchor, dict) and anchor.get("meter") is not None:
+            self.virtual_charge_anchor = {**anchor, "meter": None}
+            self.mark_dirty("runtime")
+        self.drop_virtual_charge_power()  # the waiting measurements of a virtual EV counted the old meter
+        session = self.current_charging_session
+        if session.get("start") is not None:
+            session["start_charger_meter"] = reading  # a session that started before the change counts from the new meter
+            self.mark_dirty("charging_history")
+        if self.is_calculating_charging_loss():
+            self._stop_charging_loss_on_change()
+
+    def _stop_charging_loss_on_change(self) -> None:
+        """A measurement that counted the old meter is stopped, as when the charger's meter is unavailable: reset, switched off, told."""
+        self.charging_loss_car_begin_battery_level = 0.0
+        self.charging_loss_car_begin_kwh = 0.0
+        self.charging_loss_charger_begin_kwh = 0.0
+        self.charging_loss_charging_completed = False
+        self.mark_dirty("runtime")
+        self.set_setting("calculate_charging_loss", False)
+        message = f"{self.t('ui.calculate_charging_loss.failed')}:\n{self.t('ui.calculate_charging_loss.meter_changed')}"
+        self.my_notify(message, title=f"{self.title} {self.t('ui.calculate_charging_loss.failed_title')}", always=True, persistent_notification=True)
+
+    def _current_registry_id(self) -> str | None:
+        """The entity registry id of the configured meter, as the job's snapshot has it (None when not known)."""
+        return getattr(self._snap, "charger_meter_registry_id", None) if self._snap is not None else None
+
+    def _configured_charger_meter(self) -> str:
+        return str(self.config["charger"]["entity_ids"].get("kwh_meter_entity_id") or "")
+
+    def _charger_meter_reading(self) -> float | None:
+        """The configured kWh meter now, in kWh, None when it is unknown."""
+        value = self.get_state(self._configured_charger_meter(), float_type=True, error_state=None)
+        return value if _finite(value) else None

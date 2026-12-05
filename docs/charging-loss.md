@@ -56,3 +56,5 @@ Measures one charge from low to full and saves the result in the configuration. 
 
 The charge has to add at least 30 percentage points. After the charge, CJP waits up to 30 minutes for a
 slow kWh meter, saves the result and sends a notification.
+
+If the charger's kWh meter setting is changed to another sensor while the measurement runs, the measurement is stopped and switched off, and CJP sends a notification: turn *Calculate charging loss* on again to measure.

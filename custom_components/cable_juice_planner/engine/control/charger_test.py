@@ -50,7 +50,7 @@ STOPPED_W = 100.0
 MOVED_W = 1000.0  # the charger must have charged at least this before a stop proves anything
 # the reasons a test ends early (ui.charger_test.stop_reason.*) and a step is not tested (ui.charger_test.skip.*)
 STOP_REASONS = (
-    "not_configured", "unavailable", "not_connected", "completed", "not_ready", "other_ev", "running", "stopped", "no_charging",
+    "not_configured", "unavailable", "not_connected", "completed", "not_ready", "running", "stopped", "no_charging",
     "overdraw", "internal_error",
 )
 SKIP_REASONS = ("no_steps", "no_data", "site_limited", "no_baseline", "not_ready", "not_reached", "amps_unproven", "no_limit", "limit_no_data")
@@ -285,7 +285,7 @@ class ChargerTest:
         return True
 
     def _charger_test_restore(self) -> None:
-        """Put back the action, enabled and amps from before the test, so a plan that returns early (another car) does not
+        """Put back the action, enabled and amps from before the test, so a plan that returns early does not
         leave the test's values published. The plan publishes its own on its next run."""
         saved, self._charger_saved = self._charger_saved, None
         if saved is None:
@@ -361,8 +361,6 @@ class ChargerTest:
             # a charger that holds the charging back itself (load balancing, smart start, a schedule, an approval) would show
             # no effect of the steps, which would read as an automation that does not follow the plan
             out["reason"] = "not_ready"
-        elif self.other_ev_connected():
-            out["reason"] = "other_ev"
         elif self.charger_hold_active():
             out["reason"] = "running"
         if out["reason"]:

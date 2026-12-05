@@ -61,8 +61,9 @@ reference. The dev HA runs locally in Docker Desktop, not on a remote server;
 see `../ha-dev/README.md` (`ha-dev/dev.ps1 up|restart|reset|test`).
 
 The test configuration is in `pytest.ini`; test dependencies are pinned in
-`requirements_test.txt`. Those dependencies target the Home Assistant
-2026.10.x / Python 3.14 environment noted in that file.
+`requirements_test.txt`. They always target the newest released Home Assistant
+Core (`pytest-homeassistant==<Core version>`, Python 3.14), as noted in that file
+and in `AGENTS.md`.
 
 If test dependencies are not installed, install the repository's declared
 test requirements in the active environment:

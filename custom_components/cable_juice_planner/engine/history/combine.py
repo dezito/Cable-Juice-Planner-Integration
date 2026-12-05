@@ -382,8 +382,8 @@ class HistoryCombine:
         again from the meter now: never from an older meter, whose kWh may be another car's or already counted (a less
         favourable level, at most one cron of charging). base is the level the count started from: 0 % is the level of an
         unplugged car, no level entered (the departure notices need a real level). An unknown meter changes nothing."""
-        if self.is_ev_configured() or not self.current_charging_session.get("start"):
-            return
+        if self.is_ev_configured() or not self.current_charging_session.get("start") or self.charger_meter_pending():
+            return  # a changed kWh meter not read yet: nothing is counted from the old one
         now = self.now()
         past = now - datetime.timedelta(minutes=self.config["cron_interval"])
         charger = self.config["charger"]["entity_ids"]
@@ -461,6 +461,8 @@ class HistoryCombine:
             charger_meter = self.get_state(charger["kwh_meter_entity_id"], float_type=True, error_state=None)
             if when is None:
                 raise ValueError("No current charging session start time, cannot update charging history")
+            if self.charger_meter_pending():
+                raise ValueError("The charger's kWh meter changed and its first reading is not there yet, cannot update charging history")
             if charger_meter in ENTITY_UNAVAILABLE_STATES:
                 raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available, cannot update charging history")
             kwh = round(charger_meter - session["start_charger_meter"], 1)
@@ -553,21 +555,23 @@ class HistoryCombine:
                 session["start"] = start
                 session["start_charger_meter"] = start_charger_meter
 
-                if not charger["other_ev_using_this_charger_entity_ids"]:
-                    if db and len(db) > 1:
-                        last_data = sorted(db.items(), key=lambda item: item[0], reverse=True)[0][1]
-                        if "end_charger_meter" in last_data and last_data["end_charger_meter"] is None:
-                            _LOGGER.warning("Missing end charger meter from last session, using charger meter value at start of current session")
-                        elif "end_charger_meter" in last_data and last_data["end_charger_meter"] is not None:
-                            if start_charger_meter < last_data["end_charger_meter"]:
-                                _LOGGER.warning("Start charger meter %s is less than end charger meter from last session %s", start_charger_meter, last_data["end_charger_meter"])
-                            else:
-                                session["start_charger_meter"] = last_data["end_charger_meter"]
-                                _LOGGER.info("Using end charger meter from last session %s", session["start_charger_meter"])
+                if db and len(db) > 1:
+                    last_key, last_data = sorted(db.items(), key=lambda item: item[0], reverse=True)[0]
+                    if "end_charger_meter" in last_data and last_data["end_charger_meter"] is None:
+                        _LOGGER.warning("Missing end charger meter from last session, using charger meter value at start of current session")
+                    elif "end_charger_meter" in last_data and last_data["end_charger_meter"] is not None:
+                        chain = self.charger_meter_chain(last_key, last_data)  # the new meter's reading after a change of the kWh meter
+                        if chain is None:
+                            _LOGGER.info("The charger's kWh meter changed and its first reading is not there yet: the session counts from it")
+                        elif start_charger_meter < chain:
+                            _LOGGER.warning("Start charger meter %s is less than end charger meter from last session %s", start_charger_meter, chain)
                         else:
-                            _LOGGER.warning("Missing end charger meter from last session, cannot use it for start of current session")
-                    # what a charger test charged is not counted into this session either (unbooked.py)
-                    session["start_charger_meter"] = self.unbooked_session_start_meter(session["start_charger_meter"], start_charger_meter)
+                            session["start_charger_meter"] = chain
+                            _LOGGER.info("Using end charger meter from last session %s", session["start_charger_meter"])
+                    else:
+                        _LOGGER.warning("Missing end charger meter from last session, cannot use it for start of current session")
+                # what a charger test charged is not counted into this session either (unbooked.py)
+                session["start_charger_meter"] = self.unbooked_session_start_meter(session["start_charger_meter"], start_charger_meter)
 
                 session["emoji"] = f"{emoji_parse(charging_data)}"
                 session["data"] = charging_data

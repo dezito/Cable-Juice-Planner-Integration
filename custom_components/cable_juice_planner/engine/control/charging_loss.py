@@ -101,6 +101,8 @@ class ControlChargingLoss:
             if not self.charging_loss_charging_completed:
                 return None
 
+            if self.charger_meter_pending():
+                return None  # the kWh meter changed and its first reading is not there: nothing completes against the old meter
             completed_battery_level = self.charging_loss_completed_battery_level()
             added_battery_level = completed_battery_level - self.charging_loss_car_begin_battery_level
             _LOGGER.debug(

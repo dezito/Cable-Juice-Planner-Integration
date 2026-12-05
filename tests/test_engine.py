@@ -3138,6 +3138,20 @@ def test_solcast_rows_are_read_as_before() -> None:
     assert engine.run_job(snap, engine.get_solar_kwh_forecast).value == {}
 
 
+@pytest.mark.parametrize(("production_price", "expected"), [(-1.0, 2.5), (4.0, 1.5)])
+def test_a_forecast_hour_of_quarter_prices_sells_at_their_average(monkeypatch: pytest.MonkeyPatch, production_price: float, expected: float) -> None:
+    """Never the first quarter for the whole hour."""
+    engine, snap = _solar_engine("sensor.solcast_today", "solcast_solar", _solcast_rows())
+    engine.config["solar"]["production_price"] = production_price
+    start = datetime.datetime.combine(SAT + datetime.timedelta(days=1), datetime.time(0))
+    quarters = {start + datetime.timedelta(minutes=15 * slot): (1.0, 2.0, 3.0, 4.0)[slot % 4] for slot in range(96)}
+    monkeypatch.setattr(engine, "get_sell_prices", lambda *args, **kwargs: quarters)
+    forecast = engine.run_job(snap, engine.get_solar_kwh_forecast)
+    assert forecast.error is None, forecast.error
+    assert sorted(forecast.value) == [start + datetime.timedelta(hours=hour) for hour in range(24)]  # the same hours as before
+    assert [value[1] for value in forecast.value.values()] == pytest.approx([expected] * 24)
+
+
 def test_energy_platform_rows_plan_like_the_same_solcast_rows() -> None:
     """Helios Forecast's wh_hours, normalised by utils/solar_forecast.py, give exactly the prediction and the plan of the
     same numbers from Solcast: the engine reads both the same way."""

@@ -30,7 +30,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "lifetime_kwh_meter_entity_id": "",
             "enabled_entity_id": "",
             "cable_connected_entity_id": "",
-            "other_ev_using_this_charger_entity_ids": [],
         },
         "power_voltage": 230.0,
         "charging_phases": 3.0,
@@ -445,8 +444,6 @@ OPTIONS_MENU: dict[str, list[str]] = {
 }
 
 # Option keys holding a list of entity ids / services
-# other_ev_using_this_charger_entity_ids is no longer configured: the shared grid connection
-# (priority + main fuse) replaces it, the engine keeps its empty default
 LIST_OPTION_KEYS = {"ignore_consumption_from_entity_ids", "notify_list"}
 # Option keys holding a single entity id ("" when not configured)
 ENTITY_OPTION_KEYS = {key for key, path in OPTION_PATHS.items() if ".entity_ids." in path} - LIST_OPTION_KEYS

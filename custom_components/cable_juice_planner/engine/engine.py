@@ -89,6 +89,7 @@ from .battery import Battery
 from .public_charging import TripAndPublicCharging
 from .pricing import Pricing
 from .planning import Planning
+from .charger_meter import ChargerMeterSource
 from .debug import Diagnostics
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,7 +98,7 @@ _LOGGER = logging.getLogger(__name__)
 NOTIFY_SUPPRESS = datetime.timedelta(minutes=60)
 
 
-class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Economy, WhatIf, WhatIfSettings, WhatIfNoSolar, WhatIfSolar, Analysis, Energy, Site, Battery, Pricing, Planning, TripAndPublicCharging, Diagnostics):
+class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Economy, WhatIf, WhatIfSettings, WhatIfNoSolar, WhatIfSolar, Analysis, Energy, Site, Battery, Pricing, Planning, TripAndPublicCharging, ChargerMeterSource, Diagnostics):
     """Holds the Cable Juice Planner state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str], title: str | None = None) -> None:
@@ -281,6 +282,10 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             if snapshot.price_data is not None:
                 self.price_provider.set_snapshot(snapshot.price_data)
         try:
+            # the change of the kWh meter is committed before the job reads the meter (its first use may be a virtual level or a
+            # virtual charge measurement); not before the runtime record is loaded (startup), which would replace it
+            if self.charger_meter_loaded:
+                self.sync_charger_meter_source()
             if snapshot.solar_source is not None:
                 self.set_attr("current_charging_rule", "solar_check", self.solar_check())
             result.value = func(*args, **kwargs)
@@ -331,6 +336,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "departure_notices": dict(self.departure_notices),
             "sent_notices": dict(self.sent_notices),
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,
+            "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
             "charging_loss_measurement": {
                 "car_begin_battery_level": self.charging_loss_car_begin_battery_level,

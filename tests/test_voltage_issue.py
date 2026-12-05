@@ -36,7 +36,7 @@ def _issue(hass: HomeAssistant, entry) -> ir.IssueEntry | None:
 async def _fix(hass: HomeAssistant, entry) -> None:
     issue = _issue(hass, entry)
     flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
-    flow.hass, flow.handler, flow.issue_id, flow.flow_id = hass, DOMAIN, issue.issue_id, "test"
+    flow.hass, flow.handler, flow.context, flow.flow_id = hass, DOMAIN, {"issue_id": issue.issue_id}, "test"
     result = await flow.async_step_init()
     assert result["type"] is FlowResultType.FORM and result["description_placeholders"] == issue.translation_placeholders
     result = await flow.async_step_confirm({})
@@ -105,7 +105,7 @@ async def test_a_fix_after_the_user_changed_the_voltage_keeps_the_users_voltage(
     await async_setup(hass, entry)
     issue = _issue(hass, entry)
     flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
-    flow.hass, flow.handler, flow.issue_id, flow.flow_id = hass, DOMAIN, issue.issue_id, "test"
+    flow.hass, flow.handler, flow.context, flow.flow_id = hass, DOMAIN, {"issue_id": issue.issue_id}, "test"
     await flow.async_step_init()
     # the settings were changed while the repair was open
     hass.config_entries.async_update_entry(entry, options={**entry.options, "power_voltage": 220.0})
