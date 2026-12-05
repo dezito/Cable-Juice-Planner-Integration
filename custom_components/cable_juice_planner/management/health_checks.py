@@ -292,7 +292,7 @@ class HealthWatcher:
         close_circuit_on_stop: bool = False,
         price_problems: Callable[[], tuple[list[tuple[str, str]], bool] | None] | None = None,
         canonical_status: Callable[[Any], Any] | None = None,
-        charger_action_sensor: Callable[[], str] | None = None,
+        charger_action_sensors: Callable[[], list[str]] | None = None,
     ) -> None:
         """entities: the configured entities (the ones DependencyWatcher judges, in watched, are left out here).
         charger_power/power/battery/energy_entities: the sensors whose unit is read, by kind; a sensor listed twice is judged by
@@ -301,8 +301,8 @@ class HealthWatcher:
         the house consumption power sensor (home.entity_ids.power_consumption_entity_id), judged by _check_consumption_frozen.
         charger_in_house_meter: the option of the same name (False: the charger is on its own meter, so there is no
         charger_outside_house_meter repair). close_circuit_on_stop: the option of the same name (only an explicit True: the
-        information repair circuit_zero_on_stop is open while it is on). charger_action_sensor: gives the action sensor of the
-        car's charger, which an automation can use instead ("" without a charger; the link can change while running)."""
+        information repair circuit_zero_on_stop is open while it is on). charger_action_sensors: gives the action sensors of
+        the car's chargers, which an automation can use instead (the links can change while running)."""
         self.hass = hass
         self.entry = entry
         self.label = label
@@ -335,7 +335,7 @@ class HealthWatcher:
         # the states the charger blueprint adds count as known (coordinator/status_states.py); the built in ones always do
         self._canonical_status = canonical_status or (lambda value: value)
         self._action_sensor = action_sensor
-        self._charger_action_sensor = charger_action_sensor or (lambda: "")
+        self._charger_action_sensors = charger_action_sensors or (lambda: [])
         self._automations_path = automations_path
         # the sensors judged by their values (value_checks): the power sensors (the charger's too) and the battery levels
         self._power_ids = list(dict.fromkeys(entity_id for entity_id in (*charger_power_entities, *power_entities) if entity_id))
@@ -982,7 +982,7 @@ class HealthWatcher:
         automations.yaml is read in the executor. An automation that can't be found in the entity registry or has no state yet
         is not judged, and neither is a file that can't be read: the repair stays as it is then."""
         ids = await self.hass.async_add_executor_job(
-            blueprint_automation_ids, self._automations_path, self._action_sensor, self._charger_action_sensor()
+            blueprint_automation_ids, self._automations_path, self._action_sensor, *self._charger_action_sensors()
         )
         if self._stopped or ids is None:
             return

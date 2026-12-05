@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, published_charger_state, sharing_cars
+from .charger_unit import ChargerUnit, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, published_charger_state
 from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
@@ -316,7 +316,7 @@ class CJPChargerActionSensor(SensorEntity):
         self._stop_following()
         self._unsubs = [
             async_dispatcher_connect(self.hass, SIGNAL_UPDATE.format(entry_id=car.entry_id), self._car_update)
-            for car in sharing_cars(self.hass, self.entry.entry_id)
+            for car in cars_of(self.hass, self.entry.entry_id)  # also one that is on another charger now
         ]
         self._refresh()
 

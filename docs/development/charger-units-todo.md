@@ -138,7 +138,15 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   The charger test, the health checks and the status aliases also find an automation that uses it
 - [ ] Slice 3 must also publish stop (not no decision) while a car with several chargers is not started, and refresh the
   charger's sensor when a car unloads (it is only told when a car has started)
+- [x] Data model: `default_charger` is the user's choice, `current_charger` the one whose sensors and limits the car has
+  now (`current_charger_id()`, stored only when it differs). A charger without a car on it publishes stop, with the
+  circuit values of a car that can use it
 - [ ] Slice 2: allowed chargers and default charger on the car's options page
+- [ ] Slice 3: the settings a charger has only in its cars' options (`CHARGER_SHARED_KEYS`: voltage, close circuit,
+  meter flags, phase order) must be kept on the charger entry too, or a car moved to a charger with no car on it
+  keeps the former charger's
+- [ ] Not solved: the master of a shared circuit without a car on it only gets the circuit's sum while its stop takes
+  the values from a car of that circuit
 - [ ] Slice 3: switching. One car is active on at most one charger; a car with several chargers is placed only by
   evidence or a choice; what is open on the former charger is booked before the options are written; the plug-in is
   processed after the reload; the kWh meter of another charger is not a replaced meter

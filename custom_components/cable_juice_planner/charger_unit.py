@@ -45,6 +45,7 @@ from .const import (
     CONF_CHARGER_NUMBER,
     CONF_CHARGER_UNIT,
     CONF_CHARGERS,
+    CONF_CURRENT_CHARGER,
     CONF_DEFAULT_CHARGER,
     CONF_NEEDS_CHARGER,
     CONF_SITE,
@@ -346,9 +347,25 @@ def reload_key(entry: ConfigEntry) -> tuple:
 
 
 @callback
+def current_charger_id(car: ConfigEntry) -> str | None:
+    """The charger whose sensors and limits the car has now: its default one, unless it has been moved to another."""
+    current = car.data.get(CONF_CURRENT_CHARGER)
+    return current if current and current in (car.data.get(CONF_CHARGERS) or []) else car.data.get(CONF_DEFAULT_CHARGER)
+
+
+def _with_links(data, chargers: list[str], default: str | None, current: str | None) -> dict[str, Any]:
+    """A car's data with these charger links; the current one is only stored when it is not the default one."""
+    result = {key: value for key, value in data.items() if key != CONF_CURRENT_CHARGER}
+    result.update({CONF_CHARGERS: chargers, CONF_DEFAULT_CHARGER: default})
+    if current and current != default:
+        result[CONF_CURRENT_CHARGER] = current
+    return result
+
+
+@callback
 def sharing_cars(hass: HomeAssistant, charger_id: str) -> list[ConfigEntry]:
-    """The cars that use this charger now: it is their default one and they are not disabled."""
-    return [car for car in cars_of(hass, charger_id) if car.data.get(CONF_DEFAULT_CHARGER) == charger_id and not car.disabled_by]
+    """The cars that use this charger now: it is their current one and they are not disabled."""
+    return [car for car in cars_of(hass, charger_id) if current_charger_id(car) == charger_id and not car.disabled_by]
 
 
 @callback
@@ -370,12 +387,12 @@ def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
     car's, so that their automations never work against each other. With no active car they all publish the same stop,
     based on one of them.
     """
-    default = car.data.get(CONF_DEFAULT_CHARGER)
-    cars = sharing_cars(hass, default) if default else []
+    charger_id = current_charger_id(car)
+    cars = sharing_cars(hass, charger_id) if charger_id else []
     ids = [other.entry_id for other in cars]
     if len(ids) < 2 or car.entry_id not in ids:
         return car.entry_id, False
-    if active := active_car_id(hass, default):
+    if active := active_car_id(hass, charger_id):
         return active, False
     loaded = [other.entry_id for other in cars if getattr(other, "runtime_data", None) is not None]
     return (loaded or ids)[0], True
@@ -383,8 +400,8 @@ def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
 
 def charger_is_shared(hass: HomeAssistant, car: ConfigEntry) -> bool:
     """Other cars use this car's charger too: what the charger shows is not always this car's."""
-    default = car.data.get(CONF_DEFAULT_CHARGER)
-    ids = [other.entry_id for other in sharing_cars(hass, default)] if default else []
+    charger_id = current_charger_id(car)
+    ids = [other.entry_id for other in sharing_cars(hass, charger_id)] if charger_id else []
     return len(ids) > 1 and car.entry_id in ids
 
 
@@ -398,7 +415,7 @@ def charger_away(hass: HomeAssistant, car: ConfigEntry) -> bool:
 @callback
 def async_forget_unplugged_car(hass: HomeAssistant, car: ConfigEntry) -> None:
     """The car's charger was unplugged: which car comes next cannot be told."""
-    charger = hass.config_entries.async_get_entry(car.data.get(CONF_DEFAULT_CHARGER) or "")
+    charger = hass.config_entries.async_get_entry(current_charger_id(car) or "")
     if charger is not None and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id:
         _store_active_car(hass, charger, None)
         async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
@@ -434,7 +451,7 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
         # no car is chosen: stop, never the error mode (it charges at max), whatever that car's own plan says
         if key == "charger_action":
             value = "stop"
-            charger = hass.config_entries.async_get_entry(coordinator.entry.data.get(CONF_DEFAULT_CHARGER) or "")
+            charger = hass.config_entries.async_get_entry(current_charger_id(coordinator.entry) or "")
             unit = getattr(charger, "runtime_data", None)
             attributes.update(
                 charger_enabled=True, mode="normal", stop_request=unit.stop_requests if unit is not None else 0, site_limited=False,
@@ -449,10 +466,12 @@ def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, A
     """What the charger's own action sensor shows: the decision of the car on it, else a stop.
 
     last: the attributes it showed for a car's decision before. None as state: nothing to say yet (Home Assistant is
-    starting, or a car alone on the charger has not started, as its own sensor).
+    starting, a car alone on the charger has not started, as its own sensor, or no car can use the charger).
     """
     cars = sharing_cars(hass, charger_id)
-    ready = {car.entry_id: car.runtime_data for car in cars if getattr(getattr(car, "runtime_data", None), "started", False)}
+    # without a car on it, the cars that can use it give the stop its circuit values
+    known = cars or [car for car in cars_of(hass, charger_id) if not car.disabled_by]
+    ready = {car.entry_id: car.runtime_data for car in known if getattr(getattr(car, "runtime_data", None), "started", False)}
     active = active_car_id(hass, charger_id)
     source = ready.get(active) if active else None
     if source is not None:
@@ -461,11 +480,12 @@ def charger_action_state(hass: HomeAssistant, charger_id: str, last: dict[str, A
         if value is None or not theirs:
             return None, {}
         return value, {name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs}
-    held = active is None and len(cars) > 1
-    if not held and len(cars) == 1:
+    if len(cars) == 1:
         return None, {}
     # the circuit's values are the same for every car of the charger: without them a circuit would be set to 0 A
-    base = next((item.attributes["charger_action"] for item in ready.values() if item.attributes.get("charger_action")), last) if held else last
+    fresh = next((item.attributes["charger_action"] for item in ready.values() if item.attributes.get("charger_action")), None)
+    # a car on it that is not chosen or not ready: what it showed last, rather than nothing
+    base = (last or fresh) if active is not None and cars else (fresh or last)
     if base is None:
         return None, {}
     charger = hass.config_entries.async_get_entry(charger_id)
@@ -556,7 +576,7 @@ def shared_values(hass: HomeAssistant, charger_id: str) -> dict[str, Any]:
     The cars keep these in their own options (the engine and BattMind read them there), so there is nothing to store on
     the charger: a setting the cars disagree on has no value, and none is picked for them.
     """
-    cars = [car for car in cars_of(hass, charger_id) if car.data.get(CONF_DEFAULT_CHARGER) == charger_id]
+    cars = [car for car in cars_of(hass, charger_id) if current_charger_id(car) == charger_id]
     result = {}
     defaults = default_options()
     for key in CHARGER_SHARED_KEYS:
@@ -564,6 +584,16 @@ def shared_values(hass: HomeAssistant, charger_id: str) -> dict[str, Any]:
         if len(values) == 1:
             result[key] = values.pop()
     return result
+
+
+@callback
+def _use_charger(hass: HomeAssistant, car: ConfigEntry, charger: ConfigEntry | None) -> None:
+    """Write this charger's sensors and limits to the car (the limits only, none, without one)."""
+    entities = (charger.data.get(CONF_CHARGER_ENTITIES) or {}) if charger is not None else {}
+    sensors = {field: entities.get(field) or "" for field in CIRCUIT_ENTITY_KEYS} if charger_key(entities) else {}
+    options = with_charger_limits({**car.options, **sensors}, charger)
+    if options != dict(car.options):
+        hass.config_entries.async_update_entry(car, options=options)
 
 
 @callback
@@ -624,8 +654,8 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
             # no complete charger sensors: a marked car stays marked until it has them
             return
         linked = [entry.entry_id for entry in chargers_of(hass, car)]
-        default = car.data.get(CONF_DEFAULT_CHARGER)
-        old = hass.config_entries.async_get_entry(default) if default in linked else None
+        default, current = car.data.get(CONF_DEFAULT_CHARGER), current_charger_id(car)
+        old = hass.config_entries.async_get_entry(current) if current in linked else None
         if not car.data.get(CONF_NEEDS_CHARGER):
             if old is None or charger_key(old.data.get(CONF_CHARGER_ENTITIES) or {}) == key:
                 if old is not None and key is not None and [entry.entry_id for entry in cars_of(hass, old.entry_id)] == [car.entry_id]:
@@ -649,10 +679,15 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         car = hass.config_entries.async_get_entry(car_id)
         if charger_id is None or car is None:
             return
-        chargers = [entry_id for entry_id in linked if entry_id != default]
-        if charger_id not in chargers:
-            chargers.insert(0, charger_id)
-        data = {**car.data, CONF_CHARGERS: chargers, CONF_DEFAULT_CHARGER: charger_id}
+        if charger_id in linked and not car.data.get(CONF_NEEDS_CHARGER):
+            # the sensors of another of its own chargers: the car is on that one, nothing is taken from it
+            data = _with_links(car.data, linked, default if default in linked else charger_id, charger_id)
+        else:
+            # new for the car: it takes the place of the one it had
+            chargers = [entry_id for entry_id in linked if entry_id != current]
+            if charger_id not in chargers:
+                chargers.insert(0, charger_id)
+            data = _with_links(car.data, chargers, default if default != current and default in chargers else charger_id, charger_id)
         data.pop(CONF_NEEDS_CHARGER, None)
         _update_car(hass, car, data)
         _copy_limits(hass, car, hass.config_entries.async_get_entry(charger_id))
@@ -679,7 +714,7 @@ def async_set_charger(
         _move_circuit(hass, charger.entry_id, old, entities)
     hass.config_entries.async_update_entry(charger, data=data)
     for car in cars_of(hass, charger.entry_id):
-        if car.data.get(CONF_DEFAULT_CHARGER) != charger.entry_id:
+        if current_charger_id(car) != charger.entry_id:
             continue
         options = with_charger_limits({**car.options, **changed, **(shared or {})}, charger)
         if options != dict(car.options):
@@ -703,7 +738,7 @@ def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new
     # a device that another car still reads stays where it is
     used_elsewhere = set()
     for car in car_entries(hass):
-        if car.data.get(CONF_DEFAULT_CHARGER) != charger_id:
+        if current_charger_id(car) != charger_id:
             used_elsewhere |= charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS])
     circuits = site.options.get(CONF_CIRCUITS) or []
     group = next((group for group in circuits if old_devices & set(group)), None)
@@ -726,7 +761,7 @@ def async_assign_charger(hass: HomeAssistant, car: ConfigEntry, charger_id: str)
     """The user chose the car's charger: it becomes the default one, in place of the former default."""
     default = car.data.get(CONF_DEFAULT_CHARGER)
     others = [entry_id for entry_id in car.data.get(CONF_CHARGERS) or [] if entry_id not in (default, charger_id)]
-    data = {**car.data, CONF_CHARGERS: [charger_id, *others], CONF_DEFAULT_CHARGER: charger_id}
+    data = _with_links(car.data, [charger_id, *others], charger_id, charger_id)
     data.pop(CONF_NEEDS_CHARGER, None)
     _update_car(hass, car, data)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
@@ -740,13 +775,16 @@ def async_unlink_charger(hass: HomeAssistant, charger_id: str) -> None:
         if charger_id not in linked:
             continue
         chargers = [entry_id for entry_id in linked if entry_id != charger_id]
-        data = {**car.data, CONF_CHARGERS: chargers}
-        was_default = car.data.get(CONF_DEFAULT_CHARGER) == charger_id
-        if was_default:
-            data[CONF_DEFAULT_CHARGER] = chargers[0] if chargers else None
-        _update_car(hass, car, data)
-        if was_default:
-            _copy_limits(hass, car, hass.config_entries.async_get_entry(data[CONF_DEFAULT_CHARGER]) if chargers else None)
+        default, current = car.data.get(CONF_DEFAULT_CHARGER), current_charger_id(car)
+        if default == charger_id:
+            default = current if current != charger_id else (chargers[0] if chargers else None)
+        was_current = current == charger_id
+        if was_current:
+            current = default
+        _update_car(hass, car, _with_links(car.data, chargers, default, current))
+        if was_current:
+            # back to the default one with its sensors; without any charger the car keeps its sensors, as before
+            _use_charger(hass, car, hass.config_entries.async_get_entry(current) if current else None)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 

@@ -51,7 +51,6 @@ from .const import (
     CHARGER_NOT_READY_STATUS,
     CIRCUIT_ENTITY_KEYS,
     CONF_CIRCUITS,
-    CONF_DEFAULT_CHARGER,
     DOMAIN,
     ENTITY_UNAVAILABLE_STATES,
     PHASE_ORDERS,
@@ -644,12 +643,11 @@ class CJPSite:
 
     def _charger_group(self, coordinator: CJPCoordinator) -> str:
         """The shared charger of a car, else the car itself."""
-        from .charger_unit import charger_is_shared  # noqa: PLC0415 - charger_unit imports this module
+        from .charger_unit import charger_is_shared, current_charger_id  # noqa: PLC0415 - charger_unit imports this module
 
         entry = coordinator.entry
-        data = getattr(entry, "data", None) or {}
-        if data.get(CONF_DEFAULT_CHARGER) and charger_is_shared(self.hass, entry):
-            return data[CONF_DEFAULT_CHARGER]
+        if getattr(entry, "data", None) and charger_is_shared(self.hass, entry):
+            return current_charger_id(entry)
         return entry.entry_id
 
     def _group_members(self, coordinator: CJPCoordinator) -> list[CJPCoordinator]:
