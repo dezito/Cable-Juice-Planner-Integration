@@ -108,6 +108,8 @@ class CoordinatorData:
                 return False
             entity_ids = self.config["charger"]["entity_ids"]
             own = charger_devices(self.hass, [entity_ids.get(key) or "" for key in CIRCUIT_ENTITY_KEYS])
+            if not own:
+                return True  # no charger entity with a device to look for in the circuits: it cannot be told
             return bool(circuit_of(circuits, own))
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Could not tell whether the charger is on a circuit of the site", exc_info=True)

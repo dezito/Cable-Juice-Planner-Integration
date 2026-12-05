@@ -8,7 +8,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, _price_rows, snapshot
 
 
 def _started(method: str = "fremsynet") -> tuple[CJPEngine, object]:
@@ -65,6 +65,47 @@ def test_the_run_after_a_failed_plan_plans_again_instead_of_keeping_the_old_plan
         _run(engine, snap, force=False)
         assert engine.charger_mode == "error"
     _run(engine, snap, force=False)
+    assert engine.charger_mode == "normal"
+
+
+def test_a_failure_in_the_fill_up_and_full_charge_rules_is_the_error_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = CJPEngine.unscheduled_planner
+
+    def broken_inside(self, ctx, day):
+        # the first line of the planner's own try compares the two
+        ctx.days_need_between_recommended_full_charge, ctx.days_since_last_fully_charged = 1, None
+        return original(self, ctx, day)
+
+    engine, snap = _started()
+    _run(engine, snap)
+    assert engine.charger_mode == "normal"
+    monkeypatch.setattr(CJPEngine, "unscheduled_planner", broken_inside)
+    result = _run(engine, snap)
+    assert any("Error in fill up or need recommended full charge" in message for message, _title, _id in result.notifications)
+    assert engine.charger_mode == "error" and engine.charger_action == "charge"
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [{"charging_method": const.CHARGING_METHOD_WEEKLY}, {"charging_method": "fremsynet", "cheap_grid_charging": "on"}],
+    ids=["weekly", "cheap grid charging"],
+)
+def test_a_price_on_the_day_after_the_plan_is_left_out_of_it(settings: dict) -> None:
+    """The last day's window ends just after midnight, in a day the plan does not have: a cheap price there must neither
+    fail the plan nor end the last day's charging."""
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    snap = snapshot(
+        datetime.datetime.combine(DAY, datetime.time(21, 30)),
+        level=20.0, settings={"workplan_charging": True, **settings}, **PLUGGED_IN,
+    )
+    forecast = snap.price_data["attributes"]["sensor.price"]["forecast"]
+    for days in range(4, 8):
+        forecast += _price_rows(DAY + datetime.timedelta(days=days), 1.0)
+    midnight = datetime.datetime.combine(DAY + datetime.timedelta(days=8), datetime.time(0), tzinfo=TZ)
+    forecast.append({"hour": midnight.isoformat(), "price": 0.01})
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    result = _run(engine, snap)
+    assert not [message for message, _title, _id in result.notifications if "what_day:8" in message]
     assert engine.charger_mode == "normal"
 
 

@@ -100,6 +100,8 @@ class FutureUnscheduled:
                         floor_only = timestamp > day_until  # past the day's own hours: nothing but the typical distance
                         if floor_only and fill_up_floor_kwh <= 0.01:
                             continue
+                        if days_between(self.now(), timestamp) not in ctx.charging_plan:
+                            continue  # the last day's window ends just after midnight, in a day the plan does not have
 
                         price_interval = price_interval_at(ctx.grid_prices, timestamp)
                         timestamp = self.change_timestamp_with_minutes(ctx.charging_plan, timestamp)
@@ -192,3 +194,4 @@ class FutureUnscheduled:
             _LOGGER.warning(error_message)
 
             self.persistent_notification(error_message, f"{self.title} error", notification_id=f"{self.name}_{FUNC_NAME}_{ctx.sub_func_name}_fill_up_or_need_recommended_full_charge_error")
+            raise  # a plan with these hours missing is not a plan (see cheap_grid_charge_hours)

@@ -157,7 +157,8 @@ does not charge. A charge publishes the circuit again before it starts the charg
 - A circuit you linked under *Load balancing* (**Chargers on the same circuit**) is never changed by this option, also
   when it holds a charger that has no car in CJP and also while the shared grid connection is not loaded: the site
   decides that circuit, and it is 0 only when none of the cars on it charges. When CJP cannot tell, it does not set
-  the circuit to 0 A.
+  the circuit to 0 A: with a circuit linked under *Load balancing*, that includes a car where none of the charger
+  entities set up for it belongs to a device, because CJP cannot see which charger it is.
 - It does nothing without **Set circuit current** in the charger automation.
 - Every stop sets the circuit to 0 A: the plan's, no charging rule (also when the car charges anyway and CJP asks for
   stop again), manual charging off or the charger unplugged, the charging loss measurement and a solar hour with no

@@ -541,6 +541,8 @@ place and extend them to new code:
 - Solar forecast sources: `forecast_entity_id` accepts Solcast, Forecast.Solar or Helios Forecast. Solcast keeps
   `detailedHourly`; the other two are read through the HA energy platform by `utils/solar_forecast.py`, which must stay
   byte-identical with BattMind together with `tests/test_solar_forecast.py`.
+  - Forecast.Solar keys are period ends before Home Assistant 2026.11 and period starts from 2026.11;
+    `key_semantics()` picks by the version and the platform, and gives no rows when the two disagree.
   - They are gated on the entity-registry platform (not `_platforms`), and their rows are stored under the configured
     sensor in `snapshot.solcast`. No rows means no forecast, and a missing hour is never 0.
   - CJP's solar prediction is keyed by time, not by position (`solar_prediction_timestamps`).

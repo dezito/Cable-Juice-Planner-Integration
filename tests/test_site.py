@@ -957,10 +957,11 @@ async def test_the_snapshot_says_whether_the_charger_is_on_a_circuit_of_the_site
     assert linked(car_a) is False  # no site entry
     site = make_site_entry()
     site.add_to_hass(hass)  # never set up: nothing is loaded
-    assert linked(car_a) is False  # a site without circuits
+    assert (linked(car_a), linked(car_none)) == (False, False)  # a site without circuits
     # a circuit with a charger that has no car here: the site would not count it, so it is linked all the same
     hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: [[easee_a, "easee_without_a_car"]]})
-    assert (linked(car_a), linked(car_c), linked(car_none)) == (True, False, False)
+    # car_none: no charger entity with a device, so whether its charger is on that circuit cannot be told
+    assert (linked(car_a), linked(car_c), linked(car_none)) == (True, False, True)
     with patch("custom_components.cable_juice_planner.site.charger_devices", side_effect=RuntimeError("registry")):
         assert linked(car_c) is True  # cannot be told: never closed
 
