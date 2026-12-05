@@ -289,6 +289,8 @@ class ChargerUnit:
         self._evaluate_cars()  # e.g. the car that reported its plug-in has started now
         if not self._held():
             self._forget_question()
+        elif self.entry.data.get(CONF_NO_CAR) and self._asked:
+            persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
         elif not self._asked and status in PLUGGED_STATUS and self._free_car() is None:
             self._ask_stop()
 
@@ -337,6 +339,8 @@ class ChargerUnit:
 
     @callback
     def _notify(self, coordinator) -> None:
+        if self.entry.data.get(CONF_NO_CAR):
+            return  # the user has answered
         number = self.entry.data.get(CONF_CHARGER_NUMBER)
         title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
         message = coordinator.t("ui.charger_choice.message", charger=self.entry.title)
@@ -446,6 +450,13 @@ def duplicated_charger_sensor(hass: HomeAssistant, car: ConfigEntry) -> str:
     return f"sensor.cjp_charger_{charger.data.get(CONF_CHARGER_NUMBER)}_charger_action"
 
 
+def may_be_a_guest(car: ConfigEntry, charger_id: str) -> bool:
+    """What is plugged in on this charger may not be the car, also when no other car can use it: a further charger of
+    the car. On its default charger the car is taken to be what is plugged in, as on a car's only charger.
+    """
+    return _several_chargers(car) and car.data.get(CONF_DEFAULT_CHARGER) != charger_id
+
+
 def charger_history_mixed(hass: HomeAssistant, car: ConfigEntry) -> bool:
     """Which charger and which car a past hour of the recorder belongs to cannot be told for this car."""
     return _several_chargers(car) or charger_is_shared(hass, car)
@@ -457,7 +468,7 @@ def active_car_id(hass: HomeAssistant, charger_id: str) -> str | None:
     cars = candidate_cars(hass, charger_id)
     charger = hass.config_entries.async_get_entry(charger_id)
     said_none = charger is not None and charger.data.get(CONF_NO_CAR) is True
-    if len(cars) == 1 and current_charger_id(cars[0]) == charger_id and not (said_none and _several_chargers(cars[0])):
+    if len(cars) == 1 and current_charger_id(cars[0]) == charger_id and not (said_none and may_be_a_guest(cars[0], charger_id)):
         return cars[0].entry_id
     chosen = charger.data.get(CONF_ACTIVE_CAR) if charger is not None else None
     return chosen if any(car.entry_id == chosen for car in cars) else None
@@ -984,12 +995,13 @@ async def async_move_car(hass: HomeAssistant, car_id: str, charger_id: str) -> N
             _LOGGER.warning("%s is not moved to %s: the charger's sensors are not complete", car.title, charger.title)
             return
         coordinator.leaving_charger = True
+        moved = False
         try:
             await coordinator.async_run_job("recalculate", include_forecast=True)
-        finally:
             car = hass.config_entries.async_get_entry(car_id)
             moved = car is not None and coordinator.engine.charger_was_away
-            if not moved:
+        finally:
+            if not moved:  # also when the job failed after booking: its next run takes the charger back
                 coordinator.leaving_charger = False
         if not moved:
             _LOGGER.error("%s is not moved to %s: what it charged on its former charger could not be closed", coordinator.entry.title, charger.title)

@@ -199,8 +199,10 @@ when both have the charger's actions).
 Limits:
 
 - With one car and two chargers, anything plugged in on the second charger is taken to be the car, like a guest on a
-  single charger today. Choose *none* on the charger if it is not: the car then goes back to its default charger and
-  nothing more is booked to it. What was charged before you chose is already booked to the car.
+  single charger today. Choose *none* on the second charger if it is not: charging stops there until the unplug, the car
+  goes back to its default charger and nothing more is booked to it. What was charged before you chose is already booked
+  to the car. On the default charger the car is taken to be what is plugged in, so *none* is not offered there while it
+  is the only car.
 - The charging loss is only measured on the default charger, and nothing is learned from the recorder's history for a
   car with several chargers.
 - The charging history does not record which charger was used.

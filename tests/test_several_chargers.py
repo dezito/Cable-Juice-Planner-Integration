@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
@@ -368,6 +369,7 @@ async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeA
     await car.runtime_data.async_run_job("charging_history", data, "manual")
     _other_states(hass, "charging", 502.0)
     await _settle(hass)
+    persistent_notification.async_dismiss(hass, "cjp_charger_2_choose_car")
     async_set_active_car(hass, charger, None)
     await _settle(hass)
     assert current_charger_id(car) == mine and active_car_id(hass, other) is None and charger.data[CONF_NO_CAR] is True
@@ -376,6 +378,7 @@ async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeA
         return sum(entry.get("kWh", 0.0) for entry in car.runtime_data.engine.charging_history_db.values())
 
     assert _booked() == pytest.approx(2.0, abs=0.05)
+    assert "cjp_charger_2_choose_car" not in persistent_notification._async_get_or_create_notifications(hass)  # answered
     _other_states(hass, "charging", 510.0)
     await _settle(hass)
     await car.runtime_data.async_run_job("recalculate", include_forecast=True)
@@ -477,6 +480,16 @@ async def test_the_chargers_sensor_keeps_the_decision_while_its_car_is_set_up_ag
     state = hass.states.get("sensor.cjp_charger_1_charger_action")
     assert state.state == "charge" and state.attributes["updated"] == f"{car.title} time"
 
+    await hass.config_entries.async_setup(car.entry_id)
+    await _settle(hass)
+    _publish(hass, car, "charge", 10, 80)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cjp_charger_1_charger_action").attributes["phase_1_amps"] == 10
+
+    await hass.config_entries.async_remove(car.entry_id)  # a removed car's decision is not kept
+    await _settle(hass)
+    assert hass.states.get("sensor.cjp_charger_1_charger_action").state != "charge"
+
 
 async def test_two_automations_that_command_the_same_charger_open_a_repair(hass: HomeAssistant, tmp_path) -> None:
     set_source_states(hass)
@@ -538,3 +551,39 @@ async def test_a_stored_no_car_choice_is_not_replaced_by_a_found_car_after_a_res
 
     await async_unload_and_join(hass, car)
     await async_unload_and_join(hass, resident)
+
+
+async def test_the_only_car_is_what_is_plugged_in_on_its_default_charger(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    hass.states.async_set(CHARGER_STATUS, "connected")
+    await _settle(hass)
+
+    assert "none" not in hass.states.get("select.cjp_charger_1_active_car").attributes["options"]
+    async_set_active_car(hass, hass.config_entries.async_get_entry(mine), None)
+    await _settle(hass)
+    assert active_car_id(hass, mine) == car.entry_id and car.runtime_data.charger_away() is False
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_move_that_fails_after_booking_leaves_the_car_on_its_charger(hass: HomeAssistant, monkeypatch) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    coordinator = car.runtime_data
+    run_job = coordinator.async_run_job
+
+    async def _fail_after(*args, **kwargs):
+        await run_job(*args, **kwargs)
+        raise RuntimeError("publishing failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(coordinator, "async_run_job", _fail_after)
+        with pytest.raises(RuntimeError):
+            await async_move_car(hass, car.entry_id, other)
+
+    assert coordinator.leaving_charger is False and current_charger_id(car) == mine
+    await coordinator.async_run_job("recalculate", include_forecast=True)
+    assert coordinator.engine.charger_was_away is False
+
+    await async_unload_and_join(hass, car)

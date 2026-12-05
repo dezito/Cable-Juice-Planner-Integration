@@ -11,12 +11,11 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, candidate_cars, car_label
+from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, candidate_cars, car_label, may_be_a_guest
 from .const import (
     CAR_NONE,
     CHARGING_METHOD_WEEKLY,
     CONF_CHARGER_NUMBER,
-    CONF_CHARGERS,
     DEFAULT_CHARGING_METHOD,
     DOMAIN,
     MIGRATED_CHARGING_METHOD,
@@ -74,9 +73,9 @@ class CJPActiveCarSelect(SelectEntity):
     @property
     def options(self) -> list[str]:
         cars = list(self._cars())
-        # a car with other chargers too may not be what is plugged in here, also when no other car can use this one
+        # on a further charger of a car it may not be the car that is plugged in, also when no other car can use that one
         only = candidate_cars(self.hass, self.entry.entry_id)
-        sure = len(only) == 1 and len(only[0].data.get(CONF_CHARGERS) or []) < 2 and self.current_option != CAR_NONE
+        sure = len(only) == 1 and not may_be_a_guest(only[0], self.entry.entry_id) and self.current_option != CAR_NONE
         return cars if sure else [*cars, CAR_NONE]
 
     @property
