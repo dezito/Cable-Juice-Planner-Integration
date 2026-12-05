@@ -79,6 +79,7 @@ class CoordinatorEvents:
     @callback
     def _charger_links_changed(self) -> None:
         """The car got or lost a shared charger: for it that is a plug-in or an unplug."""
+        self._background(self._async_check_charger_commands(), "charger_commands")  # the car's chargers may have changed
         away = self.charger_away()
         if away == self._was_away:
             return

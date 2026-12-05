@@ -4,10 +4,11 @@ from __future__ import annotations
 import pytest
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 
-from custom_components.cable_juice_planner.charger_unit import active_car_id, async_move_car, async_set_active_car, charger_entries, current_charger_id, sharing_cars
-from custom_components.cable_juice_planner.const import CONF_CHARGERS, CONF_CURRENT_CHARGER, CONF_DEFAULT_CHARGER
+from custom_components.cable_juice_planner.charger_unit import active_car_id, async_move_car, async_set_active_car, car_automation_issue_id, charger_entries, current_charger_id, sharing_cars
+from custom_components.cable_juice_planner.const import CONF_CHARGERS, CONF_CURRENT_CHARGER, CONF_DEFAULT_CHARGER, DOMAIN
 
 from .conftest import CHARGER_STATUS, MOCK_OPTIONS, async_setup, async_unload_and_join, form_defaults, make_entry, set_source_states
 from .test_charger_unit import _car_charger_menu, _finish, _publish
@@ -279,5 +280,30 @@ async def test_the_chargers_sensors_never_say_nothing_while_a_moved_car_starts(h
     unsub()
 
     assert current_charger_id(car) == mine and seen and set(seen) <= {"charge", "stop"}
+
+    await async_unload_and_join(hass, car)
+
+async def test_charger_steps_in_the_automation_of_a_car_with_several_chargers_open_a_repair(hass: HomeAssistant, tmp_path) -> None:
+    car, mine, other = await _two_chargers(hass)
+    automation = (
+        "- id: '1'\n  use_blueprint:\n    path: cable_juice_planner/charger_control.yaml\n    input:\n"
+        "      action_sensor: sensor.cjp_one_charger_action\n      start_actions:\n        - action: switch.turn_on\n"
+    )
+    (tmp_path / "automations.yaml").write_text(automation, encoding="utf-8")
+    issue = (DOMAIN, car_automation_issue_id(car.entry_id))
+
+    await _give(hass, car, [mine])
+    assert issue not in ir.async_get(hass).issues  # one charger: as before
+    await _give(hass, car, [mine, other])
+    await _settle(hass)
+    assert issue in ir.async_get(hass).issues
+    assert ir.async_get(hass).issues[issue].translation_placeholders["sensors"] == (
+        "sensor.cjp_charger_1_charger_action, sensor.cjp_charger_2_charger_action"
+    )
+
+    # the car's own steps only: nothing to repair
+    (tmp_path / "automations.yaml").write_text(automation.replace("start_actions", "car_start_actions"), encoding="utf-8")
+    await car.runtime_data._async_check_charger_commands()
+    assert issue not in ir.async_get(hass).issues
 
     await async_unload_and_join(hass, car)

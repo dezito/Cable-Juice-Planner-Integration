@@ -2223,6 +2223,10 @@
     }
   },
   "issues": {
+    "car_automation_commands_charger": {
+      "title": "{car}: automatyzacja samochodu steruje ładowarką",
+      "description": "{car} może korzystać z kilku ładowarek, a jego czujniki podążają za tą, na której właśnie jest. Kroki ładowarki w automatyzacji dla `{sensor}` sterowałyby więc jedną ładowarką według decyzji dla innej.\n\n- Utwórz z blueprintu po jednej automatyzacji na ładowarkę: wybierz własny czujnik akcji ładowarki ({sensors}) i wypełnij tylko kroki ładowarki.\n- W automatyzacji dla `{sensor}` zostaw tylko kroki samochodu."
+    },
     "shared_charger": {
       "title": "Z {charger} korzysta kilka samochodów",
       "description": "Z {charger} korzystają {cars}.\n\n- Przy każdym podłączeniu samochód, który zgłasza to własnym czujnikiem kabla i lokalizacją, jest rozpoznawany automatycznie; w przeciwnym razie wybierz na ładowarce podłączony samochód. Do tego czasu ładowanie jest zatrzymane.\n- Zachowaj jedną automatyzację ładowarki na samochód. Zaktualizuj schemat (blueprint), gdy pojawi się prośba, aby polecenia samochodu otrzymywał tylko ten przy ładowarce.\n- Własne automatyzacje nie mogą nic wysyłać do samochodu, gdy atrybut `car_active` jego akcji ładowania ma wartość `false`."

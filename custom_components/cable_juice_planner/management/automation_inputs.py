@@ -124,6 +124,8 @@ START_INPUTS = ("start_actions", "car_start_actions", "amps_actions")
 STOP_INPUTS = ("stop_actions", "car_stop_actions", "amps_actions")
 # the car's charge limit (the test, and the departure notice at plug-in)
 LIMIT_INPUTS = ("car_limit_actions",)
+# every input that commands the charger itself (restart_actions only reloads an integration)
+CHARGER_INPUTS = ("start_actions", "stop_actions", "amps_actions", "circuit_actions", "enable_actions", "disable_actions")
 
 
 def automations_using_entity(path: str, *identifiers: str) -> list[str]:

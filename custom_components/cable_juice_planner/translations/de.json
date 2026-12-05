@@ -2223,6 +2223,10 @@
     }
   },
   "issues": {
+    "car_automation_commands_charger": {
+      "title": "{car}: Die Automation des Fahrzeugs steuert eine Ladestation",
+      "description": "{car} kann mehrere Ladestationen nutzen, und seine Sensoren folgen derjenigen, an der es gerade ist. Die Ladestations-Schritte in der Automation für `{sensor}` würden deshalb eine Ladestation mit der Entscheidung für eine andere steuern.\n\n- Lege mit dem Blueprint eine Automation je Ladestation an: Wähle den eigenen Aktionssensor der Ladestation ({sensors}) und fülle nur deren Schritte aus.\n- Behalte in der Automation für `{sensor}` nur die Schritte des Fahrzeugs."
+    },
     "shared_charger": {
       "title": "{charger} wird von mehreren Fahrzeugen genutzt",
       "description": "{charger} wird von {cars} genutzt.\n\n- Bei jedem Anstecken wird ein Fahrzeug, das dies über seinen eigenen Kabelsensor und Standort meldet, automatisch erkannt; sonst wählst du am Ladegerät das angesteckte Fahrzeug. Bis dahin ist das Laden gestoppt.\n- Behalte eine Ladegerät-Automation pro Fahrzeug. Aktualisiere den Blueprint, wenn du gefragt wirst, damit nur das Fahrzeug am Ladegerät die Fahrzeugbefehle erhält.\n- Eigene Automationen dürfen nichts an das Fahrzeug senden, solange das Attribut `car_active` seiner Ladeaktion `false` ist."

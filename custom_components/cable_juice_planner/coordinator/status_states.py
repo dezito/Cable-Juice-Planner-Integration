@@ -13,9 +13,11 @@ from typing import Any
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.core import Event, callback
+from homeassistant.helpers import issue_registry as ir
 
-from ..const import normalize_state
-from ..management.automation_inputs import AMPS_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
+from ..charger_unit import car_automation_issue_id
+from ..const import CONF_CHARGERS, DOMAIN, normalize_state
+from ..management.automation_inputs import AMPS_INPUTS, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,8 +46,29 @@ class CoordinatorStatusStates:
             return self.canonical_status(value)
         return value
 
+    async def _async_check_charger_commands(self) -> None:
+        """A repair while a car with several chargers has charger steps in the automation of its own sensor.
+
+        That sensor follows the charger the car is on, so the steps would command one charger with the decision for another.
+        """
+        issue_id = car_automation_issue_id(self.entry.entry_id)
+        sensor = f"sensor.{self.object_prefix}_charger_action"
+        found: list[dict] = []
+        if len(self.entry.data.get(CONF_CHARGERS) or []) > 1:
+            found = await self.hass.async_add_executor_job(
+                automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), sensor
+            )
+        if not has_steps(found, *CHARGER_INPUTS):
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key="car_automation_commands_charger",
+            translation_placeholders={"car": self.entry.title, "sensor": sensor, "sensors": ", ".join(self.charger_action_sensors)},
+        )
+
     async def _async_load_status_aliases(self) -> bool:
         """Read the automations and keep the states of the blueprint. True when they changed."""
+        await self._async_check_charger_commands()
         status_entity = self.config["charger"]["entity_ids"]["status_entity_id"]
         found = await self.hass.async_add_executor_job(
             automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action",

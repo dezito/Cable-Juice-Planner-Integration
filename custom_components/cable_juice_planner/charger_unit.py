@@ -370,6 +370,10 @@ class ChargerUnit:
             _store_active_car(self.hass, self.entry, None)
 
 
+def car_automation_issue_id(car_id: str) -> str:
+    return f"car_automation_commands_charger_{car_id}"
+
+
 def shared_issue_id(charger_id: str) -> str:
     return f"{SHARED_CHARGER_ISSUE}_{charger_id}"
 
