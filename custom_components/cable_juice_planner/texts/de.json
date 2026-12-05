@@ -732,7 +732,7 @@
     "battery_level": "Akkustand",
     "planned_charging": "Geplantes Laden",
     "section_chargers": "Ladestation",
-    "help_chargers": "Zeigt die Ladestationen, denen dieses Fahrzeug zugeordnet ist. Jede Ladestation hat einen eigenen Eintrag unter Einstellungen → Geräte & Dienste → Cable Juice Planner, wo ihre Sensoren und Grenzen geändert werden können. Fahrzeuge mit denselben Ladesensoren teilen sich eine Ladestation: Das angesteckte wird über seinen Kabelsensor und Standort erkannt, oder du wählst es an der Ladestation. Bis es bekannt ist, ist das Laden gestoppt.",
+    "help_chargers": "Zeigt die Ladestationen, denen dieses Fahrzeug zugeordnet ist. Jede Ladestation hat einen eigenen Eintrag unter Einstellungen → Geräte & Dienste → Cable Juice Planner, wo ihre Sensoren und Grenzen geändert werden können. Fahrzeuge mit denselben Ladesensoren teilen sich eine Ladestation: Das angesteckte wird über seinen Kabelsensor und Standort erkannt, oder du wählst es an der Ladestation. Bis es bekannt ist, ist das Laden gestoppt. Ein Fahrzeug kann zu Hause mehrere Ladestationen nutzen: Wähle sie in den Ladestations-Optionen des Fahrzeugs. Es plant mit seiner Standard-Ladestation und übernimmt die Sensoren und Grenzen einer anderen, solange es dort angesteckt ist. Gib jeder Ladestation eine eigene Automation mit deren Aktionssensor.",
     "section_charger_test": "Meine Ladeautomation testen",
     "section_price_check": "Preisprüfung",
     "price_check_show": "Preisprüfung anzeigen",

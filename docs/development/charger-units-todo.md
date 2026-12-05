@@ -136,23 +136,20 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 
 - [x] Slice 1: `sensor.cjp_charger_<n>_charger_action`, publishing the decision of the car on the charger, or stop.
   The charger test, the health checks and the status aliases also find an automation that uses it
-- [ ] Slice 3 must also publish stop (not no decision) while a car with several chargers is not started, and refresh the
-  charger's sensor when a car unloads (it is only told when a car has started)
 - [x] Data model: `default_charger` is the user's choice, `current_charger` the one whose sensors and limits the car has
   now (`current_charger_id()`, stored only when it differs). A charger without a car on it publishes stop, with the
   circuit values of a car that can use it
 - [x] Slice 2: allowed chargers and default charger on the car's options page (only for an existing car)
-- [ ] Slice 3: the settings a charger has only in its cars' options (`CHARGER_SHARED_KEYS`: voltage, close circuit,
-  meter flags, phase order) must be kept on the charger entry too, or a car moved to a charger with no car on it
-  keeps the former charger's
-- [ ] Not solved: the master of a shared circuit without a car on it only gets the circuit's sum while its stop takes
-  the values from a car of that circuit
-- [ ] Slice 3: switching. One car is active on at most one charger; a car with several chargers is placed only by
-  evidence or a choice; what is open on the former charger is booked before the options are written; the plug-in is
-  processed after the reload; the kWh meter of another charger is not a replaced meter
-- [ ] Slice 4: the charging history records the charger used
-- [ ] The plan uses the default charger when the car is not plugged in
+- [x] Slice 3: switching (`async_move_car`: book on the former charger, one write, the plug-in processed by the new
+  start). A car is active on one charger; a charger sees every car that can use it; a car with several chargers that is
+  the only one for a charger is taken to it on its plug-in unless plugged in elsewhere. Repair for charger steps in such
+  a car's own automation. Charger settings kept on the charger entry. Charging loss only on the default charger
+- [x] The plan uses the default charger when the car is not plugged in (it goes back at the unplug)
+- [ ] Slice 4, not built: the charging history records the charger used (nothing reads it yet)
 - [ ] Review with the strongest reviewer, full test suite
+- [ ] Not solved: a charger no car can use publishes nothing (fail-safe); the master of a shared circuit without a car on
+  it is only updated when a car that can use it publishes
+- [ ] Not tried with two real chargers; how long the car takes to set up again on a large installation
 
 ## Stage 5: find the plugged-in car automatically
 

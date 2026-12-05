@@ -172,6 +172,36 @@ have one automation per physical charger: choose it as *Charger action* in the b
 actions only. Its `car_active` is always `false`, so the car's actions are skipped even when they are filled in; keep
 those in an automation of the car's own sensor, with the charger actions left empty.
 
+### Several chargers for one car
+
+A car can use several chargers at home, on the same grid connection, e.g. one in the garage and one in the drive. Choose
+them on the car's page *Charger*: the **default charger**, and *The car can also charge at* for the others.
+
+**Set up the automations first.** Make one automation per charger with the blueprint, on the charger's own action sensor
+(above), with the charger's actions only. Keep only the car's actions in the automation of the car's own sensor: that
+sensor follows the charger the car is on, so charger actions there would command one charger with the decision for
+another. A repair tells you when they are still there.
+
+- The car has the sensors, limits and settings of **one** charger at a time: its default one, or the one it is plugged
+  into. A change sets the car up again, which takes a moment; the charger's action sensor shows **stop** meanwhile.
+- Plugged in on another charger, the car is moved to it when no other car can use that charger and the car is not
+  plugged in somewhere else. Else it takes its cable sensor and location (above), or your choice on the charger.
+- At the unplug it goes back to its default charger. The plan counts on that one.
+- A car is on one charger at a time. Choosing it on a charger takes it off the former one.
+- What was charged on the former charger is booked before the move. A kWh meter of its own on the other charger is not
+  taken as a replaced meter.
+
+Limits:
+
+- With one car and two chargers, anything plugged in on the second charger is taken to be the car, like a guest on a
+  single charger today. Choose *none* on the charger if it is not.
+- The charging loss is only measured on the default charger, and nothing is learned from the recorder's history for a
+  car with several chargers.
+- The charging history does not record which charger was used.
+- The circuit limit of a charger without a car on it is the shared circuit's sum, or for a charger of its own its
+  maximum (0 A with *close the circuit on stop*).
+- A charger no car can use says nothing (`unknown`): remove its automation, or the blueprint's fail-safe starts it.
+
 ### Shared circuit
 
 For chargers controlled through a circuit limit, e.g. Easee chargers behind a master. Fill in **Set circuit
