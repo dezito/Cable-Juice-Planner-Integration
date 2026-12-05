@@ -23,6 +23,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, MockMo
 from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.coordinator import data as coordinator_data
 from custom_components.cable_juice_planner.management.debug_export import DEBUG_DIR
+from custom_components.cable_juice_planner.utils import solar_forecast
 from custom_components.cable_juice_planner.utils.solcast import SOLCAST_UNIQUE_IDS
 
 from . import debug_replay
@@ -32,6 +33,13 @@ HELIOS_SENSOR = "sensor.helios_forecast_power_now"
 FORECAST_SOLAR_SENSOR = "sensor.energy_production_today"
 SOLCAST_BASE = "sensor.solcast_pv_forecast_forecast"
 PRODUCTION = "sensor.solar_production"
+
+
+@pytest.fixture(autouse=True)
+def home_assistant_before_2026_11(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake Forecast.Solar platforms here key by the end of a period, whatever Home Assistant runs the tests."""
+    monkeypatch.setattr(solar_forecast, "MAJOR_VERSION", 2026)
+    monkeypatch.setattr(solar_forecast, "MINOR_VERSION", 10)
 
 
 @pytest.fixture
