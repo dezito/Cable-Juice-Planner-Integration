@@ -54,6 +54,14 @@ CONF_DEFAULT_CHARGER = "default_charger"
 CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
 CONF_ACTIVE_CAR = "active_car"  # charger entry data: the car chosen as plugged in, on a charger several cars use
 CAR_NONE = "none"  # the option of the charger's select: no car chosen
+# what a car publishes for the charger (the user's charger automation reads it): on a charger several cars use, every one
+# of them publishes the active car's. The charge limit and the requests to the car are not here: they are each car's own
+CHARGER_PHASE_SENSORS = ("charger_phase_1_amps", "charger_phase_2_amps", "charger_phase_3_amps", "charging_watts")
+CHARGER_FACING_SENSORS = ("charger_action", *CHARGER_PHASE_SENSORS)
+CHARGER_FACING_ATTRIBUTES = (
+    "charger_enabled", "stop_request", "mode", "updated", "site_limited", "site_available", "circuit_chargers",
+    "phase_1_amps", "phase_2_amps", "phase_3_amps", "circuit_phase_1_amps", "circuit_phase_2_amps", "circuit_phase_3_amps",
+)
 # the sensors that identify a physical charger
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"

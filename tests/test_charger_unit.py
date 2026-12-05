@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cable_juice_planner.charger_unit import active_car_id, async_set_charger, car_entries, charger_entries
@@ -171,6 +172,75 @@ async def test_a_car_that_left_a_charger_is_not_chosen_again_when_it_comes_back(
     assert active_car_id(hass, charger.entry_id) is None
 
     await _unload(hass, first, second)
+
+
+def _publish(hass: HomeAssistant, car, action: str, amps: int, limit: float, **attributes) -> None:
+    """What a car's own plan decided, published as after a job."""
+    coordinator = car.runtime_data
+    coordinator.data.update(charger_action=action, charger_phase_1_amps=amps, charging_watts=amps * 230)
+    coordinator.attributes["charger_action"] = {
+        "charger_enabled": True, "mode": "normal", "stop_request": 2, "updated": f"{car.title} time", "charging_limit": limit,
+        "phase_1_amps": amps, "phase_2_amps": amps, "phase_3_amps": amps,
+        "circuit_phase_1_amps": 16, "circuit_phase_2_amps": 16, "circuit_phase_3_amps": 16, **attributes,
+    }
+    for key in ("charger_action", "charger_phase_1_amps", "charging_watts"):
+        async_dispatcher_send(hass, coordinator.signal, key)
+
+
+def _action(hass: HomeAssistant, prefix: str):
+    return hass.states.get(f"sensor.cjp_{prefix}_charger_action")
+
+
+async def test_cars_on_one_charger_publish_the_active_cars_decision(hass: HomeAssistant) -> None:
+    """Their automations act on the same charger: they must never work against each other."""
+    set_source_states(hass)
+    first, second = make_entry("one"), make_entry("two")
+    await async_setup(hass, first)
+    await async_setup(hass, second)
+    _publish(hass, first, "charge", 6, 70, mode="error")
+    _publish(hass, second, "charge", 16, 80)
+    await hass.async_block_till_done()
+
+    # no car chosen: both ask for stop, whatever their own plans say
+    for prefix, limit in (("one", 70), ("two", 80)):
+        state = _action(hass, prefix)
+        assert state.state == "stop"
+        assert [state.attributes[f"phase_{i}_amps"] for i in (1, 2, 3)] == [0, 0, 0]
+        assert state.attributes["mode"] == "normal" and state.attributes["updated"] == f"{first.title} time"
+        # the charge limit is the car's own
+        assert state.attributes["charging_limit"] == limit
+        assert hass.states.get(f"sensor.cjp_{prefix}_charger_phase_1_amps").state == "0"
+
+    await _choose_car(hass, "Cable Juice Planner (two)")
+    for prefix in ("one", "two"):
+        state = _action(hass, prefix)
+        assert state.state == "charge" and state.attributes["phase_1_amps"] == 16
+        assert state.attributes["updated"] == f"{second.title} time" and state.attributes["stop_request"] == 2
+        assert hass.states.get(f"sensor.cjp_{prefix}_charger_phase_1_amps").state == "16"
+    assert _action(hass, "one").attributes["charging_limit"] == 70
+
+    # the active car's new decision reaches the other car, the other car's own does not
+    _publish(hass, second, "stop", 0, 80)
+    _publish(hass, first, "charge", 10, 70)
+    await hass.async_block_till_done()
+    assert _action(hass, "one").state == "stop" and _action(hass, "one").attributes["phase_1_amps"] == 0
+    assert _action(hass, "one").attributes["decision"] == _action(hass, "two").attributes["decision"].replace("limit 80", "limit 70")
+
+    await _unload(hass, first, second)
+
+
+async def test_a_car_alone_on_its_charger_publishes_its_own_decision(hass: HomeAssistant) -> None:
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    _publish(hass, car, "charge", 6, 70, mode="error")
+    await hass.async_block_till_done()
+
+    state = _action(hass, "one")
+    assert state.state == "charge" and state.attributes["mode"] == "error" and state.attributes["phase_1_amps"] == 6
+    assert hass.states.get("sensor.cjp_one_charger_phase_1_amps").state == "6"
+
+    await _unload(hass, car)
 
 
 async def test_cars_set_up_at_the_same_time_get_one_charger(hass: HomeAssistant) -> None:

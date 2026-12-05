@@ -96,7 +96,8 @@ A charger has at most one active car, a car is active on at most one charger.
 
 - [x] Choice of the plugged-in car on the charger, saved over restarts (`select.cjp_charger_<n>_active_car`,
   `active_car_id()`; a charger with one car always has it)
-- [ ] `charger_action` on the charger; the car's sensor keeps mirroring it
+- [x] One decision per charger: every car on it publishes the active car's on its own sensors, or the same stop when
+  none is chosen (`published_charger_state()`). No new action entity: the existing automations keep working
 - [ ] Car commands separated from the charger automation, so one car is never
   commanded while another is plugged in
 - [ ] Repair for setups that already share charger sensors (no car active until chosen)

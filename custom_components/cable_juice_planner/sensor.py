@@ -14,8 +14,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, car_label, cars_of, charger_entries, chargers_of
-from .const import CHARGER_ACTION_STATES, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SITE_SENSORS, SITE_TITLE
+from .charger_unit import ChargerUnit, car_label, cars_of, charger_entries, charger_source, chargers_of, published_charger_state
+from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
 from .site import CJPSite
@@ -49,10 +49,18 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
                 ent_reg.async_remove(entity_id)
     async_add_entities([CJPChargerTestSensor(coordinator)])
     async_add_entities(
-        (CJPUnrecordedSensor if key in UNRECORDED else CJPActionSensor if key == "charger_action" else CJPSensor)(coordinator, key, *definition)
+        _sensor_class(key)(coordinator, key, *definition)
         for key, definition in SENSOR_DEFS.items()
         if requirement_met(coordinator, definition[3])
     )
+
+
+def _sensor_class(key: str) -> type[CJPSensor]:
+    if key == "charger_action":
+        return CJPActionSensor
+    if key in CHARGER_PHASE_SENSORS:
+        return CJPChargerFacingSensor
+    return CJPUnrecordedSensor if key in UNRECORDED else CJPSensor
 
 
 class CJPSensor(CJPUpdatingEntity, SensorEntity):
@@ -78,9 +86,12 @@ class CJPSensor(CJPUpdatingEntity, SensorEntity):
         if key == "kwh_charged_by_solar":
             self._attr_suggested_display_precision = 2
 
+    def _published_value(self):
+        return self.coordinator.data.get(self._key)
+
     @property
     def native_value(self):
-        value = self.coordinator.data.get(self._key)
+        value = self._published_value()
         if self._key == "charger_action" and value not in CHARGER_ACTION_STATES:
             return None
         if self.device_class == SensorDeviceClass.TIMESTAMP:
@@ -120,17 +131,63 @@ def charger_decision(action: Any, attributes: dict) -> str:
     return decision
 
 
-class CJPActionSensor(CJPSensor):
+class CJPChargerFacingSensor(CJPSensor):
+    """What the charger automation reads: on a charger several cars use, the active car's (charger_unit.py)."""
+
+    _followed: str | None = None  # the entry id of the car whose updates are followed, besides the own
+    _unfollow = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._follow))
+        self.async_on_remove(self._stop_following)
+        self._follow()
+
+    @callback
+    def _stop_following(self) -> None:
+        if self._unfollow is not None:
+            self._unfollow()
+        self._unfollow = self._followed = None
+
+    @callback
+    def _follow(self) -> None:
+        """The cars or the choice on the charger changed: follow the car that decides now."""
+        own = self.coordinator.entry.entry_id
+        source, held = charger_source(self.hass, self.coordinator.entry)
+        followed = source if source != own else None
+        changed = followed != self._followed
+        if changed:
+            self._stop_following()
+            self._followed = followed
+            if followed is not None:
+                self._unfollow = async_dispatcher_connect(self.hass, SIGNAL_UPDATE.format(entry_id=followed), self._source_update)
+        if changed or held or followed is not None or self._shown_held:
+            self.async_write_ha_state()
+        self._shown_held = held
+
+    _shown_held = False
+
+    @callback
+    def _source_update(self, key: Any) -> None:
+        if key == self._key:
+            self.async_write_ha_state()
+
+    def _published_value(self):
+        return published_charger_state(self.hass, self.coordinator, self._key)[0]
+
+
+class CJPActionSensor(CJPChargerFacingSensor):
     """charger_action: the heartbeat attribute changes every calculation, keep it out of the recorder."""
 
     _unrecorded_attributes = frozenset({"updated", "description", "help"})
 
     @property
     def extra_state_attributes(self):
-        attributes = super().extra_state_attributes
-        if attributes and self.coordinator.attributes.get(self._key):
+        published = published_charger_state(self.hass, self.coordinator, self._key)[1]
+        attributes = {**published, **self.help_attributes()}
+        if published:
             attributes["decision"] = charger_decision(self.native_value, attributes)
-        return attributes
+        return attributes or None
 
 
 class CJPChargerTestSensor(CJPUpdatingEntity, SensorEntity, RestoreEntity):

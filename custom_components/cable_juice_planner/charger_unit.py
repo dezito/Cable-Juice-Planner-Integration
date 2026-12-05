@@ -19,6 +19,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .site import charger_devices, update_circuits
 from .const import (
+    CHARGER_FACING_ATTRIBUTES,
     CHARGER_KEY_FIELDS,
     CHARGER_LIMIT_KEYS,
     CHARGER_SHARED_KEYS,
@@ -91,6 +92,57 @@ def active_car_id(hass: HomeAssistant, charger_id: str) -> str | None:
     charger = hass.config_entries.async_get_entry(charger_id)
     chosen = charger.data.get(CONF_ACTIVE_CAR) if charger is not None else None
     return chosen if chosen in cars else None
+
+
+@callback
+def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
+    """Whose decision about the charger this car publishes, and whether the charger is held stopped.
+
+    A car alone on its charger (or without one) publishes its own. On a charger several cars use, all publish the active
+    car's, so that their automations never work against each other. With no active car they all publish the same stop,
+    based on one of them.
+    """
+    default = car.data.get(CONF_DEFAULT_CHARGER)
+    cars = sharing_cars(hass, default) if default else []
+    ids = [other.entry_id for other in cars]
+    if len(ids) < 2 or car.entry_id not in ids:
+        return car.entry_id, False
+    if active := active_car_id(hass, default):
+        return active, False
+    loaded = [other.entry_id for other in cars if getattr(other, "runtime_data", None) is not None]
+    return (loaded or ids)[0], True
+
+
+def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple[Any, dict[str, Any]]:
+    """The state and attributes of a charger-facing sensor of a car (CHARGER_FACING_SENSORS).
+
+    Nothing (None) while the car that decides is not ready: a state the automation does not act on.
+    """
+    own = dict(coordinator.attributes.get(key) or {})
+    source_id, held = charger_source(hass, coordinator.entry)
+    if source_id == coordinator.entry.entry_id:
+        source = coordinator
+    else:
+        entry = hass.config_entries.async_get_entry(source_id)
+        source = getattr(entry, "runtime_data", None)
+    if source is coordinator and not held:
+        return coordinator.data.get(key), own
+    value = source.data.get(key) if source is not None else None
+    attributes: dict[str, Any] = {}
+    if key == "charger_action":
+        theirs = source.attributes.get(key) or {} if source is not None else {}
+        attributes = {name: item for name, item in own.items() if name not in CHARGER_FACING_ATTRIBUTES}
+        attributes.update({name: theirs[name] for name in CHARGER_FACING_ATTRIBUTES if name in theirs})
+    if held and value is not None:
+        # no car is chosen: stop, never the error mode (it charges at max), whatever that car's own plan says
+        if key == "charger_action":
+            value = "stop"
+            attributes.update(
+                charger_enabled=True, mode="normal", stop_request=0, site_limited=False, phase_1_amps=0, phase_2_amps=0, phase_3_amps=0
+            )
+        else:
+            value = 0
+    return value, attributes
 
 
 @callback
