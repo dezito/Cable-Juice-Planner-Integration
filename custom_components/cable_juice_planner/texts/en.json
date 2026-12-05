@@ -423,7 +423,8 @@
       "calculated": "Charging loss calculated at {percentage}%",
       "failed": "Failed to calculate the charging loss",
       "failed_title": "Error",
-      "meter_changed": "The charger's kWh meter changed. Start the calculation again."
+      "meter_changed": "The charger's kWh meter changed. Start the calculation again.",
+      "other_charger": "The charging loss is only measured on the car's default charger. Start the calculation when the car is on it."
     },
     "site": {
       "limited": "Load balancing: {amps} A on {phases} phase(s)",

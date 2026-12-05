@@ -307,3 +307,16 @@ async def test_charger_steps_in_the_automation_of_a_car_with_several_chargers_op
     assert issue not in ir.async_get(hass).issues
 
     await async_unload_and_join(hass, car)
+
+async def test_the_charging_loss_is_not_measured_on_another_charger_than_the_default_one(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    _other_states(hass, "connected")
+    await _give(hass, car, [mine, other], current=other, **OTHER)
+
+    car.runtime_data.async_set_setting("calculate_charging_loss", True)
+    await _settle(hass)
+
+    assert car.runtime_data.settings["calculate_charging_loss"] is False
+    assert car.runtime_data.engine.charging_loss_charger_begin_kwh == 0.0
+
+    await async_unload_and_join(hass, car)

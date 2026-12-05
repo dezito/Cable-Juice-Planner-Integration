@@ -423,7 +423,8 @@
       "calculated": "Ladetab beregnet til {percentage}%",
       "failed": "Beregningen af ladetab mislykkedes",
       "failed_title": "Fejl",
-      "meter_changed": "Laderens kWh-måler er skiftet. Start beregningen igen."
+      "meter_changed": "Laderens kWh-måler er skiftet. Start beregningen igen.",
+      "other_charger": "Ladetabet m\u00e5les kun p\u00e5 bilens standardlader. Start beregningen, n\u00e5r bilen er p\u00e5 den."
     },
     "site": {
       "limited": "Lastfordeling: {amps} A på {phases} fase(r)",

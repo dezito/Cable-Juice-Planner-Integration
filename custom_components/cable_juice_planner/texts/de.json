@@ -423,7 +423,8 @@
       "calculated": "Ladeverlust berechnet auf {percentage}%",
       "failed": "Berechnung des Ladeverlusts fehlgeschlagen",
       "failed_title": "Fehler",
-      "meter_changed": "Der kWh-Zähler der Wallbox wurde gewechselt. Starte die Berechnung erneut."
+      "meter_changed": "Der kWh-Zähler der Wallbox wurde gewechselt. Starte die Berechnung erneut.",
+      "other_charger": "Der Ladeverlust wird nur an der Standard-Ladestation des Fahrzeugs gemessen. Starte die Berechnung, wenn das Fahrzeug dort ist."
     },
     "site": {
       "limited": "Lastverteilung: {amps} A auf {phases} Phase(n)",

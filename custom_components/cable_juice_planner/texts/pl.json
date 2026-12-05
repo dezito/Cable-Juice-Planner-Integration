@@ -423,7 +423,8 @@
       "calculated": "Straty ładowania obliczone na {percentage}%",
       "failed": "Nie udało się obliczyć strat ładowania",
       "failed_title": "Błąd",
-      "meter_changed": "Licznik kWh ładowarki został zmieniony. Uruchom obliczanie ponownie."
+      "meter_changed": "Licznik kWh ładowarki został zmieniony. Uruchom obliczanie ponownie.",
+      "other_charger": "Straty \u0142adowania s\u0105 mierzone tylko na domy\u015blnej \u0142adowarce samochodu. Uruchom obliczanie, gdy samoch\u00f3d jest przy niej."
     },
     "site": {
       "limited": "Rozdział mocy: {amps} A na {phases} fazach",

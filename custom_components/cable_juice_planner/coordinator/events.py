@@ -16,10 +16,11 @@ from homeassistant.helpers.event import (
     async_track_time_change,
 )
 
-from ..charger_unit import charger_away
+from ..charger_unit import charger_away, current_charger_id
 from ..const import (
     CHARGING_LOSS_METER_TIMEOUT,
     CHARGING_METHODS,
+    CONF_DEFAULT_CHARGER,
     DEFAULT_CHARGING_METHOD,
     NUMBER_SETTINGS,
     SIGNAL_CHARGER_LINKS,
@@ -71,6 +72,10 @@ class CoordinatorEvents:
         # also a car that was moved to another charger (charger_unit.async_move_car): what is plugged in there is news
         self._was_away = self.charger_away() or self.engine.charger_was_away
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._charger_links_changed))
+
+    def _on_default_charger(self) -> bool:
+        """The car's charging loss is that of its default charger: it is not measured on another (charger_unit.py)."""
+        return current_charger_id(self.entry) == self.entry.data.get(CONF_DEFAULT_CHARGER)
 
     def charger_away(self) -> bool:
         """Another car, or none known, is on the charger this car shares, or the car is leaving it (charger_unit.py)."""
@@ -124,7 +129,7 @@ class CoordinatorEvents:
         value, old_value = self.canonical_status(value), self.canonical_status(old_value)
         if normalize_state(value) == normalize_state(old_value):
             return  # e.g. Charging -> charging, or two states the blueprint gives as done: nothing happened
-        if self.settings.get("calculate_charging_loss"):
+        if self.settings.get("calculate_charging_loss") and self._on_default_charger():
             self._background(self._async_charging_loss("status", value, old_value), "charging_loss")
         self._background(self._async_charger_status_flow(value, old_value), "charger_status")
 
@@ -145,7 +150,7 @@ class CoordinatorEvents:
 
     @callback
     def _kwh_meter_changed(self, value, old_value) -> None:
-        if self.settings.get("calculate_charging_loss") and not self.charger_away():
+        if self.settings.get("calculate_charging_loss") and not self.charger_away() and self._on_default_charger():
             self._background(self._async_charging_loss("kwh_meter", value, old_value), "charging_loss")
 
     async def _async_charging_loss(self, source: str, value=None, old_value=None) -> None:
@@ -209,7 +214,10 @@ class CoordinatorEvents:
         """Run the PyScript state trigger of a setting. True if it already planned."""
         if key in CHARGE_TRIGGER_KEYS:
             if key == "calculate_charging_loss":
-                self._background(self._async_charging_loss("switch", value), "charging_loss")
+                if value and not self._on_default_charger():
+                    self._background(self.async_run_job("refuse_charging_loss"), "charging_loss")
+                else:
+                    self._background(self._async_charging_loss("switch", value), "charging_loss")
             self._background(self.async_run_job("charge_trigger", key, include_forecast=True), "charge_trigger")
             return True
         if key in TRIP_KEYS:
