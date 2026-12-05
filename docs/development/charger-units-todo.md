@@ -150,6 +150,13 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   open during a move keeps the new charger's sensors; unstored charger settings are the defaults; a failed move leaves the
   car where it is; a reload mid-charge keeps the decision on the charger's sensor; repair when a car sharing such a
   charger and the charger's own automation both command it
+- [x] Second review of those fixes: "none" only on a further charger of the car, no question after it, a stored "none"
+  also stops the car finding after a restart, a move that fails after booking leaves the car where it is, the guest's
+  booking tested
+- [ ] Known edges (as when a single car's own sensor goes unavailable): a car whose setup fails for good leaves its last
+  decision on the charger's sensor, and the fail-safe then charges; an unplug while the car is set up again leaves that
+  decision until it has started. A stored "none" whose plug changed while Home Assistant was down holds the charger
+  stopped, without a question, until the next unplug
 - [ ] Test gaps left from the review: unreadable meter on the new charger, a move during unload, restart while away,
   `_charger_group` of a moved car with a grid connection, the circuit of an empty charger in a shared circuit
 - [ ] Not solved: a charger no car can use publishes nothing (fail-safe); the master of a shared circuit without a car on

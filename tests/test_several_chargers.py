@@ -22,7 +22,7 @@ from custom_components.cable_juice_planner.const import (
 )
 
 from .conftest import CHARGER_STATUS, MOCK_OPTIONS, async_setup, async_unload_and_join, form_defaults, make_entry, set_source_states
-from .test_charger_unit import _car_charger_menu, _finish, _publish
+from .test_charger_unit import _car_charger_menu, _charger_page, _finish, _publish
 
 OTHER_POWER, OTHER_STATUS, OTHER_KWH = "sensor.other_charger_power", "sensor.other_charger_status", "sensor.other_charger_energy"
 OTHER = {"charger_power_entity_id": OTHER_POWER, "status_entity_id": OTHER_STATUS, "kwh_meter_entity_id": OTHER_KWH}
@@ -585,5 +585,25 @@ async def test_a_move_that_fails_after_booking_leaves_the_car_on_its_charger(has
     assert coordinator.leaving_charger is False and current_charger_id(car) == mine
     await coordinator.async_run_job("recalculate", include_forecast=True)
     assert coordinator.engine.charger_was_away is False
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_what_is_filled_in_on_a_charger_without_the_car_follows_the_car_there(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    options = dict(car.options)
+
+    result = await _charger_page(hass, other, "charger_unit_specs")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "power_voltage": 240, "close_circuit_on_stop": "on"}
+    )
+    await _settle(hass)
+    assert result["type"] is FlowResultType.CREATE_ENTRY and dict(car.options) == options  # not the car's charger now
+
+    _other_states(hass, "connected")
+    await _settle(hass)
+    assert current_charger_id(car) == other
+    assert car.options["power_voltage"] == 240.0 and car.options["close_circuit_on_stop"] is True
 
     await async_unload_and_join(hass, car)

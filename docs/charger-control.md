@@ -193,6 +193,9 @@ when both have the charger's actions).
   plugged in somewhere else. Else it takes its cable sensor and location (above), or your choice on the charger.
 - At the unplug it goes back to its default charger. The plan counts on that one.
 - A car is on one charger at a time. Choosing it on a charger takes it off the former one.
+- Fill in each charger's own pages *Charger - specifications* and *Load balancing* (on the charger, e.g. voltage, phase
+  order and *Set circuit limit to 0 A when stopped*): what is not filled in there is the default value, never the other
+  charger's.
 - What was charged on the former charger is booked before the move. A kWh meter of its own on the other charger is not
   taken as a replaced meter.
 
