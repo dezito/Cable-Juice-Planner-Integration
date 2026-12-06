@@ -6,16 +6,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.cable_juice_planner.charger_unit import (
-    async_set_notify_buttons,
-    active_car_id,
-    notify_buttons,
-)
-from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR_METHOD, CONF_GUEST, CONF_NOTIFY_BUTTONS, METHOD_MANUAL
+from custom_components.cable_juice_planner.charger_unit import active_car_id
+from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR_METHOD, CONF_GUEST, METHOD_MANUAL
 
 from .test_car_detection import HOME, SELECT, STATUS, _later, _set, _setup, _unload
-
-NUMBER = "number.cjp_charger_1_notify_buttons"
 
 
 def _sent(charger) -> AsyncMock:
@@ -45,36 +39,15 @@ async def test_the_question_has_a_button_for_each_car(hass: HomeAssistant, freez
     await _unload(hass, cars)
 
 
-@pytest.mark.parametrize(("buttons", "expected"), [(3, ["a", "b", "URI"]), (4, ["a", "b", "c", "URI"]), (5, ["a", "b", "c", "d", "e"])])
-async def test_what_does_not_fit_is_left_to_the_select(hass: HomeAssistant, buttons: int, expected: list[str]) -> None:
+async def test_what_does_not_fit_in_three_buttons_is_left_to_the_select(hass: HomeAssistant) -> None:
     from types import SimpleNamespace
 
     charger, cars = await _setup(hass)
     unit = charger.runtime_data
     fake = [SimpleNamespace(entry_id=name, data={}, title=name) for name in "abcde"]
-    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_NOTIFY_BUTTONS: buttons})
     with patch.object(unit, "_ranked_cars", return_value=fake):
         actions = unit._question_actions(unit._coordinator(), "1234")
-    assert [a["action"].rsplit("_", 1)[-1] if a["action"] != "URI" else "URI" for a in actions] == expected
-    await _unload(hass, cars)
-
-
-async def test_with_more_buttons_both_cars_fit_without_the_select(hass: HomeAssistant, freezer) -> None:
-    charger, cars = await _setup(hass)
-    async_set_notify_buttons(hass, charger, 5)
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert notify_buttons(charger) == 5 and hass.states.get(NUMBER).state == "5"
-    notification = await _ask(hass, freezer, charger)
-    actions = notification["data"]["actions"]
-    assert [a["action"].rsplit("_", 1)[-1] for a in actions] == [cars[0].entry_id, cars[1].entry_id]
-    await _unload(hass, cars)
-
-
-async def test_the_number_of_buttons_stays_between_three_and_five(hass: HomeAssistant) -> None:
-    charger, cars = await _setup(hass)
-    for stored, shown in ((1, 3), (9, 5), ("x", 3), (4, 4)):
-        hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_NOTIFY_BUTTONS: stored})
-        assert notify_buttons(charger) == shown
+    assert [a["action"].rsplit("_", 1)[-1] if a["action"] != "URI" else "URI" for a in actions] == ["a", "b", "URI"]
     await _unload(hass, cars)
 
 
@@ -121,7 +94,6 @@ async def test_the_cars_that_are_home_come_first_and_a_guest_after_the_two_likel
     await _set(hass, STATUS, "disconnected")
     await _later(hass, freezer, 3)
     await _set(hass, HOME["one"], "not_home")  # a moment ago: it is away
-    async_set_notify_buttons(hass, charger, 4)
     notification = await _ask(hass, freezer, charger)
     ids = [a["action"].rsplit("_", 1)[-1] for a in notification["data"]["actions"]]
     assert ids == [cars[1].entry_id, cars[0].entry_id, "guest"]

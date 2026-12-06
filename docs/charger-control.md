@@ -189,8 +189,8 @@ another car reports that it is plugged in, at any time later while Home Assistan
 it as well). A cable that said *out* before the plug-in does not count against it: a sleeping car has not reported since.
 The time of the week is that of the plug-in, and the week is a circle (Monday 23:30 is near Tuesday 00:45). What was only assumed, and a guest, is never a sample for the next guess.
 
-How many buttons the question has is `number.cjp_charger_<n>_notify_buttons` (3 to 5, default 3). The Android companion app
-shows at most 3 actions of a notification: more are cut off there, so raise it only if your phone or app shows them.
+The question has at most three buttons, as the Android companion app shows three actions at most: the cars, and *Choose car*
+when they do not all fit.
 
 **Guest car** (an option of *Plugged-in car*): when a guest's car is plugged in, choose *Guest car*. The car that was
 chosen last on the charger (not as a guest) then charges the guest, and only as its manual charging switches say:

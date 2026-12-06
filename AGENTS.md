@@ -452,11 +452,14 @@ place and extend them to new code:
 - `power_values_to_db` / `load_power_values_db` only need a configured,
   available house consumption entity, not solar+Solcast (deliberate).
 - The solar charging trigger is the car's own lowest solar step (volts × amps × phases).
-- On a charger several cars use, no car is assumed. The plugged-in car is chosen by the user, or found only on its own
-  evidence: its cable sensor seen going to plugged near the charger's plug-in, its location home, and no other car
-  reporting. The user's choice is not changed until the unplug. Until the car is known, and again after every unplug,
-  charging stops and the user is notified (after 5 minutes while a car may still report). Each car keeps its own
-  automation; all publish the active car's charger decision.
+- On a charger several cars use, no car is assumed at once. The plugged-in car is chosen by the user, or found on its
+  own evidence: its cable sensor seen going to plugged near the charger's plug-in, its location home, and no other car
+  reporting. Only after an hour without an answer to the question is the car that is nearly always the one at this time
+  of the week assumed from the plug-in log (method `history`; user decision): at least 3 samples, 70 % and twice the
+  next car, the car home, started, not on another charger, its cable not said out since the plug-in. The user's choice
+  is not changed until the unplug. Until the car is known, and again after every unplug, charging stops and the user is
+  notified (after 5 minutes while a car may still report). Each car keeps its own automation; all publish the active
+  car's charger decision.
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.

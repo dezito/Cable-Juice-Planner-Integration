@@ -209,7 +209,7 @@ written next to the item. Slices are built in this order; every slice has tests,
   (`allow_manual_charging_now` / `allow_manual_charging_solar`), nothing is planned; what is charged is booked in the
   history of the last chosen car, as a manual session that is flagged as a guest's
 - [x] **A4** Actionable buttons in the question (nonce, the first valid answer wins, replaced by a silent "selected"
-  message, a swipe keeps things as they are). Android shows at most 3 buttons: the number is a setting (3 to 5), the most
+  message, a swipe keeps things as they are). Android shows at most 3 buttons: the question has 3 (user decision, no setting), the most
   likely cars first, "Guest car" and "Open" last; other notify services keep the link and the persistent notification
 - [x] **C8** A car whose position is old "away" is put first in the buttons, never chosen from it
 - [ ] **P** Trial charge as the last resort before the user is asked: the minimum current for the cars' update interval,

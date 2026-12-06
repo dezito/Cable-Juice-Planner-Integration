@@ -1735,9 +1735,6 @@
       }
     },
     "number": {
-      "charger_notify_buttons": {
-        "name": "Notification buttons"
-      },
       "preheat_minutes_before": {
         "name": "Preheat X minutes before"
       },

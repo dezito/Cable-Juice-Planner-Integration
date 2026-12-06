@@ -61,9 +61,7 @@ CONF_ACTIVE_CAR_METHOD = "active_car_method"  # charger entry data: how that cho
 CONF_CHOSEN_AT = "chosen_at"  # charger entry data: when the user chose a car while nothing was plugged in (ISO time)
 CONF_GUEST = "guest_charging"  # charger entry data: a guest's car is plugged in; CONF_ACTIVE_CAR is the last chosen car, whose manual switches decide
 CONF_LAST_CAR = "last_car"  # charger entry data: the car that was chosen last (not as a guest): the guest charges as that car
-CONF_NOTIFY_BUTTONS = "notify_buttons"  # charger entry data: how many answer buttons the question "which car?" has
-DEFAULT_NOTIFY_BUTTONS = 3  # the Android companion app shows at most 3 actions of a notification
-MIN_NOTIFY_BUTTONS, MAX_NOTIFY_BUTTONS = 3, 5
+NOTIFY_BUTTONS = 3  # the answer buttons of the question "which car?": the Android companion app shows at most 3 actions
 CONF_FIND_CAR_AUTO = "find_car_auto"  # charger entry data: choose the car from the cars' own reports, the trial charge and the log
 # how the car on a charger was chosen: the user, the cable sensor of the car, the only car there is, the trial charge, the log
 METHOD_MANUAL = "manual"

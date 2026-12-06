@@ -1735,9 +1735,6 @@
       }
     },
     "number": {
-      "charger_notify_buttons": {
-        "name": "Przyciski w powiadomieniu"
-      },
       "preheat_minutes_before": {
         "name": "Podgrzej X minut przed"
       },

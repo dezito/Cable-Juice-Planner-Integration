@@ -60,17 +60,14 @@ from .const import (
     CONF_LAST_CAR,
     CONF_NEEDS_CHARGER,
     CONF_NO_CAR,
-    CONF_NOTIFY_BUTTONS,
     CONF_SITE,
-    DEFAULT_NOTIFY_BUTTONS,
     DOMAIN,
     MANUFACTURER,
-    MAX_NOTIFY_BUTTONS,
-    MIN_NOTIFY_BUTTONS,
     METHOD_GUEST,
     METHOD_MANUAL,
     METHOD_ONLY_CANDIDATE,
     METHOD_HISTORY,
+    NOTIFY_BUTTONS,
     METHOD_PLUG_SENSOR,
     SIGNAL_CHARGER_LINKS,
     SITE_TITLE,
@@ -570,9 +567,8 @@ class ChargerUnit:
         options = [{"action": f"{prefix}{car.entry_id}", "title": car_label(car)} for car in self._ranked_cars()]
         if guest_car_id(self.hass, self.entry) is not None:
             options.insert(2, {"action": f"{prefix}guest", "title": coordinator.t("ui.charger_choice.guest")})
-        room = notify_buttons(self.entry)
-        if len(options) > room:
-            options = options[: room - 1]
+        if len(options) > NOTIFY_BUTTONS:  # the Android companion app shows three actions at most
+            options = options[: NOTIFY_BUTTONS - 1]
             options.append({"action": "URI", "title": coordinator.t("ui.charger_choice.action"), "uri": f"entityId:select.cjp_charger_{number}_active_car"})
         return options
 
@@ -731,7 +727,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car and the kept settings change without a reload."""
-    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_LAST_CAR, CONF_NOTIFY_BUTTONS, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
+    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_LAST_CAR, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
     return entry.title, {key: value for key, value in entry.data.items() if key not in kept}, dict(entry.options)
 
 
@@ -992,18 +988,6 @@ def plug_ins_for_debug(hass: HomeAssistant, car: ConfigEntry) -> list[dict[str, 
 def find_car_auto(charger: ConfigEntry) -> bool:
     """The charger's switch "Find the car automatically" (on until it is turned off)."""
     return charger.data.get(CONF_FIND_CAR_AUTO) is not False
-
-
-def notify_buttons(charger: ConfigEntry) -> int:
-    """How many buttons the question "which car?" has (3 to 5): the Android companion app shows three at most."""
-    value = charger.data.get(CONF_NOTIFY_BUTTONS, DEFAULT_NOTIFY_BUTTONS)
-    return min(max(int(value), MIN_NOTIFY_BUTTONS), MAX_NOTIFY_BUTTONS) if isinstance(value, (int, float)) else DEFAULT_NOTIFY_BUTTONS
-
-
-@callback
-def async_set_notify_buttons(hass: HomeAssistant, charger: ConfigEntry, value: int) -> None:
-    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_NOTIFY_BUTTONS: int(value)})
-    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
 @callback

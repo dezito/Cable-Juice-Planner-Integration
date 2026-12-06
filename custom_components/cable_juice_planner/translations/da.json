@@ -1735,9 +1735,6 @@
       }
     },
     "number": {
-      "charger_notify_buttons": {
-        "name": "Knapper i notifikationen"
-      },
       "preheat_minutes_before": {
         "name": "Forvarm bilen X min før"
       },

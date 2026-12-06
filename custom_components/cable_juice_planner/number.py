@@ -4,16 +4,13 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .charger_unit import ChargerUnit, async_set_notify_buttons, notify_buttons
-from .const import CONF_CHARGER_NUMBER, DOMAIN, MAX_NOTIFY_BUTTONS, MIN_NOTIFY_BUTTONS, NUMBER_SETTINGS, SIGNAL_CHARGER_LINKS
+from .const import DOMAIN, NUMBER_SETTINGS
 from .coordinator import CJPCoordinator
 from .engine.economy import economy_keep_days
 from .entity import CJPUpdatingEntity, requirement_met
@@ -30,9 +27,6 @@ RETIRED_NUMBERS = ("what_if_target_battery_level",)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
-    if isinstance(entry.runtime_data, ChargerUnit):
-        async_add_entities([CJPNotifyButtonsNumber(entry)])
-        return
     coordinator: CJPCoordinator = entry.runtime_data
     # no unavailable entity left behind: the battery level (a car integration without the simulation),
     # the public charging cost (no car location), the home battery level to charge the car after (no home battery)
@@ -47,40 +41,6 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     async_add_entities(
         CJPNumber(coordinator, key, info) for key, info in NUMBER_SETTINGS.items() if requirement_met(coordinator, info.get("requires"))
     )
-
-
-class CJPNotifyButtonsNumber(NumberEntity):
-    """How many buttons the question "which car is plugged in?" has on the phone (charger_unit.py). The Android companion app
-    shows three actions at most: more are cut off there, and may show in other apps."""
-
-    _attr_has_entity_name = True
-    _attr_should_poll = False
-    _attr_translation_key = "charger_notify_buttons"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_native_min_value = MIN_NOTIFY_BUTTONS
-    _attr_native_max_value = MAX_NOTIFY_BUTTONS
-    _attr_native_step = 1
-    _attr_mode = NumberMode.BOX
-
-    def __init__(self, entry) -> None:
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_notify_buttons"
-        self.entity_id = f"number.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_notify_buttons"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
-
-    async def async_added_to_hass(self) -> None:
-        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
-
-    @callback
-    def _update(self) -> None:
-        self.async_write_ha_state()
-
-    @property
-    def native_value(self) -> float:
-        return notify_buttons(self.entry)
-
-    async def async_set_native_value(self, value: float) -> None:
-        async_set_notify_buttons(self.hass, self.entry, int(value))
 
 
 class CJPNumber(CJPUpdatingEntity, NumberEntity, RestoreEntity):
