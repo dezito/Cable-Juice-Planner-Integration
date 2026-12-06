@@ -213,6 +213,14 @@ class CarDetector:
     def location_of(self, car_id: str) -> str | None:
         return self._location(car_id) if car_id in self._cars else None
 
+    def location_age(self, car_id: str) -> datetime.timedelta | None:
+        """How long ago the car's location sensor last reported (None: no such sensor or state)."""
+        entity = self._cars.get(car_id, ("", ""))[1]
+        state = self.hass.states.get(entity) if entity else None
+        if state is None:
+            return None
+        return dt_util.utcnow() - max(state.last_reported, state.last_updated)
+
     def is_home(self, car_id: str) -> bool:
         return self._location(car_id) == "home"
 

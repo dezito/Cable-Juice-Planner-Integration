@@ -208,10 +208,10 @@ written next to the item. Slices are built in this order; every slice has tests,
 - [x] **G** "Guest car" on a charger: the charger does what the last chosen car's manual charging switches say
   (`allow_manual_charging_now` / `allow_manual_charging_solar`), nothing is planned; what is charged is booked in the
   history of the last chosen car, as a manual session that is flagged as a guest's
-- [ ] **A4** Actionable buttons in the question (nonce, the first valid answer wins, replaced by a silent "selected"
+- [x] **A4** Actionable buttons in the question (nonce, the first valid answer wins, replaced by a silent "selected"
   message, a swipe keeps things as they are). Android shows at most 3 buttons: the number is a setting (3 to 5), the most
   likely cars first, "Guest car" and "Open" last; other notify services keep the link and the persistent notification
-- [ ] **C8** A car whose position is old "away" is put first in the buttons, never chosen from it
+- [x] **C8** A car whose position is old "away" is put first in the buttons, never chosen from it
 - [ ] **P** Trial charge as the last resort before the user is asked: the minimum current for the cars' update interval,
   once per plug-in, only with charger actions; the car that shows it is charging (its cable or a charging status, the
   charge port, the car's own battery level rising, ...) is chosen when it is exactly one
@@ -219,7 +219,7 @@ written next to the item. Slices are built in this order; every slice has tests,
   such plug-ins within 12 weeks, the plug-in hour within 3 hours, at least 70 % and twice the next car), only when the car
   is home and not on another charger, and never when the trial charge suggested a guest. Marked as assumed
 - [ ] Not built: changing a car that was found from its cable sensor to another one; the camera
-- [ ] `ha-dev`: a car of the old setup (before charger entries) that is migrated at the start, to see the upgrade
+- [x] `ha-dev`: a car of the old setup (before charger entries) that is migrated at the start, to see the upgrade
 
 ## Known risks
 

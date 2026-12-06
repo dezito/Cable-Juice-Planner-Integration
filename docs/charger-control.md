@@ -167,6 +167,19 @@ and no car is ever chosen from what the cars report; you are asked at once, and 
 while nothing is plugged in is the answer for the plug-in that follows within 10 minutes; if the plug-in comes later,
 the choice is dropped and the car is found or asked for as if nothing had been chosen.
 
+**The question on the phone.** When CJP cannot tell which car is plugged in and has waited, the notification has a button
+for each car, the likeliest first (a car whose position says away but has not been reported for an hour comes first: it may
+be asleep; then the cars that are home, then those that are away a moment ago; within them the cars that were here at this
+time of the week, then the car chosen last), and a button *Guest car* after the two likeliest when that can be chosen. What does
+not fit gets a button *Choose car* that opens the select. Press a button and the car is chosen as if you chose it in the
+select; the notification is replaced at once, silently, by what was chosen. The first answer wins: a button of the same
+question pressed later, on another phone, or of an old question does nothing. Swiping the notification away changes
+nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
+persistent notification in Home Assistant always has a link to the select.
+
+How many buttons the question has is `number.cjp_charger_<n>_notify_buttons` (3 to 5, default 3). The Android companion app
+shows at most 3 actions of a notification: more are cut off there, so raise it only if your phone or app shows them.
+
 **Guest car** (an option of *Plugged-in car*): when a guest's car is plugged in, choose *Guest car*. The car that was
 chosen last on the charger (not as a guest) then charges the guest, and only as its manual charging switches say:
 turn on `switch.cjp_<car>_allow_manual_charging_now` (full current) or `switch.cjp_<car>_allow_manual_charging_solar`

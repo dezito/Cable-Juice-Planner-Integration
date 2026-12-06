@@ -3,7 +3,10 @@
     "charger_choice": {
       "title": "Wybierz samochód przy {charger}",
       "message": "Do {charger} podłączono samochód, ale nie wiadomo który. Ładowanie jest zatrzymane, dopóki nie wybierzesz samochodu.",
-      "action": "Wybierz samochód"
+      "action": "Wybierz samochód",
+      "guest": "Auto gościa",
+      "selected": "Wybrano {car} na {charger}",
+      "selected_guest": "Auto gościa na {charger}: ładuj je ręcznymi przełącznikami {car}"
     },
     "charger_upgrade": {
       "title": "Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek",

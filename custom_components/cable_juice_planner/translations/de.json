@@ -1735,6 +1735,9 @@
       }
     },
     "number": {
+      "charger_notify_buttons": {
+        "name": "Schaltflächen der Benachrichtigung"
+      },
       "preheat_minutes_before": {
         "name": "Vorheizen X Min vorher"
       },

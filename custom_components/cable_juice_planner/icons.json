@@ -129,6 +129,9 @@
       }
     },
     "number": {
+      "charger_notify_buttons": {
+        "default": "mdi:gesture-tap-button"
+      },
       "preheat_minutes_before": {
         "default": "mdi:timer-cog-outline"
       },

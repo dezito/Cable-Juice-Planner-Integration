@@ -3,7 +3,10 @@
     "charger_choice": {
       "title": "Vælg bil på {charger}",
       "message": "Der er sat en bil i {charger}, men det kan ikke ses hvilken. Opladningen er stoppet, indtil du vælger bilen.",
-      "action": "Vælg bil"
+      "action": "Vælg bil",
+      "guest": "Gæstebil",
+      "selected": "{car} valgt på {charger}",
+      "selected_guest": "Gæstebil på {charger}: lad den med {car}s manuelle kontakter"
     },
     "charger_upgrade": {
       "title": "Cable Juice Planner: din opsætning er lavet om til lader-enheder",

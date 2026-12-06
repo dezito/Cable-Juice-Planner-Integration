@@ -10,6 +10,7 @@ import asyncio
 from collections.abc import Callable
 import datetime
 import logging
+import secrets
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -59,9 +60,13 @@ from .const import (
     CONF_LAST_CAR,
     CONF_NEEDS_CHARGER,
     CONF_NO_CAR,
+    CONF_NOTIFY_BUTTONS,
     CONF_SITE,
+    DEFAULT_NOTIFY_BUTTONS,
     DOMAIN,
     MANUFACTURER,
+    MAX_NOTIFY_BUTTONS,
+    MIN_NOTIFY_BUTTONS,
     METHOD_GUEST,
     METHOD_MANUAL,
     METHOD_ONLY_CANDIDATE,
@@ -88,6 +93,8 @@ HELD_DRAW_WATT = 500
 CHOSEN_LAPSES_AFTER = datetime.timedelta(minutes=10)
 # an unplug shorter than this is the same plug-in (a charger that restarts, a cable that is pushed in again)
 SAME_PLUG_IN = datetime.timedelta(seconds=120)
+# a car's position that was reported this long ago and says away is old: the car may be asleep (the buttons put it first)
+STALE_AWAY_AFTER = datetime.timedelta(hours=1)
 
 
 class ChargerUnit:
@@ -110,6 +117,7 @@ class ChargerUnit:
         # a choice that came back after a short unplug: given up, and the user asked, when another car reports a plug-in or the
         # chosen car's cable goes out (what the cars reported after the replug was not known when it came back)
         self._provisional = False
+        self._question: str | None = None  # the nonce of the question that is open: only its buttons answer it
         self._restoring = False  # the choice comes back as soon as the cars have seen the plug-in
         self._cancel_ask: Callable[[], None] | None = None
         self._cancel_contradiction: Callable[[], None] | None = None
@@ -133,6 +141,7 @@ class ChargerUnit:
         if status_id := entities.get("status_entity_id"):
             unsubs.append(async_track_state_change_event(self.hass, [status_id], self._status_changed))
         self._detector.async_watch(candidate_cars(self.hass, self.entry.entry_id))
+        unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._notification_action))
         unsubs.append(self._stop_detecting)
         return unsubs
 
@@ -508,6 +517,49 @@ class ChargerUnit:
             return
         self._ask_user(coordinator)
 
+    def _position_rank(self, car_id: str) -> int:
+        """0: the car says it is away, but that was long ago (the car sleeps: its cable never reported, so it may well be the
+        one), 1: home or not known, 2: away a moment ago. Never chosen from: only the order of the buttons."""
+        location = self._detector.location_of(car_id)
+        if location in (None, "home"):
+            return 1
+        age = self._detector.location_age(car_id)
+        return 0 if age is not None and age >= STALE_AWAY_AFTER else 2
+
+    @callback
+    def _ranked_cars(self) -> list[ConfigEntry]:
+        """The cars that can be here, the likeliest first: a car whose old position says away first (it may be asleep), then
+        the cars at home, then those that are away; within them by how often they were the car at this time of the week, then
+        the car chosen last. Every car is offered; what a sensor says is never what chooses the car here."""
+        cars = candidate_cars(self.hass, self.entry.entry_id)
+        seen: dict[str, int] = {}
+        for item in self.log.same_weekday(dt_util.utcnow(), weeks=12, window_minutes=180):
+            seen[item["car"]] = seen.get(item["car"], 0) + 1
+        last = self.entry.data.get(CONF_LAST_CAR)
+        return sorted(
+            cars,
+            key=lambda car: (
+                self._position_rank(car.entry_id),
+                -seen.get(car.entry_id, 0),
+                car.entry_id != last,
+            ),
+        )
+
+    @callback
+    def _question_actions(self, coordinator, nonce: str) -> list[dict[str, str]]:
+        """The buttons of the question: the cars (a guest's car after the two likeliest), and "Choose car" for the rest when
+        they do not all fit. The companion app on Android shows three at most."""
+        number = self.entry.data.get(CONF_CHARGER_NUMBER)
+        prefix = f"CJP{number}_{nonce}_"
+        options = [{"action": f"{prefix}{car.entry_id}", "title": car_label(car)} for car in self._ranked_cars()]
+        if guest_car_id(self.hass, self.entry) is not None:
+            options.insert(2, {"action": f"{prefix}guest", "title": coordinator.t("ui.charger_choice.guest")})
+        room = notify_buttons(self.entry)
+        if len(options) > room:
+            options = options[: room - 1]
+            options.append({"action": "URI", "title": coordinator.t("ui.charger_choice.action"), "uri": f"entityId:select.cjp_charger_{number}_active_car"})
+        return options
+
     @callback
     def _notify(self, coordinator) -> None:
         if self.entry.data.get(CONF_NO_CAR):
@@ -515,14 +567,53 @@ class ChargerUnit:
         number = self.entry.data.get(CONF_CHARGER_NUMBER)
         title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
         message = coordinator.t("ui.charger_choice.message", charger=self.entry.title)
-        persistent_notification.async_create(self.hass, message, title=title, notification_id=f"cjp_charger_{number}_choose_car")
-        action = {"action": "URI", "title": coordinator.t("ui.charger_choice.action"), "uri": f"entityId:select.cjp_charger_{number}_active_car"}
+        # the way to the select is always in the persistent notification, also for a notify service that shows no buttons
+        link = f"[{coordinator.t('ui.charger_choice.action')}](/config/entities?search=cjp_charger_{number}_active_car)"
+        persistent_notification.async_create(self.hass, f"{message}\n\n{link}", title=title, notification_id=f"cjp_charger_{number}_choose_car")
+        self._question = nonce = secrets.token_hex(4)
+        actions = self._question_actions(coordinator, nonce)
+        # the same tag every time: what the user answers replaces the question on the phone, and a repeated question does not ring
+        data = {"actions": actions, "tag": f"cjp_charger_{number}_choose_car"}
         self.entry.async_create_task(
-            self.hass, coordinator._async_notify({"message": message, "title": title, "data": {"actions": [action]}}), name="cjp_choose_car"
+            self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car"
         )
 
     @callback
+    def _notification_action(self, event: Event) -> None:
+        """A button of the question was pressed (the companion app). The first answer wins; later ones, from another phone or an
+        old notification, change nothing."""
+        number = self.entry.data.get(CONF_CHARGER_NUMBER)
+        action = str(event.data.get("action") or "")
+        prefix = f"CJP{number}_{self._question}_"
+        if self._question is None or not action.startswith(prefix):
+            return
+        choice = action[len(prefix):]
+        nonce, self._question = self._question, None
+        coordinator = self._coordinator()
+        cars = {car.entry_id: car for car in candidate_cars(self.hass, self.entry.entry_id)}
+        if choice == "guest":
+            car = self.hass.config_entries.async_get_entry(guest_car_id(self.hass, self.entry) or "")
+            if car is None or not async_set_guest(self.hass, self.entry):
+                self._question = nonce  # not possible now: the question stays open
+                return
+            text = ("ui.charger_choice.selected_guest", {"charger": self.entry.title, "car": car_label(car)})
+        elif choice in cars:
+            async_set_active_car(self.hass, self.entry, choice)
+            text = ("ui.charger_choice.selected", {"charger": self.entry.title, "car": car_label(cars[choice])})
+        else:
+            self._question = nonce
+            return
+        if coordinator is not None:
+            title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
+            data = {"actions": [], "tag": f"cjp_charger_{number}_choose_car", "alert_once": True}
+            self.entry.async_create_task(
+                self.hass, coordinator._async_notify({"message": coordinator.t(text[0], **text[1]), "title": title, "data": data}),
+                name="cjp_choose_car_answered",
+            )
+
+    @callback
     def _forget_question(self) -> None:
+        self._question = None
         if self._cancel_ask:
             self._cancel_ask()
             self._cancel_ask = None
@@ -568,7 +659,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car and the kept settings change without a reload."""
-    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_LAST_CAR, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
+    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_LAST_CAR, CONF_NOTIFY_BUTTONS, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
     return entry.title, {key: value for key, value in entry.data.items() if key not in kept}, dict(entry.options)
 
 
@@ -825,6 +916,18 @@ def plug_ins_for_debug(hass: HomeAssistant, car: ConfigEntry) -> list[dict[str, 
 def find_car_auto(charger: ConfigEntry) -> bool:
     """The charger's switch "Find the car automatically" (on until it is turned off)."""
     return charger.data.get(CONF_FIND_CAR_AUTO) is not False
+
+
+def notify_buttons(charger: ConfigEntry) -> int:
+    """How many buttons the question "which car?" has (3 to 5): the Android companion app shows three at most."""
+    value = charger.data.get(CONF_NOTIFY_BUTTONS, DEFAULT_NOTIFY_BUTTONS)
+    return min(max(int(value), MIN_NOTIFY_BUTTONS), MAX_NOTIFY_BUTTONS) if isinstance(value, (int, float)) else DEFAULT_NOTIFY_BUTTONS
+
+
+@callback
+def async_set_notify_buttons(hass: HomeAssistant, charger: ConfigEntry, value: int) -> None:
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_NOTIFY_BUTTONS: int(value)})
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
 @callback
