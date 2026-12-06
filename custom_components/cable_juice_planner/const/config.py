@@ -65,6 +65,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         # battery level rises with the charger's kWh meter between the car's slow updates (engine/battery.py)
         "simulate_battery_level_while_charging": False,
+        # read the car's cable and location sensor again when a plug-in is seen on a shared charger (charger_unit.py)
+        "reread_at_plugin": False,
         "battery_size": 75.0,
         "min_daily_battery_level": 30.0,
         "min_trip_battery_level": 25.0,
@@ -228,6 +230,7 @@ OPTION_PATHS: dict[str, str] = {
     "charging_limit_entity_id": "ev_car.entity_ids.charging_limit_entity_id",
     "location_entity_id": "ev_car.entity_ids.location_entity_id",
     "last_update_entity_id": "ev_car.entity_ids.last_update_entity_id",
+    "reread_at_plugin": "ev_car.reread_at_plugin",
     "climate_entity_id": "ev_car.entity_ids.climate_entity_id",
     "battery_size": "ev_car.battery_size",
     "last_charging_hour_before_departure_buffer": "ev_car.last_charging_hour_before_departure_buffer",
@@ -346,6 +349,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "charging_limit_entity_id",
         "location_entity_id",
         "last_update_entity_id",
+        "reread_at_plugin",
         "climate_entity_id",
     ],
     "ev_specs": ["battery_size", "last_charging_hour_before_departure_buffer"],

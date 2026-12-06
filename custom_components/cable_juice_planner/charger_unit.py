@@ -186,6 +186,8 @@ class ChargerUnit:
             if self._plugged is False:
                 self._detector.charger_plugged_in()
                 self.log.open(dt_util.utcnow())
+                if self._detector.wants_reread():
+                    self.entry.async_create_task(self.hass, self._reread_cars(), name="cjp_reread_cars")
             self._plugged = True
 
     @callback
@@ -232,6 +234,25 @@ class ChargerUnit:
         if at is None or dt_util.utcnow() - at > CHOSEN_LAPSES_AFTER:
             _store_active_car(self.hass, self.entry, None)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    async def _reread_cars(self) -> None:
+        """The cars that want it are asked to read their cable and location again, then the cars are looked at again."""
+        if await self._detector.async_reread():
+            self._evaluate_cars()
+
+    async def _ask_after_reread(self) -> None:
+        """Before the user is asked: what the cars say now may tell which car it is."""
+        await self._reread_cars()
+        if self._asked and self._held() and (coordinator := self._coordinator()) is not None:
+            self._notify(coordinator)
+
+    @callback
+    def _ask_user(self, coordinator) -> None:
+        """Ask which car it is, after the cars that want it have read their sensors again."""
+        if find_car_auto(self.entry) and not self._no_auto and self._detector.wants_reread():
+            self.entry.async_create_task(self.hass, self._ask_after_reread(), name="cjp_ask_car")
+        else:
+            self._notify(coordinator)
 
     @callback
     def _evaluate_cars(self) -> None:
@@ -375,7 +396,7 @@ class ChargerUnit:
         _LOGGER.info("%s: no car chosen, asking for stop (request %s)", self.entry.title, self.stop_requests)
         if first:
             if not find_car_auto(self.entry) or self._no_auto or not self._detector.may_still_report():
-                self._notify(coordinator)
+                self._ask_user(coordinator)
             else:
                 self._cancel_ask = async_call_later(self.hass, self._detector.time_left(), self._ask_later)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
@@ -389,7 +410,7 @@ class ChargerUnit:
         if (coordinator := self._coordinator()) is None:
             self._asked = False  # nobody to ask now: again at the next status
             return
-        self._notify(coordinator)
+        self._ask_user(coordinator)
 
     @callback
     def _notify(self, coordinator) -> None:

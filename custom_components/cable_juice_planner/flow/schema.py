@@ -166,6 +166,7 @@ SELECTORS: dict[str, Any] = {
     "charging_limit_entity_id": _entity(["number", "sensor"]),
     "location_entity_id": _entity(["device_tracker", "person"]),
     "last_update_entity_id": _entity("sensor", device_class="timestamp"),
+    "reread_at_plugin": BOOLEAN,
     "climate_entity_id": _entity(["climate", "switch", "button", "input_boolean", "input_button"]),
     "battery_size": _number(1, 250, 0.1, "kWh"),
     "last_charging_hour_before_departure_buffer": _number(0, 12, 1, "h"),

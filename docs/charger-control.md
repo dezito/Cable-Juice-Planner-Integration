@@ -167,6 +167,12 @@ and no car is ever chosen from what the cars report; you are asked at once, and 
 while nothing is plugged in is the answer for the plug-in that follows within 10 minutes; if the plug-in comes later,
 the choice is dropped and the car is found or asked for as if nothing had been chosen.
 
+**Read the car again when plugged in** (an option in the car's sensor settings, off by default): for a car whose
+integration updates slowly, CJP asks the integration (`homeassistant.update_entity`) to read the car's cable and
+location sensors again when a plug-in is seen on a charger that several cars use, and once more before you are asked
+which car it is. A car is read at most once a minute, and CJP waits at most 15 seconds for the answer. Turn it on only
+if the car integration supports a manual update: it can cost a request to the car (battery, data use).
+
 Limits:
 
 - A car can be chosen wrongly when it is plugged in somewhere else at home (a wall socket, another charger) at the same

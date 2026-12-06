@@ -10,13 +10,16 @@ reports, kept in the plug-in log), and is 15 minutes while that is not known.
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import datetime
+import logging
 import statistics
 import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event, async_track_state_report_event
 from homeassistant.util import dt as dt_util
 
@@ -34,6 +37,12 @@ CONTRADICTION_AFTER = datetime.timedelta(minutes=2)
 
 CABLE_KEY = "charge_cable_entity_id"
 LOCATION_KEY = "location_entity_id"
+REREAD_KEY = "reread_at_plugin"  # the car's option: ask its integration to read the cable and location again
+# a car is read again at most this often, and this long is waited for the answer
+REREAD_MIN_GAP = 60.0
+REREAD_WAIT = 15.0
+
+_LOGGER = logging.getLogger(__name__)
 
 # the gaps between reports that count towards the interval: shorter ones are the same report, longer ones a car that slept
 _MIN_GAP = 20.0
@@ -74,6 +83,8 @@ class CarDetector:
         self.intervals: dict[str, float] = {}  # car entry id -> seconds between those reports (learned, kept by the owner)
         self.on_interval: Callable[[str, float], None] | None = None
         self._clock: Callable[[], float] = time.monotonic
+        self._reread: set[str] = set()  # the cars that want their sensors read again at a plug-in
+        self._reread_at: dict[str, float] = {}
 
     @callback
     def async_watch(self, cars: list[ConfigEntry]) -> None:
@@ -94,6 +105,7 @@ class CarDetector:
             if new and (value := _plugged(self.hass.states.get(new[0]) if new[0] else None)) is not None:
                 self._cable[car_id] = value
         self._cars = watched
+        self._reread = {car.entry_id for car in cars if car.options.get(REREAD_KEY) and watched[car.entry_id][0]}
         self.async_stop()
         if entities := sorted({entity for pair in watched.values() if pair[0] for entity in pair if entity}):
             self._unsub = [
@@ -106,6 +118,26 @@ class CarDetector:
         for unsub in self._unsub:
             unsub()
         self._unsub = []
+
+    def wants_reread(self) -> bool:
+        return bool(self._reread)
+
+    async def async_reread(self) -> bool:
+        """Ask the integrations of the cars that want it to read their cable and location again, and wait (at most 15
+        seconds) for them. A car is not read again within a minute. True when something was asked for."""
+        now = self._clock()
+        cars = [car_id for car_id in sorted(self._reread) if now - self._reread_at.get(car_id, -REREAD_MIN_GAP) >= REREAD_MIN_GAP]
+        entities = sorted({entity for car_id in cars for entity in self._cars.get(car_id, ()) if entity})
+        if not entities:
+            return False
+        for car_id in cars:
+            self._reread_at[car_id] = now
+        try:
+            async with asyncio.timeout(REREAD_WAIT):
+                await self.hass.services.async_call("homeassistant", "update_entity", {"entity_id": entities}, blocking=True)
+        except (TimeoutError, HomeAssistantError) as err:
+            _LOGGER.debug("The cars' sensors were not read again: %s", err)
+        return True
 
     @callback
     def charger_plugged_in(self) -> None:

@@ -189,20 +189,20 @@ written next to the item. Slices are built in this order; every slice has tests,
 
 - [x] Upgrade: each car is backed up before its migration, and a persistent notification says once what was done and what
   is new (only for a setup that is upgraded, never for a new car)
-- [ ] **A2** Plug-in log in a Store (the last plug-ins of the charger: time, weekday, car, method, evidence as ids and
+- [x] **A2** Plug-in log in a Store (the last plug-ins of the charger: time, weekday, car, method, evidence as ids and
   states only, redacted in the debug export). The method of the choice (`manual`, `plug_sensor`, `only_candidate`,
   `history`, ...) is stored on the charger and shown as an attribute of `select.cjp_charger_<n>_active_car`
-- [ ] **A1** Switch per charger "Find the car automatically": off disables every automatic choice (the cable sensors, the
+- [x] **A1** Switch per charger "Find the car automatically": off disables every automatic choice (the cable sensors, the
   trial charge and the guess from the history); the question is then asked at once
-- [ ] **A3** After a restart the cable of a car that was found automatically is checked again
-- [ ] **B6** A choice made while nothing is plugged in lapses after 10 minutes
-- [ ] The waiting time before the user is asked follows the cars' update interval (learned from the gaps between the
+- [x] **A3** After a restart the cable of a car that was found automatically is checked again
+- [x] **B6** A choice made while nothing is plugged in lapses after 10 minutes
+- [x] The waiting time before the user is asked follows the cars' update interval (learned from the gaps between the
   reports of the car's own sensors), 15 minutes when it is not known; the window in which a car's plug-in counts is at
   least as long
 - [ ] **B5** An unplug shorter than 120 s is the same plug-in: the choice is restored on the replug unless the chosen car
   reported unplugged or away, or another car's cable went on. Nothing else is restored (the car's own unplug is still
   processed)
-- [ ] **C7** Per car, in the config flow: re-read the car's cable and location sensors with `homeassistant.update_entity`
+- [x] **C7** Per car, in the config flow: re-read the car's cable and location sensors with `homeassistant.update_entity`
   at the plug-in and before asking (off by default: some car integrations answer with a real refresh that can wake the car
   or use quota). At most once a minute per car
 - [ ] **G** "Guest car" on a charger: the charger does what the last chosen car's manual charging switches say

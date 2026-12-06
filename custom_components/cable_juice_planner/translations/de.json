@@ -104,6 +104,7 @@
           "charging_limit_entity_id": "Ladelimit des Autos",
           "location_entity_id": "Standort",
           "last_update_entity_id": "Letzte Aktualisierung",
+          "reread_at_plugin": "Auto beim Einstecken erneut lesen",
           "climate_entity_id": "Klima / Vorheizen"
         },
         "data_description": {
@@ -115,6 +116,7 @@
           "charging_limit_entity_id": "Optional: das aktuelle Ladelimit des Autos. Für die Ladeverlust-Berechnung und Rundung (Kia/Cupra). Das gewünschte Limit wird als Sensor charging_limit veröffentlicht. Der simulierte Akkustand erreicht höchstens 1 % darunter.",
           "location_entity_id": "Falls nicht gesetzt, Rückfall auf charger.entity_ids.status_entity_id für Zuhause/Unterwegs. Öffentliche Ladevorgänge werden nur mit bekanntem Standort erkannt",
           "last_update_entity_id": "Optional: Zeit der letzten Aktualisierung des Autos. Kein wake_up-Ereignis, wenn das Auto innerhalb von 14 Minuten aktualisiert wurde. Eine neue Zeit korrigiert auch den simulierten Akkustand.",
+          "reread_at_plugin": "Optional, für Autos mit langsamer Aktualisierung: Wird an einer Ladestation, die mehrere Autos nutzen, ein Einstecken erkannt, bittet CJP die Auto-Integration, Kabel und Standort dieses Autos erneut zu lesen, und noch einmal, bevor Sie gefragt werden, welches Auto es ist (höchstens einmal pro Minute und Auto, bis zu 15 Sekunden Wartezeit). Nur aktivieren, wenn die Auto-Integration eine manuelle Aktualisierung unterstützt; sie kann eine Anfrage ans Auto kosten (Akku, Datenverbrauch).",
           "climate_entity_id": "Optional: die Klima-Entität des Autos. Ihr Zustand zeigt, ob das Vorheizen läuft; Start/Stopp werden als Ereignisse auf ev_request ausgelöst."
         }
       },
@@ -939,6 +941,7 @@
           "charging_limit_entity_id": "Ladelimit des Autos",
           "location_entity_id": "Standort",
           "last_update_entity_id": "Letzte Aktualisierung",
+          "reread_at_plugin": "Auto beim Einstecken erneut lesen",
           "climate_entity_id": "Klima / Vorheizen"
         },
         "data_description": {
@@ -950,6 +953,7 @@
           "charging_limit_entity_id": "Optional: das aktuelle Ladelimit des Autos. Für die Ladeverlust-Berechnung und Rundung (Kia/Cupra). Das gewünschte Limit wird als Sensor charging_limit veröffentlicht. Der simulierte Akkustand erreicht höchstens 1 % darunter.",
           "location_entity_id": "Falls nicht gesetzt, Rückfall auf charger.entity_ids.status_entity_id für Zuhause/Unterwegs. Öffentliche Ladevorgänge werden nur mit bekanntem Standort erkannt",
           "last_update_entity_id": "Optional: Zeit der letzten Aktualisierung des Autos. Kein wake_up-Ereignis, wenn das Auto innerhalb von 14 Minuten aktualisiert wurde. Eine neue Zeit korrigiert auch den simulierten Akkustand.",
+          "reread_at_plugin": "Optional, für Autos mit langsamer Aktualisierung: Wird an einer Ladestation, die mehrere Autos nutzen, ein Einstecken erkannt, bittet CJP die Auto-Integration, Kabel und Standort dieses Autos erneut zu lesen, und noch einmal, bevor Sie gefragt werden, welches Auto es ist (höchstens einmal pro Minute und Auto, bis zu 15 Sekunden Wartezeit). Nur aktivieren, wenn die Auto-Integration eine manuelle Aktualisierung unterstützt; sie kann eine Anfrage ans Auto kosten (Akku, Datenverbrauch).",
           "climate_entity_id": "Optional: die Klima-Entität des Autos. Ihr Zustand zeigt, ob das Vorheizen läuft; Start/Stopp werden als Ereignisse auf ev_request ausgelöst."
         }
       },

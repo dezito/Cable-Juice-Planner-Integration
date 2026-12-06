@@ -37,7 +37,7 @@ async def _later(hass: HomeAssistant, freezer, minutes: float) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def _setup(hass: HomeAssistant, status: str = "disconnected", cable_two: str = "off", sensors=("one", "two")):
+async def _setup(hass: HomeAssistant, status: str = "disconnected", cable_two: str = "off", sensors=("one", "two"), extra: dict | None = None):
     """Two cars on one charger, each with its own cable sensor and location (a car not in `sensors` has no cable sensor)."""
     set_source_states(hass, charger_status=status)
     hass.states.async_set(CABLE["one"], "off")
@@ -45,7 +45,7 @@ async def _setup(hass: HomeAssistant, status: str = "disconnected", cable_two: s
     cars = []
     for prefix in ("one", "two"):
         hass.states.async_set(HOME[prefix], "home")
-        options = {**MOCK_OPTIONS, "charge_cable_entity_id": CABLE[prefix] if prefix in sensors else "", "location_entity_id": HOME[prefix]}
+        options = {**MOCK_OPTIONS, "charge_cable_entity_id": CABLE[prefix] if prefix in sensors else "", "location_entity_id": HOME[prefix], **(extra or {}).get(prefix, {})}
         cars.append(make_entry(prefix, options))
         await async_setup(hass, cars[-1])
     (charger,) = charger_entries(hass)

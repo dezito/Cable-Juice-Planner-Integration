@@ -104,6 +104,7 @@
           "charging_limit_entity_id": "Bilens ladegrænse",
           "location_entity_id": "Placering",
           "last_update_entity_id": "Sidst opdateret",
+          "reread_at_plugin": "Læs bilen igen ved tilkobling",
           "climate_entity_id": "Klima / forvarmning"
         },
         "data_description": {
@@ -115,6 +116,7 @@
           "charging_limit_entity_id": "Valgfri: bilens nuværende ladegrænse. Bruges til ladetab-beregningen og afrunding (Kia/Cupra). Den ønskede grænse udstilles som sensoren charging_limit. Det simulerede batteriniveau når højst 1 % under den.",
           "location_entity_id": "Hvis ikke sat, falder tilbage til charger.entity_ids.status_entity_id for at udlede hjemme/ude. Offentlige ladninger registreres kun med en kendt lokation",
           "last_update_entity_id": "Valgfri: tidspunkt for bilens seneste opdatering. Ingen wake_up-hændelse hvis bilen er opdateret inden for 14 minutter. Et nyt tidspunkt retter også det simulerede batteriniveau.",
+          "reread_at_plugin": "Valgfri, til biler der opdaterer langsomt: når en tilkobling ses på en lader som flere biler bruger, beder CJP bilens integration om at læse bilens kabel og placering igen, og endnu en gang før du bliver spurgt hvilken bil det er (højst én gang i minuttet pr. bil, med op til 15 sekunders ventetid). Slå kun til hvis bilens integration understøtter manuel opdatering; det kan koste en forespørgsel til bilen (batteri, data).",
           "climate_entity_id": "Valgfri: bilens klima-entitet. Tilstanden bruges til at afgøre om forvarmningen kører; start/stop sendes som hændelser på ev_request."
         }
       },
@@ -939,6 +941,7 @@
           "charging_limit_entity_id": "Bilens ladegrænse",
           "location_entity_id": "Placering",
           "last_update_entity_id": "Sidst opdateret",
+          "reread_at_plugin": "Læs bilen igen ved tilkobling",
           "climate_entity_id": "Klima / forvarmning"
         },
         "data_description": {
@@ -950,6 +953,7 @@
           "charging_limit_entity_id": "Valgfri: bilens nuværende ladegrænse. Bruges til ladetab-beregningen og afrunding (Kia/Cupra). Den ønskede grænse udstilles som sensoren charging_limit. Det simulerede batteriniveau når højst 1 % under den.",
           "location_entity_id": "Hvis ikke sat, falder tilbage til charger.entity_ids.status_entity_id for at udlede hjemme/ude. Offentlige ladninger registreres kun med en kendt lokation",
           "last_update_entity_id": "Valgfri: tidspunkt for bilens seneste opdatering. Ingen wake_up-hændelse hvis bilen er opdateret inden for 14 minutter. Et nyt tidspunkt retter også det simulerede batteriniveau.",
+          "reread_at_plugin": "Valgfri, til biler der opdaterer langsomt: når en tilkobling ses på en lader som flere biler bruger, beder CJP bilens integration om at læse bilens kabel og placering igen, og endnu en gang før du bliver spurgt hvilken bil det er (højst én gang i minuttet pr. bil, med op til 15 sekunders ventetid). Slå kun til hvis bilens integration understøtter manuel opdatering; det kan koste en forespørgsel til bilen (batteri, data).",
           "climate_entity_id": "Valgfri: bilens klima-entitet. Tilstanden bruges til at afgøre om forvarmningen kører; start/stop sendes som hændelser på ev_request."
         }
       },

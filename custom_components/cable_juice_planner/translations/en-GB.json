@@ -104,6 +104,7 @@
           "charging_limit_entity_id": "Car charge limit",
           "location_entity_id": "Location",
           "last_update_entity_id": "Last update",
+          "reread_at_plugin": "Read the car again when plugged in",
           "climate_entity_id": "Climate / preheating"
         },
         "data_description": {
@@ -115,6 +116,7 @@
           "charging_limit_entity_id": "Optional: the current charge limit of the car. Used for the charging loss calculation and rounding (Kia/Cupra). The wanted limit is published as the sensor charging_limit. The simulated battery level stops 1 % below it.",
           "location_entity_id": "If not set, falls back to charger.entity_ids.status_entity_id for home/away. Public charging sessions are only detected with a known location",
           "last_update_entity_id": "Optional: time of the last update of the car. No wake_up event when the car updated within 14 minutes. A new time also corrects the simulated battery level.",
+          "reread_at_plugin": "Optional, for cars that update slowly: when a plug-in is seen on a charger that several cars use, CJP asks the car integration to read this car's cable and location again, and once more before you are asked which car it is (at most once a minute per car, waiting up to 15 seconds). Turn on only if the car integration supports a manual update; it may cost a request to the car (battery, data use).",
           "climate_entity_id": "Optional: the climate entity of the car. Its state tells if preheating runs; start/stop are fired as events on ev_request."
         }
       },
@@ -939,6 +941,7 @@
           "charging_limit_entity_id": "Car charge limit",
           "location_entity_id": "Location",
           "last_update_entity_id": "Last update",
+          "reread_at_plugin": "Read the car again when plugged in",
           "climate_entity_id": "Climate / preheating"
         },
         "data_description": {
@@ -950,6 +953,7 @@
           "charging_limit_entity_id": "Optional: the current charge limit of the car. Used for the charging loss calculation and rounding (Kia/Cupra). The wanted limit is published as the sensor charging_limit. The simulated battery level stops 1 % below it.",
           "location_entity_id": "If not set, falls back to charger.entity_ids.status_entity_id for home/away. Public charging sessions are only detected with a known location",
           "last_update_entity_id": "Optional: time of the last update of the car. No wake_up event when the car updated within 14 minutes. A new time also corrects the simulated battery level.",
+          "reread_at_plugin": "Optional, for cars that update slowly: when a plug-in is seen on a charger that several cars use, CJP asks the car integration to read this car's cable and location again, and once more before you are asked which car it is (at most once a minute per car, waiting up to 15 seconds). Turn on only if the car integration supports a manual update; it may cost a request to the car (battery, data use).",
           "climate_entity_id": "Optional: the climate entity of the car. Its state tells if preheating runs; start/stop are fired as events on ev_request."
         }
       },

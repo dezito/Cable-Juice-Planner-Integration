@@ -2,6 +2,7 @@
 finding off, the time before the user is asked, the check of a found car after a restart, and a choice that lapses."""
 from __future__ import annotations
 
+import asyncio
 import datetime
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_mock_service
 
 from custom_components.cable_juice_planner.car_detection import (
     ASK_AFTER,
@@ -32,7 +34,7 @@ from custom_components.cable_juice_planner.const import (
 )
 from custom_components.cable_juice_planner.plug_log import KEEP, PlugLog
 
-from .test_car_detection import CABLE, SELECT, STATUS, _later, _set, _setup, _unload
+from .test_car_detection import CABLE, HOME, SELECT, STATUS, _later, _set, _setup, _unload
 
 SWITCH = "switch.cjp_charger_1_find_car"
 ONE, TWO = "Cable Juice Planner (one)", "Cable Juice Planner (two)"
@@ -254,4 +256,68 @@ async def test_a_car_chosen_while_it_is_plugged_in_has_no_time_limit(hass: HomeA
     assert CONF_CHOSEN_AT not in charger.data
     await _later(hass, freezer, 60 * 5)
     assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    await _unload(hass, cars)
+
+
+# --------------------------------------------------------------------------- #
+# the option "Read the car again when plugged in"
+# --------------------------------------------------------------------------- #
+
+READ_AGAIN = {"two": {"reread_at_plugin": True}}
+
+
+async def test_a_car_that_wants_it_is_read_again_at_the_plug_in_and_before_the_user_is_asked(hass: HomeAssistant, freezer) -> None:
+    calls = async_mock_service(hass, "homeassistant", "update_entity")
+    charger, cars = await _setup(hass, extra=READ_AGAIN)
+    unit = charger.runtime_data
+    with patch.object(unit, "_notify") as notify:
+        await _set(hass, STATUS, "awaiting_start")
+        assert [call.data["entity_id"] for call in calls] == [sorted([CABLE["two"], HOME["two"]])]  # not the other car
+        await _later(hass, freezer, 16)  # asked: read again first, as the minute has passed
+        assert len(calls) == 2 and notify.call_count == 1
+    await _unload(hass, cars)
+
+
+async def test_a_car_is_not_read_again_within_a_minute_and_not_without_the_option(hass: HomeAssistant, freezer) -> None:
+    calls = async_mock_service(hass, "homeassistant", "update_entity")
+    charger, cars = await _setup(hass, extra=READ_AGAIN)
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, STATUS, "disconnected")
+    await _set(hass, STATUS, "awaiting_start")
+    assert len(calls) == 1
+    await _later(hass, freezer, 1.5)
+    await _set(hass, STATUS, "disconnected")
+    await _set(hass, STATUS, "awaiting_start")
+    assert len(calls) == 2
+    await _unload(hass, cars)
+
+    calls.clear()
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    assert calls == []
+    await _unload(hass, cars)
+
+
+async def test_a_car_that_shows_its_plug_in_when_read_again_is_found(hass: HomeAssistant) -> None:
+    async def update(call) -> None:
+        hass.states.async_set(CABLE["two"], "on")  # the car integration read the car
+
+    hass.services.async_register("homeassistant", "update_entity", update)
+    charger, cars = await _setup(hass, extra=READ_AGAIN)
+    with patch.object(charger.runtime_data, "_notify") as notify:
+        await _set(hass, STATUS, "awaiting_start")
+        assert active_car_id(hass, charger.entry_id) == cars[1].entry_id and notify.call_count == 0
+    await _unload(hass, cars)
+
+
+async def test_a_car_integration_that_does_not_answer_is_waited_for_only_a_little_while(hass: HomeAssistant) -> None:
+    async def update(call) -> None:
+        await asyncio.sleep(60)
+
+    hass.services.async_register("homeassistant", "update_entity", update)
+    charger, cars = await _setup(hass, extra=READ_AGAIN)
+    detector = charger.runtime_data._detector
+    assert detector.wants_reread()
+    with patch("custom_components.cable_juice_planner.car_detection.REREAD_WAIT", 0.05):
+        assert await detector.async_reread() is True
     await _unload(hass, cars)
