@@ -89,6 +89,22 @@ def test_a_bought_kwh_label_never_stands_beside_a_price_that_is_not_its_own(leve
     assert any(match.group(4) for match in rows), "the scenario has a row whose price is not what was bought"
 
 
+@pytest.mark.parametrize("settings", [WORK, {**WORK, **TRIP}], ids=["work plan", "work plan and trip"])
+def test_a_row_shows_its_departure_and_homecoming_as_one_span_without_stray_asterisks(settings: dict) -> None:
+    """The times come in italic: bolded one by one they ran together as ***07:00*****-*15:00***."""
+    _, result = _plan("fremsynet", settings=settings)
+    rows = [line for line in _departure_plan(result).splitlines() if line.startswith("|") and "<br>" in line]
+
+    assert rows
+    for row in rows:
+        day_cell = row.split("|")[2]
+        assert "****" not in day_cell, row
+        assert re.search(r"<br>\*\*\*\d\d:\d\d(-\d\d:\d\d)?\*\*\* $", day_cell), row
+    assert any("***07:00-15:00***" in row for row in rows), rows
+    if "trip_date_time" in settings:
+        assert any("***10:00-20:00***" in row for row in rows), rows
+
+
 def test_a_price_of_nothing_is_shown_beside_the_bought_kwh() -> None:
     def free(snap) -> None:
         for day in (snap.now.date(), snap.now.date() + datetime.timedelta(days=1)):

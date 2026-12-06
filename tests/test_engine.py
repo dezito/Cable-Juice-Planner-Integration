@@ -1968,7 +1968,10 @@ def test_the_displays_show_the_set_departure_while_the_car_is_charged_after_it()
     today = engine.charging_plan[0]
     assert today["work_goto"] > departure and today["work_departure"] == departure
     assert str(departure) in str(result.attributes)
-    assert "*07:00*" in str(result.attributes) and "*07:30*" not in str(result.attributes)
+    attrs = str(result.attributes)
+    moved = f"{today['work_goto']:%H:%M}"
+    assert f"{DAY:%d/%m}***<br>***07:00-" in attrs, "today's row shows the departure as set"
+    assert f"***{moved}" not in attrs and f"*{moved}*" not in attrs
 
     settings = {
         "trip_date_time": departure,
