@@ -3,6 +3,7 @@
     "charger_choice": {
       "title": "Fahrzeug an {charger} wählen",
       "message": "An {charger} ist ein Fahrzeug angesteckt, aber nicht erkennbar welches. Das Laden ist gestoppt, bis du das Fahrzeug wählst.",
+      "message_guest": "An {charger} ist ein Fahrzeug angesteckt. Die Ladestation hat bei einer kurzen Probeladung Strom gezogen, aber keines deiner Fahrzeuge hat sich gemeldet, es kann also ein Gastauto sein. Das Laden ist gestoppt, bis du wählst.",
       "action": "Fahrzeug wählen",
       "guest": "Gastauto",
       "selected": "{car} an {charger} gewählt",

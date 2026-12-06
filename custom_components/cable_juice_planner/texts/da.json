@@ -3,6 +3,7 @@
     "charger_choice": {
       "title": "Vælg bil på {charger}",
       "message": "Der er sat en bil i {charger}, men det kan ikke ses hvilken. Opladningen er stoppet, indtil du vælger bilen.",
+      "message_guest": "Der er sat en bil i {charger}. Laderen trak strøm under en kort prøveladning, men ingen af dine biler meldte sig, så det kan være en gæstebil. Opladningen er stoppet, indtil du vælger.",
       "action": "Vælg bil",
       "guest": "Gæstebil",
       "selected": "{car} valgt på {charger}",

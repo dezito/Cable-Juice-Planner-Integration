@@ -3,6 +3,7 @@
     "charger_choice": {
       "title": "Wybierz samochód przy {charger}",
       "message": "Do {charger} podłączono samochód, ale nie wiadomo który. Ładowanie jest zatrzymane, dopóki nie wybierzesz samochodu.",
+      "message_guest": "Do {charger} podłączono samochód. Ładowarka pobierała prąd podczas krótkiego ładowania próbnego, ale żaden z twoich samochodów się nie zgłosił, więc może to być auto gościa. Ładowanie jest zatrzymane, dopóki nie wybierzesz.",
       "action": "Wybierz samochód",
       "guest": "Auto gościa",
       "selected": "Wybrano {car} na {charger}",

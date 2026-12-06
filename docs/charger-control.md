@@ -119,7 +119,7 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
 
 - **The plugged-in car** is on the charger (*Plugged-in car*, `select.cjp_charger_<n>_active_car`). It is found
   automatically (below), or you choose it there. A charger with one car always has that car, so nothing changes for it.
-- **Until the car is known, charging is stopped.** You get a notification when something is plugged in and no car has
+- **Until the car is known, charging is stopped** (but for a short trial charge, below). You get a notification when something is plugged in and no car has
   been found: after the time the cars may take to report their plug-in (below), else at once. The choice is forgotten at
   every unplug (a short unplug of under two minutes is the same plug-in). The last car is never assumed at once; only after an
   hour without an answer is the car that is nearly always the one at this time of the week assumed (*Nobody answers*, below).
@@ -159,7 +159,7 @@ is home counts; a car that is away does not keep you waiting. A car that reports
 up to 10 minutes later.
 
 **How the car was chosen** is shown as the attribute `method` of *Plugged-in car*: `manual` (you), `plug_sensor` (the
-cable sensor of the car), `only_candidate` (the only car that can use the charger), `history` (assumed from the log, after an
+cable sensor of the car), `only_candidate` (the only car that can use the charger), `trial_charge` (the only car that reported during the trial charge), `history` (assumed from the log, after an
 hour without an answer) or `guest` (a guest's car, below). The last plug-ins of the charger
 (time, weekday, car and method; no names) are kept in a log, and the last 10 are in the debug export with the cars
 numbered, not named.
@@ -178,6 +178,17 @@ select; the notification is replaced at once, silently, by what was chosen. The 
 question pressed later, on another phone, or of an old question does nothing. Swiping the notification away changes
 nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
 persistent notification in Home Assistant always has a link to the select.
+
+**Trial charge.** When none of the cars has reported by the time you would be asked, and finding the car is on, CJP lets
+the charger charge for a few minutes at the lowest current (6 A on the charger's phases) so that a sleeping car wakes and
+reports its plug-in: `charger_action` of the charger (and of every car on it) shows `charge` with `car_active: false`, so
+nothing is sent to any car. It is made once per plug-in, never when something is charging already, when you chose *none*,
+when finding is off, with only one car, with no car at home, or when the circuit's room or the charger's maximum is not
+known or is below 6 A. It lasts as long as the cars may take to report, 3 to 10 minutes (at most about 0.7 kWh at three
+phases), and always ends with a stop. The car whose cable sensor reports plugged in during the trial, when it is the only
+one and surely at home, is chosen (`method`: `trial_charge`). When the charger drew power and no car reported, a guest's
+car may be plugged in: you are asked with *Guest car* first, and nothing is assumed from the log. When no power was drawn
+(the car is full or sleeps on), you are asked as usual. What the trial charged is booked as any unbooked charging.
 
 **Nobody answers.** When the question has been open for an hour, the car that was almost always the one at this time of the
 week is assumed: of the plug-ins of the same weekday within 12 weeks and 3 hours of this time of day there must be at least

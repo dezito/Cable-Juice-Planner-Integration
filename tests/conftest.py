@@ -163,6 +163,16 @@ async def async_advance(hass: HomeAssistant, seconds: float) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_trial_charge(request, monkeypatch) -> None:
+    """The trial charge (charger_unit.py) delays the question by minutes: only its own tests have it."""
+    if request.module.__name__.endswith("test_trial_charge"):
+        return
+    from custom_components.cable_juice_planner.charger_unit import ChargerUnit
+
+    monkeypatch.setattr(ChargerUnit, "_start_trial", lambda self: False)
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow custom_components/cable_juice_planner to be loaded in every test."""
     yield

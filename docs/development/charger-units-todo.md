@@ -212,9 +212,10 @@ written next to the item. Slices are built in this order; every slice has tests,
   message, a swipe keeps things as they are). Android shows at most 3 buttons: the question has 3 (user decision, no setting), the most
   likely cars first, "Guest car" and "Open" last; other notify services keep the link and the persistent notification
 - [x] **C8** A car whose position is old "away" is put first in the buttons, never chosen from it
-- [ ] **P** Trial charge as the last resort before the user is asked: the minimum current for the cars' update interval,
-  once per plug-in, only with charger actions; the car that shows it is charging (its cable or a charging status, the
-  charge port, the car's own battery level rising, ...) is chosen when it is exactly one
+- [x] **P** Trial charge as the last resort before the user is asked: 6 A for 3 to 10 minutes (the cars' report interval),
+  once per plug-in, published on the charger's and the cars' `charger_action` with `car_active: false`; evidence is only
+  a fresh cable report of plugged in (surely home) after the start, exactly one car. Not used as evidence: the charge port
+  and the battery level (a 1 % step takes about 25 minutes at 1.4 kW). Drew power and nobody reported: a guest suspicion
 - [x] **H** After one hour without an answer the most likely car is chosen from the log of the same weekday (at least 3
   such plug-ins within 12 weeks, the plug-in hour within 3 hours, at least 70 % and twice the next car), only when the car
   is home and not on another charger, and never when the trial charge suggested a guest (P is not built yet: that check

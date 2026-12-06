@@ -67,6 +67,7 @@ from .const import (
     METHOD_MANUAL,
     METHOD_ONLY_CANDIDATE,
     METHOD_HISTORY,
+    METHOD_TRIAL_CHARGE,
     NOTIFY_BUTTONS,
     METHOD_PLUG_SENSOR,
     SIGNAL_CHARGER_LINKS,
@@ -98,6 +99,11 @@ GUESS_AFTER = datetime.timedelta(hours=1)
 GUESS_MIN_SAMPLES = 3  # decided plug-ins of the same weekday and time of day that the guess needs
 GUESS_MIN_SHARE = 0.7  # of them, the likeliest car's share at least
 GUESS_MIN_RATIO = 2  # and at least this many times the second car's count
+# the trial charge: before the user is asked, the charger is let to charge at the lowest current, so that a sleeping car wakes
+# and reports its plug-in. Once per plug-in, never longer than TRIAL_MAX (about 0.7 kWh at three phases), always ended by a stop
+TRIAL_AMPS = 6
+TRIAL_MIN = datetime.timedelta(minutes=3)
+TRIAL_MAX = datetime.timedelta(minutes=10)
 
 
 class ChargerUnit:
@@ -124,6 +130,10 @@ class ChargerUnit:
         self._restoring = False  # the choice comes back as soon as the cars have seen the plug-in
         self._cancel_ask: Callable[[], None] | None = None
         self._cancel_guess: Callable[[], None] | None = None  # the question has been open for an hour: the likeliest car is assumed
+        self._trial: dict[str, Any] | None = None  # the trial charge that is running: when it started, its amps, whether it drew
+        self._cancel_trial: Callable[[], None] | None = None
+        self._trial_done = False  # a trial charge has been made for what is plugged in now
+        self._guest_suspected = False  # the trial made the charger draw power, and no car of the house reported: a guest's car?
         self._cancel_contradiction: Callable[[], None] | None = None
 
     async def async_load_log(self) -> None:
@@ -156,10 +166,12 @@ class ChargerUnit:
 
     @callback
     def _cancel_timers(self) -> None:
-        for cancel in (self._cancel_ask, self._cancel_guess, self._cancel_contradiction):
+        for cancel in (self._cancel_ask, self._cancel_guess, self._cancel_contradiction, self._cancel_trial):
             if cancel:
                 cancel()
-        self._cancel_ask = self._cancel_guess = self._cancel_contradiction = None
+        # a trial charge that is running is not kept: the charger stops charging with the published state of an unloaded unit
+        self._cancel_ask = self._cancel_guess = self._cancel_contradiction = self._cancel_trial = None
+        self._trial = None
 
     def _held(self) -> bool:
         """Which car is on the charger cannot be told: several can use it, or its one car is on another, and none is chosen."""
@@ -210,6 +222,8 @@ class ChargerUnit:
         elif status in PLUGGED_STATUS:
             plugged_in, self._plugged = self._plugged is False, True
             if plugged_in:
+                if self._unplugged_at is None or dt_util.utcnow() - self._unplugged_at >= SAME_PLUG_IN:
+                    self._trial_done = self._guest_suspected = False  # another plug-in; a short unplug is the same one
                 self._detector.charger_plugged_in()
                 if not self._restore_choice():
                     self.log.open(dt_util.utcnow())
@@ -337,7 +351,7 @@ class ChargerUnit:
         """Before the user is asked: what the cars say now may tell which car it is."""
         await self._reread_cars()
         if self._asked and self._held() and (coordinator := self._coordinator()) is not None:
-            self._notify(coordinator)
+            self._ask_or_trial(coordinator)
 
     @callback
     def _ask_user(self, coordinator) -> None:
@@ -345,6 +359,105 @@ class ChargerUnit:
         if find_car_auto(self.entry) and not self._no_auto and self._detector.wants_reread() and len(candidate_cars(self.hass, self.entry.entry_id)) > 1:
             self.entry.async_create_background_task(self.hass, self._ask_after_reread(), name="cjp_ask_car")
         else:
+            self._ask_or_trial(coordinator)
+
+    @callback
+    def _ask_or_trial(self, coordinator) -> None:
+        """The last resort before the user is asked: a trial charge, when it can be made."""
+        if not self._start_trial():
+            self._notify(coordinator)
+
+    def _trial_phase_amps(self) -> dict[int, int] | None:
+        """The current of a trial charge per phase, None when none can be made safely: the phases, the charger's maximum and the
+        circuit's room are all known and enough for the lowest current."""
+        # nothing is on the charger yet: the cars that can be are asked, and the lowest of what they say (and what the charger
+        # itself limits) is used, so a car that disagrees can only make the trial smaller
+        defaults, limits = default_options(), self.entry.data.get(CONF_CHARGER_LIMITS) or {}
+        try:
+            cars = candidate_cars(self.hass, self.entry.entry_id)
+            phases = int(min(float(car.options.get("charging_phases", defaults.get("charging_phases"))) for car in cars))
+            maximum = min(float(car.options.get("charging_max_amp", defaults.get("charging_max_amp"))) for car in cars)
+            if limits.get("charging_phases") is not None:
+                phases = min(phases, int(float(limits["charging_phases"])))
+            if limits.get("charging_max_amp") is not None:
+                maximum = min(maximum, float(limits["charging_max_amp"]))
+        except (TypeError, ValueError):
+            return None
+        if phases not in (1, 3) or maximum < TRIAL_AMPS:
+            return None
+        _state, attributes = charger_action_state(self.hass, self.entry.entry_id, None)
+        if attributes.get("site_limited"):
+            return None
+        amps = {}
+        for phase in (1, 2, 3):
+            amps[phase] = TRIAL_AMPS if phase <= phases else 0
+            room = attributes.get(f"circuit_phase_{phase}_amps")
+            if amps[phase] and not (isinstance(room, (int, float)) and not isinstance(room, bool) and room >= TRIAL_AMPS):
+                return None  # the circuit's room is not known or is less than the trial needs
+        return amps
+
+    def trial_amps(self) -> dict[int, int] | None:
+        """The current per phase while a trial charge runs (charger_action_state publishes it), else None."""
+        return dict(self._trial["amps"]) if self._trial is not None else None
+
+    @callback
+    def _start_trial(self) -> bool:
+        """Let the charger charge at the lowest current for a few minutes, so that the car that is plugged in wakes up and reports.
+
+        Only when finding the car is on and nothing is chosen, nothing is charging already (the charge is the cars' report that
+        we want), the car cannot be told from what they said, there is more than one car, once per plug-in.
+        """
+        cars = candidate_cars(self.hass, self.entry.entry_id)
+        if (
+            self._trial is not None or self._trial_done or not find_car_auto(self.entry) or self._no_auto
+            or self.entry.data.get(CONF_NO_CAR) or len(cars) < 2 or not self._held()
+            or self._current_status() not in CHARGER_READY_STATUS or not any(self._detector.is_home(car.entry_id) for car in cars)
+        ):
+            return False
+        amps = self._trial_phase_amps()
+        if amps is None:
+            return False
+        wait = min(max(self._detector.wait_for(), TRIAL_MIN), TRIAL_MAX)
+        self._trial_done = True
+        self._trial = {"started": dt_util.utcnow(), "amps": amps, "drew": False}
+        self._cancel_trial = async_call_later(self.hass, wait.total_seconds(), self._trial_over)
+        _LOGGER.info("%s: trial charge at %s A for %s to wake the cars", self.entry.title, TRIAL_AMPS, wait)
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        return True
+
+    @callback
+    def _end_trial(self) -> None:
+        """The trial charge ends without a result (unplugged, a car chosen, the finding turned off): the charger stops again."""
+        if self._cancel_trial:
+            self._cancel_trial()
+            self._cancel_trial = None
+        if self._trial is not None:
+            self._trial = None
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
+    def _trial_over(self, _now) -> None:
+        """The trial charge is over: stop, then see which car reported its plug-in in the meantime, else ask."""
+        self._cancel_trial = None
+        trial, self._trial = self._trial, None
+        if trial is None:
+            return
+        drew = trial["drew"] or self._draws_now()
+        self._ask_stop()  # always: the charger is stopped again whatever came of it
+        if not self._held() or (coordinator := self._coordinator()) is None:
+            return
+        cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
+        reporting = [
+            car for car in self._detector.plugged_since(trial["started"]) if car in cars and self._ready(car) and not self._plugged_elsewhere(car)
+        ]
+        if len(reporting) == 1 and not self._no_auto and find_car_auto(self.entry) and not self.entry.data.get(CONF_NO_CAR) and self._plugged:
+            _LOGGER.info("%s: car found from its report during the trial charge", self.entry.title)
+            _store_active_car(self.hass, self.entry, reporting[0], auto=True, method=METHOD_TRIAL_CHARGE)
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+            return
+        # the charger drew power and none of the cars of the house said it is theirs: a guest's car may be plugged in
+        self._guest_suspected = drew and not reporting
+        if self._asked:
             self._notify(coordinator)
 
     @callback
@@ -490,17 +603,24 @@ class ChargerUnit:
     @callback
     def _check_drawing(self, _now) -> None:
         """No car chosen and still charging: ask for the stop again."""
-        if not self._held():
+        if not self._held() or self._trial is not None:
             return
+        if self._draws_now():
+            self._ask_stop()
+
+    def _draws_now(self) -> bool:
         entities = self.entry.data.get(CONF_CHARGER_ENTITIES) or {}
         state = self.hass.states.get(entities.get("charger_power_entity_id") or "")
         value = float_or_none(state.state) if state is not None else None
         factor = power_factor_to_w(state.attributes.get("unit_of_measurement")) if value is not None else None
-        if self._current_status() in CHARGER_CHARGING_STATUS or (value is not None and factor and abs(value) * factor > HELD_DRAW_WATT):
-            self._ask_stop()
+        return self._current_status() in CHARGER_CHARGING_STATUS or bool(value is not None and factor and abs(value) * factor > HELD_DRAW_WATT)
 
     @callback
     def _ask_stop(self) -> None:
+        if self._trial is not None:
+            # the trial charge asks the charger to charge: that it does is what it is for (the stop comes when the trial is over)
+            self._trial["drew"] = self._trial["drew"] or self._current_status() in CHARGER_CHARGING_STATUS
+            return
         coordinator = self._coordinator()
         if coordinator is None:
             return
@@ -566,7 +686,8 @@ class ChargerUnit:
         prefix = f"CJP{number}_{nonce}_"
         options = [{"action": f"{prefix}{car.entry_id}", "title": car_label(car)} for car in self._ranked_cars()]
         if guest_car_id(self.hass, self.entry) is not None:
-            options.insert(2, {"action": f"{prefix}guest", "title": coordinator.t("ui.charger_choice.guest")})
+            # first when the trial charge drew power and no car said it is theirs
+            options.insert(0 if self._guest_suspected else 2, {"action": f"{prefix}guest", "title": coordinator.t("ui.charger_choice.guest")})
         if len(options) > NOTIFY_BUTTONS:  # the Android companion app shows three actions at most
             options = options[: NOTIFY_BUTTONS - 1]
             options.append({"action": "URI", "title": coordinator.t("ui.charger_choice.action"), "uri": f"entityId:select.cjp_charger_{number}_active_car"})
@@ -578,7 +699,7 @@ class ChargerUnit:
             return  # the user has answered
         number = self.entry.data.get(CONF_CHARGER_NUMBER)
         title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
-        message = coordinator.t("ui.charger_choice.message", charger=self.entry.title)
+        message = coordinator.t("ui.charger_choice.message_guest" if self._guest_suspected else "ui.charger_choice.message", charger=self.entry.title)
         # the way to the select is always in the persistent notification, also for a notify service that shows no buttons
         link = f"[{coordinator.t('ui.charger_choice.action')}](/config/entities?search=cjp_charger_{number}_active_car)"
         persistent_notification.async_create(self.hass, f"{message}\n\n{link}", title=title, notification_id=f"cjp_charger_{number}_choose_car")
@@ -594,6 +715,8 @@ class ChargerUnit:
 
     def _guessed_car(self) -> str | None:
         """The car that was almost always the one at this time of the week, when the log is clear and it can be here now."""
+        if self._guest_suspected:
+            return None  # the charger drew power and no car of the house said it is theirs: a guest's car, not the usual one
         counts: dict[str, int] = {}
         cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
         # as of the plug-in, not of now: an evening plug-in is compared with evenings, also when the hour is over at midnight
@@ -685,6 +808,7 @@ class ChargerUnit:
         if self._cancel_guess:
             self._cancel_guess()
             self._cancel_guess = None
+        self._end_trial()
         if self._asked:
             self._asked = False
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
@@ -887,6 +1011,9 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
                 charger_enabled=True, mode="normal", stop_request=unit.stop_requests if unit is not None else 0, site_limited=False,
                 phase_1_amps=0, phase_2_amps=0, phase_3_amps=0,
             )
+            if unit is not None and (trial := unit.trial_amps()) is not None:
+                value = "charge"  # the trial charge (charger_unit.py): the lowest current, and none of the car's own commands
+                attributes.update(car_active=False, **{f"phase_{phase}_amps": amps for phase, amps in trial.items()})
         else:
             value = 0
     return value, attributes
@@ -937,6 +1064,9 @@ def charger_action_state(
     )
     if not cars:
         attributes.update(_empty_charger_circuit(hass, charger_id, list(ready.values())))
+    if unit is not None and (trial := unit.trial_amps()) is not None:
+        attributes.update(car_active=False, **{f"phase_{phase}_amps": amps for phase, amps in trial.items()})
+        return "charge", attributes  # the trial charge (charger_unit.py)
     return "stop", attributes
 
 
