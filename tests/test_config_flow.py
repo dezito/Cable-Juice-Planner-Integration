@@ -326,11 +326,12 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
 
 ENERGY_SOLAR = "sensor.energy_solar_power"
 ENERGY_BATTERY = "sensor.energy_battery_power"
+ENERGY_CAPACITY = 9.6  # the battery's usable capacity in the Energy dashboard (kWh)
 POWERWALL_LEVEL = "sensor.powerwall_battery_level"
 
 
-async def _energy_dashboard(hass: HomeAssistant) -> None:
-    """An Energy dashboard with one solar and one battery source, each with a plain power sensor in W."""
+async def _energy_dashboard(hass: HomeAssistant, battery_power: bool = True) -> None:
+    """An Energy dashboard with one solar and one battery source, each with a plain power sensor in W, and the battery's size."""
     hass.config.components.add("energy")
     for entity_id in (ENERGY_SOLAR, ENERGY_BATTERY):
         hass.states.async_set(entity_id, "1000", {"unit_of_measurement": "W", "device_class": "power"})
@@ -342,7 +343,8 @@ async def _energy_dashboard(hass: HomeAssistant) -> None:
                 "type": "battery",
                 "stat_energy_from": "sensor.battery_in",
                 "stat_energy_to": "sensor.battery_out",
-                "stat_rate": ENERGY_BATTERY,
+                **({"stat_rate": ENERGY_BATTERY} if battery_power else {}),
+                "capacity": ENERGY_CAPACITY,
             },
         ],
         "device_consumption": [],
@@ -354,6 +356,14 @@ def _suggested(result, key: str):
     for marker in result["data_schema"].schema:
         if str(marker) == key:
             return (marker.description or {}).get("suggested_value")
+    raise AssertionError(f"{key} is not on the form")
+
+
+def _default(result, key: str):
+    """The default of a field of the form (a required number shows it as its value)."""
+    for marker in result["data_schema"].schema:
+        if str(marker) == key:
+            return marker.default()
     raise AssertionError(f"{key} is not on the form")
 
 
@@ -497,6 +507,29 @@ async def test_a_restored_backup_wins_over_the_energy_dashboard(hass: HomeAssist
     assert result["data"]["restore_backup"] == name
     assert result["options"]["production_entity_id"] == ""
     assert result["options"]["powerwall_watt_flow_entity_id"] == BACKUP_BATTERY
+
+
+async def test_the_energy_dashboard_pre_fills_the_home_battery_size(hass: HomeAssistant, detection) -> None:
+    await _energy_dashboard(hass)
+    result = await _to_powerwall(hass)
+    assert result["step_id"] == "powerwall"
+    assert _default(result, "powerwall_battery_size") == ENERGY_CAPACITY
+
+
+async def test_no_battery_size_without_the_battery_power_sensor(hass: HomeAssistant, detection) -> None:
+    """The size fields are hidden without the power sensor: the Energy dashboard's capacity is not filled in unseen."""
+    await _energy_dashboard(hass, battery_power=False)
+    result = await _to_powerwall(hass)
+    assert _default(result, "powerwall_battery_size") == default_options()["powerwall_battery_size"] != ENERGY_CAPACITY
+
+
+async def test_the_battery_size_of_a_restored_backup_wins_over_the_energy_dashboard(hass: HomeAssistant, tmp_path: Path, detection) -> None:
+    hass.config.config_dir = str(tmp_path)
+    await _energy_dashboard(hass)
+    name = _write_backup(tmp_path, {"powerwall_watt_flow_entity_id": BACKUP_BATTERY, "powerwall_battery_size": 20.0})
+    result = await _configure(hass, await _start_instance(hass), "restore_backup", {"backup": name})
+    result = await _to_powerwall(hass, result)
+    assert _default(result, "powerwall_battery_size") == 20.0
 
 
 def test_the_solar_forecast_picker_offers_the_three_integrations() -> None:
@@ -703,3 +736,67 @@ async def test_config_flow_rejects_an_invalid_dashboard_icon(hass: HomeAssistant
     # the icon is optional: left out it is the default one
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: "flow", "language": "da"})
     assert result["step_id"] == "charger"
+
+
+def _visible(result) -> dict:
+    """The visible conditions of the form's fields (only the fields that have one)."""
+    return {str(marker): marker.visible for marker in result["data_schema"].schema if getattr(marker, "visible", None) is not None}
+
+
+HOME_BATTERY = {"field": "powerwall_watt_flow_entity_id", "operator": "exists"}
+HOME_BATTERY_FIELDS = ("powerwall_battery_size", "powerwall_charging_power_limit", "powerwall_discharging_power")
+
+
+async def _options_to_powerwall(hass: HomeAssistant, entry):
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "menu_home"})
+    assert result["step_id"] == "home"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert result["step_id"] == "powerwall"
+    return result
+
+
+async def test_the_home_battery_fields_are_shown_only_with_its_power_sensor(hass: HomeAssistant, loaded_entry, detection) -> None:
+    """Home Assistant 2026.11+ hides the level, size and power of the home battery without its power sensor; a hidden field
+    keeps its saved value."""
+    result = await _options_to_powerwall(hass, loaded_entry)
+    assert _visible(result) == dict.fromkeys(HOME_BATTERY_FIELDS, HOME_BATTERY)
+    size = loaded_entry.options.get("powerwall_battery_size")
+    assert not loaded_entry.options.get("powerwall_watt_flow_entity_id")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**form_defaults(result), "powerwall_battery_size": 33.0})
+    assert result["type"] is FlowResultType.CREATE_ENTRY  # without a home battery there is no detection page
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert loaded_entry.options.get("powerwall_battery_size") == size != 33.0  # hidden: the value sent anyway is not saved
+
+    hass.states.async_set(ENERGY_BATTERY, "0", {"unit_of_measurement": "W", "device_class": "power"})
+    result = await _options_to_powerwall(hass, loaded_entry)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "powerwall_watt_flow_entity_id": ENERGY_BATTERY, "powerwall_battery_size": 33.0}
+    )
+    assert result["step_id"] == "detection_review"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert loaded_entry.options["powerwall_watt_flow_entity_id"] == ENERGY_BATTERY
+    assert loaded_entry.options["powerwall_battery_size"] == 33.0
+
+
+def test_the_home_battery_condition_needs_its_power_sensor_on_the_page() -> None:
+    from custom_components.cable_juice_planner.const import default_options
+    from custom_components.cable_juice_planner.flow.schema import build_schema, normalize_input
+
+    # on a page without the power sensor the condition is not set: it would read the sensor as empty and hide the field
+    assert not any(getattr(m, "visible", None) for m in build_schema(["powerwall_battery_size"], default_options()).schema)
+    assert normalize_input(["powerwall_battery_size"], {"powerwall_battery_size": 12}) == {"powerwall_battery_size": 12.0}
+    # a cleared optional field on the page is still saved as empty; only the hidden ones are left out
+    keys = ["powerwall_watt_flow_entity_id", "powerwall_battery_level_entity_id", *HOME_BATTERY_FIELDS]
+    # the level sensor stays shown (used without the power sensor too), so clearing it is saved
+    assert normalize_input(keys, {}) == {"powerwall_watt_flow_entity_id": "", "powerwall_battery_level_entity_id": ""}
+    shown = {"powerwall_battery_size": 12, "powerwall_charging_power_limit": 3000, "powerwall_discharging_power": 4000}
+    assert normalize_input(keys, {"powerwall_watt_flow_entity_id": "sensor.battery_power", **shown}) == {
+        "powerwall_watt_flow_entity_id": "sensor.battery_power",
+        "powerwall_battery_level_entity_id": "",  # shown and cleared
+        "powerwall_battery_size": 12.0,
+        "powerwall_charging_power_limit": 3000.0,
+        "powerwall_discharging_power": 4000.0,
+    }

@@ -292,6 +292,7 @@ async def _async_migrate_removed_fill_up(hass: HomeAssistant, entry: ConfigEntry
                 hass,
                 DOMAIN,
                 f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}",
+                config_entry_id=entry.entry_id,
                 is_fixable=False,
                 is_persistent=True,
                 severity=ir.IssueSeverity.WARNING,

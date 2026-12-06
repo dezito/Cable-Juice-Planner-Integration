@@ -101,6 +101,7 @@ async def test_a_saved_copy_with_old_cards_raises_the_repair_until_the_copy_is_c
     issue = _issue(hass, entry)
     assert issue is not None and issue.translation_key == dashboard_build.DASHBOARD_ISSUE
     assert issue.translation_placeholders == {"name": entry.title}
+    assert issue.config_entry_id == entry.entry_id  # removed with the entry
 
     await save(CLEAN)
     assert _issue(hass, entry) is None
@@ -147,6 +148,12 @@ async def test_removing_the_dashboard_file_removes_the_repair(hass: HomeAssistan
     assert ir.async_get(hass).async_get_issue(DOMAIN, dashboard_issue_id(entry_id)) is not None
     await dashboard_build.async_remove_dashboard_file(hass, entry_id)
     assert ir.async_get(hass).async_get_issue(DOMAIN, dashboard_issue_id(entry_id)) is None
+
+
+async def test_no_repair_for_an_entry_home_assistant_no_longer_knows(hass: HomeAssistant) -> None:
+    """A check that ends after the entry was removed raises nothing: Home Assistant would never clear that repair."""
+    dashboard_build._async_check_custom_copy(hass, "entry-removed", "Tesla", OLD)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, dashboard_issue_id("entry-removed")) is None
 
 
 def test_the_repair_has_texts_in_every_language() -> None:

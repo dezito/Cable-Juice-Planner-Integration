@@ -28,7 +28,9 @@ PHASES = {f"phase_l{i}_entity_id": f"sensor.grid_l{i}" for i in (1, 2, 3)}
 
 
 def _site(hass: HomeAssistant) -> CJPSite:
-    return CJPSite(hass, make_site_entry(fuse_l1=25, fuse_l2=25, fuse_l3=25, margin=1, **PHASES))
+    entry = make_site_entry(fuse_l1=25, fuse_l2=25, fuse_l3=25, margin=1, **PHASES)
+    entry.add_to_hass(hass)  # registered like a real site entry: its repairs are linked to it
+    return CJPSite(hass, entry)
 
 
 def _attributes(unit: str | None) -> dict:
@@ -202,6 +204,7 @@ async def test_a_phase_sensor_in_an_energy_unit_raises_the_repair(hass: HomeAssi
     assert issue is not None
     assert issue.translation_key == ISSUE_PHASE_UNITS
     assert issue.severity == ir.IssueSeverity.ERROR
+    assert issue.config_entry_id == site.entry.entry_id  # removed with the site entry
     assert issue.translation_placeholders == {"entities": "- sensor.grid_l2 (kWh)\n- sensor.grid_l3 (Wh)"}
 
 
