@@ -378,7 +378,8 @@ class ChargerUnit:
                 _store_active_car(self.hass, self.entry, free, auto=True, method=METHOD_ONLY_CANDIDATE)
                 async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             return
-        reported = self._detector.reported()
+        # a car that was only assumed from the log is contradicted by any other car that is plugged in meanwhile
+        reported = self._detector.reported(any_time=chosen is not None and self.entry.data.get(CONF_ACTIVE_CAR_METHOD) == METHOD_HISTORY)
         if chosen is not None:
             if self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and any(car != chosen for car in reported):
                 self._drop_found_car("another car reports a plug-in too")
@@ -605,6 +606,8 @@ class ChargerUnit:
         # what the cars say now must not speak against it: at home (not unknown, not away), started, not on another charger
         if not self._detector.is_home(best) or not self._ready(best) or self._plugged_elsewhere(best):
             return None
+        if self._detector.says_unplugged(best):
+            return None  # its cable said out after this plug-in: a car that sleeps says nothing, but one that says out is not it
         return best
 
     @callback

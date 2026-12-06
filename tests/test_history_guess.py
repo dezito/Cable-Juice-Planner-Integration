@@ -16,7 +16,7 @@ from custom_components.cable_juice_planner.const import (
     METHOD_MANUAL,
 )
 
-from .test_car_detection import HOME, SELECT, _later, _set, _setup, _unload
+from .test_car_detection import CABLE, HOME, SELECT, STATUS, _later, _set, _setup, _unload
 from .test_choose_notification import _ask, _sent
 
 
@@ -105,6 +105,44 @@ async def test_nothing_is_assumed_when_the_user_answered_or_finding_is_off(hass:
     hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_FIND_CAR_AUTO: False})
     _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
     assert await _asked_then_an_hour(hass, freezer, charger) == []
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_a_car_whose_cable_says_out_after_the_plug_in_is_not_assumed(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _ask(hass, freezer, charger)
+    await _later(hass, freezer, 5)
+    hass.states.async_set(CABLE["two"], "off")  # the car reports again: not plugged in
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _later(hass, freezer, 61)
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_an_assumed_car_is_given_up_when_another_car_is_plugged_in_meanwhile(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _asked_then_an_hour(hass, freezer, charger)
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    await _set(hass, CABLE["one"], "on")  # far from the charger's plug-in, but plugged in while it is: it may be this one
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) is None
+    await _later(hass, freezer, 61)
+    assert active_car_id(hass, charger.entry_id) is None  # and it is not assumed again for this plug-in
+    await _unload(hass, cars)
+
+
+async def test_an_unplug_ends_the_wait_for_the_hour(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _ask(hass, freezer, charger)
+    await _later(hass, freezer, 30)
+    await _set(hass, STATUS, "disconnected")
+    await _later(hass, freezer, 5)
+    await _set(hass, STATUS, "awaiting_start")  # another plug-in: its question starts its own hour
+    await _later(hass, freezer, 31)  # the hour of the first question is over now
     assert active_car_id(hass, charger.entry_id) is None
     await _unload(hass, cars)
 

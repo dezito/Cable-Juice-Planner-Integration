@@ -180,10 +180,10 @@ persistent notification in Home Assistant always has a link to the select.
 **Nobody answers.** When the question has been open for an hour, the car that was almost always the one at this time of the
 week is assumed: of the plug-ins of the same weekday within 12 weeks and 3 hours of this time of day there must be at least
 3, the likeliest car at least 70 % of them and at least twice as many as the next one, and that car must be at home, started
-and not plugged in on another charger. Nothing is assumed with *Find the car automatically* off, after you chose *none*, or
+and not plugged in on another charger, and its cable must not have said *out* since the plug-in. Nothing is assumed with *Find the car automatically* off, after you chose *none*, or
 when what the cars report spoke against a choice. The notification is replaced silently by "assumed", and the car is
-chosen like one found from its cable sensor (it is given up if the cars then contradict it, and the select changes it at
-any time). What was only assumed, and a guest, is never a sample for the next guess.
+chosen like one found from its cable sensor: it is given up, and you are asked again, when its cable goes out or when
+another car reports that it is plugged in, at any time later (the select changes it as well). What was only assumed, and a guest, is never a sample for the next guess.
 
 How many buttons the question has is `number.cjp_charger_<n>_notify_buttons` (3 to 5, default 3). The Android companion app
 shows at most 3 actions of a notification: more are cut off there, so raise it only if your phone or app shows them.

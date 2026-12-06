@@ -239,16 +239,27 @@ class CarDetector:
         user was asked is still found (10 minutes after the time the user is not asked)."""
         return max(DETECT_WINDOW, self.wait_for() + datetime.timedelta(minutes=10))
 
-    def reported(self) -> list[str]:
+    def reported(self, any_time: bool = False) -> list[str]:
         """The cars that may be the one: their own plug-in was seen near the charger's, and they are not surely elsewhere.
-        Only one of them can be found, and only when it is surely home."""
+        Only one of them can be found, and only when it is surely home. With `any_time`, one seen later counts too (it is
+        plugged in while the charger is: the car that was only assumed is contradicted by it)."""
         if self.plugged_at is None:
             return []
         window = self.window()
         return [
             car_id for car_id, seen in self._seen.items()
-            if abs(seen - self.plugged_at) <= window and self._location(car_id) in (None, "home")
+            if ((any_time and seen >= self.plugged_at - window) or abs(seen - self.plugged_at) <= window)
+            and self._location(car_id) in (None, "home")
         ]
+
+    def says_unplugged(self, car_id: str) -> bool:
+        """The car's cable says out, and said so after the charger's plug-in (it was not just left from before it, when the car
+        did not know yet). Without a seen plug-in (Home Assistant started meanwhile) any "out" counts."""
+        cable = self._cars.get(car_id, ("", ""))[0]
+        state = self.hass.states.get(cable) if cable else None
+        if state is None or _plugged(state) is not False:
+            return False
+        return self.plugged_at is None or max(state.last_reported, state.last_updated) > self.plugged_at
 
     def went_out_since(self, car_id: str, at: datetime.datetime) -> bool:
         """The car's cable was seen to go out after this time."""

@@ -151,16 +151,18 @@ def test_nothing_is_sent_to_or_learned_from_the_car_while_a_guest_charges() -> N
     assert sessions and all(item.get("guest") is True and "manual" in str(item["charging_type"]) for item in sessions)
 
 
-def test_a_guest_session_keeps_no_percentage_over_the_hour_and_is_never_merged_with_the_cars_own() -> None:
+def test_a_guest_session_keeps_no_percentage_and_is_never_merged_with_the_cars_own() -> None:
     import datetime
 
     settings = {"allow_manual_charging_now": True}
     engine, _ = _plan(3, level=10.0, settings=settings, edit=_guest, status="awaiting_start", port="on")
     (key, entry), = engine.charging_history_db.items()
-    entry["percentage"] = 7.0
-    own = {**entry, "guest": False, "emoji": entry["emoji"]}
-    own.pop("guest")
+    own = {**entry}
+    own.pop("guest", None)
+    own["percentage"] = 7.0
     engine.charging_history_db[key - datetime.timedelta(minutes=20)] = own
-    # the hour's price is recalculated at :59: the guest's entry has no percentage and the car's own is another entry
     engine.charging_history_combine_and_set()
-    assert engine.charging_history_db[key].get("guest") is True
+    guests = [item for item in engine.charging_history_db.values() if item.get("guest")]
+    cars_own = [item for item in engine.charging_history_db.values() if not item.get("guest")]
+    assert len(guests) == 1 and len(cars_own) == 1  # not merged
+    assert guests[0].get("percentage", 0) == 0 and cars_own[0]["percentage"] == 7.0
