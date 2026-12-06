@@ -104,6 +104,7 @@ class ChargerUnit:
         self._detector.on_interval = self.log.set_interval
         self._remembered: dict[str, Any] | None = None  # the choice that was made while plugged in, for a short unplug
         self._unplugged_at: datetime.datetime | None = None
+        self._restoring = False  # the choice comes back as soon as the cars have seen the plug-in
         self._cancel_ask: Callable[[], None] | None = None
         self._cancel_contradiction: Callable[[], None] | None = None
 
@@ -193,7 +194,7 @@ class ChargerUnit:
                 self._detector.charger_plugged_in()
                 if not self._restore_choice():
                     self.log.open(dt_util.utcnow())
-                    if self._detector.wants_reread():
+                    if len(candidate_cars(self.hass, self.entry.entry_id)) > 1 and self._detector.wants_reread():
                         self.entry.async_create_task(self.hass, self._reread_cars(), name="cjp_reread_cars")
 
     @callback
@@ -219,7 +220,7 @@ class ChargerUnit:
                 self._lapse_old_choice()
             # plugged in (a charger such as Easee may start by itself then), it started charging, or the car was lost
             # while the status said nothing and nobody has been asked
-            if self._held() and self._free_car() is None and new != old and (was is not True or not self._asked or new in CHARGER_CHARGING_STATUS):
+            if self._held() and self._free_car() is None and not self._restoring and new != old and (was is not True or not self._asked or new in CHARGER_CHARGING_STATUS):
                 self._ask_stop()
             if new != old:
                 # after the cars' own listeners have seen this status: choosing a car now is a plug-in of its own for it
@@ -252,23 +253,37 @@ class ChargerUnit:
         if self.entry.data.get(CONF_ACTIVE_CAR) or self.entry.data.get(CONF_NO_CAR):
             return False
         car_id = remembered["car"]
+        if any(other != car_id for other in self._detector.reported()):
+            return False  # another car's cable went on: this is not what was there (also the end of a "none")
         if car_id is not None:
             cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
             if (
                 car_id not in cars or not self._ready(car_id) or self._detector.went_out_since(car_id, unplugged_at)
                 or self._detector.location_of(car_id) not in (None, "home") or self._plugged_elsewhere(car_id)
-                or any(other != car_id for other in self._detector.reported())
             ):
                 return False
-        _LOGGER.info("%s: unplugged for less than two minutes, the choice of the car is kept", self.entry.title)
-        manual = remembered["method"] == METHOD_MANUAL
-        if manual:
-            self._no_auto = True
-        _store_active_car(
-            self.hass, self.entry, car_id, auto=remembered["auto"], none=car_id is None, method=remembered["method"]
-        )
-        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        # after the cars' own listeners have seen this status, as for a car found: else a car that gets the charger back
+        # here and in its own listener would process the one plug-in twice
+        self._restoring = True
+        self.hass.loop.call_soon(self._apply_restore, remembered)
         return True
+
+    @callback
+    def _apply_restore(self, remembered: dict[str, Any]) -> None:
+        self._restoring = False
+        car_id = remembered["car"]
+        if (
+            not self._plugged or self.entry.data.get(CONF_ACTIVE_CAR) or self.entry.data.get(CONF_NO_CAR)
+            or (car_id is not None and car_id not in {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)})
+        ):
+            if self._plugged and self._held() and self._free_car() is None:
+                self._ask_stop()  # the choice does not come back: asked as for any plug-in
+            return
+        _LOGGER.info("%s: unplugged for less than two minutes, the choice of the car is kept", self.entry.title)
+        if remembered["method"] == METHOD_MANUAL:
+            self._no_auto = True
+        _store_active_car(self.hass, self.entry, car_id, auto=remembered["auto"], none=car_id is None, method=remembered["method"])
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     @callback
     def _lapse_old_choice(self) -> None:
@@ -296,7 +311,7 @@ class ChargerUnit:
     @callback
     def _ask_user(self, coordinator) -> None:
         """Ask which car it is, after the cars that want it have read their sensors again."""
-        if find_car_auto(self.entry) and not self._no_auto and self._detector.wants_reread():
+        if find_car_auto(self.entry) and not self._no_auto and self._detector.wants_reread() and len(candidate_cars(self.hass, self.entry.entry_id)) > 1:
             self.entry.async_create_task(self.hass, self._ask_after_reread(), name="cjp_ask_car")
         else:
             self._notify(coordinator)
@@ -413,7 +428,7 @@ class ChargerUnit:
             self._forget_question()
         elif self.entry.data.get(CONF_NO_CAR) and self._asked:
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
-        elif not self._asked and status in PLUGGED_STATUS and self._free_car() is None:
+        elif not self._asked and not self._restoring and status in PLUGGED_STATUS and self._free_car() is None:
             self._ask_stop()
 
     @callback

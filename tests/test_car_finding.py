@@ -26,6 +26,7 @@ from custom_components.cable_juice_planner.const import (
     CONF_ACTIVE_CAR_METHOD,
     CONF_CHOSEN_AT,
     CONF_FIND_CAR_AUTO,
+    CONF_NO_CAR,
     METHOD_HISTORY,
     METHOD_MANUAL,
     METHOD_ONLY_CANDIDATE,
@@ -404,4 +405,32 @@ async def test_a_choice_that_was_dropped_while_plugged_in_does_not_come_back(has
     await _seconds(hass, freezer, 20)
     await _set(hass, STATUS, "awaiting_start")
     assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_none_comes_back_over_a_short_unplug_but_not_when_a_car_reports_in_between(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "none"}, blocking=True)
+    assert charger.data[CONF_NO_CAR] is True
+    await _set(hass, STATUS, "disconnected")
+    await _seconds(hass, freezer, 30)
+    await _set(hass, STATUS, "awaiting_start")
+    assert charger.data.get(CONF_NO_CAR) is True and active_car_id(hass, charger.entry_id) is None
+
+    await _set(hass, STATUS, "disconnected")
+    await _seconds(hass, freezer, 30)
+    await _set(hass, CABLE["two"], "on")  # the guest left, and a car of the house arrived
+    await _set(hass, STATUS, "awaiting_start")
+    assert CONF_NO_CAR not in charger.data and active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    await _unload(hass, cars)
+
+
+async def test_a_restored_choice_is_one_plug_in_for_the_car(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _found_and_unplugged(hass, freezer, 30)
+    coordinator = cars[1].runtime_data
+    with patch.object(coordinator, "async_run_job", wraps=coordinator.async_run_job) as run:
+        await _set(hass, STATUS, "awaiting_start")
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    assert [call.args[0] for call in run.call_args_list].count("charger_status_changed") == 1
     await _unload(hass, cars)
