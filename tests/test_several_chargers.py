@@ -610,3 +610,26 @@ async def test_what_is_filled_in_on_a_charger_without_the_car_follows_the_car_th
     assert car.options["power_voltage"] == 240.0 and car.options["close_circuit_on_stop"] is True
 
     await async_unload_and_join(hass, car)
+
+
+async def test_each_charger_remembers_its_own_last_car_for_a_guest(hass: HomeAssistant) -> None:
+    """A guest is charged as the car that was last on that charger, not as the car that was last anywhere."""
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car
+    from custom_components.cable_juice_planner.const import CONF_LAST_CAR, METHOD_MANUAL
+
+    car, mine, other = await _two_chargers(hass)
+    third = make_entry("three")
+    await async_setup(hass, third)
+    await _give(hass, car, [mine, other])
+    await _give(hass, third, [mine, other])
+    first, second = hass.config_entries.async_get_entry(mine), hass.config_entries.async_get_entry(other)
+
+    _store_active_car(hass, first, car.entry_id, method=METHOD_MANUAL)
+    _store_active_car(hass, second, third.entry_id, method=METHOD_MANUAL)
+    assert first.data[CONF_LAST_CAR] == car.entry_id and second.data[CONF_LAST_CAR] == third.entry_id
+
+    # dropping the choice on the second charger keeps its last car and changes nothing on the first one
+    _store_active_car(hass, second, None)
+    assert second.data[CONF_LAST_CAR] == third.entry_id and first.data[CONF_LAST_CAR] == car.entry_id
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
