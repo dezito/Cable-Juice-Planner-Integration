@@ -213,13 +213,13 @@ written next to the item. Slices are built in this order; every slice has tests,
   likely cars first, "Guest car" and "Open" last; other notify services keep the link and the persistent notification
 - [x] **C8** A car whose position is old "away" is put first in the buttons, never chosen from it
 - [x] **P** Trial charge as the last resort before the user is asked: 6 A for 3 to 10 minutes (the cars' report interval),
-  once per plug-in, published on the charger's and the cars' `charger_action` with `car_active: false`; evidence is only
-  a fresh cable report of plugged in (surely home) after the start, exactly one car. Not used as evidence: the charge port
+  once per plug-in (2 to 4 minutes), published on the charger's and the cars' `charger_action` with `car_active: false`;
+  the evidence is the cars' own cable report (the existing finding), the trial only wakes them. Not made with a grid
+  connection (load balancing cannot count it), without amps steps, after a restart. Not used as evidence: the charge port
   and the battery level (a 1 % step takes about 25 minutes at 1.4 kW). Drew power and nobody reported: a guest suspicion
 - [x] **H** After one hour without an answer the most likely car is chosen from the log of the same weekday (at least 3
   such plug-ins within 12 weeks, the plug-in hour within 3 hours, at least 70 % and twice the next car), only when the car
-  is home and not on another charger, and never when the trial charge suggested a guest (P is not built yet: that check
-  comes with it). Marked as assumed (method `history`, the question on the phone is replaced silently); a guess is never a
+  is home and not on another charger, and never when the trial charge suggested a guest. Marked as assumed (method `history`, the question on the phone is replaced silently); a guess is never a
   sample for the next guess, and a given-up guess is not made again for the plug-in
 - [ ] Not built: changing a car that was found from its cable sensor to another one; the camera
 - [x] `ha-dev`: a car of the old setup (before charger entries) that is migrated at the start, to see the upgrade

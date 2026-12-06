@@ -33,6 +33,7 @@ from .utils.helpers import float_or_none
 from .utils.power import power_factor_to_w
 from .const import (
     CHARGER_CHARGING_STATUS,
+    CHARGER_HELD_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_FACING_ATTRIBUTES,
     CHARGER_KEY_FIELDS,
@@ -100,10 +101,10 @@ GUESS_MIN_SAMPLES = 3  # decided plug-ins of the same weekday and time of day th
 GUESS_MIN_SHARE = 0.7  # of them, the likeliest car's share at least
 GUESS_MIN_RATIO = 2  # and at least this many times the second car's count
 # the trial charge: before the user is asked, the charger is let to charge at the lowest current, so that a sleeping car wakes
-# and reports its plug-in. Once per plug-in, never longer than TRIAL_MAX (about 0.7 kWh at three phases), always ended by a stop
+# and reports its plug-in. Once per plug-in, never longer than TRIAL_MAX (about 0.3 kWh at three phases), always ended by a stop
 TRIAL_AMPS = 6
-TRIAL_MIN = datetime.timedelta(minutes=3)
-TRIAL_MAX = datetime.timedelta(minutes=10)
+TRIAL_MIN = datetime.timedelta(minutes=2)
+TRIAL_MAX = datetime.timedelta(minutes=4)  # under the blueprint's shortest "Restart after" (5 minutes)
 
 
 class ChargerUnit:
@@ -408,18 +409,29 @@ class ChargerUnit:
         we want), the car cannot be told from what they said, there is more than one car, once per plug-in.
         """
         cars = candidate_cars(self.hass, self.entry.entry_id)
+        status = self._current_status()
         if (
             self._trial is not None or self._trial_done or not find_car_auto(self.entry) or self._no_auto
             or self.entry.data.get(CONF_NO_CAR) or len(cars) < 2 or not self._held()
-            or self._current_status() not in CHARGER_READY_STATUS or not any(self._detector.is_home(car.entry_id) for car in cars)
+            # the plug-in was seen by this unit (not after a restart), and the charger only waits: not held back by itself
+            or self._detector.plugged_at is None or not self._plugged
+            or status not in CHARGER_READY_STATUS or status in CHARGER_HELD_STATUS or self._draws_now()
+            # a car that can report (a cable sensor and a location) is at home
+            or not any(self._detector.is_home(car.entry_id) for car in cars) or self._detector.wait_for() <= datetime.timedelta()
+            # no load balancing is there to count the trial: a grid connection is configured
+            or any(entry.data.get(CONF_SITE) for entry in self.hass.config_entries.async_entries(DOMAIN))
+            # the automation must set the current (else the charger starts on its own, up to its maximum)
+            or not any(getattr(getattr(car, "runtime_data", None), "charger_amps_steps", False) for car in cars)
         ):
             return False
         amps = self._trial_phase_amps()
         if amps is None:
             return False
-        wait = min(max(self._detector.wait_for(), TRIAL_MIN), TRIAL_MAX)
+        wait_for = self._detector.wait_for()
+        wait = min(max(wait_for, TRIAL_MIN), TRIAL_MAX)
         self._trial_done = True
-        self._trial = {"started": dt_util.utcnow(), "amps": amps, "drew": False}
+        # covered: the trial lasts as long as the slowest car may take to report; else no report says nothing about a guest
+        self._trial = {"started": dt_util.utcnow(), "amps": amps, "drew": False, "covered": wait >= wait_for}
         self._cancel_trial = async_call_later(self.hass, wait.total_seconds(), self._trial_over)
         _LOGGER.info("%s: trial charge at %s A for %s to wake the cars", self.entry.title, TRIAL_AMPS, wait)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
@@ -443,20 +455,16 @@ class ChargerUnit:
         if trial is None:
             return
         drew = trial["drew"] or self._draws_now()
+        if self._coordinator() is None:
+            self.stop_requests += 1  # nobody to ask: the charger is stopped all the same
+            self._asked = False
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+            return
         self._ask_stop()  # always: the charger is stopped again whatever came of it
         if not self._held() or (coordinator := self._coordinator()) is None:
             return
-        cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
-        reporting = [
-            car for car in self._detector.plugged_since(trial["started"]) if car in cars and self._ready(car) and not self._plugged_elsewhere(car)
-        ]
-        if len(reporting) == 1 and not self._no_auto and find_car_auto(self.entry) and not self.entry.data.get(CONF_NO_CAR) and self._plugged:
-            _LOGGER.info("%s: car found from its report during the trial charge", self.entry.title)
-            _store_active_car(self.hass, self.entry, reporting[0], auto=True, method=METHOD_TRIAL_CHARGE)
-            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
-            return
         # the charger drew power and none of the cars of the house said it is theirs: a guest's car may be plugged in
-        self._guest_suspected = drew and not reporting
+        self._guest_suspected = drew and not self._detector.reported() and trial["covered"]
         if self._asked:
             self._notify(coordinator)
 
@@ -490,7 +498,9 @@ class ChargerUnit:
                 async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             return
         # a car that was only assumed from the log is contradicted by any other car that is plugged in meanwhile
-        reported = self._detector.reported(any_time=chosen is not None and self.entry.data.get(CONF_ACTIVE_CAR_METHOD) == METHOD_HISTORY)
+        reported = self._detector.reported(
+            any_time=chosen is not None and self.entry.data.get(CONF_ACTIVE_CAR_METHOD) in (METHOD_HISTORY, METHOD_TRIAL_CHARGE)
+        )
         if chosen is not None:
             if self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and any(car != chosen for car in reported):
                 self._drop_found_car("another car reports a plug-in too")
@@ -502,7 +512,8 @@ class ChargerUnit:
                 self._ask_later(None)
         elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]) and not self._plugged_elsewhere(reported[0]):
             _LOGGER.info("%s: car found from its cable sensor", self.entry.title)
-            _store_active_car(self.hass, self.entry, reported[0], auto=True, method=METHOD_PLUG_SENSOR)
+            # a car that reported while the trial charge ran (or because of it) is labelled so: its cable sensor is the evidence
+            _store_active_car(self.hass, self.entry, reported[0], auto=True, method=METHOD_TRIAL_CHARGE if self._trial is not None else METHOD_PLUG_SENSOR)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     def _ready(self, car_id: str) -> bool:
@@ -589,6 +600,8 @@ class ChargerUnit:
             self._forget_no_car()  # unplugged while Home Assistant was down
         self._evaluate_cars()  # e.g. the car that reported its plug-in has started now
         self._recheck_found_car(status)
+        if self._trial is not None and (not find_car_auto(self.entry) or self._no_auto or self.entry.data.get(CONF_NO_CAR)):
+            self._end_trial()  # the user chose "none" or a car, or turned the finding off: the charger stops again at once
         if not find_car_auto(self.entry) and self._cancel_ask:
             # the finding was turned off while the user was not asked yet: ask now
             self._cancel_ask()
@@ -1016,6 +1029,11 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
                 attributes.update(car_active=False, **{f"phase_{phase}_amps": amps for phase, amps in trial.items()})
         else:
             value = 0
+            charger = hass.config_entries.async_get_entry(current_charger_id(coordinator.entry) or "")
+            unit = getattr(charger, "runtime_data", None)
+            if unit is not None and (trial := unit.trial_amps()) is not None:
+                # the amps of the trial charge: not 0 next to a "charge" (the voltage is the nominal one: only an indication)
+                value = trial.get(int(key[len("charger_phase_")]), 0) if key.startswith("charger_phase_") else sum(trial.values()) * 230
     return value, attributes
 
 

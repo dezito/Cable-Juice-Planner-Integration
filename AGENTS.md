@@ -458,8 +458,11 @@ place and extend them to new code:
   of the week assumed from the plug-in log (method `history`; user decision): at least 3 samples, 70 % and twice the
   next car, the car home, started, not on another charger, its cable not said out since the plug-in. The user's choice
   is not changed until the unplug. Until the car is known, and again after every unplug, charging stops and the user is
-  notified (after 5 minutes while a car may still report). Each car keeps its own automation; all publish the active
-  car's charger decision.
+  notified (after 5 minutes while a car may still report). Just before the question, a trial charge (6 A, 2 to 4
+  minutes, once per plug-in, `car_active: false`, always ended by a stop) may wake the cars so that they report; it is
+  never made with a grid connection (load balancing cannot count it), without the automation's amps steps, after a
+  restart or with finding off. The question has three buttons at most (Android shows three). Each car keeps its own
+  automation; all publish the active car's charger decision.
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.

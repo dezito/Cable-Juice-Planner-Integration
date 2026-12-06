@@ -79,7 +79,6 @@ class CarDetector:
         self._cable: dict[str, bool] = {}
         self._seen: dict[str, datetime.datetime] = {}  # when the car's cable was seen to be plugged in
         self._went_out: dict[str, datetime.datetime] = {}  # when the car's cable was last seen to go out
-        self._fresh_on: dict[str, datetime.datetime] = {}  # when the car's cable sensor last said plugged in (also an unchanged report)
         self._unsub: list[Callable[[], None]] = []
         self._reports: dict[str, list[float]] = {}  # car entry id -> when its cable sensor reported (monotonic seconds)
         self.intervals: dict[str, float] = {}  # car entry id -> seconds between those reports (learned, kept by the owner)
@@ -103,7 +102,6 @@ class CarDetector:
             self._seen.pop(car_id, None)
             self._cable.pop(car_id, None)
             self._went_out.pop(car_id, None)
-            self._fresh_on.pop(car_id, None)
             self._reports.pop(car_id, None)
             if old is not None and new is not None:
                 self.intervals.pop(car_id, None)  # another sensor reports in its own way
@@ -176,8 +174,6 @@ class CarDetector:
         for car_id, (cable, _location) in self._cars.items():
             if entity_id != cable:
                 continue
-            if _plugged(self.hass.states.get(entity_id)) is True:
-                self._fresh_on[car_id] = dt_util.utcnow()
             reports = self._reports.setdefault(car_id, [])
             reports.append(self._clock())
             del reports[:-(_GAPS_KEPT + 1)]
@@ -255,11 +251,6 @@ class CarDetector:
             if ((any_time and seen >= self.plugged_at - window) or abs(seen - self.plugged_at) <= window)
             and self._location(car_id) in (None, "home")
         ]
-
-    def plugged_since(self, at: datetime.datetime) -> list[str]:
-        """The cars whose cable sensor said plugged in after this time (a report of the same state counts: a car that was woken
-        reports what it was already saying) and that are surely at home. Never from before: that is what a sleeping car says."""
-        return [car_id for car_id, when in self._fresh_on.items() if when >= at and self._location(car_id) == "home"]
 
     def says_unplugged(self, car_id: str) -> bool:
         """The car's cable says out, and said so after the charger's plug-in (it was not just left from before it, when the car

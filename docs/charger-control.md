@@ -179,16 +179,22 @@ question pressed later, on another phone, or of an old question does nothing. Sw
 nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
 persistent notification in Home Assistant always has a link to the select.
 
-**Trial charge.** When none of the cars has reported by the time you would be asked, and finding the car is on, CJP lets
-the charger charge for a few minutes at the lowest current (6 A on the charger's phases) so that a sleeping car wakes and
-reports its plug-in: `charger_action` of the charger (and of every car on it) shows `charge` with `car_active: false`, so
-nothing is sent to any car. It is made once per plug-in, never when something is charging already, when you chose *none*,
-when finding is off, with only one car, with no car at home, or when the circuit's room or the charger's maximum is not
-known or is below 6 A. It lasts as long as the cars may take to report, 3 to 10 minutes (at most about 0.7 kWh at three
-phases), and always ends with a stop. The car whose cable sensor reports plugged in during the trial, when it is the only
-one and surely at home, is chosen (`method`: `trial_charge`). When the charger drew power and no car reported, a guest's
-car may be plugged in: you are asked with *Guest car* first, and nothing is assumed from the log. When no power was drawn
-(the car is full or sleeps on), you are asked as usual. What the trial charged is booked as any unbooked charging.
+**Trial charge.** When none of the cars has reported by the time you would be asked, CJP lets the charger charge for a few
+minutes at the lowest current (6 A on the charger's phases) so that a sleeping car wakes and reports its plug-in:
+`charger_action` of the charger (and of every car on it) shows `charge` with `car_active: false`, so nothing is sent to any
+car, and the cars' `charger_phase_<n>_amps` show the 6 A. A car whose cable sensor then goes to plugged in is found as
+always (`method`: `trial_charge` when it was during the trial). The trial lasts as long as the slowest car may take to report,
+2 to 4 minutes (at most about 0.3 kWh at three phases, less than the blueprint's shortest *Restart after*), and always ends
+with a stop. It is made only when all of this holds, else you are asked as before: finding the car is on and you did not
+choose *none*; more than one car; the plug-in was seen by this Home Assistant run (never right after a restart); the charger
+only waits (`awaiting_start`, not charging, not held by its own load balancing, schedule or approval); a car can report
+(cable sensor and location) and one is at home; **no grid connection is set up** (CJP's load balancing could not count the
+trial); the charger's automation sets the current (the blueprint with its *amps* steps); the charger's maximum and the
+circuit's room are known and at least 6 A (so not with *Close circuit on stop*). It is made once per plug-in. When the
+charger drew power during a trial that covered the time the cars may take, and no car reported, a guest's car may be plugged
+in: you are asked with *Guest car* first, and nothing is assumed from the log. When no power was drawn (the car is full or
+sleeps on) you are asked as usual. What the trial charged is not booked to any car, because no car is on the charger then.
+If Home Assistant stops during a trial the charger keeps charging at 6 A until it is up again and stops it.
 
 **Nobody answers.** When the question has been open for an hour, the car that was almost always the one at this time of the
 week is assumed: of the plug-ins of the same weekday within 12 weeks and 3 hours of this time of day there must be at least
