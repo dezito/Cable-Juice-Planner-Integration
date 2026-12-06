@@ -120,8 +120,8 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
 - **The plugged-in car** is on the charger (*Plugged-in car*, `select.cjp_charger_<n>_active_car`). It is found
   automatically (below), or you choose it there. A charger with one car always has that car, so nothing changes for it.
 - **Until the car is known, charging is stopped.** You get a notification when something is plugged in and no car has
-  been found: after 5 minutes when a car may still report its plug-in, else at once. The choice is forgotten at every
-  unplug: the last car is never assumed.
+  been found: after the time the cars may take to report their plug-in (below), else at once. The choice is forgotten at
+  every unplug: the last car is never assumed.
 - **Keep one automation per car.** All cars on the charger publish the same charger decision (the active car's, or the
   stop), so their automations never work against each other.
 - **Only the car on the charger gets the car's commands.** The others publish the attribute `car_active: false`; the
@@ -148,7 +148,24 @@ needs a status sensor.
 
 What you choose yourself, also *none*, is not changed until the next unplug. A car found automatically is dropped again
 (charging stops, and you are asked) when a second car reports a plug-in too, or when the found car shows its cable out
-for 2 minutes while the charger is still plugged in.
+for 2 minutes while the charger is still plugged in. That is also checked after a restart of Home Assistant: a found car
+whose cable already shows out is dropped after the same 2 minutes.
+
+**How long you are not asked.** The cars' own sensors can be slow, so CJP waits before it asks. The wait follows how
+often the cable sensors of the cars report (learned from the gaps between their reports, at least 3 and at most 30
+minutes: one and a half reports and half a minute), and is **15 minutes** while that is not known. The slowest car that
+is home counts; a car that is away does not keep you waiting. A car that reports after you were asked is still found,
+up to 10 minutes later.
+
+**How the car was chosen** is shown as the attribute `method` of *Plugged-in car*: `manual` (you), `plug_sensor` (the
+cable sensor of the car) or `only_candidate` (the only car that can use the charger). The last plug-ins of the charger
+(time, weekday, car and method; no names) are kept in a log, and the last 10 are in the debug export with the cars
+numbered, not named.
+
+**Find the car automatically** (`switch.cjp_charger_<n>_find_car`, a configuration entity of the charger): turn it off,
+and no car is ever chosen from what the cars report; you are asked at once, and the choice is yours. A car you choose
+while nothing is plugged in is the answer for the plug-in that follows within 10 minutes; if the plug-in comes later,
+the choice is dropped and the car is found or asked for as if nothing had been chosen.
 
 Limits:
 

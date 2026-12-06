@@ -182,6 +182,45 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 - [ ] Not built: the user cannot turn it off other than by leaving a car's cable sensor empty, and nothing shows
   whether the shown car was found or chosen
 
+## Stage 6: finding the plugged-in car, second round
+
+Chosen by the user after a comparison with how another integration (SpotNav) identifies a car. Defaults decided here are
+written next to the item. Slices are built in this order; every slice has tests, texts in all languages and docs.
+
+- [x] Upgrade: each car is backed up before its migration, and a persistent notification says once what was done and what
+  is new (only for a setup that is upgraded, never for a new car)
+- [ ] **A2** Plug-in log in a Store (the last plug-ins of the charger: time, weekday, car, method, evidence as ids and
+  states only, redacted in the debug export). The method of the choice (`manual`, `plug_sensor`, `only_candidate`,
+  `history`, ...) is stored on the charger and shown as an attribute of `select.cjp_charger_<n>_active_car`
+- [ ] **A1** Switch per charger "Find the car automatically": off disables every automatic choice (the cable sensors, the
+  trial charge and the guess from the history); the question is then asked at once
+- [ ] **A3** After a restart the cable of a car that was found automatically is checked again
+- [ ] **B6** A choice made while nothing is plugged in lapses after 10 minutes
+- [ ] The waiting time before the user is asked follows the cars' update interval (learned from the gaps between the
+  reports of the car's own sensors), 15 minutes when it is not known; the window in which a car's plug-in counts is at
+  least as long
+- [ ] **B5** An unplug shorter than 120 s is the same plug-in: the choice is restored on the replug unless the chosen car
+  reported unplugged or away, or another car's cable went on. Nothing else is restored (the car's own unplug is still
+  processed)
+- [ ] **C7** Per car, in the config flow: re-read the car's cable and location sensors with `homeassistant.update_entity`
+  at the plug-in and before asking (off by default: some car integrations answer with a real refresh that can wake the car
+  or use quota). At most once a minute per car
+- [ ] **G** "Guest car" on a charger: the charger does what the last chosen car's manual charging switches say
+  (`allow_manual_charging_now` / `allow_manual_charging_solar`), nothing is planned; what is charged is booked in the
+  history of the last chosen car, as a manual session that is flagged as a guest's
+- [ ] **A4** Actionable buttons in the question (nonce, the first valid answer wins, replaced by a silent "selected"
+  message, a swipe keeps things as they are). Android shows at most 3 buttons: the number is a setting (3 to 5), the most
+  likely cars first, "Guest car" and "Open" last; other notify services keep the link and the persistent notification
+- [ ] **C8** A car whose position is old "away" is put first in the buttons, never chosen from it
+- [ ] **P** Trial charge as the last resort before the user is asked: the minimum current for the cars' update interval,
+  once per plug-in, only with charger actions; the car that shows it is charging (its cable or a charging status, the
+  charge port, the car's own battery level rising, ...) is chosen when it is exactly one
+- [ ] **H** After one hour without an answer the most likely car is chosen from the log of the same weekday (at least 3
+  such plug-ins within 12 weeks, the plug-in hour within 3 hours, at least 70 % and twice the next car), only when the car
+  is home and not on another charger, and never when the trial charge suggested a guest. Marked as assumed
+- [ ] Not built: changing a car that was found from its cable sensor to another one; the camera
+- [ ] `ha-dev`: a car of the old setup (before charger entries) that is migrated at the start, to see the upgrade
+
 ## Known risks
 
 - **Blueprint fail-safe:** an unknown or unavailable `charger_action` starts

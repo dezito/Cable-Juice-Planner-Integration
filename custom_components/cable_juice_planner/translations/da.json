@@ -1603,6 +1603,9 @@
   },
   "entity": {
     "switch": {
+      "charger_find_car": {
+        "name": "Find bilen automatisk"
+      },
       "charger_test_run": {
         "name": "Test min laderautomation"
       },

@@ -1,6 +1,9 @@
 {
   "entity": {
     "switch": {
+      "charger_find_car": {
+        "default": "mdi:car-search"
+      },
       "charger_test_run": {
         "default": "mdi:ev-station",
         "state": {

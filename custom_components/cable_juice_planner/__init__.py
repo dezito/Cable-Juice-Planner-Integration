@@ -71,7 +71,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CJPConfigEntry = ConfigEntry[CJPCoordinator]
 SITE_PLATFORMS = ["sensor"]
-CHARGER_PLATFORMS = ["sensor", "select"]
+CHARGER_PLATFORMS = ["sensor", "select", "switch"]
 REMOVED_ENTITIES = (("number", "solar_sell_fixed_price"), ("switch", "deactivate_script"), ("button", "restart_script"))
 
 SERVICE_SCHEMA = vol.Schema({vol.Optional("config_entry_id"): cv.string})
@@ -260,6 +260,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
 async def _async_setup_charger(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """A charger: its device and the sensors that show its cars (charger_unit.py)."""
     unit = entry.runtime_data = ChargerUnit(hass, entry)
+    await unit.async_load_log()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHARGER_LINKS, unit.async_check_active_car))
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHARGER_LINKS, unit.async_check_shared_issue))
     for unsub in unit.async_start_watching():

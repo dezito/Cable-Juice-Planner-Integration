@@ -22,7 +22,10 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 
-from .car_detection import ASK_AFTER, CONTRADICTION_AFTER, CarDetector
+from homeassistant.util import dt as dt_util
+
+from .car_detection import CONTRADICTION_AFTER, CarDetector
+from .plug_log import PlugLog
 from .site import charger_devices, circuit_of, update_circuits
 from .upgrade_notice import async_note_linked_car
 from .utils.helpers import float_or_none
@@ -39,7 +42,9 @@ from .const import (
     CIRCUIT_ENTITY_KEYS,
     CONF_ACTIVE_CAR,
     CONF_ACTIVE_CAR_AUTO,
+    CONF_ACTIVE_CAR_METHOD,
     CONF_CAR_NAME,
+    CONF_CHOSEN_AT,
     CONF_CIRCUITS,
     CONF_CHARGER_ENTITIES,
     CONF_CHARGER_LIMITS,
@@ -49,11 +54,15 @@ from .const import (
     CONF_CHARGERS,
     CONF_CURRENT_CHARGER,
     CONF_DEFAULT_CHARGER,
+    CONF_FIND_CAR_AUTO,
     CONF_NEEDS_CHARGER,
     CONF_NO_CAR,
     CONF_SITE,
     DOMAIN,
     MANUFACTURER,
+    METHOD_MANUAL,
+    METHOD_ONLY_CANDIDATE,
+    METHOD_PLUG_SENSOR,
     SIGNAL_CHARGER_LINKS,
     SITE_TITLE,
     TITLE,
@@ -72,6 +81,8 @@ PLUGGED_STATUS = CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLE
 # with no car chosen: how often a charger that still draws is asked to stop again, and what counts as drawing
 HELD_CHECK_MINUTES = 5
 HELD_DRAW_WATT = 500
+# a car the user chose while nothing was plugged in counts for the next plug-in only this long
+CHOSEN_LAPSES_AFTER = datetime.timedelta(minutes=10)
 
 
 class ChargerUnit:
@@ -87,8 +98,15 @@ class ChargerUnit:
         # no more finding the car until the unplug: the user chose, or what the cars reported contradicted a choice
         self._no_auto = False
         self._detector = CarDetector(hass, self._evaluate_cars, self._chosen_car_unplugged)
+        self.log = PlugLog(hass, entry.entry_id)
+        self._detector.on_interval = self.log.set_interval
         self._cancel_ask: Callable[[], None] | None = None
         self._cancel_contradiction: Callable[[], None] | None = None
+
+    async def async_load_log(self) -> None:
+        """The plug-in log, and how often the cars' sensors report that it has learned."""
+        await self.log.async_load()
+        self._detector.intervals.update(self.log.intervals)
 
     # ------------------------------------------------------------------ #
     # No car chosen: the cars see nothing plugged in (they are away), so the charger itself is watched
@@ -167,6 +185,7 @@ class ChargerUnit:
         elif status in PLUGGED_STATUS:
             if self._plugged is False:
                 self._detector.charger_plugged_in()
+                self.log.open(dt_util.utcnow())
             self._plugged = True
 
     @callback
@@ -188,6 +207,8 @@ class ChargerUnit:
                 _store_active_car(self.hass, self.entry, None)
                 async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
         elif new in PLUGGED_STATUS:
+            if was is False and new != old:
+                self._lapse_old_choice()
             # plugged in (a charger such as Easee may start by itself then), it started charging, or the car was lost
             # while the status said nothing and nobody has been asked
             if self._held() and self._free_car() is None and new != old and (was is not True or not self._asked or new in CHARGER_CHARGING_STATUS):
@@ -201,19 +222,35 @@ class ChargerUnit:
     # ------------------------------------------------------------------ #
 
     @callback
+    def _lapse_old_choice(self) -> None:
+        """A car the user chose while nothing was plugged in is the answer for the plug-in that follows soon. Later it is
+        what was chosen once, and the car is found or asked for as if nothing had been chosen."""
+        chosen_at = self.entry.data.get(CONF_CHOSEN_AT)
+        if not chosen_at or not self.entry.data.get(CONF_ACTIVE_CAR):
+            return
+        at = dt_util.parse_datetime(chosen_at)
+        if at is None or dt_util.utcnow() - at > CHOSEN_LAPSES_AFTER:
+            _store_active_car(self.hass, self.entry, None)
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+
+    @callback
     def _evaluate_cars(self) -> None:
         """Choose the car whose plug-in was seen, when only one was. Never in place of the user's choice.
 
-        Only while the charger surely shows something plugged in: the car's plug-in is processed from that.
+        Only while the charger surely shows something plugged in: the car's plug-in is processed from that. Never with the
+        charger's switch "Find the car automatically" off.
         """
         cars = candidate_cars(self.hass, self.entry.entry_id)
-        if self._no_auto or self.entry.data.get(CONF_NO_CAR) or not cars or self._current_status() not in PLUGGED_STATUS:
+        if (
+            not find_car_auto(self.entry) or self._no_auto or self.entry.data.get(CONF_NO_CAR)
+            or not cars or self._current_status() not in PLUGGED_STATUS
+        ):
             return
         chosen = active_car_id(self.hass, self.entry.entry_id)
         if len(cars) == 1:
             # the plug-in itself tells it: no other car can use this charger
             if chosen is None and (free := self._free_car()) is not None:
-                _store_active_car(self.hass, self.entry, free, auto=True)
+                _store_active_car(self.hass, self.entry, free, auto=True, method=METHOD_ONLY_CANDIDATE)
                 async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             return
         reported = self._detector.reported()
@@ -228,7 +265,7 @@ class ChargerUnit:
                 self._ask_later(None)
         elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]) and not self._plugged_elsewhere(reported[0]):
             _LOGGER.info("%s: car found from its cable sensor", self.entry.title)
-            _store_active_car(self.hass, self.entry, reported[0], auto=True)
+            _store_active_car(self.hass, self.entry, reported[0], auto=True, method=METHOD_PLUG_SENSOR)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     def _ready(self, car_id: str) -> bool:
@@ -264,6 +301,17 @@ class ChargerUnit:
         self._cancel_contradiction = async_call_later(self.hass, CONTRADICTION_AFTER, _check)
 
     @callback
+    def _recheck_found_car(self, status: str | None) -> None:
+        """After a restart a car found from its cable sensor may already show its cable out: that sensor does not change
+        again, so nothing else would ever tell. The same two minutes as for a cable that goes out later."""
+        chosen = self.entry.data.get(CONF_ACTIVE_CAR)
+        if (
+            chosen and self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and status in PLUGGED_STATUS
+            and self._cancel_contradiction is None and self._detector.is_unplugged(chosen)
+        ):
+            self._chosen_car_unplugged(chosen)
+
+    @callback
     def _forget_no_car(self) -> None:
         """The user's "none" holds until the unplug."""
         if self.entry.data.get(CONF_NO_CAR):
@@ -288,6 +336,11 @@ class ChargerUnit:
         if status in CHARGER_NOT_READY_STATUS:
             self._forget_no_car()  # unplugged while Home Assistant was down
         self._evaluate_cars()  # e.g. the car that reported its plug-in has started now
+        self._recheck_found_car(status)
+        if not find_car_auto(self.entry) and self._cancel_ask:
+            # the finding was turned off while the user was not asked yet: ask now
+            self._cancel_ask()
+            self._ask_later(None)
         if not self._held():
             self._forget_question()
         elif self.entry.data.get(CONF_NO_CAR) and self._asked:
@@ -321,10 +374,10 @@ class ChargerUnit:
         first, self._asked = not self._asked, True
         _LOGGER.info("%s: no car chosen, asking for stop (request %s)", self.entry.title, self.stop_requests)
         if first:
-            if self._no_auto or not self._detector.may_still_report():
+            if not find_car_auto(self.entry) or self._no_auto or not self._detector.may_still_report():
                 self._notify(coordinator)
             else:
-                self._cancel_ask = async_call_later(self.hass, ASK_AFTER, self._ask_later)
+                self._cancel_ask = async_call_later(self.hass, self._detector.time_left(), self._ask_later)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     @callback
@@ -398,7 +451,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car and the kept settings change without a reload."""
-    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
+    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
     return entry.title, {key: value for key, value in entry.data.items() if key not in kept}, dict(entry.options)
 
 
@@ -634,16 +687,63 @@ def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) ->
 
 
 @callback
-def _store_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False, none: bool = False) -> None:
-    data = {key: value for key, value in charger.data.items() if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_NO_CAR)}
+def plug_ins_for_debug(hass: HomeAssistant, car: ConfigEntry) -> list[dict[str, Any]]:
+    """The last plug-ins on the car's charger for the debug export: the car itself is "this_car", every other one only a
+    number ("car_1", ...), so no car id leaves the export. Empty when the charger is not loaded."""
+    charger = hass.config_entries.async_get_entry(current_charger_id(car) or "")
+    unit = getattr(charger, "runtime_data", None)
+    if unit is None:
+        return []
+    names: dict[str, str] = {car.entry_id: "this_car"}
+    result = []
+    for item in unit.log.export():
+        shown = dict(item)
+        if (other := item.get("car")) is not None:
+            shown["car"] = names.setdefault(other, f"car_{len(names)}")
+        result.append(shown)
+    return result
+
+
+@callback
+def find_car_auto(charger: ConfigEntry) -> bool:
+    """The charger's switch "Find the car automatically" (on until it is turned off)."""
+    return charger.data.get(CONF_FIND_CAR_AUTO) is not False
+
+
+@callback
+def async_set_find_car_auto(hass: HomeAssistant, charger: ConfigEntry, value: bool) -> None:
+    """Turn the finding of the car on or off: the car chosen stays as it is, and the question is asked for what is plugged
+    in now when it is held."""
+    if find_car_auto(charger) == value:
+        return
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_FIND_CAR_AUTO: value})
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+
+
+@callback
+def _store_active_car(
+    hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False, none: bool = False,
+    method: str | None = None, chosen_at: datetime.datetime | None = None,
+) -> None:
+    """Keep which car is on the charger, and how that was found (method), in the entry and in the plug-in log."""
+    data = {
+        key: value for key, value in charger.data.items()
+        if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_NO_CAR)
+    }
     if none:
         data[CONF_NO_CAR] = True
     if car_id is not None:
         data[CONF_ACTIVE_CAR] = car_id
         if auto:
             data[CONF_ACTIVE_CAR_AUTO] = True
+        if method:
+            data[CONF_ACTIVE_CAR_METHOD] = method
+        if chosen_at is not None:
+            data[CONF_CHOSEN_AT] = chosen_at.isoformat()
     if data != dict(charger.data):
         hass.config_entries.async_update_entry(charger, data=data)
+        if (unit := getattr(charger, "runtime_data", None)) is not None and (car_id is None or method):
+            unit.log.decide(car_id, method)
     if car_id is None:
         return
     for other in charger_entries(hass):
@@ -658,8 +758,10 @@ def async_set_active_car(hass: HomeAssistant, charger: ConfigEntry, car_id: str 
     if unit is not None:
         unit.user_chose()
     # "none" is only kept while something can be plugged in: it holds until that unplug
-    none = car_id is None and not _surely_unplugged(hass, charger.entry_id)
-    _store_active_car(hass, charger, car_id, none=none)
+    unplugged = _surely_unplugged(hass, charger.entry_id)
+    none = car_id is None and not unplugged
+    # chosen with nothing plugged in: it is the answer for the plug-in that follows soon, not for one much later
+    _store_active_car(hass, charger, car_id, none=none, method=METHOD_MANUAL, chosen_at=dt_util.utcnow() if unplugged else None)
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 

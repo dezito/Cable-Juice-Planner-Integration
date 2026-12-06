@@ -1603,6 +1603,9 @@
   },
   "entity": {
     "switch": {
+      "charger_find_car": {
+        "name": "Znajdź samochód automatycznie"
+      },
       "charger_test_run": {
         "name": "Przetestuj moją automatyzację ładowarki"
       },

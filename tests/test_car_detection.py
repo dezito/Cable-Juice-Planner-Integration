@@ -83,7 +83,8 @@ async def test_charging_is_stopped_at_once_and_the_user_is_asked_when_no_car_rep
     with patch.object(unit, "_notify") as notify:
         await _set(hass, STATUS, "awaiting_start")
         assert unit.stop_requests == 1 and notify.call_count == 0
-        await _later(hass, freezer, 4)
+        # how often the cars report is not known: the user is asked after 15 minutes
+        await _later(hass, freezer, 14)
         assert notify.call_count == 0
         await _later(hass, freezer, 2)
         assert notify.call_count == 1
@@ -120,7 +121,7 @@ async def test_what_is_no_plug_in_of_the_car_chooses_nothing(hass: HomeAssistant
 
     await _set(hass, STATUS, "awaiting_start")
     if case == "too late":
-        await _later(hass, freezer, 16)
+        await _later(hass, freezer, 26)  # more than the 15 minutes the user is not asked and the 10 after them
     if case != "plugged since before the unplug":
         await _set(hass, CABLE["two"], "on")
 

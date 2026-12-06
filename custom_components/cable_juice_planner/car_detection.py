@@ -3,29 +3,43 @@
 Only on a plug-in seen from the car itself: its cable sensor goes from unplugged to plugged near the charger's own
 plug-in, and its location says it is home. A state alone says nothing (the car may be plugged in somewhere else, or its
 integration is asleep), a sensor back from unavailable says nothing either, and a car is never found by ruling out the
-others. Nothing is kept over a restart.
+others. What the cars reported is not kept over a restart (the car found is, in the charger entry).
+
+How long the user is not asked follows how often the cars' own sensors report (learned from the gaps between their
+reports, kept in the plug-in log), and is 15 minutes while that is not known.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 import datetime
+import statistics
+import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_track_state_change_event, async_track_state_report_event
 from homeassistant.util import dt as dt_util
 
 from .const import ENTITY_UNAVAILABLE_STATES, EV_PLUGGED_STATES, EV_UNPLUGGED_STATES, normalize_state
 
-# how far a car's report may lie from the charger's plug-in, before or after it: car integrations can be slow
+# how far a car's report may lie from the charger's plug-in, before or after it, at least: car integrations can be slow
 DETECT_WINDOW = datetime.timedelta(minutes=15)
-# how long the user is not asked, while a car may still report. Charging is stopped all along
-ASK_AFTER = datetime.timedelta(minutes=5)
+# how long the user is not asked while a car may still report, when how often the cars report is not known (and the most
+# a learned time can be)
+ASK_AFTER = datetime.timedelta(minutes=15)
+ASK_AFTER_MIN = datetime.timedelta(minutes=3)
+ASK_AFTER_MAX = datetime.timedelta(minutes=30)
 # how long the chosen car must show its cable out, with the charger still plugged in, before the choice is dropped
 CONTRADICTION_AFTER = datetime.timedelta(minutes=2)
 
 CABLE_KEY = "charge_cable_entity_id"
 LOCATION_KEY = "location_entity_id"
+
+# the gaps between reports that count towards the interval: shorter ones are the same report, longer ones a car that slept
+_MIN_GAP = 20.0
+_MAX_GAP = 6 * 3600.0
+_GAPS_KEPT = 9
+_GAPS_NEEDED = 3
 
 
 def _plugged(state: State | None) -> bool | None:
@@ -35,6 +49,13 @@ def _plugged(state: State | None) -> bool | None:
     if state.state in EV_PLUGGED_STATES:
         return True
     return False if state.state in EV_UNPLUGGED_STATES else None
+
+
+def wait_for_interval(seconds: float | None) -> datetime.timedelta:
+    """How long the user is not asked, for a car that reports every so many seconds (None: not known)."""
+    if seconds is None:
+        return ASK_AFTER
+    return min(max(datetime.timedelta(seconds=seconds * 1.5 + 30), ASK_AFTER_MIN), ASK_AFTER_MAX)
 
 
 class CarDetector:
@@ -48,7 +69,11 @@ class CarDetector:
         self._cars: dict[str, tuple[str, str]] = {}  # car entry id -> its cable and location entity
         self._cable: dict[str, bool] = {}
         self._seen: dict[str, datetime.datetime] = {}  # when the car's cable was seen to be plugged in
-        self._unsub: Callable[[], None] | None = None
+        self._unsub: list[Callable[[], None]] = []
+        self._reports: dict[str, list[float]] = {}  # car entry id -> when its cable sensor reported (monotonic seconds)
+        self.intervals: dict[str, float] = {}  # car entry id -> seconds between those reports (learned, kept by the owner)
+        self.on_interval: Callable[[str, float], None] | None = None
+        self._clock: Callable[[], float] = time.monotonic
 
     @callback
     def async_watch(self, cars: list[ConfigEntry]) -> None:
@@ -63,18 +88,24 @@ class CarDetector:
                 continue
             self._seen.pop(car_id, None)
             self._cable.pop(car_id, None)
+            self._reports.pop(car_id, None)
+            if old is not None and new is not None:
+                self.intervals.pop(car_id, None)  # another sensor reports in its own way
             if new and (value := _plugged(self.hass.states.get(new[0]) if new[0] else None)) is not None:
                 self._cable[car_id] = value
         self._cars = watched
         self.async_stop()
         if entities := sorted({entity for pair in watched.values() if pair[0] for entity in pair if entity}):
-            self._unsub = async_track_state_change_event(self.hass, entities, self._state_changed)
+            self._unsub = [
+                async_track_state_change_event(self.hass, entities, self._state_changed),
+                async_track_state_report_event(self.hass, entities, self._state_reported),
+            ]
 
     @callback
     def async_stop(self) -> None:
-        if self._unsub:
-            self._unsub()
-            self._unsub = None
+        for unsub in self._unsub:
+            unsub()
+        self._unsub = []
 
     @callback
     def charger_plugged_in(self) -> None:
@@ -87,14 +118,36 @@ class CarDetector:
         self._seen.clear()
 
     @callback
+    def _state_reported(self, event: Event) -> None:
+        """A sensor wrote the same state again: that is how often a car's integration reports."""
+        self._reported(event.data["entity_id"])
+
+    @callback
     def _state_changed(self, event: Event) -> None:
         entity_id = event.data["entity_id"]
+        self._reported(entity_id)
         for car_id, (cable, location) in self._cars.items():
             if entity_id == cable:
                 self._cable_seen(car_id, _plugged(event.data.get("old_state")), _plugged(event.data.get("new_state")))
             elif entity_id != location:
                 continue
             self._changed()
+
+    @callback
+    def _reported(self, entity_id: str) -> None:
+        for car_id, (cable, _location) in self._cars.items():
+            if entity_id != cable:
+                continue
+            reports = self._reports.setdefault(car_id, [])
+            reports.append(self._clock())
+            del reports[:-(_GAPS_KEPT + 1)]
+            gaps = [b - a for a, b in zip(reports, reports[1:]) if _MIN_GAP <= b - a <= _MAX_GAP]
+            if len(gaps) >= _GAPS_NEEDED:
+                interval = round(statistics.median(gaps), 1)
+                if self.intervals.get(car_id) != interval:
+                    self.intervals[car_id] = interval
+                    if self.on_interval is not None:
+                        self.on_interval(car_id, interval)
 
     @callback
     def _cable_seen(self, car_id: str, old: bool | None, value: bool | None) -> None:
@@ -122,23 +175,41 @@ class CarDetector:
     def is_home(self, car_id: str) -> bool:
         return self._location(car_id) == "home"
 
+    def wait_for(self) -> datetime.timedelta:
+        """How long the user is not asked while a car may still report: the slowest of the cars that can be found (a cable
+        sensor and a location, not surely away) reports, 15 minutes for one whose pace is not known. Zero when no car can be."""
+        waits = [
+            wait_for_interval(self.intervals.get(car_id))
+            for car_id, (cable, location) in self._cars.items()
+            if cable and location and self._location(car_id) in (None, "home")
+        ]
+        return max(waits, default=datetime.timedelta())
+
+    def window(self) -> datetime.timedelta:
+        """How far a car's plug-in may lie from the charger's: never less than 15 minutes, and a car that reports after the
+        user was asked is still found (10 minutes after the time the user is not asked)."""
+        return max(DETECT_WINDOW, self.wait_for() + datetime.timedelta(minutes=10))
+
     def reported(self) -> list[str]:
         """The cars that may be the one: their own plug-in was seen near the charger's, and they are not surely elsewhere.
         Only one of them can be found, and only when it is surely home."""
         if self.plugged_at is None:
             return []
+        window = self.window()
         return [
             car_id for car_id, seen in self._seen.items()
-            if abs(seen - self.plugged_at) <= DETECT_WINDOW and self._location(car_id) in (None, "home")
+            if abs(seen - self.plugged_at) <= window and self._location(car_id) in (None, "home")
         ]
 
     def is_unplugged(self, car_id: str) -> bool:
         return self._cable.get(car_id) is False
 
+    def time_left(self) -> datetime.timedelta:
+        """How much longer the user is not asked: zero when no plug-in was just seen or no car can be found."""
+        if self.plugged_at is None:
+            return datetime.timedelta()
+        return max(self.wait_for() - (dt_util.utcnow() - self.plugged_at), datetime.timedelta())
+
     def may_still_report(self) -> bool:
         """A plug-in was just seen and a car can be found: the user need not be asked yet."""
-        return (
-            self.plugged_at is not None
-            and dt_util.utcnow() - self.plugged_at < ASK_AFTER
-            and any(cable and location for cable, location in self._cars.values())
-        )
+        return self.time_left() > datetime.timedelta()

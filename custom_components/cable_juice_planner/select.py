@@ -15,6 +15,8 @@ from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, cand
 from .const import (
     CAR_NONE,
     CHARGING_METHOD_WEEKLY,
+    CONF_ACTIVE_CAR,
+    CONF_ACTIVE_CAR_METHOD,
     CONF_CHARGER_NUMBER,
     DEFAULT_CHARGING_METHOD,
     DOMAIN,
@@ -77,6 +79,13 @@ class CJPActiveCarSelect(SelectEntity):
         only = candidate_cars(self.hass, self.entry.entry_id)
         sure = len(only) == 1 and not may_be_a_guest(only[0], self.entry.entry_id) and self.current_option != CAR_NONE
         return cars if sure else [*cars, CAR_NONE]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """How the car was chosen (manual, plug_sensor, only_candidate, ...): None when nothing was chosen by anyone."""
+        active = active_car_id(self.hass, self.entry.entry_id)
+        chosen = self.entry.data.get(CONF_ACTIVE_CAR)
+        return {"method": self.entry.data.get(CONF_ACTIVE_CAR_METHOD) if active is not None and active == chosen else None}
 
     @property
     def current_option(self) -> str:

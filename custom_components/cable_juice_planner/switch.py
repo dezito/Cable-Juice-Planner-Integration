@@ -11,7 +11,11 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import CHARGER_TEST_RUN_SWITCH, DOMAIN, SWITCH_SETTINGS
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+from .charger_unit import ChargerUnit, async_set_find_car_auto, find_car_auto
+from .const import CHARGER_TEST_RUN_SWITCH, CONF_CHARGER_NUMBER, DOMAIN, SIGNAL_CHARGER_LINKS, SWITCH_SETTINGS
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
 
@@ -26,6 +30,9 @@ REMOVED_WHEN_NOT_CONFIGURED = ("powerwall_level", "solar")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    if isinstance(entry.runtime_data, ChargerUnit):
+        async_add_entities([CJPFindCarSwitch(entry)])
+        return
     coordinator: CJPCoordinator = entry.runtime_data
     # no home battery or no solar panels in the setup: no unavailable entity left behind
     ent_reg = er.async_get(hass)
@@ -37,6 +44,39 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         CJPSwitch(coordinator, key, info) for key, info in SWITCH_SETTINGS.items() if requirement_met(coordinator, info.get("requires"))
     )
     async_add_entities([CJPChargerTestSwitch(coordinator, "switch", CHARGER_TEST_RUN_SWITCH)])
+
+
+class CJPFindCarSwitch(SwitchEntity):
+    """A charger's "Find the car automatically" (charger_unit.py). Off: the car plugged in is never chosen from what the cars
+    report (nor from a trial charge or the log of earlier plug-ins), and the question is asked at once."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "charger_find_car"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, entry) -> None:
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_find_car"
+        self.entity_id = f"switch.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_find_car"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
+
+    @callback
+    def _update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def is_on(self) -> bool:
+        return find_car_auto(self.entry)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        async_set_find_car_auto(self.hass, self.entry, True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        async_set_find_car_auto(self.hass, self.entry, False)
 
 
 class CJPSwitch(CJPUpdatingEntity, SwitchEntity, RestoreEntity):

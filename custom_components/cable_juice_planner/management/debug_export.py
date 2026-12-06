@@ -54,6 +54,7 @@ from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util import dt as dt_util, yaml as yaml_util
 
 from ..utils.codec import encode
+from ..charger_unit import plug_ins_for_debug
 from ..const import DOMAIN
 from .blueprint_install import SOURCE as BLUEPRINT_SOURCE, _normalized
 
@@ -638,6 +639,7 @@ async def async_debug_data(
         "integrations": await _async_integrations(hass, domains),
         "blueprints": blueprints,
         "settings": dict(coordinator.settings),
+        "charger_plug_ins": plug_ins_for_debug(hass, coordinator.entry),
         "states": dict(coordinator.data),
         "attributes": {key: dict(value) for key, value in coordinator.attributes.items()},
         "jobs": list(recorder.jobs),
