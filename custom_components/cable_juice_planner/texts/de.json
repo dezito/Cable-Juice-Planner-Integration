@@ -5,6 +5,13 @@
       "message": "An {charger} ist ein Fahrzeug angesteckt, aber nicht erkennbar welches. Das Laden ist gestoppt, bis du das Fahrzeug wählst.",
       "action": "Fahrzeug wählen"
     },
+    "charger_upgrade": {
+      "title": "Cable Juice Planner: Deine Einrichtung wurde auf Ladestationen umgestellt",
+      "message": "Das Update hat deine Einrichtung automatisch umgestellt. Ein Auto mit eigener Ladestation braucht nichts von dir.\n\n**Was gemacht wurde**\n{cars}\n- Jedes Auto wurde vorher gesichert, im Ordner `cable_juice_planner_backups` im Konfigurationsordner. Stelle es unter *Konfigurieren* → *Backup (Export / Import)* des Autos wieder her.\n- Jede Ladestation ist jetzt ein eigener Eintrag und ein eigenes Gerät, erstellt aus den Sensoren, die das Auto für seine Ladestation hatte. Autos mit denselben Ladestations-Sensoren teilen sich eine Ladestation, und die Grenzwerte des Autos wurden dorthin kopiert.\n- Die eigenen Entitäten, Dashboards und Automationen der Autos sind unverändert.\n\n**Was neu ist**\n- Mehrere Autos können eine Ladestation nutzen, und ein Auto kann zu Hause auch andere Ladestationen nutzen: Wähle sie auf der Seite *Ladestation* des Autos (*Ladestation* und *Das Auto kann auch hier laden*).\n- Jede Ladestation hat eigene Seiten *Ladestation - Daten* und *Lastverteilung* und eigene Sensoren, zum Beispiel `sensor.cjp_charger_1_cars` und `sensor.cjp_charger_1_charger_action`.\n- Nutzen mehrere Autos eine Ladestation, lege eine Automation auf den `charger_action`-Sensor der Ladestation und behalte in den Automationen der Autos nur deren eigene Schritte. Eine Reparatur meldet, wenn eine Ladestation doppelt gesteuert wird.\n- Lässt sich nicht feststellen, welches Auto angeschlossen ist, wird das Laden gestoppt und du wirst gefragt.\n- Der *Gemeinsame Netzanschluss* ist optional und wurde nicht für dich angelegt: Füge ihn mit *Eintrag hinzufügen* hinzu, wenn sich die Ladestationen ein Lastlimit teilen sollen.",
+      "car_line": "- **{car}** – Ladestation: {charger}; Backup: {backup}",
+      "pending": "noch nicht verknüpft (das Auto braucht alle seine Ladestations-Sensoren)",
+      "no_backup": "keines (es ließ sich nicht erstellen, siehe Protokoll)"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",

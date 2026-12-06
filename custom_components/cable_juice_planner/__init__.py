@@ -24,7 +24,8 @@ from homeassistant.helpers.typing import ConfigType
 
 from .management.automation_inputs import automations_using_entity
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
-from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, car_automation_issue_id, reload_key, shared_issue_id
+from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, car_automation_issue_id, car_label, reload_key, shared_issue_id
+from .upgrade_notice import async_note_upgraded_car
 from .const import (
     CONF_ENTITY_PREFIX,
     CONF_NEEDS_CHARGER,
@@ -286,6 +287,10 @@ async def _async_charger_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Version 2: the stored prefix no longer contains the fixed cjp_ (cjp_tesla -> tesla)."""
+    from .flow.entry import CJPConfigFlow  # (the version the entries are migrated to)
+
+    upgrading = is_car_entry(entry) and (entry.version, entry.minor_version) < (CJPConfigFlow.VERSION, CJPConfigFlow.MINOR_VERSION)
+    backup = await _async_backup_before_migration(hass, entry) if upgrading else None
     if entry.version == 1:
         data = dict(entry.data)
         if CONF_ENTITY_PREFIX in data:
@@ -306,7 +311,21 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await _async_migrate_removed_fill_up(hass, entry)
     if entry.version == 2 and entry.minor_version < 8:
         _async_migrate_charger_units(hass, entry)
+    if upgrading:
+        # once for the whole setup: what was done and what is new (upgrade_notice.py), never for a new car
+        await async_note_upgraded_car(hass, entry.entry_id, car_label(entry), entry.options.get("language"), backup)
     return True
+
+
+async def _async_backup_before_migration(hass: HomeAssistant, car: ConfigEntry) -> str | None:
+    """Before a car is migrated, its settings and databases are exported (the same file as the export service, reason
+    before_migration), so the old state can be restored with the import service. A failing backup must not stop the
+    migration. The name of the file, None when none could be made."""
+    try:
+        return await async_export(hass, car, "before_migration")
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("Could not back up %s before the migration: it goes on without", car.title, exc_info=True)
+        return None
 
 
 @callback

@@ -36,6 +36,7 @@ A charger has at most one active car, a car is active on at most one charger.
 - [x] Removing a car or a charger leaves no stale links
 - [x] PyScript import and backup restore end up with a charger (a backup holds no charger links)
 - [x] The car's dashboard shows its chargers
+- [x] Every car is backed up (`…_before_migration.json`) before its stored setup is migrated; a failing backup does not stop the migration
 - [x] Translations (da, de, en, en-GB, pl, uk), icons
 - [x] Tests, `ha-dev` shows the structure
 - [x] Review (`cjp-reviewer`)

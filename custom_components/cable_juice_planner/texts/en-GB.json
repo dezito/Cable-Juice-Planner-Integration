@@ -5,6 +5,13 @@
       "message": "A car is plugged in at {charger}, but it cannot be told which one. Charging is stopped until you choose the car.",
       "action": "Choose car"
     },
+    "charger_upgrade": {
+      "title": "Cable Juice Planner: your setup was converted to charger entries",
+      "message": "The update has converted your setup automatically. A car with its own charger needs nothing from you.\n\n**What was done**\n{cars}\n- Each car was backed up first, in the folder `cable_juice_planner_backups` of the config folder. Restore it under the car's *Configure* → *Backup (export / import)*.\n- Each charger is now an entry and a device of its own, made from the sensors the car had for its charger. Cars with the same charger sensors share one charger, and the car's limits were copied to it.\n- The cars' own entities, dashboards and automations are unchanged.\n\n**What is new**\n- Several cars can use one charger, and a car can also use other chargers at home: choose them on the car's *Charger* page (*Charger* and *The car can also charge at*).\n- Each charger has its own pages *Charger - specifications* and *Load balancing*, and its own sensors, for example `sensor.cjp_charger_1_cars` and `sensor.cjp_charger_1_charger_action`.\n- When several cars use one charger, make one automation on the charger's `charger_action` sensor and keep only the car's own steps in the cars' automations. A repair tells you when a charger is commanded twice.\n- When it cannot be told which car is plugged in, charging stops and you are asked.\n- The *Shared grid connection* is optional and was not created for you: add it with *Add entry* if the chargers are to share a load limit.",
+      "car_line": "- **{car}** – charger: {charger}; backup: {backup}",
+      "pending": "not linked yet (the car needs all its charger sensors)",
+      "no_backup": "none (it could not be made, see the log)"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",

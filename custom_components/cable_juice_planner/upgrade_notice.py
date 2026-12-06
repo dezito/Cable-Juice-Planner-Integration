@@ -1,0 +1,66 @@
+"""A notice, once, for a setup that has been converted to charger entries (config version 2.8).
+
+It is only made for cars that are migrated from an older version, never for a new car. It says what was done and what is
+new, and is made again as each car is linked to its charger, so it ends up listing every car with its charger and backup.
+A persistent notification is not kept over a restart of Home Assistant.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from homeassistant.components import persistent_notification
+from homeassistant.core import HomeAssistant
+
+from .const import DOMAIN, normalize_language
+from .utils.formatting import load_texts, translate
+
+_LOGGER = logging.getLogger(__name__)
+
+NOTICE_ID = "cjp_upgrade_charger_units"
+_KEY = "upgraded_cars"
+
+
+def _upgraded(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
+    return hass.data.setdefault(DOMAIN, {}).setdefault(_KEY, {})
+
+
+async def async_note_upgraded_car(hass: HomeAssistant, car_id: str, label: str, language: str | None, backup: str | None) -> None:
+    """A car has been migrated: it is in the notice, with the backup that was made of it (None: none could be made)."""
+    _upgraded(hass)[car_id] = {"car": label, "language": language, "backup": backup, "charger": None}
+    await _async_show(hass)
+
+
+async def async_note_linked_car(hass: HomeAssistant, car_id: str, charger_title: str) -> None:
+    """A migrated car has got its charger: the notice names it."""
+    item = _upgraded(hass).get(car_id)
+    if item is None or item["charger"] == charger_title:
+        return
+    item["charger"] = charger_title
+    await _async_show(hass)
+
+
+async def _async_show(hass: HomeAssistant) -> None:
+    items = list(_upgraded(hass).values())
+    if not items:
+        return
+    language = normalize_language(next((item["language"] for item in items if item["language"]), None), normalize_language(hass.config.language))
+    try:
+        texts = await hass.async_add_executor_job(load_texts, language)
+    except Exception:  # noqa: BLE001 - the notice must never stop the migration
+        _LOGGER.warning("Could not load the texts of the upgrade notice", exc_info=True)
+        return
+
+    def t(key: str, **fmt: str) -> str:
+        return translate(texts, f"ui.charger_upgrade.{key}", **fmt)
+
+    cars = "\n".join(
+        t(
+            "car_line",
+            car=item["car"],
+            charger=item["charger"] or t("pending"),
+            backup=f"`{item['backup']}`" if item["backup"] else t("no_backup"),
+        )
+        for item in items
+    )
+    persistent_notification.async_create(hass, t("message", cars=cars), title=t("title"), notification_id=NOTICE_ID)

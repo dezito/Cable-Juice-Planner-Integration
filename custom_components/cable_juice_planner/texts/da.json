@@ -5,6 +5,13 @@
       "message": "Der er sat en bil i {charger}, men det kan ikke ses hvilken. Opladningen er stoppet, indtil du vælger bilen.",
       "action": "Vælg bil"
     },
+    "charger_upgrade": {
+      "title": "Cable Juice Planner: din opsætning er lavet om til lader-enheder",
+      "message": "Opdateringen har lavet din opsætning om automatisk. En bil med sin egen lader kræver intet af dig.\n\n**Hvad der er gjort**\n{cars}\n- Hver bil er sikkerhedskopieret først, i mappen `cable_juice_planner_backups` i konfigurationsmappen. Gendan den under bilens *Konfigurer* → *Backup (eksportér / importér)*.\n- Hver lader er nu en post og en enhed for sig, lavet ud fra de sensorer, bilen havde til sin lader. Biler med de samme lader-sensorer deler én lader, og bilens grænser er kopieret til den.\n- Bilernes egne entiteter, dashboards og automationer er uændrede.\n\n**Hvad der er nyt**\n- Flere biler kan bruge én lader, og en bil kan også bruge andre ladere hjemme: vælg dem på bilens side *Lader* (*Lader* og *Bilen kan også lade på*).\n- Hver lader har sine egne sider *Lader - specifikationer* og *Lastfordeling* og egne sensorer, for eksempel `sensor.cjp_charger_1_cars` og `sensor.cjp_charger_1_charger_action`.\n- Når flere biler bruger én lader, så lav én automation på laderens `charger_action`-sensor, og behold kun bilens egne trin i bilernes automationer. En reparationsmeddelelse siger til, hvis en lader styres to gange.\n- Når det ikke kan afgøres, hvilken bil der er sat i, stoppes ladningen, og du bliver spurgt.\n- *Fælles el-tilslutning* er valgfri og er ikke oprettet for dig: tilføj den med *Tilføj post*, hvis laderne skal dele en belastningsgrænse.",
+      "car_line": "- **{car}** – lader: {charger}; backup: {backup}",
+      "pending": "ikke koblet endnu (bilen skal have alle sine lader-sensorer)",
+      "no_backup": "ingen (den kunne ikke laves, se loggen)"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",

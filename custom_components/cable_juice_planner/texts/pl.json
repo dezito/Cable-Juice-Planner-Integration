@@ -5,6 +5,13 @@
       "message": "Do {charger} podłączono samochód, ale nie wiadomo który. Ładowanie jest zatrzymane, dopóki nie wybierzesz samochodu.",
       "action": "Wybierz samochód"
     },
+    "charger_upgrade": {
+      "title": "Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek",
+      "message": "Aktualizacja zamieniła Twoją konfigurację automatycznie. Samochód z własną ładowarką nie wymaga od Ciebie niczego.\n\n**Co zostało zrobione**\n{cars}\n- Każdy samochód został wcześniej zapisany w kopii zapasowej, w folderze `cable_juice_planner_backups` w folderze konfiguracji. Przywróć ją w opcjach samochodu: *Konfiguruj* → *Kopia zapasowa (eksport / import)*.\n- Każda ładowarka jest teraz osobnym wpisem i urządzeniem, utworzonym z czujników, które samochód miał dla swojej ładowarki. Samochody z tymi samymi czujnikami ładowarki dzielą jedną ładowarkę, a limity samochodu zostały do niej skopiowane.\n- Własne encje, dashboardy i automatyzacje samochodów nie zostały zmienione.\n\n**Co nowego**\n- Kilka samochodów może korzystać z jednej ładowarki, a samochód może też korzystać z innych ładowarek w domu: wybierz je na stronie *Ładowarka* samochodu (*Ładowarka* i *Samochód może się też ładować na*).\n- Każda ładowarka ma własne strony *Ładowarka - parametry* i *Równoważenie obciążenia* oraz własne czujniki, na przykład `sensor.cjp_charger_1_cars` i `sensor.cjp_charger_1_charger_action`.\n- Gdy kilka samochodów korzysta z jednej ładowarki, zrób jedną automatyzację na czujniku `charger_action` ładowarki i zostaw w automatyzacjach samochodów tylko ich własne kroki. Naprawa informuje, gdy ładowarka jest sterowana dwa razy.\n- Gdy nie da się ustalić, który samochód jest podłączony, ładowanie jest zatrzymywane i pojawia się pytanie.\n- *Wspólne przyłącze* jest opcjonalne i nie zostało utworzone: dodaj je przez *Dodaj wpis*, jeśli ładowarki mają dzielić limit obciążenia.",
+      "car_line": "- **{car}** – ładowarka: {charger}; kopia zapasowa: {backup}",
+      "pending": "jeszcze niepołączony (samochód potrzebuje wszystkich czujników ładowarki)",
+      "no_backup": "brak (nie udało się jej wykonać, zobacz log)"
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "km/kWh",

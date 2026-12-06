@@ -24,6 +24,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 
 from .car_detection import ASK_AFTER, CONTRADICTION_AFTER, CarDetector
 from .site import charger_devices, circuit_of, update_circuits
+from .upgrade_notice import async_note_linked_car
 from .utils.helpers import float_or_none
 from .utils.power import power_factor_to_w
 from .const import (
@@ -839,6 +840,8 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         _update_car(hass, car, data)
         _copy_limits(hass, car, hass.config_entries.async_get_entry(charger_id))
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    if (charger := hass.config_entries.async_get_entry(charger_id)) is not None:
+        await async_note_linked_car(hass, car_id, charger.title)  # a car of an upgraded setup: the notice names its charger
 
 
 @callback

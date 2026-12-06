@@ -705,6 +705,130 @@ async def test_migration_drops_the_removed_testing_mode(hass: HomeAssistant, moc
     await async_unload_and_join(hass, mock_entry)
 
 
+def _migration_backups(config_dir) -> list:
+    folder = config_dir / "cable_juice_planner_backups"
+    return sorted(folder.glob("*_before_migration.json")) if folder.is_dir() else []
+
+
+async def test_a_car_is_backed_up_before_it_is_migrated(hass: HomeAssistant, mock_entry, real_migration_backup) -> None:
+    """The backup holds the options as they were before the migration (also what the migration removes)."""
+    import json
+
+    mock_entry.add_to_hass(hass)
+    options = {**mock_entry.options, "testing_mode": True}
+    hass.config_entries.async_update_entry(mock_entry, options=options, minor_version=3)
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert mock_entry.minor_version == 8 and "testing_mode" not in mock_entry.options
+    [path] = _migration_backups(real_migration_backup)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["reason"] == "before_migration" and saved["integration"] == DOMAIN
+    assert saved["options"]["testing_mode"] is True and saved["options"]["battery_size"] == options["battery_size"]
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_no_backup_is_made_when_nothing_is_migrated(hass: HomeAssistant, mock_entry, real_migration_backup) -> None:
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_entry, minor_version=8)
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _migration_backups(real_migration_backup) == []
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_the_grid_connection_is_not_backed_up_before_its_migration(hass: HomeAssistant, real_migration_backup) -> None:
+    set_source_states(hass)
+    site = make_site_entry(testing_mode=True)
+    site.add_to_hass(hass)
+    hass.config_entries.async_update_entry(site, minor_version=3)
+    assert await hass.config_entries.async_setup(site.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert site.minor_version == 8 and _migration_backups(real_migration_backup) == []
+    await hass.config_entries.async_unload(site.entry_id)
+
+
+async def test_a_failing_backup_does_not_stop_the_migration(hass: HomeAssistant, mock_entry, real_migration_backup, caplog) -> None:
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_entry, minor_version=3)
+    set_source_states(hass)
+    with patch("custom_components.cable_juice_planner.async_export", AsyncMock(side_effect=OSError("disk full"))):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert mock_entry.state is ConfigEntryState.LOADED and mock_entry.minor_version == 8
+    assert "Could not back up" in caplog.text
+    await async_unload_and_join(hass, mock_entry)
+
+
+def _upgrade_notice(hass: HomeAssistant):
+    return persistent_notification._async_get_or_create_notifications(hass).get("cjp_upgrade_charger_units")
+
+
+async def test_an_upgraded_car_gets_a_notice_with_its_backup_and_its_charger(hass: HomeAssistant, mock_entry, real_migration_backup, real_upgrade_notice) -> None:
+    from custom_components.cable_juice_planner.charger_unit import charger_entries
+
+    hass.config.language = "en"
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_entry, options={**mock_entry.options, "language": "en"})
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    notice = _upgrade_notice(hass)
+    [path] = _migration_backups(real_migration_backup)
+    [charger] = charger_entries(hass)
+    assert notice is not None and "converted" in notice["title"]
+    assert path.name in notice["message"] and charger.title in notice["message"]
+    assert "What was done" in notice["message"] and "What is new" in notice["message"]
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_the_upgrade_notice_is_in_the_language_of_the_car(hass: HomeAssistant, mock_entry, real_upgrade_notice) -> None:
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_entry, options={**mock_entry.options, "language": "da"})
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    notice = _upgrade_notice(hass)
+    assert notice is not None and "lavet om til lader-enheder" in notice["title"]
+    assert "ingen (den kunne ikke laves" in notice["message"]  # the backup is mocked away here: none was made
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_a_new_car_gets_no_upgrade_notice(hass: HomeAssistant, mock_entry, real_upgrade_notice) -> None:
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_entry, minor_version=8)
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _upgrade_notice(hass) is None
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_the_grid_connection_gets_no_upgrade_notice(hass: HomeAssistant, real_upgrade_notice) -> None:
+    set_source_states(hass)
+    site = make_site_entry()
+    site.add_to_hass(hass)
+    hass.config_entries.async_update_entry(site, minor_version=3)
+    assert await hass.config_entries.async_setup(site.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _upgrade_notice(hass) is None
+    await hass.config_entries.async_unload(site.entry_id)
+
+
+async def test_two_upgraded_cars_share_one_notice(hass: HomeAssistant, real_upgrade_notice) -> None:
+    from custom_components.cable_juice_planner.upgrade_notice import async_note_linked_car, async_note_upgraded_car
+
+    await async_note_upgraded_car(hass, "one", "Car one", "en", "one_backup.json")
+    await async_note_upgraded_car(hass, "two", "Car two", "en", None)
+    await async_note_linked_car(hass, "one", "Charger 1")
+    await async_note_linked_car(hass, "unknown", "Charger 9")  # a car that was not upgraded changes nothing
+    message = _upgrade_notice(hass)["message"]
+    assert "**Car one** – charger: Charger 1; backup: `one_backup.json`" in message
+    assert "**Car two** – charger: not linked yet" in message and "backup: none" in message
+    assert "Charger 9" not in message
+
+
 async def test_migration_renames_the_charger_power_option(hass: HomeAssistant, mock_entry) -> None:
     """2.4 -> 2.5: power_consumtion_entity_id (the charger's power sensor) is stored as charger_power_entity_id."""
     mock_entry.add_to_hass(hass)
