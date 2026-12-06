@@ -82,8 +82,12 @@ shift: the car comes home the **next morning**.
 
 With *Preheat* on for a weekday (and a car integration with a climate entity), CJP fires
 `preheat_start` on `event.cjp_<prefix>_ev_request` before departure – with `departure` and `defrost` (from
-the weather forecast or the outdoor temperature) in the data – and `preheat_stop` afterwards. Your
-automation starts and stops the climate. See [Charger and car control](../charger-control.md#the-action-entities).
+the weather forecast or the outdoor temperature) in the data – and `preheat_stop` afterwards when the car did not
+leave. The same is published as the `preheat` attribute (`on`, `stop`, `off`) of the charger action, kept over a
+restart: a running preheating is not started again after a restart, and once per departure (a climate you turned off
+stays off). An unplugged car, or one away from home (it drives), ends the preheating without a stop; a location that is unavailable, or a car the charger or its port still shows plugged in, is not away. The charger control blueprint's
+[Preheating and wake-up](../charger-control.md#preheating-and-wake-up) starts and stops the climate, or your own
+automation does. See [Charger and car control](../charger-control.md#the-action-entities).
 The departure is the one the plan uses: with [*Learn departure and homecoming*](../learn-departure.md) on, the earlier of
 the entered and the learned departure.
 

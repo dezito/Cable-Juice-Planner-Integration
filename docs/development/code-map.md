@@ -100,6 +100,8 @@ tests/                                   Pytest suite
 ├── test_night_shift.py                  Night shifts: away from the departure to the next morning, yesterday’s shift only while the car is away, a virtual car plugged in is home
 ├── test_notices.py                      More notifications: each fires once, not after a restart, not from missing or stale data, not with its switch off
 ├── test_blueprint_control.py / test_blueprint_install.py  Charger actions and installation
+├── test_preheat.py                      Preheating: one start per departure, kept over a restart, forgotten the next day, ended by an unplug, published on the charger action; the wake-up counter
+├── test_blueprint_preheat.py            The blueprint's preheating and wake-up: never the charging, start only on a real change, stop, max duration, lost stop
 ├── fixtures/                            Legacy PyScript config for the import tests
 └── debug_replay.py                      Debug/replay helper
 

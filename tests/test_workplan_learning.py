@@ -674,8 +674,12 @@ def test_the_switch_and_its_help_are_in_the_advanced_settings() -> None:
     assert "switch.cjp_tesla_learn_departure_time" in yaml.safe_dump(yaml.safe_load(text)["views"][1])
 
 
-def _preheat_at(engine: CJPEngine, settings: dict, now: datetime.datetime, integration: str = "tessie", climate_state: str = "off", **state) -> list[tuple[str, dict]]:
-    """The preheat requests preheat_ev() makes at `now` for a car with a climate entity and 20 minutes of lead time."""
+def _preheat_at(
+    engine: CJPEngine, settings: dict, now: datetime.datetime, integration: str = "tessie", climate_state: str = "off",
+    keys: tuple[str, ...] | None = ("departure", "defrost"), home: bool = True, states: dict | None = None, **state,
+) -> list[tuple[str, dict]]:
+    """The preheat requests preheat_ev() makes at `now` for a car with a climate entity and 20 minutes of lead time. Every
+    entity reads climate_state, except those in `states`."""
     from unittest.mock import patch  # noqa: PLC0415
 
     fired: list[tuple[str, dict]] = []
@@ -686,11 +690,13 @@ def _preheat_at(engine: CJPEngine, settings: dict, now: datetime.datetime, integ
         patch.object(engine, "workplan_charging_enabled", return_value=True),
         patch.object(engine, "is_entity_available", return_value=True),
         patch.object(engine, "ready_to_charge", return_value=True),
+        patch.object(engine, "is_ev_home", return_value=home),
         patch.object(engine, "get_integration", return_value=integration),
-        patch.object(engine, "get_state", return_value=climate_state),
+        patch.object(engine, "get_state", side_effect=lambda entity_id, *_args, **_kwargs: (states or {}).get(entity_id, climate_state)),
         patch.object(engine, "drive_efficiency", side_effect=lambda state: setattr(engine, "preheating", state == "preheat_start") if state in ("preheat_start", "preheat_cancel") else None),
         patch.object(engine, "my_notify"),
-        patch.object(engine, "fire_ev_request", side_effect=lambda kind, **data: fired.append((kind, data))),
+        # by default the departure as HH:MM and defrost (departure_at and until: tests/test_preheat.py, with keys=None)
+        patch.object(engine, "fire_ev_request", side_effect=lambda kind, **data: fired.append((kind, {key: value for key, value in data.items() if keys is None or key in keys}))),
     ):
         assert engine.run_job(snapshot(now, level=20, settings=settings, **state), engine.preheat_ev).error is None
     return fired
