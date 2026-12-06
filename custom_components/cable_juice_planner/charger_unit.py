@@ -794,8 +794,12 @@ def published_charger_state(hass: HomeAssistant, coordinator, key: str) -> tuple
     # on a shared charger the blueprint sends the car's own commands only to the car that is on it
     shared = key == "charger_action" and charger_is_shared(hass, coordinator.entry)
     if source is coordinator and not held:
-        if shared and own:
-            own["car_active"] = True
+        guest = key == "charger_action" and charger_guest(hass, coordinator.entry)
+        if (shared or guest) and own:
+            # the blueprint sends the car's own commands (limit, wake-up) only when the car is on the charger: not for a guest
+            own["car_active"] = not guest
+            if guest:
+                own.pop("charging_limit", None)
         return coordinator.data.get(key), own
     value = source.data.get(key) if source is not None else None
     attributes: dict[str, Any] = {}

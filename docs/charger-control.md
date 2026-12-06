@@ -187,7 +187,8 @@ turn on `switch.cjp_<car>_allow_manual_charging_now` (full current) or `switch.c
 planned, no preheating or wake-up is sent to that car, its charge limit is not set, its battery level is not simulated
 or changed, and nothing is learned from the charge (charging loss, driving efficiency). What was charged is booked in
 the history of that car as a manual session that is flagged as a guest's (without a battery percentage), at the prices
-of the time. The manual switches are turned off at the unplug, as always, and the guest is over. The option is offered
+of the time. The session stays visible in the history list but is left out of the economy, what-if, analysis and battery-expense
+figures and is never merged with the car's own sessions. The manual switches are turned off at the unplug, as always, and the guest is over. The option is offered
 only while something is plugged in and the car chosen last has started and is not plugged in on another charger. A
 guest is never a sample for finding the car from the log.
 

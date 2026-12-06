@@ -24,7 +24,7 @@ class AnalysisPublish:
         # planned against actual per day (CJP's charging history)
         actual: dict[str, dict[str, float]] = {}
         for key, value in self.charging_history_db.items():
-            if not isinstance(key, datetime.datetime) or not isinstance(value, dict) or "public_charging" in str(value.get("charging_type", "")):
+            if not isinstance(key, datetime.datetime) or not isinstance(value, dict) or value.get("guest") or "public_charging" in str(value.get("charging_type", "")):
                 continue
             kinds = value.get("charging_type") or "other"
             kind = next((k for k in CHARGING_KINDS if k in str(kinds)), "other")

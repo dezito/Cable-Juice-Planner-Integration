@@ -201,7 +201,7 @@ class HistoryUnbooked:
         entry = {
             "ended": ended.strftime("%H:%M"),
             "emoji": emoji_sorting(emoji_update_local_energy(emojis=emoji, kwh_from_local_energy=local, solar_kwh_of_local_energy=solar_kwh, powerwall_kwh_of_local_energy=powerwall_kwh)),
-            "percentage": round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
+            "percentage": 0.0 if self.charger_guest() else round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
             "kWh": round(kwh, 3),
             "kWh_from_public": 0.0,
             "kWh_from_grid": round(max(kwh - local, 0.0), 3),
@@ -215,6 +215,7 @@ class HistoryUnbooked:
             "end_charger_meter": meter,
             "charging_type": charging_type,
             "booked_late": True,
+            **({"guest": True} if self.charger_guest() else {}),
         }
         # the car does not move while it charges, but it drove after the last entry: the odometer now when this is booked soon
         # after the charging, else the one of the entry before

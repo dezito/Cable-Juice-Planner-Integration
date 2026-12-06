@@ -359,7 +359,7 @@ class ControlEvents:
         if old_value in CHARGER_CHARGING_STATUS and value in CHARGER_COMPLETED_STATUS:
             # hour_end ends CJP's session at minute 59 until the next cron: done while CJP still asks for charge counts too
             asked = self.charger_action == "charge" and not self.charger_hold_active()
-            if not self.is_ev_configured() and (self.current_charging_session["start"] or asked):
+            if not self.is_ev_configured() and not self.charger_guest() and (self.current_charging_session["start"] or asked):
                 full, learn = self.judge_virtual_charge_done()
                 if learn:
                     self.complete_virtual_charge_power()
@@ -409,18 +409,18 @@ class ControlEvents:
         # what the meter shows after the last entry belongs to this connection: booked now, not into the next one
         self.book_unbooked_charging(force=True)
         self.wake_up_ev()
-        self.power_connected_trigger(value)
+        if not self.charger_guest():
+            self.power_connected_trigger(value)
 
     def charger_connected(self, value) -> None:
         """state_trigger_charger_port, after waiting for the car."""
         if not self.is_ev_home():
             return
-        self.power_connected_trigger(value)
+        if not self.charger_guest():  # a guest's plug-in is not this car's: no drive is closed, no battery level asked
+            self.power_connected_trigger(value)
         self.charge_if_needed()
 
     def power_connected_trigger(self, value) -> None:
-        if self.charger_guest():
-            return  # not this car's plug-in: no drive is closed, no battery level asked
         self.drive_efficiency(str(value))
         self.notify_battery_under_daily_battery_level()
 

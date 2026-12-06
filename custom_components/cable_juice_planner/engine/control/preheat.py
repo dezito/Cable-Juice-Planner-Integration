@@ -26,7 +26,7 @@ class ControlPreheat:
             limit = preheat_min_before * 3
             return minutes_between(next_drive, now, error_value=limit + 1) > limit and minutes_between(next_drive, now, error_value=limit + 11) <= limit + 10
 
-        if not self.is_ev_configured() or not self.workplan_charging_enabled():
+        if not self.is_ev_configured() or not self.workplan_charging_enabled() or self.charger_guest():
             return
         climate_entity = self.config["ev_car"]["entity_ids"]["climate_entity_id"]
         if not self.is_entity_available(climate_entity):

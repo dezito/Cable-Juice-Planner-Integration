@@ -42,6 +42,8 @@ class HistoryRecalculate:
                         break
                     if db[sorted_keys[i]].get("booked_late"):
                         break
+                    if bool(db[sorted_keys[i]].get("guest")) != bool(last_session.get("guest")):
+                        break  # a guest's charge and the car's own are never one entry
                     if hours_between(now, sorted_keys[i]) == 0 and now.hour == sorted_keys[i].hour:
                         start = sorted_keys[i]
                         _LOGGER.info("Found another charging session in current hour %s: %s", start, db[start])
@@ -83,7 +85,7 @@ class HistoryRecalculate:
             db[start]["kWh_from_local_energy"] = round(kwh_from_local_energy, 3)
             db[start]["solar_kwh_of_local_energy"] = solar_kwh_of_local_energy
             db[start]["powerwall_kwh_of_local_energy"] = powerwall_kwh_of_local_energy
-            db[start]["percentage"] = round(added_percentage, 1)
+            db[start]["percentage"] = 0.0 if db[start].get("guest") else round(added_percentage, 1)
             db[start]["unit"] = round(price, 3)
             db[start]["cost"] = round(cost, 3)
             db[start]["emoji"] = emoji

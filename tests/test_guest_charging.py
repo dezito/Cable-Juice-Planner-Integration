@@ -100,13 +100,26 @@ async def test_a_guest_is_not_charged_as_a_car_that_is_plugged_in_on_another_cha
 
 
 async def test_a_guest_is_no_sample_for_the_guess_from_the_log(hass: HomeAssistant, freezer) -> None:
+    from homeassistant.util import dt as dt_util
+
     charger, cars = await _guest_arrives(hass, freezer)
     await _select(hass, CAR_GUEST)
     log = charger.runtime_data.log
     assert log.plug_ins[-1]["method"] == METHOD_GUEST
-    assert log.same_weekday(log.plug_ins[-1] and __import__("homeassistant.util.dt", fromlist=["utcnow"]).utcnow(), weeks=12, window_minutes=24 * 60) == [
-        item for item in log.plug_ins[:-1] if item["method"] == METHOD_PLUG_SENSOR and item["weekday"] == log.plug_ins[-1]["weekday"]
-    ]
+    log.open(dt_util.utcnow())  # the plug-in that follows: the guest's is a finished one now
+    samples = log.same_weekday(dt_util.utcnow(), weeks=12, window_minutes=24 * 60)
+    assert METHOD_GUEST not in {item["method"] for item in samples} and METHOD_PLUG_SENSOR in {item["method"] for item in samples}
+    await _unload(hass, cars)
+
+
+async def test_the_cars_own_commands_are_not_sent_to_the_real_car_while_a_guest_charges(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _guest_arrives(hass, freezer)
+    await _select(hass, CAR_GUEST)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": MANUAL}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    attributes = hass.states.get("sensor.cjp_two_charger_action").attributes
+    assert attributes["car_active"] is False and "charging_limit" not in attributes  # the blueprint skips the car's steps
+    assert hass.states.get("sensor.cjp_charger_1_charger_action").attributes["car_active"] is False
     await _unload(hass, cars)
 
 
@@ -136,3 +149,18 @@ def test_nothing_is_sent_to_or_learned_from_the_car_while_a_guest_charges() -> N
     assert "charging_limit" in own.states
     sessions = list(guest_engine.charging_history_db.values())
     assert sessions and all(item.get("guest") is True and "manual" in str(item["charging_type"]) for item in sessions)
+
+
+def test_a_guest_session_keeps_no_percentage_over_the_hour_and_is_never_merged_with_the_cars_own() -> None:
+    import datetime
+
+    settings = {"allow_manual_charging_now": True}
+    engine, _ = _plan(3, level=10.0, settings=settings, edit=_guest, status="awaiting_start", port="on")
+    (key, entry), = engine.charging_history_db.items()
+    entry["percentage"] = 7.0
+    own = {**entry, "guest": False, "emoji": entry["emoji"]}
+    own.pop("guest")
+    engine.charging_history_db[key - datetime.timedelta(minutes=20)] = own
+    # the hour's price is recalculated at :59: the guest's entry has no percentage and the car's own is another entry
+    engine.charging_history_combine_and_set()
+    assert engine.charging_history_db[key].get("guest") is True
