@@ -597,10 +597,13 @@ def _async_check_custom_copy(hass: HomeAssistant, entry_id: str, name: str, conf
     clean or the dashboard is reset. It only informs: a fix would drop the user's edits. Re-raising keeps an Ignore."""
     issue_id = dashboard_issue_id(entry_id)
     if config is not None and uses_old_cards(config):
+        if hass.config_entries.async_get_entry(entry_id) is None:
+            return  # the entry is being removed: Home Assistant would never clear a repair raised now
         ir.async_create_issue(
             hass,
             DOMAIN,
             issue_id,
+            config_entry_id=entry_id,
             is_fixable=False,
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,

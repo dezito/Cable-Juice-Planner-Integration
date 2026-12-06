@@ -5,7 +5,7 @@ days of watching the plan before you trust it.
 
 ## 1. Check what you need
 
-You need Home Assistant **2025.12** or newer with the recorder (default). The [analysis](dashboard-analysis.md#analysis) and
+You need Home Assistant **2026.11** or newer with the recorder (default). The [analysis](dashboard-analysis.md#analysis) and
 the charging loss read its history: the longer `purge_keep_days`, the more there is from the first day (e.g. 30 days).
 
 | You need | Why |
@@ -92,13 +92,14 @@ integration (virtual EV).
 
 ### House and home battery
 
-The solar production and home battery power fields are pre-filled from the Energy dashboard of Home Assistant 2025.12
-or newer. Each field is filled only when the dashboard has exactly one source of that kind (solar or battery) and that source has a power sensor. Cars in one
-house normally share the house's solar and battery sensors, so every car gets the suggestion, also when another car
-already uses that sensor. For an inverted or two-sensor battery, the battery field gets the sensor that the Energy
-dashboard generates for it; that sensor disappears if the Energy configuration is changed. They are
-only suggestions: you can pick another sensor or clear the field. The battery sign is still checked against the
-recorder, as described below.
+The solar production and home battery power fields are pre-filled from the Energy dashboard of Home Assistant. Each
+field is filled only when the dashboard has exactly one source of that kind (solar or battery) and that source has a
+power sensor. Cars in one house normally share the house's solar and battery sensors, so every car gets the suggestion,
+also when another car already uses that sensor. For an inverted, two-sensor or per-direction battery, the battery field
+gets the sensor that the Energy dashboard generates for it; that sensor disappears if the Energy configuration is
+changed. The home battery capacity is pre-filled too when the battery in the Energy dashboard has a usable capacity,
+either as a number or as a sensor in an energy unit such as kWh (rounded down to 0.1 kWh). They are only suggestions: you can pick another
+sensor or value, or clear the field. The battery sign is still checked against the recorder, as described below.
 
 - **House consumption:** the house's consumption, not the grid import. Used for the solar surplus.
 - **Ignored consumers:** power sensors subtracted from the house – e.g. a heat pump you don't want in the

@@ -155,6 +155,35 @@ async def test_removing_the_entry_removes_the_repair(hass: HomeAssistant) -> Non
     assert _issue(hass, entry) is None
 
 
+async def test_the_repair_belongs_to_the_car_entry(hass: HomeAssistant) -> None:
+    """Linked to the entry (Home Assistant 2026.11+): Home Assistant removes it with the entry, and a reload keeps it."""
+    set_source_states(hass)
+    entry = make_entry(options={**MOCK_OPTIONS, "power_voltage": 240.0})
+    await async_setup(hass, entry)
+    assert _issue(hass, entry).config_entry_id == entry.entry_id
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _issue(hass, entry).config_entry_id == entry.entry_id
+    await _unload(hass, entry)
+
+
+async def test_an_ignored_repair_from_an_earlier_version_is_linked_and_stays_ignored(hass: HomeAssistant) -> None:
+    """A repair raised before the link existed gets it at the next check, and the user's Ignore is kept."""
+    set_source_states(hass)
+    entry = make_entry(options={**MOCK_OPTIONS, "power_voltage": 240.0})
+    ir.async_create_issue(
+        hass, DOMAIN, voltage_issue_id(entry.entry_id), is_fixable=True, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+        translation_key=VOLTAGE_ISSUE, translation_placeholders={"name": entry.title, "voltage": "240", "default": "230"},
+    )
+    ir.async_ignore_issue(hass, DOMAIN, voltage_issue_id(entry.entry_id), True)
+    assert _issue(hass, entry).config_entry_id is None
+
+    await async_setup(hass, entry)
+    issue = _issue(hass, entry)
+    assert issue.config_entry_id == entry.entry_id and issue.dismissed_version is not None
+    await _unload(hass, entry)
+
+
 async def test_the_site_has_no_voltage_repair(hass: HomeAssistant) -> None:
     site = make_site_entry()
     await async_setup(hass, site)

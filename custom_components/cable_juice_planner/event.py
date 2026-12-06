@@ -32,6 +32,12 @@ class CJPEvRequest(CJPEntity, EventEntity):
 
     _attr_event_types = list(EV_REQUEST_TYPES)
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(async_dispatcher_connect(self.hass, self.coordinator.signal, self._handle_update))
