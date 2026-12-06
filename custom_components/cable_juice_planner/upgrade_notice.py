@@ -1,16 +1,17 @@
-"""A notice, once, for a setup that has been converted to charger entries (config version 2.8).
+"""A repair, once, for a setup that has been converted to charger entries (config version 2.8).
 
 It is only made for cars that are migrated from an older version, never for a new car. It says what was done and what is
 new, and is made again as each car is linked to its charger, so it ends up listing every car with its charger and backup.
-A persistent notification is not kept over a restart of Home Assistant.
+The repair is persistent: it stays over a restart of Home Assistant until the user ignores it. Its text is in the
+translations (issues.charger_upgrade); only the line of each car is made here, in the language of the car.
 """
 from __future__ import annotations
 
 import logging
 from typing import Any
 
-from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN, normalize_language
 from .utils.formatting import load_texts, translate
@@ -18,6 +19,7 @@ from .utils.formatting import load_texts, translate
 _LOGGER = logging.getLogger(__name__)
 
 NOTICE_ID = "cjp_upgrade_charger_units"
+NOTICE_KEY = "charger_upgrade"  # strings.json: issues.charger_upgrade
 _KEY = "upgraded_cars"
 
 
@@ -63,4 +65,7 @@ async def _async_show(hass: HomeAssistant) -> None:
         )
         for item in items
     )
-    persistent_notification.async_create(hass, t("message", cars=cars), title=t("title"), notification_id=NOTICE_ID)
+    ir.async_create_issue(
+        hass, DOMAIN, NOTICE_ID, is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.WARNING,
+        translation_key=NOTICE_KEY, translation_placeholders={"cars": cars},
+    )

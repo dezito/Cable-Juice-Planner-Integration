@@ -187,8 +187,8 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 Chosen by the user after a comparison with how another integration (SpotNav) identifies a car. Defaults decided here are
 written next to the item. Slices are built in this order; every slice has tests, texts in all languages and docs.
 
-- [x] Upgrade: each car is backed up before its migration, and a persistent notification says once what was done and what
-  is new (only for a setup that is upgraded, never for a new car)
+- [x] Upgrade: each car is backed up before its migration, and a persistent repair (`issues.charger_upgrade`, kept over a
+  restart until it is ignored) says what was done and what is new (only for a setup that is upgraded, never for a new car)
 - [x] **A2** Plug-in log in a Store (the last plug-ins of the charger: time, weekday, car, method, evidence as ids and
   states only, redacted in the debug export). The method of the choice (`manual`, `plug_sensor`, `only_candidate`,
   `history`, ...) is stored on the charger and shown as an attribute of `select.cjp_charger_<n>_active_car`

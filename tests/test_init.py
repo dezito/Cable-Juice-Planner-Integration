@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import mock_restore_cache
 
@@ -762,7 +763,11 @@ async def test_a_failing_backup_does_not_stop_the_migration(hass: HomeAssistant,
 
 
 def _upgrade_notice(hass: HomeAssistant):
-    return persistent_notification._async_get_or_create_notifications(hass).get("cjp_upgrade_charger_units")
+    """The repair that says what the upgrade did: it is persistent (it stays over a restart until it is ignored)."""
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "cjp_upgrade_charger_units")
+    if issue is not None:
+        assert issue.is_persistent and not issue.is_fixable and issue.translation_key == "charger_upgrade"
+    return issue
 
 
 async def test_an_upgraded_car_gets_a_notice_with_its_backup_and_its_charger(hass: HomeAssistant, mock_entry, real_migration_backup, real_upgrade_notice) -> None:
@@ -777,9 +782,9 @@ async def test_an_upgraded_car_gets_a_notice_with_its_backup_and_its_charger(has
     notice = _upgrade_notice(hass)
     [path] = _migration_backups(real_migration_backup)
     [charger] = charger_entries(hass)
-    assert notice is not None and "converted" in notice["title"]
-    assert path.name in notice["message"] and charger.title in notice["message"]
-    assert "What was done" in notice["message"] and "What is new" in notice["message"]
+    assert notice is not None
+    cars = notice.translation_placeholders["cars"]
+    assert path.name in cars and charger.title in cars
     await async_unload_and_join(hass, mock_entry)
 
 
@@ -790,8 +795,8 @@ async def test_the_upgrade_notice_is_in_the_language_of_the_car(hass: HomeAssist
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     notice = _upgrade_notice(hass)
-    assert notice is not None and "lavet om til lader-enheder" in notice["title"]
-    assert "ingen (den kunne ikke laves" in notice["message"]  # the backup is mocked away here: none was made
+    assert notice is not None
+    assert "ingen (den kunne ikke laves" in notice.translation_placeholders["cars"]  # the backup is mocked away here: none was made
     await async_unload_and_join(hass, mock_entry)
 
 
@@ -823,7 +828,7 @@ async def test_two_upgraded_cars_share_one_notice(hass: HomeAssistant, real_upgr
     await async_note_upgraded_car(hass, "two", "Car two", "en", None)
     await async_note_linked_car(hass, "one", "Charger 1")
     await async_note_linked_car(hass, "unknown", "Charger 9")  # a car that was not upgraded changes nothing
-    message = _upgrade_notice(hass)["message"]
+    message = _upgrade_notice(hass).translation_placeholders["cars"]
     assert "**Car one** – charger: Charger 1; backup: `one_backup.json`" in message
     assert "**Car two** – charger: not linked yet" in message and "backup: none" in message
     assert "Charger 9" not in message
