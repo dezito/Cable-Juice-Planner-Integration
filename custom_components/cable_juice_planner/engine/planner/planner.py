@@ -911,8 +911,11 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                     d['emoji'] = f"**{emoji_text_format(d['emoji'])}**" if d['emoji'] else ""
                     d['day_string'] = f"**{d['day_string']}**" if d['day_string'] else ""
                     d['date'] = f"**{d['date']}**" if d['date'] else ""
-                    d['goto'] = f"**{d['goto']}**" if d['goto'] else ""
-                    d['goto'] = f"{d['goto']}**-{d['homecoming']}**" if d['goto'] and d['homecoming'] else d['goto']
+                    # one bold italic span like the day and date: the times come in italic, and two spans side by side
+                    # (***04:10*****-*17:00***) are left as stray asterisks
+                    goto, homecoming = (d['goto'] or "").strip("*"), (d['homecoming'] or "").strip("*")
+                    when = f"{goto}-{homecoming}" if goto and homecoming else goto
+                    d['goto'] = f"***{when}***" if when else ""
                     d['battery_needed'] = f"{int(d['battery_needed'])}" if d['battery_needed'] else ""
                     d['kwh_needed'] = f"**{round(d['kwh_needed'], 1)}**" if d['kwh_needed'] else ""
                     # what is bought for the row, which can be far more than the drive it shows. The row's price can be cut to
