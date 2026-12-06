@@ -1044,6 +1044,9 @@ views:
         name:
           type: entity
       grid_options: *id001
+    - type: markdown
+      content: "{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
+      grid_options: *id001
   - type: grid
     cards:
     - type: heading

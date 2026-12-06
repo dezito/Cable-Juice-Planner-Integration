@@ -72,6 +72,9 @@ async def test_a_guest_is_charged_by_the_manual_switch_of_the_last_chosen_car_an
     await hass.async_block_till_done(wait_background_tasks=True)
 
     assert two.runtime_data.charger_guest() and not cars[0].runtime_data.charger_guest()
+    # the dashboard of the car that was chosen last on the charger says that a guest is plugged in there
+    assert hass.states.get("sensor.cjp_two_chargers").attributes["guest_on"] == [charger.title]
+    assert hass.states.get("sensor.cjp_one_chargers").attributes["guest_on"] == []
     assert hass.states.get("sensor.cjp_two_charger_action").state == "stop"  # nothing is planned for a guest
 
     await hass.services.async_call("switch", "turn_on", {"entity_id": MANUAL}, blocking=True)

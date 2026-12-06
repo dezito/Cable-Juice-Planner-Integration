@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, active_car_id, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state
+from .charger_unit import ChargerUnit, active_car_id, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
 from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
@@ -354,8 +354,11 @@ class CJPCarChargersSensor(CJPLinkSensor):
     @property
     def extra_state_attributes(self):
         default, current = self.entry.data.get(CONF_DEFAULT_CHARGER), current_charger_id(self.entry)
-        titles = {charger.entry_id: charger.title for charger in chargers_of(self.hass, self.entry)}
-        return {"default_charger": titles.get(default), "current_charger": titles.get(current)}
+        chargers = chargers_of(self.hass, self.entry)
+        titles = {charger.entry_id: charger.title for charger in chargers}
+        # a guest's car is plugged in on these: this car (the one chosen last there) charges it with its manual switches only
+        guest_on = [charger.title for charger in chargers if charger_guest_here(charger, self.entry)]
+        return {"default_charger": titles.get(default), "current_charger": titles.get(current), "guest_on": guest_on}
 
 
 class CJPSiteChargersSensor(CJPLinkSensor):

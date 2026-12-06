@@ -1045,6 +1045,11 @@ def charger_guest(hass: HomeAssistant, car: ConfigEntry) -> bool:
     return bool(charger is not None and charger.data.get(CONF_GUEST) and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id)
 
 
+def charger_guest_here(charger: ConfigEntry, car: ConfigEntry) -> bool:
+    """A guest's car is plugged in on this charger, and this car is the one that was chosen last there (the car it charges as)."""
+    return bool(charger.data.get(CONF_GUEST) and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id)
+
+
 @callback
 def guest_car_id(hass: HomeAssistant, charger: ConfigEntry) -> str | None:
     """The car whose manual switches would charge a guest here: the one chosen last, when it can be put on this charger."""
