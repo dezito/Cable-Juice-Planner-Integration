@@ -308,6 +308,10 @@ not full. CJP then publishes one charging current after the other on `sensor.cjp
 the charger's power sensor, and shows the result as a table under the switch (the attribute `markdown` of
 `sensor.cjp_<prefix>_charger_test`). Click *Show the test result* to see it; it is open while the test runs.
 
+<p align="center">
+  <img src="images/settings-test-my-charger-automation.png" alt="The Test my charger automation section with its switch, the status and Show the test result" width="380">
+</p>
+
 As soon as CJP knows which steps it will try (a few seconds after the start), the table lists every one of them, so you
 can see what will be tested and how far the test is: ⏳ waits, ▶️ is tested now, and a step gets its result (✅, ⚠️,
 ❌ or 🔧) when it is done. A line above the table counts the steps that are done, and when the test ends only the

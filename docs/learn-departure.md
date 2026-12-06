@@ -62,6 +62,10 @@ car is unplugged from and plugged in to the charger at home.
 - *Analysis → Learned departure and homecoming* shows the entered, the learned and the used times per weekday – see
   [Dashboard](dashboard-analysis.md#learned-departure-and-homecoming).
 
+<p align="center">
+  <img src="images/learned-departure-and-homecoming.png" alt="Entered against learned departure and homecoming per weekday" width="760">
+</p>
+
 **Example:** the last six Fridays you left at 06:40, 06:45, 06:50, 06:35, 06:40 and 07:10, and came home at 16:10,
 17:05, 17:20, 16:30, 16:50 and 17:40. The 25th percentile of the departures is 06:40 (rounded down: 06:30) and the 75th
 percentile of the homecomings is 17:16 (rounded up: 17:30). With 07:00 and 16:00 entered, the plan uses 06:30 and 17:30
