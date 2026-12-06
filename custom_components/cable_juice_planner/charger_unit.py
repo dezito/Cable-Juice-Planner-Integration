@@ -55,11 +55,14 @@ from .const import (
     CONF_CURRENT_CHARGER,
     CONF_DEFAULT_CHARGER,
     CONF_FIND_CAR_AUTO,
+    CONF_GUEST,
+    CONF_LAST_CAR,
     CONF_NEEDS_CHARGER,
     CONF_NO_CAR,
     CONF_SITE,
     DOMAIN,
     MANUFACTURER,
+    METHOD_GUEST,
     METHOD_MANUAL,
     METHOD_ONLY_CANDIDATE,
     METHOD_PLUG_SENSOR,
@@ -257,9 +260,11 @@ class ChargerUnit:
             return False  # another car's cable went on: this is not what was there (also the end of a "none")
         if car_id is not None:
             cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
+            # the car of a guest's charge is not here: its own cable and place say nothing about the guest
+            own = remembered["method"] != METHOD_GUEST
             if (
-                car_id not in cars or not self._ready(car_id) or self._detector.went_out_since(car_id, unplugged_at)
-                or self._detector.location_of(car_id) not in (None, "home") or self._plugged_elsewhere(car_id)
+                car_id not in cars or not self._ready(car_id) or self._plugged_elsewhere(car_id)
+                or (own and (self._detector.went_out_since(car_id, unplugged_at) or self._detector.location_of(car_id) not in (None, "home")))
             ):
                 return False
         # after the cars' own listeners have seen this status, as for a car found: else a car that gets the charger back
@@ -280,9 +285,12 @@ class ChargerUnit:
                 self._ask_stop()  # the choice does not come back: asked as for any plug-in
             return
         _LOGGER.info("%s: unplugged for less than two minutes, the choice of the car is kept", self.entry.title)
-        if remembered["method"] == METHOD_MANUAL:
+        if remembered["method"] in (METHOD_MANUAL, METHOD_GUEST):
             self._no_auto = True
-        _store_active_car(self.hass, self.entry, car_id, auto=remembered["auto"], none=car_id is None, method=remembered["method"])
+        _store_active_car(
+            self.hass, self.entry, car_id, auto=remembered["auto"], none=car_id is None, method=remembered["method"],
+            guest=remembered["method"] == METHOD_GUEST,
+        )
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     @callback
@@ -534,7 +542,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car and the kept settings change without a reload."""
-    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
+    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_LAST_CAR, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
     return entry.title, {key: value for key, value in entry.data.items() if key not in kept}, dict(entry.options)
 
 
@@ -806,17 +814,21 @@ def async_set_find_car_auto(hass: HomeAssistant, charger: ConfigEntry, value: bo
 @callback
 def _store_active_car(
     hass: HomeAssistant, charger: ConfigEntry, car_id: str | None, auto: bool = False, none: bool = False,
-    method: str | None = None, chosen_at: datetime.datetime | None = None, keep_memory: bool = False,
+    method: str | None = None, chosen_at: datetime.datetime | None = None, keep_memory: bool = False, guest: bool = False,
 ) -> None:
     """Keep which car is on the charger, and how that was found (method), in the entry and in the plug-in log."""
     data = {
         key: value for key, value in charger.data.items()
-        if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_NO_CAR)
+        if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_NO_CAR, CONF_GUEST)
     }
     if none:
         data[CONF_NO_CAR] = True
     if car_id is not None:
         data[CONF_ACTIVE_CAR] = car_id
+        if guest:
+            data[CONF_GUEST] = True
+        else:
+            data[CONF_LAST_CAR] = car_id  # a guest charges as the car that was chosen last
         if auto:
             data[CONF_ACTIVE_CAR_AUTO] = True
         if method:
@@ -834,6 +846,41 @@ def _store_active_car(
     for other in charger_entries(hass):
         if other.entry_id != charger.entry_id and other.data.get(CONF_ACTIVE_CAR) == car_id:
             _store_active_car(hass, other, None)
+
+
+@callback
+def charger_guest(hass: HomeAssistant, car: ConfigEntry) -> bool:
+    """The car is the last chosen car of a charger on which a guest's car is plugged in: it charges that car as its manual
+    switches say, and is no car of its own then (nothing is planned, learned or sent to it)."""
+    charger = hass.config_entries.async_get_entry(current_charger_id(car) or "")
+    return bool(charger is not None and charger.data.get(CONF_GUEST) and charger.data.get(CONF_ACTIVE_CAR) == car.entry_id)
+
+
+@callback
+def guest_car_id(hass: HomeAssistant, charger: ConfigEntry) -> str | None:
+    """The car whose manual switches would charge a guest here: the one chosen last, when it can be put on this charger."""
+    last = charger.data.get(CONF_LAST_CAR)
+    car = hass.config_entries.async_get_entry(last) if last else None
+    unit = getattr(charger, "runtime_data", None)
+    if (
+        car is None or unit is None or not any(other.entry_id == last for other in candidate_cars(hass, charger.entry_id))
+        or not unit._ready(last) or unit._plugged_elsewhere(last) or _surely_unplugged(hass, charger.entry_id)
+    ):
+        return None
+    return last
+
+
+@callback
+def async_set_guest(hass: HomeAssistant, charger: ConfigEntry) -> bool:
+    """A guest's car is plugged in: the last chosen car's manual switches charge it. False when that cannot be done now."""
+    if (car_id := guest_car_id(hass, charger)) is None:
+        return False
+    unit = getattr(charger, "runtime_data", None)
+    if unit is not None:
+        unit.user_chose()
+    _store_active_car(hass, charger, car_id, method=METHOD_GUEST, guest=True)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    return True
 
 
 @callback

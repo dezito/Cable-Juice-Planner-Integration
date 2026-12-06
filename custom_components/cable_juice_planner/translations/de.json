@@ -1827,7 +1827,8 @@
       "charger_active_car": {
         "name": "Angeschlossenes Fahrzeug",
         "state": {
-          "none": "Nicht gewählt"
+          "none": "Nicht gewählt",
+          "guest": "Gastauto"
         }
       },
       "charging_method": {
@@ -2221,6 +2222,9 @@
     },
     "choose_instance": {
       "message": "Wähle die Cable-Juice-Planner-Instanz (config_entry_id)"
+    },
+    "guest_not_possible": {
+      "message": "Ein Gastauto kann hier jetzt nicht geladen werden: Es braucht ein Auto, das zuvor an dieser Ladestation gewählt wurde, das gestartet ist und nicht an einer anderen Ladestation angesteckt ist, und es muss etwas angesteckt sein"
     },
     "entry_not_loaded": {
       "message": "Die Cable-Juice-Planner-Instanz {entry_id} ist nicht geladen"

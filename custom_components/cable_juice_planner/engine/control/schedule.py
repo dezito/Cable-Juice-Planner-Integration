@@ -711,7 +711,7 @@ class ControlSchedule:
                         charging_rule = f"{emoji_parse({'manual': True, 'solar': True})}{t('ui.charge_if_needed.manual_charging_solar', watt=int(sum(charger_amps) * voltage))}"
                     circuit_amps = charger_amps
                 if sum(charger_amps) > 0.0:
-                    self.charging_history({"Price": self.get_solar_sell_price() if sum(inverter_amps) != 0.0 else current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "manual": True, "solar": solar}, "manual")
+                    self.charging_history({"Price": self.get_solar_sell_price() if sum(inverter_amps) != 0.0 else current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "manual": True, "solar": solar, **({"guest": True} if self.charger_guest() else {})}, "manual")
                 else:
                     self.stop_current_charging_session()
             elif self.charging_method() == CHARGING_METHOD_ALWAYS and not manual_unplugged and not charger_unplugged and self.ready_to_charge():

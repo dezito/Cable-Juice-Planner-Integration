@@ -16,7 +16,7 @@ from homeassistant.helpers.event import (
     async_track_time_change,
 )
 
-from ..charger_unit import charger_away, current_charger_id
+from ..charger_unit import charger_away, charger_guest, current_charger_id
 from ..const import (
     CHARGING_LOSS_METER_TIMEOUT,
     CHARGING_METHODS,
@@ -71,6 +71,7 @@ class CoordinatorEvents:
             self._unsubs.append(async_track_state_change_event(self.hass, list(listeners), partial(self._dispatch_state_change, listeners)))
         # also a car that was moved to another charger (charger_unit.async_move_car): what is plugged in there is news
         self._was_away = self.charger_away() or self.engine.charger_was_away
+        self._was_guest = self.charger_guest()
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._charger_links_changed))
 
     def _on_default_charger(self) -> bool:
@@ -81,10 +82,18 @@ class CoordinatorEvents:
         """Another car, or none known, is on the charger this car shares, or the car is leaving it (charger_unit.py)."""
         return self.leaving_charger or charger_away(self.hass, self.entry)
 
+    def charger_guest(self) -> bool:
+        """This car is the one whose manual switches charge a guest's car on its charger (charger_unit.py)."""
+        return charger_guest(self.hass, self.entry)
+
     @callback
     def _charger_links_changed(self) -> None:
         """The car got or lost a shared charger: for it that is a plug-in or an unplug."""
         self._background(self._async_check_charger_commands(), "charger_commands")  # the car's chargers may have changed
+        guest = self.charger_guest()
+        if guest != self._was_guest:
+            self._was_guest = guest
+            self._background(self.async_run_job("recalculate", include_forecast=True), "charger_guest")
         away = self.charger_away()
         if away == self._was_away:
             return

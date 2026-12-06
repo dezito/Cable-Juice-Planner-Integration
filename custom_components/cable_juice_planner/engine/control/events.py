@@ -419,10 +419,14 @@ class ControlEvents:
         self.charge_if_needed()
 
     def power_connected_trigger(self, value) -> None:
+        if self.charger_guest():
+            return  # not this car's plug-in: no drive is closed, no battery level asked
         self.drive_efficiency(str(value))
         self.notify_battery_under_daily_battery_level()
 
     def notify_set_battery_level(self) -> None:
+        if self.charger_guest():
+            return
         if self.battery_simulation_enabled:
             self.notify_check_battery_level()
             return

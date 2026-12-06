@@ -1827,7 +1827,8 @@
       "charger_active_car": {
         "name": "Tilsluttet bil",
         "state": {
-          "none": "Ikke valgt"
+          "none": "Ikke valgt",
+          "guest": "Gæstebil"
         }
       },
       "charging_method": {
@@ -2221,6 +2222,9 @@
     },
     "choose_instance": {
       "message": "Vælg Cable Juice Planner-instansen (config_entry_id)"
+    },
+    "guest_not_possible": {
+      "message": "En gæsts bil kan ikke lades her nu: det kræver en bil der tidligere er valgt på denne lader, som er startet og ikke er sat til en anden lader, og der skal være noget sat til"
     },
     "entry_not_loaded": {
       "message": "Cable Juice Planner-instansen {entry_id} er ikke indlæst"

@@ -351,7 +351,7 @@ class Battery:
         A level entered on number.<prefix>_battery_level replaces it until the car reports again.
         Kept in memory only: after a restart it starts from the car's level.
         """
-        if not self.battery_simulation_enabled or real_level <= 0.0:
+        if not self.battery_simulation_enabled or real_level <= 0.0 or self.charger_guest():
             return real_level
         if "simulated_battery_level" not in self._job_cache:
             try:

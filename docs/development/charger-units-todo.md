@@ -205,7 +205,7 @@ written next to the item. Slices are built in this order; every slice has tests,
 - [x] **C7** Per car, in the config flow: re-read the car's cable and location sensors with `homeassistant.update_entity`
   at the plug-in and before asking (off by default: some car integrations answer with a real refresh that can wake the car
   or use quota). At most once a minute per car
-- [ ] **G** "Guest car" on a charger: the charger does what the last chosen car's manual charging switches say
+- [x] **G** "Guest car" on a charger: the charger does what the last chosen car's manual charging switches say
   (`allow_manual_charging_now` / `allow_manual_charging_solar`), nothing is planned; what is charged is booked in the
   history of the last chosen car, as a manual session that is flagged as a guest's
 - [ ] **A4** Actionable buttons in the question (nonce, the first valid answer wins, replaced by a silent "selected"

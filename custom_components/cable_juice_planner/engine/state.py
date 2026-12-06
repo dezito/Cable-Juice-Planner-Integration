@@ -42,6 +42,9 @@ class Snapshot:
     # the charger is shared with other cars and this one is not on it (another one is, or none is chosen): the status and
     # cable entities in states already say unplugged, and what the charger measures is not this car's (charger_meter.py)
     charger_away: bool = False
+    # a guest's car is plugged in on the charger this car was chosen last on: nothing is planned, learned or sent to the car;
+    # the manual charging switches charge it (charger_unit.py)
+    charger_guest: bool = False
 
 
 @dataclass

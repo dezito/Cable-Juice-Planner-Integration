@@ -1827,7 +1827,8 @@
       "charger_active_car": {
         "name": "Plugged-in car",
         "state": {
-          "none": "Not chosen"
+          "none": "Not chosen",
+          "guest": "Guest car"
         }
       },
       "charging_method": {
@@ -2221,6 +2222,9 @@
     },
     "choose_instance": {
       "message": "Choose the Cable Juice Planner instance (config_entry_id)"
+    },
+    "guest_not_possible": {
+      "message": "A guest's car cannot be charged here now: it needs a car that was chosen on this charger earlier, that has started and is not plugged in on another charger, and something must be plugged in"
     },
     "entry_not_loaded": {
       "message": "Cable Juice Planner config entry {entry_id} is not loaded"

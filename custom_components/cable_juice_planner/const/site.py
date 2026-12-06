@@ -59,6 +59,8 @@ CONF_ACTIVE_CAR = "active_car"  # charger entry data: the car chosen as plugged 
 CONF_ACTIVE_CAR_AUTO = "active_car_auto"  # charger entry data: that choice was found from the car's cable sensor
 CONF_ACTIVE_CAR_METHOD = "active_car_method"  # charger entry data: how that choice was made (METHOD_*)
 CONF_CHOSEN_AT = "chosen_at"  # charger entry data: when the user chose a car while nothing was plugged in (ISO time)
+CONF_GUEST = "guest_charging"  # charger entry data: a guest's car is plugged in; CONF_ACTIVE_CAR is the last chosen car, whose manual switches decide
+CONF_LAST_CAR = "last_car"  # charger entry data: the car that was chosen last (not as a guest): the guest charges as that car
 CONF_FIND_CAR_AUTO = "find_car_auto"  # charger entry data: choose the car from the cars' own reports, the trial charge and the log
 # how the car on a charger was chosen: the user, the cable sensor of the car, the only car there is, the trial charge, the log
 METHOD_MANUAL = "manual"
@@ -66,7 +68,9 @@ METHOD_PLUG_SENSOR = "plug_sensor"
 METHOD_ONLY_CANDIDATE = "only_candidate"
 METHOD_TRIAL_CHARGE = "trial_charge"
 METHOD_HISTORY = "history"
+METHOD_GUEST = "guest"  # the user said a guest's car is plugged in
 CAR_NONE = "none"  # the option of the charger's select: no car chosen
+CAR_GUEST = "guest"  # the option of the charger's select: a guest's car, charged by the last chosen car's manual switches
 # what a car publishes for the charger (the user's charger automation reads it): on a charger several cars use, every one
 # of them publishes the active car's. The charge limit and the requests to the car are not here: they are each car's own
 CHARGER_PHASE_SENSORS = ("charger_phase_1_amps", "charger_phase_2_amps", "charger_phase_3_amps", "charging_watts")

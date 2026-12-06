@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, METHOD_HISTORY
+from .const import DOMAIN, METHOD_GUEST, METHOD_HISTORY
 
 STORE_VERSION = 1
 # enough for the guess from the history: it looks back 12 weeks
@@ -78,7 +78,7 @@ class PlugLog:
         since = (now - datetime.timedelta(weeks=weeks)).isoformat()
         found = []
         for item in self.plug_ins[:-1]:  # the plug-in that is happening now is not a sample
-            if item.get("car") is None or item.get("method") in (None, METHOD_HISTORY) or item.get("at", "") < since:
+            if item.get("car") is None or item.get("method") in (None, METHOD_HISTORY, METHOD_GUEST) or item.get("at", "") < since:
                 continue
             if item.get("weekday") == local.weekday() and abs(int(item.get("minute", 0)) - minute) <= window_minutes:
                 found.append(item)

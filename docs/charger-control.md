@@ -167,6 +167,17 @@ and no car is ever chosen from what the cars report; you are asked at once, and 
 while nothing is plugged in is the answer for the plug-in that follows within 10 minutes; if the plug-in comes later,
 the choice is dropped and the car is found or asked for as if nothing had been chosen.
 
+**Guest car** (an option of *Plugged-in car*): when a guest's car is plugged in, choose *Guest car*. The car that was
+chosen last on the charger (not as a guest) then charges the guest, and only as its manual charging switches say:
+turn on `switch.cjp_<car>_allow_manual_charging_now` (full current) or `switch.cjp_<car>_allow_manual_charging_solar`
+(solar surplus only) of that car. Nothing else charges: the charging method counts as *Do not charge*, nothing is
+planned, no preheating or wake-up is sent to that car, its charge limit is not set, its battery level is not simulated
+or changed, and nothing is learned from the charge (charging loss, driving efficiency). What was charged is booked in
+the history of that car as a manual session that is flagged as a guest's (without a battery percentage), at the prices
+of the time. The manual switches are turned off at the unplug, as always, and the guest is over. The option is offered
+only while something is plugged in and the car chosen last has started and is not plugged in on another charger. A
+guest is never a sample for finding the car from the log.
+
 **A short unplug is the same plug-in.** When the charger is plugged in again less than two minutes after it was
 unplugged (it restarted, or the cable was pushed in again), the car that was chosen is chosen again, as the same
 plug-in, and you are not asked. This holds for a choice of yours and for a car CJP found, but not when the chosen car's

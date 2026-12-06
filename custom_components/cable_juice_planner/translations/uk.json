@@ -1827,7 +1827,8 @@
       "charger_active_car": {
         "name": "Підключений автомобіль",
         "state": {
-          "none": "Не вибрано"
+          "none": "Не вибрано",
+          "guest": "Авто гостя"
         }
       },
       "charging_method": {
@@ -2221,6 +2222,9 @@
     },
     "choose_instance": {
       "message": "Виберіть екземпляр Cable Juice Planner (config_entry_id)"
+    },
+    "guest_not_possible": {
+      "message": "Авто гостя зараз не можна заряджати тут: потрібне авто, яке раніше було вибране на цій зарядці, запустилося і не підключене до іншої зарядки, а також щось має бути підключене"
     },
     "entry_not_loaded": {
       "message": "Екземпляр Cable Juice Planner {entry_id} не завантажено"

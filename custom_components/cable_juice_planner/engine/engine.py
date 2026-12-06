@@ -504,6 +504,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.notify_history[now + NOTIFY_SUPPRESS] = key
 
     def fire_ev_request(self, request: str, **data) -> None:
+        if self.charger_guest():
+            return  # the car is not the one on the charger: nothing is asked of it
         if self._out is not None:
             if not self.is_shadow:
                 _LOGGER.info("EV request: %s %s", request, data or "")
@@ -708,8 +710,15 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             _LOGGER.warning("Cant get daily distance, using config data %s: %s", fallback, err)
             return fallback
 
+    def charger_guest(self) -> bool:
+        """A guest's car is plugged in on this car's charger (see Snapshot.charger_guest)."""
+        return bool(self._snap is not None and self._snap.charger_guest)
+
     def charging_method(self) -> str:
-        """The charging method (charging_method select), the default one when it is missing or not one of the methods."""
+        """The charging method (charging_method select), the default one when it is missing or not one of the methods.
+        With a guest on the charger it is Do not charge: only what the user turns on by hand charges."""
+        if self.charger_guest():
+            return CHARGING_METHOD_OFF
         method = self._snap.settings.get("charging_method") if self._snap is not None else None
         return method if method in CHARGING_METHODS else DEFAULT_CHARGING_METHOD
 
@@ -744,6 +753,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         return True if self.switch_state("allow_manual_charging_solar") == "on" else None
 
     def is_calculating_charging_loss(self) -> bool:
+        if self.charger_guest():
+            return False  # a guest's charge says nothing about this car's loss
         return self.switch_state("calculate_charging_loss", error_state="off") == "on"
 
     def no_planned_charging_rules(self) -> bool:

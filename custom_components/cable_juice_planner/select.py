@@ -5,19 +5,22 @@ from typing import Any
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, candidate_cars, car_label, may_be_a_guest
+from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, async_set_guest, candidate_cars, car_label, guest_car_id, may_be_a_guest
 from .const import (
+    CAR_GUEST,
     CAR_NONE,
     CHARGING_METHOD_WEEKLY,
     CONF_ACTIVE_CAR,
     CONF_ACTIVE_CAR_METHOD,
     CONF_CHARGER_NUMBER,
+    CONF_GUEST,
     DEFAULT_CHARGING_METHOD,
     DOMAIN,
     MIGRATED_CHARGING_METHOD,
@@ -66,7 +69,7 @@ class CJPActiveCarSelect(SelectEntity):
         for car in candidate_cars(self.hass, self.entry.entry_id):
             label = name = car_label(car)
             number = 1
-            while label in cars or label == CAR_NONE:
+            while label in cars or label in (CAR_NONE, CAR_GUEST):
                 number += 1
                 label = f"{name} ({number})"
             cars[label] = car.entry_id
@@ -78,7 +81,11 @@ class CJPActiveCarSelect(SelectEntity):
         # on a further charger of a car it may not be the car that is plugged in, also when no other car can use that one
         only = candidate_cars(self.hass, self.entry.entry_id)
         sure = len(only) == 1 and not may_be_a_guest(only[0], self.entry.entry_id) and self.current_option != CAR_NONE
-        return cars if sure else [*cars, CAR_NONE]
+        options = cars if sure else [*cars, CAR_NONE]
+        # a guest's car is charged as the car chosen last, with its manual switches
+        if not sure and (self.entry.data.get(CONF_GUEST) or guest_car_id(self.hass, self.entry) is not None):
+            options.append(CAR_GUEST)
+        return options
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -89,10 +96,16 @@ class CJPActiveCarSelect(SelectEntity):
 
     @property
     def current_option(self) -> str:
+        if self.entry.data.get(CONF_GUEST) and active_car_id(self.hass, self.entry.entry_id) is not None:
+            return CAR_GUEST
         active = active_car_id(self.hass, self.entry.entry_id)
         return next((label for label, entry_id in self._cars().items() if entry_id == active), CAR_NONE)
 
     async def async_select_option(self, option: str) -> None:
+        if option == CAR_GUEST:
+            if not async_set_guest(self.hass, self.entry):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="guest_not_possible")
+            return
         async_set_active_car(self.hass, self.entry, self._cars().get(option))
 
 

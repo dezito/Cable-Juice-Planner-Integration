@@ -87,6 +87,7 @@ class CoordinatorData:
             charger_amps_steps=getattr(self, "charger_amps_steps", None),
             charger_meter_registry_id=self._charger_meter_registry_id(),
             charger_away=away,
+            charger_guest=self.charger_guest(),
         )
         # like the shared price cache of the PyScript version: refreshed at most once an hour
         if include_prices and (not self._price_snapshot_time or time.monotonic() - self._price_snapshot_time > PRICE_SNAPSHOT_SECONDS):
