@@ -439,6 +439,11 @@ place and extend them to new code:
   learned distance. Days off stay days off for the charging method.
 - When the sell price is missing, an empty price history for the hour is no price: the solar value falls on to a fixed
   price as it is, else the buy price of now, 0 only when that is unknown too (user decision).
+- A car can use several chargers, only at home on the same grid connection. Every charger has its own action sensor,
+  with one charger automation per physical charger; the car's own commands stay in the car's automation (user decision).
+- A car has the sensors, limits and settings of one charger at a time and returns to its default charger at the unplug.
+- The only car that can use a charger is taken to be what is plugged in there, unless it is plugged in elsewhere.
+  "none" is offered on a further charger, not on the car's default one while it is the only car there.
 - In the solar forecast an hour without price history takes the hour's listed sell price, then a fixed price, then that
   hour's buy price less the refund, 0 only when none is known (user decision).
 - A charge without a known cost counts its kWh with a cost of 0 in the monthly summary's deviations (user decision).
