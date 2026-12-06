@@ -78,6 +78,7 @@ class CarDetector:
         self._cars: dict[str, tuple[str, str]] = {}  # car entry id -> its cable and location entity
         self._cable: dict[str, bool] = {}
         self._seen: dict[str, datetime.datetime] = {}  # when the car's cable was seen to be plugged in
+        self._went_out: dict[str, datetime.datetime] = {}  # when the car's cable was last seen to go out
         self._unsub: list[Callable[[], None]] = []
         self._reports: dict[str, list[float]] = {}  # car entry id -> when its cable sensor reported (monotonic seconds)
         self.intervals: dict[str, float] = {}  # car entry id -> seconds between those reports (learned, kept by the owner)
@@ -99,6 +100,7 @@ class CarDetector:
                 continue
             self._seen.pop(car_id, None)
             self._cable.pop(car_id, None)
+            self._went_out.pop(car_id, None)
             self._reports.pop(car_id, None)
             if old is not None and new is not None:
                 self.intervals.pop(car_id, None)  # another sensor reports in its own way
@@ -193,6 +195,8 @@ class CarDetector:
             self._seen[car_id] = dt_util.utcnow()
         elif not value:
             self._seen.pop(car_id, None)
+            if was is not False:
+                self._went_out[car_id] = dt_util.utcnow()
             if was:
                 self._car_unplugged(car_id)
 
@@ -203,6 +207,9 @@ class CarDetector:
         if state is None or state.state in ENTITY_UNAVAILABLE_STATES:
             return None
         return normalize_state(state.state)
+
+    def location_of(self, car_id: str) -> str | None:
+        return self._location(car_id) if car_id in self._cars else None
 
     def is_home(self, car_id: str) -> bool:
         return self._location(car_id) == "home"
@@ -232,6 +239,10 @@ class CarDetector:
             car_id for car_id, seen in self._seen.items()
             if abs(seen - self.plugged_at) <= window and self._location(car_id) in (None, "home")
         ]
+
+    def went_out_since(self, car_id: str, at: datetime.datetime) -> bool:
+        """The car's cable was seen to go out after this time."""
+        return (out := self._went_out.get(car_id)) is not None and out >= at
 
     def is_unplugged(self, car_id: str) -> bool:
         return self._cable.get(car_id) is False

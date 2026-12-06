@@ -199,7 +199,7 @@ written next to the item. Slices are built in this order; every slice has tests,
 - [x] The waiting time before the user is asked follows the cars' update interval (learned from the gaps between the
   reports of the car's own sensors), 15 minutes when it is not known; the window in which a car's plug-in counts is at
   least as long
-- [ ] **B5** An unplug shorter than 120 s is the same plug-in: the choice is restored on the replug unless the chosen car
+- [x] **B5** An unplug shorter than 120 s is the same plug-in: the choice is restored on the replug unless the chosen car
   reported unplugged or away, or another car's cable went on. Nothing else is restored (the car's own unplug is still
   processed)
 - [x] **C7** Per car, in the config flow: re-read the car's cable and location sensors with `homeassistant.update_entity`

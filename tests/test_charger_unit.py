@@ -1,6 +1,7 @@
 """Charger entries (charger_unit.py): automatic conversion, links and that no other code takes them for a car."""
 from __future__ import annotations
 
+import datetime
 from unittest.mock import patch
 
 import pytest
@@ -291,7 +292,7 @@ async def test_load_balancing_counts_a_shared_charger_once(hass: HomeAssistant) 
     await _unload(hass, first, second, site)
 
 
-async def test_with_no_car_chosen_the_stop_is_asked_again_and_the_user_is_asked_once(hass: HomeAssistant) -> None:
+async def test_with_no_car_chosen_the_stop_is_asked_again_and_the_user_is_asked_once(hass: HomeAssistant, freezer) -> None:
     set_source_states(hass)
     first, second = make_entry("one"), make_entry("two")
     await async_setup(hass, first)
@@ -331,6 +332,7 @@ async def test_with_no_car_chosen_the_stop_is_asked_again_and_the_user_is_asked_
         # unplugged and plugged in again: asked again
         hass.states.async_set(status, "disconnected")
         await hass.async_block_till_done(wait_background_tasks=True)
+        freezer.tick(datetime.timedelta(minutes=3))  # an unplug of less than two minutes is the same plug-in
         hass.states.async_set(status, "awaiting_start")
         await hass.async_block_till_done(wait_background_tasks=True)
         assert unit.stop_requests == 3 and notify.call_count == 2

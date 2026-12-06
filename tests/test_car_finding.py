@@ -321,3 +321,87 @@ async def test_a_car_integration_that_does_not_answer_is_waited_for_only_a_littl
     with patch("custom_components.cable_juice_planner.car_detection.REREAD_WAIT", 0.05):
         assert await detector.async_reread() is True
     await _unload(hass, cars)
+
+
+# --------------------------------------------------------------------------- #
+# an unplug of less than two minutes is the same plug-in
+# --------------------------------------------------------------------------- #
+
+
+async def _seconds(hass: HomeAssistant, freezer, seconds: float) -> None:
+    await _later(hass, freezer, seconds / 60)
+
+
+async def _found_and_unplugged(hass: HomeAssistant, freezer, seconds: float):
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["two"], "on")
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    await _set(hass, STATUS, "disconnected")
+    assert active_car_id(hass, charger.entry_id) is None
+    await _seconds(hass, freezer, seconds)
+    return charger, cars
+
+
+async def test_a_replug_within_two_minutes_keeps_the_car_that_was_found(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _found_and_unplugged(hass, freezer, 100)
+    unit = charger.runtime_data
+    with patch.object(unit, "_notify") as notify:
+        await _set(hass, STATUS, "awaiting_start")
+        assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+        assert charger.data[CONF_ACTIVE_CAR_AUTO] is True and charger.data[CONF_ACTIVE_CAR_METHOD] == METHOD_PLUG_SENSOR
+        await _later(hass, freezer, 20)
+        assert notify.call_count == 0
+    assert len(unit.log.plug_ins) == 1  # the same plug-in
+    await _unload(hass, cars)
+
+
+async def test_a_replug_after_two_minutes_is_a_new_plug_in(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _found_and_unplugged(hass, freezer, 125)
+    await _set(hass, STATUS, "awaiting_start")
+    assert active_car_id(hass, charger.entry_id) is None
+    assert len(charger.runtime_data.log.plug_ins) == 2
+    await _unload(hass, cars)
+
+
+async def test_a_manual_choice_is_kept_over_a_short_unplug_and_stays_the_users(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": ONE}, blocking=True)
+    await _set(hass, STATUS, "disconnected")
+    await _seconds(hass, freezer, 30)
+    await _set(hass, STATUS, "awaiting_start")
+    assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
+    assert charger.data[CONF_ACTIVE_CAR_METHOD] == METHOD_MANUAL and CONF_ACTIVE_CAR_AUTO not in charger.data
+    await _set(hass, CABLE["two"], "on")  # a car that reports later does not take the user's choice
+    assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
+    await _unload(hass, cars)
+
+
+@pytest.mark.parametrize("case", ["its cable is out", "it is away", "another car's cable went on"])
+async def test_the_choice_is_not_kept_when_the_chosen_car_left_or_another_car_arrived(hass: HomeAssistant, freezer, case: str) -> None:
+    charger, cars = await _found_and_unplugged(hass, freezer, 10)
+    if case == "its cable is out":
+        await _set(hass, CABLE["two"], "off")
+    elif case == "it is away":
+        await _set(hass, HOME["two"], "not_home")
+    else:
+        await _set(hass, CABLE["one"], "on")
+    await _set(hass, STATUS, "awaiting_start")
+    # nothing is kept: another car that reports a plug-in alone is found as for any new plug-in
+    assert active_car_id(hass, charger.entry_id) == (cars[0].entry_id if case.startswith("another") else None)
+    assert charger.data.get(CONF_ACTIVE_CAR_METHOD) in (None, METHOD_PLUG_SENSOR)
+    await _unload(hass, cars)
+
+
+async def test_a_choice_that_was_dropped_while_plugged_in_does_not_come_back(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["two"], "on")
+    await _set(hass, CABLE["one"], "on")  # a second car reports: what was found is dropped
+    assert active_car_id(hass, charger.entry_id) is None
+    await _set(hass, STATUS, "disconnected")
+    await _seconds(hass, freezer, 20)
+    await _set(hass, STATUS, "awaiting_start")
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)

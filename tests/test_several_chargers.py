@@ -1,6 +1,8 @@
 """A car that can use several chargers: its default one, and the one whose sensors it has now."""
 from __future__ import annotations
 
+import datetime
+
 import pytest
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant, callback
@@ -356,7 +358,7 @@ async def test_what_was_charged_on_the_other_charger_is_booked_once(hass: HomeAs
     await async_unload_and_join(hass, car)
 
 
-async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeAssistant) -> None:
+async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeAssistant, freezer) -> None:
     car, mine, other = await _two_chargers(hass)
     await _give(hass, car, [mine, other])
     _other_states(hass, "connected")
@@ -388,6 +390,7 @@ async def test_a_guest_on_the_other_charger_can_be_said_to_be_no_car(hass: HomeA
     _other_states(hass, "disconnected")  # the user's word held until here
     await _settle(hass)
     assert CONF_NO_CAR not in charger.data
+    freezer.tick(datetime.timedelta(minutes=3))  # an unplug of less than two minutes is the same plug-in
     _other_states(hass, "connected")
     await _settle(hass)
     assert current_charger_id(car) == other

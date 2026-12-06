@@ -298,7 +298,7 @@ async def test_a_found_car_that_shows_its_cable_out_while_the_charger_is_plugged
 
 
 @pytest.mark.parametrize("option", ["Cable Juice Planner (one)", "none"])
-async def test_the_users_choice_stands_until_the_unplug(hass: HomeAssistant, option: str) -> None:
+async def test_the_users_choice_stands_until_the_unplug(hass: HomeAssistant, freezer, option: str) -> None:
     charger, cars = await _setup(hass)
     await _set(hass, STATUS, "awaiting_start")
     await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": option}, blocking=True)
@@ -311,6 +311,7 @@ async def test_the_users_choice_stands_until_the_unplug(hass: HomeAssistant, opt
     # and the next plug-in is found again
     await _set(hass, CABLE["two"], "off")
     await _set(hass, STATUS, "disconnected")
+    await _later(hass, freezer, 3)  # an unplug of less than two minutes is the same plug-in
     await _set(hass, STATUS, "awaiting_start")
     await _set(hass, CABLE["two"], "on")
     assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
