@@ -191,6 +191,8 @@ class Economy:
 
     def economy_plugged_in(self) -> None:
         """charger_status_changed: plugged in at home."""
+        if self.charger_guest():
+            return  # a guest's plug-in is no measure of this car's connection (learned work plan, what-if)
         windows = self.economy_db["windows"]
         if windows and windows[-1].get("end") is None:
             return

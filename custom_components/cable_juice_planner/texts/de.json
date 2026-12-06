@@ -7,7 +7,7 @@
       "guest": "Gastauto",
       "selected": "{car} an {charger} gewählt",
       "selected_guest": "Gastauto an {charger}: mit den manuellen Schaltern von {car} laden",
-      "assumed": "Seit einer Stunde keine Antwort: An {charger} wird {car} angenommen, weil sie um diese Zeit meistens angeschlossen ist. Falsch? Das Auto in der Auswahl ändern"
+      "assumed": "Seit einer Stunde keine Antwort: An {charger} wird {car} angenommen, weil dieses Auto zu dieser Zeit der Woche meistens angeschlossen ist. Falsch? Das Auto in der Auswahl ändern"
     },
     "charger_upgrade": {
       "title": "Cable Juice Planner: Deine Einrichtung wurde auf Ladestationen umgestellt",

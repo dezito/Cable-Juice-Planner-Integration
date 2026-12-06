@@ -80,7 +80,10 @@ class PlugLog:
         for item in self.plug_ins[:-1]:  # the plug-in that is happening now is not a sample
             if item.get("car") is None or item.get("method") in (None, METHOD_HISTORY, METHOD_GUEST) or item.get("at", "") < since:
                 continue
-            if item.get("weekday") == local.weekday() and abs(int(item.get("minute", 0)) - minute) <= window_minutes:
+            # the distance in the week (a week is a circle: Monday 23:30 is near Tuesday 00:45)
+            week = 7 * 1440
+            gap = (int(item.get("weekday", 0)) * 1440 + int(item.get("minute", 0)) - (local.weekday() * 1440 + minute)) % week
+            if min(gap, week - gap) <= window_minutes:
                 found.append(item)
         return found
 

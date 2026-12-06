@@ -121,7 +121,8 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
   automatically (below), or you choose it there. A charger with one car always has that car, so nothing changes for it.
 - **Until the car is known, charging is stopped.** You get a notification when something is plugged in and no car has
   been found: after the time the cars may take to report their plug-in (below), else at once. The choice is forgotten at
-  every unplug: the last car is never assumed.
+  every unplug (a short unplug of under two minutes is the same plug-in). The last car is never assumed at once; only after an
+  hour without an answer is the car that is nearly always the one at this time of the week assumed (*Nobody answers*, below).
 - **Keep one automation per car.** All cars on the charger publish the same charger decision (the active car's, or the
   stop), so their automations never work against each other.
 - **Only the car on the charger gets the car's commands.** The others publish the attribute `car_active: false`; the
@@ -132,7 +133,7 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
 
 #### Finding the car automatically
 
-A car is chosen for you only on its own evidence:
+A car is chosen for you on its own evidence (and, as the last resort after an hour without an answer, from the log):
 
 - Its **cable sensor** (*Charge cable* on the car's page) goes from unplugged to plugged within 15 minutes before or
   after the charger sees something plugged in.
@@ -158,7 +159,8 @@ is home counts; a car that is away does not keep you waiting. A car that reports
 up to 10 minutes later.
 
 **How the car was chosen** is shown as the attribute `method` of *Plugged-in car*: `manual` (you), `plug_sensor` (the
-cable sensor of the car) or `only_candidate` (the only car that can use the charger). The last plug-ins of the charger
+cable sensor of the car), `only_candidate` (the only car that can use the charger), `history` (assumed from the log, after an
+hour without an answer) or `guest` (a guest's car, below). The last plug-ins of the charger
 (time, weekday, car and method; no names) are kept in a log, and the last 10 are in the debug export with the cars
 numbered, not named.
 
@@ -181,9 +183,11 @@ persistent notification in Home Assistant always has a link to the select.
 week is assumed: of the plug-ins of the same weekday within 12 weeks and 3 hours of this time of day there must be at least
 3, the likeliest car at least 70 % of them and at least twice as many as the next one, and that car must be at home, started
 and not plugged in on another charger, and its cable must not have said *out* since the plug-in. Nothing is assumed with *Find the car automatically* off, after you chose *none*, or
-when what the cars report spoke against a choice. The notification is replaced silently by "assumed", and the car is
+when what the cars report spoke against a choice. The notification on the phone is replaced silently by "assumed" (in Home Assistant the question is closed and an "assumed" notice stays until the unplug), and the car is
 chosen like one found from its cable sensor: it is given up, and you are asked again, when its cable goes out or when
-another car reports that it is plugged in, at any time later (the select changes it as well). What was only assumed, and a guest, is never a sample for the next guess.
+another car reports that it is plugged in, at any time later while Home Assistant has seen the plug-in (the select changes
+it as well). A cable that said *out* before the plug-in does not count against it: a sleeping car has not reported since.
+The time of the week is that of the plug-in, and the week is a circle (Monday 23:30 is near Tuesday 00:45). What was only assumed, and a guest, is never a sample for the next guess.
 
 How many buttons the question has is `number.cjp_charger_<n>_notify_buttons` (3 to 5, default 3). The Android companion app
 shows at most 3 actions of a notification: more are cut off there, so raise it only if your phone or app shows them.

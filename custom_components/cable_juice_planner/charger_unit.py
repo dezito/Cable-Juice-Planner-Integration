@@ -230,6 +230,7 @@ class ChargerUnit:
             self._forget_no_car()
             self.hass.loop.call_soon(async_place_cars, self.hass)  # a car that was here may go back to its default one
             self._forget_question()
+            persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_assumed_car")
             # a chosen car that is still starting does not see this unplug (a started one drops the choice itself)
             chosen = self.entry.data.get(CONF_ACTIVE_CAR)
             entry = self.hass.config_entries.async_get_entry(chosen) if chosen else None
@@ -415,6 +416,13 @@ class ChargerUnit:
             and bool(self.entry.data.get(CONF_ACTIVE_CAR_AUTO) or self._provisional)
         )
 
+    def _cable_out(self, car_id: str) -> bool:
+        """The car's cable says out. For a car only assumed from the log, an "out" that is older than the plug-in does not
+        count: the car sleeps and has not reported since (that is why it was assumed)."""
+        if self.entry.data.get(CONF_ACTIVE_CAR_METHOD) == METHOD_HISTORY:
+            return self._detector.says_unplugged(car_id)
+        return self._detector.is_unplugged(car_id)
+
     @callback
     def _chosen_car_unplugged(self, car_id: str) -> None:
         """A found car shows its cable out. The charger often reports a real unplug a little later, so wait for that."""
@@ -425,7 +433,7 @@ class ChargerUnit:
         def _check(_now) -> None:
             self._cancel_contradiction = None
             if (
-                self._plugged and self._checked_car(car_id) and self._detector.is_unplugged(car_id)
+                self._plugged and self._checked_car(car_id) and self._cable_out(car_id)
             ):
                 self._drop_found_car("its cable is out while the charger is plugged in")
 
@@ -440,7 +448,7 @@ class ChargerUnit:
         chosen = self.entry.data.get(CONF_ACTIVE_CAR)
         if (
             chosen and self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and not self.entry.data.get(CONF_GUEST) and status in PLUGGED_STATUS
-            and self._cancel_contradiction is None and self._detector.is_unplugged(chosen)
+            and self._cancel_contradiction is None and self._cable_out(chosen)
         ):
             self._chosen_car_unplugged(chosen)
 
@@ -592,7 +600,9 @@ class ChargerUnit:
         """The car that was almost always the one at this time of the week, when the log is clear and it can be here now."""
         counts: dict[str, int] = {}
         cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
-        for item in self.log.same_weekday(dt_util.utcnow(), weeks=12, window_minutes=180):
+        # as of the plug-in, not of now: an evening plug-in is compared with evenings, also when the hour is over at midnight
+        plugged = self._detector.plugged_at or dt_util.utcnow()
+        for item in self.log.same_weekday(plugged, weeks=12, window_minutes=180):
             if item["car"] in cars:
                 counts[item["car"]] = counts.get(item["car"], 0) + 1
         total = sum(counts.values())
@@ -631,6 +641,8 @@ class ChargerUnit:
         data = {"actions": [], "tag": f"cjp_charger_{number}_choose_car", "alert_once": True}
         message = coordinator.t("ui.charger_choice.assumed", charger=self.entry.title, car=car_label(car))
         title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
+        # the question in Home Assistant is closed by the choice: what was assumed stays there to read (it is no question)
+        persistent_notification.async_create(self.hass, message, title=title, notification_id=f"cjp_charger_{number}_assumed_car")
         self.entry.async_create_task(
             self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car_assumed"
         )

@@ -161,8 +161,10 @@ def test_a_guest_session_keeps_no_percentage_and_is_never_merged_with_the_cars_o
     own.pop("guest", None)
     own["percentage"] = 7.0
     engine.charging_history_db[key - datetime.timedelta(minutes=20)] = own
+    engine.is_day = lambda when: True  # no sun in this test setup
     engine.charging_history_combine_and_set()
     guests = [item for item in engine.charging_history_db.values() if item.get("guest")]
     cars_own = [item for item in engine.charging_history_db.values() if not item.get("guest")]
     assert len(guests) == 1 and len(cars_own) == 1  # not merged
     assert guests[0].get("percentage", 0) == 0 and cars_own[0]["percentage"] == 7.0
+

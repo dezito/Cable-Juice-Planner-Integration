@@ -44,6 +44,9 @@ async def test_the_car_that_it_almost_always_is_assumed_after_an_hour(hass: Home
     _seed(charger, cars[0].entry_id, [5])
     [answer] = await _asked_then_an_hour(hass, freezer, charger)
     assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    # its cable still says "out" from before the plug-in (the car sleeps): that is no contradiction, now or after the two minutes
+    await _later(hass, freezer, 3)
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
     assert charger.data[CONF_ACTIVE_CAR_METHOD] == METHOD_HISTORY and charger.data[CONF_ACTIVE_CAR_AUTO] is True
     # the question on the phone is replaced silently, and says that it was assumed
     assert answer["data"]["actions"] == [] and answer["data"]["alert_once"] is True and answer["data"]["tag"] == "cjp_charger_1_choose_car"
@@ -158,3 +161,22 @@ async def test_an_assumed_car_that_is_given_up_is_not_assumed_again_for_the_plug
     await _later(hass, freezer, 61)
     assert active_car_id(hass, charger.entry_id) is None
     await _unload(hass, cars)
+
+
+def test_the_week_is_a_circle_for_the_log() -> None:
+    from custom_components.cable_juice_planner.plug_log import PlugLog
+
+    log = PlugLog.__new__(PlugLog)
+    now = dt_util.as_local(dt_util.utcnow()).replace(hour=0, minute=45, second=0, microsecond=0)
+    yesterday = now - datetime.timedelta(days=1)
+    at = (yesterday.replace(hour=23, minute=30)).isoformat()
+    log.plug_ins = [
+        {"at": at, "weekday": (now.weekday() - 1) % 7, "minute": 23 * 60 + 30, "car": "a", "method": METHOD_MANUAL},
+        {"at": at, "weekday": (now.weekday() - 1) % 7, "minute": 12 * 60, "car": "b", "method": METHOD_MANUAL},
+        {"at": now.isoformat(), "weekday": now.weekday(), "minute": 45, "car": "c", "method": METHOD_MANUAL},  # the open plug-in
+    ]
+    log.plug_ins[0]["at"] = (now - datetime.timedelta(weeks=1, hours=1)).isoformat()
+    log.plug_ins[1]["at"] = log.plug_ins[0]["at"]
+    # Tuesday 00:45 (a week on) is within three hours of Monday 23:30 but not of Monday 12:00
+    found = log.same_weekday(now + datetime.timedelta(weeks=0), weeks=12, window_minutes=180)
+    assert [item["car"] for item in found] == ["a"]

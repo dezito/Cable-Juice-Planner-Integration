@@ -230,6 +230,8 @@ class HistoryCombine:
                 if month not in total["cost"]:
                     for key in ("cost", "public_cost", "kwh", "percentage", "kWh_from_public", "kWh_from_local_energy", "charging_kwh_day", "charging_kwh_night", "km"):
                         total[key][month] = 0.0
+                if data.get("guest"):
+                    continue  # a guest's charging is in the list, not in the car's monthly sums (cost, kWh, km per kWh)
                 total["cost"][month] += data.get("cost", 0.0)
                 total["kwh"][month] += data.get("kWh", 0.0)
                 total["percentage"][month] += data.get("percentage", 0.0)
@@ -534,7 +536,9 @@ class HistoryCombine:
                         del db[when]
                         update_entity = True
 
-            if session["start"] is not None and charging_type != session["charging_type"]:
+            # a guest's car and the car's own are never one session, also when both charge "manual"
+            guest_changed = bool(charging_data) and bool(charging_data.get("guest")) != bool(session.get("guest"))
+            if session["start"] is not None and (charging_type != session["charging_type"] or guest_changed):
                 added_kwh, when = get_current_statistic(True)
                 self.charging_power_to_emulated_battery_level()
                 if added_kwh <= 0.1 and f"{emoji_parse({'charging_error': True})}" not in session["emoji"]:
@@ -558,6 +562,7 @@ class HistoryCombine:
                     raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available, cannot start charging session")
                 start_charger_meter = float(start_charger_meter)
                 session["charging_type"] = charging_type
+                session["guest"] = bool(charging_data.get("guest"))
                 session["start"] = start
                 session["start_charger_meter"] = start_charger_meter
 
