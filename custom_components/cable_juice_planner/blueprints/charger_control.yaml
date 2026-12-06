@@ -56,6 +56,16 @@ blueprint:
     car's integration) – at most the selected number of times.
 
 
+    **Preheating and wake-up (optional):** when Cable Juice Planner preheats the car before a
+    departure (only with the car's climate entity set up in the integration), the blueprint
+    turns on the car's climate, runs your start actions and, in frost, your defrost actions. It
+    turns them off again when Cable Juice Planner asks for the stop (the car did not leave) or
+    after the max duration; a car that drives away is never turned off. Wake-up actions run when
+    the integration wakes the car. These runs never touch the charging. If you already act on the
+    car's `event.cjp_<prefix>_ev_request` in an automation of your own, leave this part empty, or
+    the car gets every command twice.
+
+
     In the actions you can use the variables `phase_1`, `phase_2`, `phase_3` (amps),
     `max_phase` (highest phase), `phases` (number of phases in use), `circuit_phase_1`,
     `circuit_phase_2`, `circuit_phase_3` (circuit limit in amps), `charging_limit` (the car's
@@ -248,6 +258,114 @@ blueprint:
               max: 60
               step: 1
               unit_of_measurement: s
+              mode: box
+    preheat:
+      name: Preheating and wake-up
+      icon: mdi:car-defrost-front
+      collapsed: true
+      input:
+        preheat_climate:
+          name: Car climate (optional)
+          description: >
+            The car's climate entities. Cable Juice Planner only preheats when the car's climate
+            entity (climate, switch or button) is set up in the integration and the preheating is on
+            for the day or the trip. On a start they are turned on (or set to the HVAC mode below);
+            on Cable Juice Planner's stop they are turned off when they are not off. Leave empty for
+            a car without a climate entity and use the actions below.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: climate
+        preheat_hvac_mode:
+          name: HVAC mode
+          description: >
+            "Turn on" uses climate.turn_on; the other modes climate.set_hvac_mode. With a mode, the
+            max duration only turns off a climate that is still in that mode (you have not changed it).
+          default: "on"
+          selector:
+            select:
+              options:
+                - label: Turn on
+                  value: "on"
+                - label: Heat/cool
+                  value: heat_cool
+                - label: Heat
+                  value: heat
+                - label: Auto
+                  value: auto
+        preheat_temperature:
+          name: Temperature
+          description: Set on the car climate after it is turned on. 0 = keep the car's own.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 30
+              step: 0.5
+              unit_of_measurement: °C
+              mode: box
+        preheat_start_actions:
+          name: Start preheating
+          description: >
+            For a car without a climate entity (e.g. a "start climate" button) or for more commands.
+            The variables `preheat_departure` (ISO time of the departure) and `preheat_defrost` can
+            be used.
+          default: []
+          selector:
+            action: {}
+        preheat_stop_actions:
+          name: Stop preheating
+          description: The opposite of start, e.g. a "stop climate" button.
+          default: []
+          selector:
+            action: {}
+        defrost_on_actions:
+          name: Defrost on
+          description: >
+            Only when Cable Juice Planner says it freezes (-1 °C or below outside or in the forecast),
+            e.g. the front and rear window defrost.
+          default: []
+          selector:
+            action: {}
+        defrost_off_actions:
+          name: Defrost off
+          description: On the stop, only when defrost was turned on for this preheating.
+          default: []
+          selector:
+            action: {}
+        comfort_on_actions:
+          name: Seat and steering wheel heating on
+          default: []
+          selector:
+            action: {}
+        comfort_off_actions:
+          name: Seat and steering wheel heating off
+          default: []
+          selector:
+            action: {}
+        wake_actions:
+          name: Wake up the car
+          description: >
+            Run when Cable Juice Planner wakes the car (e.g. at plug-in, to read its level), and
+            before a preheating starts, e.g. the car's wake-up button.
+          default: []
+          selector:
+            action: {}
+        preheat_max_minutes:
+          name: Max duration
+          description: >
+            A safety net: the preheating is stopped this long after Cable Juice Planner started it,
+            if it is still running (once, at the first check after it). Normally Cable Juice Planner
+            stops it when the car did not leave. 0 = no max.
+          default: 120
+          selector:
+            number:
+              min: 0
+              max: 240
+              step: 5
+              unit_of_measurement: min
               mode: box
     state:
       name: Charging state
@@ -443,6 +561,20 @@ triggers:
   - trigger: homeassistant
     event: start
     id: start
+  # preheating and wake-up (Preheating and wake-up): never part of the decision, so they never run the charging
+  # a start is a new start time (also a second preheating the same day while preheat stays on), a stop the state
+  - trigger: state
+    entity_id: !input action_sensor
+    attribute: preheat_started_at
+    id: preheat_started
+  - trigger: state
+    entity_id: !input action_sensor
+    attribute: preheat
+    id: preheat
+  - trigger: state
+    entity_id: !input action_sensor
+    attribute: wake_request
+    id: wake
 
 variables:
   # the power units as factors to W (utils/power.py): an h is ignored (kWh is read as kW); no unit or another unit is read as W
@@ -543,19 +675,78 @@ variables:
     {{ ns.items }}
   # a new action (or Home Assistant start / back from unavailable): the whole start or stop
   whole_decision: "{{ trigger.id in ['start', 'fail_safe'] or 'action' in changed }}"
+  # ---- preheating (the preheat attributes of the action sensor: off, on or stop) ----
+  preheat_climates: !input preheat_climate
+  preheat_hvac_mode: !input preheat_hvac_mode
+  preheat_temperature: !input preheat_temperature
+  preheat_max_minutes: !input preheat_max_minutes
+  preheat_departure: "{{ state_attr(action_sensor, 'preheat_departure') }}"
+  preheat_defrost: "{{ state_attr(action_sensor, 'preheat_defrost') | bool(false) }}"
+  preheat_started_ts: "{{ as_timestamp(state_attr(action_sensor, 'preheat_started_at'), 0) }}"
+  preheat_until_ts: "{{ as_timestamp(state_attr(action_sensor, 'preheat_until'), 0) }}"
+  climate_entities: "{{ ([preheat_climates] if preheat_climates is string else preheat_climates or []) | reject('eq', '') | list }}"
+  # the climates that are on, and those still as the blueprint set them (the mode it set; on for Turn on)
+  climates_on: "{{ climate_entities | reject('is_state', ['off', 'unavailable', 'unknown']) | list }}"
+  climates_as_set: "{{ climates_on if preheat_hvac_mode == 'on' else climate_entities | select('is_state', preheat_hvac_mode) | list }}"
+  preheat_max_reached: >
+    {{ preheat_max_minutes > 0 and preheat_started_ts > 0
+       and as_timestamp(now()) >= preheat_started_ts + preheat_max_minutes * 60 }}
+  # start: a new start time with preheat on, seen on a state that had the preheating already (not the attributes
+  # coming back after a restart or a reload); stop: Cable Juice Planner's stop (also after the max duration: the max
+  # may have left a climate in the car's own mode); stop_lost: a stop that comes back after a restart or a reload
+  # within 30 min (the change was not seen); max: the first check after the max
+  preheat_action: >
+    {% if trigger.id in ['preheat', 'preheat_started'] and trigger.to_state is not none %}
+      {% set before = trigger.from_state %}
+      {% set seen = before is not none and before.state not in ['unavailable', 'unknown'] %}
+      {% set from = before.attributes.get('preheat') if before is not none else none %}
+      {% set to = trigger.to_state.attributes.get('preheat') %}
+      {% set started = trigger.to_state.attributes.get('preheat_started_at') %}
+      {% if trigger.id == 'preheat_started' %}
+        {{ 'start' if seen and from in ['off', 'on', 'stop'] and to == 'on' and started is not none
+           and started != before.attributes.get('preheat_started_at') else 'none' }}
+      {% elif seen and from == 'on' and to == 'stop' %}stop
+      {% elif not seen and to == 'stop' and as_timestamp(now()) < preheat_until_ts + 1800 %}stop_lost
+      {% else %}none{% endif %}
+    {% elif trigger.id == 'watchdog' and states(action_sensor) not in ['unavailable', 'unknown']
+         and state_attr(action_sensor, 'preheat') == 'on' and preheat_max_reached
+         and as_timestamp(now()) < preheat_started_ts + preheat_max_minutes * 60 + 300 %}max
+    {% else %}none{% endif %}
+  # a stop of the max duration or a lost stop turns off only what is still as the blueprint set it: a climate you
+  # changed stays; a car without a climate entity gets its stop actions
+  preheat_stop_climates: "{{ climates_on if preheat_action == 'stop' else climates_as_set }}"
+  preheat_stops: >
+    {{ preheat_action == 'stop' or (preheat_action in ['stop_lost', 'max']
+       and (climate_entities | count == 0 or preheat_stop_climates | count > 0)) }}
+  # a wake-up: the counter went up (it is 0 again after a restart of the integration)
+  wake_now: >
+    {% if trigger.id == 'wake' and trigger.from_state is not none and trigger.to_state is not none
+          and trigger.from_state.state not in ['unavailable', 'unknown'] %}
+      {{ trigger.to_state.attributes.get('wake_request', 0) | int(0) > trigger.from_state.attributes.get('wake_request', 0) | int(0) }}
+    {% else %}
+      false
+    {% endif %}
   # last, so the car's actions are rendered with every variable above (only counted)
   car_limit_steps: !input car_limit_actions
   car_amps_steps: !input car_amps_actions
   car_start_steps: !input car_start_actions
+  wake_steps: !input wake_actions
+  preheat_start_steps: !input preheat_start_actions
+  defrost_on_steps: !input defrost_on_actions
+  comfort_on_steps: !input comfort_on_actions
+  preheat_stop_steps: !input preheat_stop_actions
+  defrost_off_steps: !input defrost_off_actions
+  comfort_off_steps: !input comfort_off_actions
   # set when the car got a command in this run (Wait between car commands)
   car_sent: false
 
 actions:
   - choose:
       # ---- fail-safe: the planner is gone or does not calculate any more ----
+      # (not on a preheating or a wake-up: those runs never touch the charging, see below)
       - conditions:
           - condition: template
-            value_template: "{{ fail_safe }}"
+            value_template: "{{ fail_safe and trigger.id not in ['preheat', 'preheat_started', 'wake'] }}"
         sequence:
           # not while it charges, and not when the charger says the car is done
           - if:
@@ -870,3 +1061,127 @@ actions:
                 then:
                   - continue_on_error: true
                     sequence: !input disable_actions
+  # ---- wake-up and preheating (Preheating and wake-up): runs of their own, never part of the charging above ----
+  - if:
+      - condition: template
+        value_template: "{{ wake_now }}"
+    then:
+      - continue_on_error: true
+        sequence: !input wake_actions
+  - if:
+      - condition: template
+        value_template: "{{ preheat_action == 'start' }}"
+    then:
+      - variables:
+          preheat_sent: false
+      # pause after another command to the car (Wait between car commands), reused below
+      - &preheat_pause
+        if:
+          - condition: template
+            value_template: "{{ car_command_delay > 0 and preheat_sent }}"
+        then:
+          - delay: "{{ car_command_delay }}"
+      - continue_on_error: true
+        sequence: !input wake_actions
+      - variables:
+          preheat_sent: "{{ wake_steps | count > 0 }}"
+      - if:
+          - condition: template
+            value_template: "{{ climate_entities | count > 0 }}"
+        then:
+          - *preheat_pause
+          - if:
+              - condition: template
+                value_template: "{{ preheat_hvac_mode == 'on' }}"
+            then:
+              - continue_on_error: true
+                action: climate.turn_on
+                target:
+                  entity_id: "{{ climate_entities }}"
+            else:
+              - continue_on_error: true
+                action: climate.set_hvac_mode
+                target:
+                  entity_id: "{{ climate_entities }}"
+                data:
+                  hvac_mode: "{{ preheat_hvac_mode }}"
+          - if:
+              - condition: template
+                value_template: "{{ preheat_temperature > 0 }}"
+            then:
+              - delay: "{{ car_command_delay }}"
+              - continue_on_error: true
+                action: climate.set_temperature
+                target:
+                  entity_id: "{{ climate_entities }}"
+                data:
+                  temperature: "{{ preheat_temperature }}"
+          - variables:
+              preheat_sent: true
+      - if:
+          - condition: template
+            value_template: "{{ preheat_start_steps | count > 0 }}"
+        then:
+          - *preheat_pause
+          - continue_on_error: true
+            sequence: !input preheat_start_actions
+          - variables:
+              preheat_sent: true
+      - if:
+          - condition: template
+            value_template: "{{ preheat_defrost and defrost_on_steps | count > 0 }}"
+        then:
+          - *preheat_pause
+          - continue_on_error: true
+            sequence: !input defrost_on_actions
+          - variables:
+              preheat_sent: true
+      - if:
+          - condition: template
+            value_template: "{{ comfort_on_steps | count > 0 }}"
+        then:
+          - *preheat_pause
+          - continue_on_error: true
+            sequence: !input comfort_on_actions
+  # Cable Juice Planner's stop, a lost stop or the max duration: the climate, then the actions (each once)
+  - if:
+      - condition: template
+        value_template: "{{ preheat_stops }}"
+    then:
+      - variables:
+          preheat_sent: false
+      - if:
+          - condition: template
+            value_template: "{{ preheat_stop_climates | count > 0 }}"
+        then:
+          - continue_on_error: true
+            action: climate.turn_off
+            target:
+              entity_id: "{{ preheat_stop_climates }}"
+          - variables:
+              preheat_sent: true
+      - if:
+          - condition: template
+            value_template: "{{ preheat_stop_steps | count > 0 }}"
+        then:
+          - *preheat_pause
+          - continue_on_error: true
+            sequence: !input preheat_stop_actions
+          - variables:
+              preheat_sent: true
+      - if:
+          - condition: template
+            value_template: "{{ preheat_defrost and defrost_off_steps | count > 0 }}"
+        then:
+          - *preheat_pause
+          - continue_on_error: true
+            sequence: !input defrost_off_actions
+          - variables:
+              preheat_sent: true
+      - if:
+          - condition: template
+            value_template: "{{ comfort_off_steps | count > 0 }}"
+        then:
+          - *preheat_pause
+          - continue_on_error: true
+            sequence: !input comfort_off_actions

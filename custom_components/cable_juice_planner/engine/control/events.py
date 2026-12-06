@@ -12,6 +12,7 @@ from ...const import (
     CHARGER_NOT_READY_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
+    EV_UNPLUGGED_STATES,
 )
 from ...utils.helpers import reset_datetime
 from ..energy.power import ESTIMATED_KEY
@@ -138,6 +139,8 @@ class ControlEvents:
         self.restore_trip_away(runtime.get("trip_away"))
         self.restore_departure_notices(runtime.get("departure_notices"))
         self.restore_sent_notices(runtime.get("sent_notices"))
+        # a preheating that runs is only stopped, never started again (control/preheat.py); published also when there is none
+        self.restore_preheat(runtime.get("preheat"))
         plugged = runtime.get("charger_plugged")
         self.charger_plugged = plugged if isinstance(plugged, bool) else None
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
@@ -318,8 +321,11 @@ class ControlEvents:
         if self.charger_plugged is None:
             # only to start from: a plan may have seen the new status already, and the old one must not undo that
             self.track_charger_plugged(old_value)
-        self.track_charger_plugged(value)
+        unplugged = self.track_charger_plugged(value)
         if old_value in ENTITY_UNAVAILABLE_STATES or value in ENTITY_UNAVAILABLE_STATES:
+            if unplugged:
+                # an unplug across unavailable: no charger_unplugged follows, the car drives (control/preheat.py)
+                self.preheat_unplugged()
             return None
         if (value in CHARGER_NOT_READY_STATUS or old_value in CHARGER_NOT_READY_STATUS) and self._charger_restart_disabling():
             # a charger the restart (is_charging) disabled may report off or disconnected: not an unplug and a plug-in,
@@ -368,28 +374,31 @@ class ControlEvents:
                     self.set_setting("battery_level", self.get_completed_battery_level())
         return None
 
-    def track_charger_plugged(self, status) -> None:
+    def track_charger_plugged(self, status) -> bool:
         """Remember whether the charger last showed something plugged in, and turn the manual charging off when it goes
         from that to unplugged, whatever car it was (the own car or a guest's). Only a status that surely says one of the
         two counts: an unplug across unavailable or a restart of Home Assistant is seen at the next known status, and a
-        switch turned on while nothing is plugged in stays on."""
+        switch turned on while nothing is plugged in stays on. True when it saw an unplug (the caller ends the preheating
+        when no charger_unplugged follows: that one reads it for the drive statistics first)."""
         if status in CHARGER_NOT_READY_STATUS:
             plugged = False
         elif status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS:
             plugged = True
         else:
-            return
+            return False
         if not self.is_entity_configured(self.config["charger"]["entity_ids"]["status_entity_id"]):
-            return
+            return False
         # a charger the restart (is_charging) disabled may report off or disconnected: not an unplug
         if plugged == self.charger_plugged or (not plugged and self._charger_restart_disabling()):
-            return
-        if self.charger_plugged and not plugged:
+            return False
+        unplugged = bool(self.charger_plugged and not plugged)
+        if unplugged:
             self.drop_virtual_charge_power()  # also an unplug across unavailable or a restart
             self.set_setting("allow_manual_charging_now", False)
             self.set_setting("allow_manual_charging_solar", False)
         self.charger_plugged = plugged
         self.mark_dirty("runtime")
+        return unplugged
 
     def charger_unplugged(self, value) -> None:
         """The charger's status went to off/disconnected (charger_status_changed, or is_charging for one seen during a
@@ -400,6 +409,7 @@ class ControlEvents:
         self.charger_restart_unplugged()
         self.virtual_charge_unplugged()
         if not self.is_ev_home():
+            self.preheat_unplugged()
             return
         self.stop_current_charging_session()
         # what the meter shows after the last entry belongs to this connection: booked now, not into the next one
@@ -414,8 +424,13 @@ class ControlEvents:
         self.power_connected_trigger(value)
         self.charge_if_needed()
 
-    def power_connected_trigger(self, value) -> None:
+    def power_connected_trigger(self, value, from_car: bool = False) -> None:
+        """from_car: the car's own port or cable told it; while the charger still shows the car plugged in that is no unplug
+        for the preheating (a wrong one would leave its climate running), the charger's own unplug ends it."""
         self.drive_efficiency(str(value))
+        if str(value).lower() in EV_UNPLUGGED_STATES + CHARGER_NOT_READY_STATUS and not (from_car and self.charger_plugged is True):
+            # it drives: the preheating ends without a stop, after the drive statistics read their flag (control/preheat.py)
+            self.preheat_unplugged()
         self.notify_battery_under_daily_battery_level()
 
     def notify_set_battery_level(self) -> None:
@@ -468,7 +483,7 @@ class ControlEvents:
         if old_value in ENTITY_UNAVAILABLE_STATES or value in ENTITY_UNAVAILABLE_STATES:
             return
         _LOGGER.info("Ev charge port/cable changed from %s to %s", old_value, value)
-        self.power_connected_trigger(value)
+        self.power_connected_trigger(value, from_car=True)
         if self.public_charging_configured:
             self.public_charging_session(value)
 

@@ -580,7 +580,8 @@ class ControlSchedule:
             # an unplug no status event told of (unavailable between, or during a restart of Home Assistant): the manual
             # charging is off before the plan reads it
             status_entity_id = config["charger"]["entity_ids"]["status_entity_id"]
-            self.track_charger_plugged(self.get_state(status_entity_id, try_history=False, error_state=None))
+            if self.track_charger_plugged(self.get_state(status_entity_id, try_history=False, error_state=None)):
+                self.preheat_unplugged()  # the car drives: the preheating ends without a stop (control/preheat.py)
             trip_date_time = self.get_trip_date_time() if self.get_trip_date_time() != reset_datetime() else reset_datetime()
             if self.is_trip_planned():
                 if trip_date_time != reset_datetime() and minutes_between(self.now(), trip_date_time, error_value=0) < CHARGING_ALLOWED_AFTER_GOTO_TIME:

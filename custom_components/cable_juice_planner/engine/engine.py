@@ -145,7 +145,13 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.sensor_attrs: dict[str, dict[str, Any]] = {}
 
         # runtime state (the globals of ev.py)
+        # the flag of the drive statistics (history/efficiency.py): saved at the start of a preheating, so its unplug does not
+        # save them again. Not persisted: restore_preheat sets it from preheat_info (control/preheat.py)
         self.preheating = False
+        # the preheating CJP started or asked to stop: {state: on/stop, departure, started_at, until, defrost} (control/preheat.py)
+        self.preheat_info: dict | None = None
+        # counts the wake-ups: published as wake_request on the charger action for the charger blueprint. Not persisted
+        self.ev_wake_request = 0
         # the departure a preheating was started for when that was the learned one (control/preheat.py). Not persisted
         self._preheat_departure: datetime.datetime | None = None
         self.last_hash_results: dict = {}
@@ -338,6 +344,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
+            "preheat": dict(self.preheat_info) if self.preheat_info else None,
             "charging_loss_measurement": {
                 "car_begin_battery_level": self.charging_loss_car_begin_battery_level,
                 "car_begin_kwh": self.charging_loss_car_begin_kwh,
@@ -507,6 +514,10 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             if not self.is_shadow:
                 _LOGGER.info("EV request: %s %s", request, data or "")
             self._out.events.append((request, data))
+            if request == "wake_up":
+                # the charger blueprint wakes the car when this counts up (0 again after a restart)
+                self.ev_wake_request += 1
+                self.set_attr("charger_action", "wake_request", self.ev_wake_request)
 
     # ------------------------------------------------------------------ #
     # Sun

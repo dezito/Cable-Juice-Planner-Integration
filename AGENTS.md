@@ -1165,6 +1165,12 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   Drive windows: work departure to homecoming (a homecoming at or before the departure is the next morning), trip
   departure to homecoming, spread driving 06:00–22:00 (the chart still spreads the km over the whole day). The switch is
   part of the plan hash.
+- Preheat (`engine/control/preheat.py`): `preheat_info` is the lifecycle, published as the charger action's `preheat`
+  attribute (`on`/`stop`/`off`), kept in the runtime state and forgotten after its departure day. `preheating` is only
+  the drive-statistics flag, written by `drive_efficiency` (and restored at startup). An unplug or a sure away (a
+  readable location, and nothing shows the car plugged in) ends it as `off`, never `stop`, and only after the drive
+  statistics read their flag. The charger blueprint starts only on a new `preheat_started_at` and stops only on
+  `on` -> `stop`; its fail-safe ignores the preheat triggers.
 
 ### Health checks (repairs)
 

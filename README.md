@@ -181,16 +181,16 @@ Everything can be changed afterwards under **Configure** on the integration, via
 
 | Entity | Content |
 |---|---|
-| `sensor.cjp_<prefix>_charger_action` | `charge` or `stop`, with the current per phase, the charge limit and `charger_enabled` as attributes |
+| `sensor.cjp_<prefix>_charger_action` | `charge` or `stop`, with the current per phase, the charge limit and `charger_enabled` as attributes, and the preheating (`preheat`: `on`, `stop`, `off`) and `wake_request` for the car |
 | `sensor.cjp_<prefix>_charger_phase_1_amps` … `_3_amps` | desired charging current per phase in A (0 = phase not used) |
 | `sensor.cjp_<prefix>_charging_watts` | desired charging power |
 | `sensor.cjp_<prefix>_charging_limit` | desired charge limit on the car in % (only with EV integration) |
-| `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `defrost`) and `preheat_stop` |
+| `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `departure_at`, `until`, `defrost`) and `preheat_stop` (data: `departure`, `departure_at`) |
 
 The easiest way is the **blueprint** that is installed with the integration
 (*Settings → Automations & scenes → Blueprints → Cable Juice Planner - charger control*): one automation per
-car, with a section for the charger and one for the car, and a fail-safe that charges at a fixed current if
-the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
+car, with a section for the charger and one for the car, preheating and wake-up of the car, and a fail-safe
+that charges at a fixed current if the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
 setups and examples.
 
 Find a ready-made setup for your charger and car, or share your own, under
