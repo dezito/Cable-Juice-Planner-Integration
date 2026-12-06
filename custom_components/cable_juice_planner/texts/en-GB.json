@@ -6,7 +6,8 @@
       "action": "Choose car",
       "guest": "Guest car",
       "selected": "{car} chosen on {charger}",
-      "selected_guest": "Guest car on {charger}: charge it with the manual switches of {car}"
+      "selected_guest": "Guest car on {charger}: charge it with the manual switches of {car}",
+      "assumed": "No answer for an hour: {car} is assumed on {charger}, as it usually is at this time of the week. Wrong? Choose the car in the select"
     },
     "charger_upgrade": {
       "title": "Cable Juice Planner: your setup was converted to charger entries",

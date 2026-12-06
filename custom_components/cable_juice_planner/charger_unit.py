@@ -70,6 +70,7 @@ from .const import (
     METHOD_GUEST,
     METHOD_MANUAL,
     METHOD_ONLY_CANDIDATE,
+    METHOD_HISTORY,
     METHOD_PLUG_SENSOR,
     SIGNAL_CHARGER_LINKS,
     SITE_TITLE,
@@ -95,6 +96,11 @@ CHOSEN_LAPSES_AFTER = datetime.timedelta(minutes=10)
 SAME_PLUG_IN = datetime.timedelta(seconds=120)
 # a car's position that was reported this long ago and says away is old: the car may be asleep (the buttons put it first)
 STALE_AWAY_AFTER = datetime.timedelta(hours=1)
+# the question was not answered for this long: the car that is almost always the one at this time of the week is assumed
+GUESS_AFTER = datetime.timedelta(hours=1)
+GUESS_MIN_SAMPLES = 3  # decided plug-ins of the same weekday and time of day that the guess needs
+GUESS_MIN_SHARE = 0.7  # of them, the likeliest car's share at least
+GUESS_MIN_RATIO = 2  # and at least this many times the second car's count
 
 
 class ChargerUnit:
@@ -120,6 +126,7 @@ class ChargerUnit:
         self._question: str | None = None  # the nonce of the question that is open: only its buttons answer it
         self._restoring = False  # the choice comes back as soon as the cars have seen the plug-in
         self._cancel_ask: Callable[[], None] | None = None
+        self._cancel_guess: Callable[[], None] | None = None  # the question has been open for an hour: the likeliest car is assumed
         self._cancel_contradiction: Callable[[], None] | None = None
 
     async def async_load_log(self) -> None:
@@ -152,10 +159,10 @@ class ChargerUnit:
 
     @callback
     def _cancel_timers(self) -> None:
-        for cancel in (self._cancel_ask, self._cancel_contradiction):
+        for cancel in (self._cancel_ask, self._cancel_guess, self._cancel_contradiction):
             if cancel:
                 cancel()
-        self._cancel_ask = self._cancel_contradiction = None
+        self._cancel_ask = self._cancel_guess = self._cancel_contradiction = None
 
     def _held(self) -> bool:
         """Which car is on the charger cannot be told: several can use it, or its one car is on another, and none is chosen."""
@@ -571,11 +578,58 @@ class ChargerUnit:
         link = f"[{coordinator.t('ui.charger_choice.action')}](/config/entities?search=cjp_charger_{number}_active_car)"
         persistent_notification.async_create(self.hass, f"{message}\n\n{link}", title=title, notification_id=f"cjp_charger_{number}_choose_car")
         self._question = nonce = secrets.token_hex(4)
+        if self._cancel_guess is None:  # counted from the first question of this plug-in, not restarted by a repeated one
+            self._cancel_guess = async_call_later(self.hass, GUESS_AFTER.total_seconds(), self._guess_car)
         actions = self._question_actions(coordinator, nonce)
         # the same tag every time: what the user answers replaces the question on the phone, and a repeated question does not ring
         data = {"actions": actions, "tag": f"cjp_charger_{number}_choose_car"}
         self.entry.async_create_task(
             self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car"
+        )
+
+    def _guessed_car(self) -> str | None:
+        """The car that was almost always the one at this time of the week, when the log is clear and it can be here now."""
+        counts: dict[str, int] = {}
+        cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
+        for item in self.log.same_weekday(dt_util.utcnow(), weeks=12, window_minutes=180):
+            if item["car"] in cars:
+                counts[item["car"]] = counts.get(item["car"], 0) + 1
+        total = sum(counts.values())
+        if total < GUESS_MIN_SAMPLES:
+            return None
+        ranked = sorted(counts.items(), key=lambda item: -item[1])
+        best, best_count = ranked[0]
+        second = ranked[1][1] if len(ranked) > 1 else 0
+        if best_count / total < GUESS_MIN_SHARE or best_count < GUESS_MIN_RATIO * second:
+            return None
+        # what the cars say now must not speak against it: at home (not unknown, not away), started, not on another charger
+        if not self._detector.is_home(best) or not self._ready(best) or self._plugged_elsewhere(best):
+            return None
+        return best
+
+    @callback
+    def _guess_car(self, _now) -> None:
+        """Nobody answered for an hour: assume the car from the history, and say so (the question is replaced, silently)."""
+        self._cancel_guess = None
+        if (
+            self._question is None or not self._held() or self._no_auto or not find_car_auto(self.entry)
+            or self.entry.data.get(CONF_NO_CAR) or self._current_status() not in PLUGGED_STATUS
+        ):
+            return
+        car_id = self._guessed_car()
+        coordinator = self._coordinator()
+        car = self.hass.config_entries.async_get_entry(car_id) if car_id else None
+        if car is None or coordinator is None:
+            return  # no clear car: the question stays open
+        _LOGGER.info("%s: no answer for an hour, the car is assumed from the history", self.entry.title)
+        _store_active_car(self.hass, self.entry, car_id, auto=True, method=METHOD_HISTORY)
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        number = self.entry.data.get(CONF_CHARGER_NUMBER)
+        data = {"actions": [], "tag": f"cjp_charger_{number}_choose_car", "alert_once": True}
+        message = coordinator.t("ui.charger_choice.assumed", charger=self.entry.title, car=car_label(car))
+        title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
+        self.entry.async_create_task(
+            self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car_assumed"
         )
 
     @callback
@@ -617,6 +671,9 @@ class ChargerUnit:
         if self._cancel_ask:
             self._cancel_ask()
             self._cancel_ask = None
+        if self._cancel_guess:
+            self._cancel_guess()
+            self._cancel_guess = None
         if self._asked:
             self._asked = False
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")

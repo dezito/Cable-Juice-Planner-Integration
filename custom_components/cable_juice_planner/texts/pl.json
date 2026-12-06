@@ -6,7 +6,8 @@
       "action": "Wybierz samochód",
       "guest": "Auto gościa",
       "selected": "Wybrano {car} na {charger}",
-      "selected_guest": "Auto gościa na {charger}: ładuj je ręcznymi przełącznikami {car}"
+      "selected_guest": "Auto gościa na {charger}: ładuj je ręcznymi przełącznikami {car}",
+      "assumed": "Brak odpowiedzi od godziny: na {charger} przyjęto {car}, bo zwykle to ono jest podłączone o tej porze tygodnia. To błąd? Wybierz auto na liście wyboru"
     },
     "charger_upgrade": {
       "title": "Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek",

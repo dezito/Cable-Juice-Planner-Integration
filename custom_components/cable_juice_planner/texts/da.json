@@ -6,7 +6,8 @@
       "action": "Vælg bil",
       "guest": "Gæstebil",
       "selected": "{car} valgt på {charger}",
-      "selected_guest": "Gæstebil på {charger}: lad den med {car}s manuelle kontakter"
+      "selected_guest": "Gæstebil på {charger}: lad den med {car}s manuelle kontakter",
+      "assumed": "Ingen svarede i en time: {car} antages på {charger} efter hvilken bil det plejer at være på dette tidspunkt. Forkert? Vælg bilen i valglisten"
     },
     "charger_upgrade": {
       "title": "Cable Juice Planner: din opsætning er lavet om til lader-enheder",

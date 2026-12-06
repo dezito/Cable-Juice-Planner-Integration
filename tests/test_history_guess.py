@@ -1,0 +1,122 @@
+"""No answer to the question for an hour: the car that is almost always the one at this time of the week is assumed."""
+from __future__ import annotations
+
+import datetime
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from custom_components.cable_juice_planner.charger_unit import active_car_id
+from custom_components.cable_juice_planner.const import (
+    CONF_ACTIVE_CAR_AUTO,
+    CONF_ACTIVE_CAR_METHOD,
+    CONF_FIND_CAR_AUTO,
+    METHOD_GUEST,
+    METHOD_HISTORY,
+    METHOD_MANUAL,
+)
+
+from .test_car_detection import HOME, SELECT, _later, _set, _setup, _unload
+from .test_choose_notification import _ask, _sent
+
+
+def _seed(charger, car_id: str, weeks: list[int], method: str = METHOD_MANUAL) -> None:
+    """Plug-ins of this weekday and time of day in the given weeks back, each decided as `car_id`, in the way `method`."""
+    now = dt_util.utcnow()
+    for number in weeks:
+        at = now - datetime.timedelta(weeks=number)
+        local = dt_util.as_local(at)
+        charger.runtime_data.log.plug_ins.insert(
+            0, {"at": at.isoformat(), "weekday": local.weekday(), "minute": local.hour * 60 + local.minute, "car": car_id, "method": method, "decisions": []}
+        )
+
+
+async def _asked_then_an_hour(hass: HomeAssistant, freezer, charger) -> list[dict]:
+    await _ask(hass, freezer, charger)
+    with _sent(charger) as sent:
+        await _later(hass, freezer, 61)
+    return [call.args[0] for call in sent.await_args_list]
+
+
+async def test_the_car_that_it_almost_always_is_assumed_after_an_hour(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    _seed(charger, cars[0].entry_id, [5])
+    [answer] = await _asked_then_an_hour(hass, freezer, charger)
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    assert charger.data[CONF_ACTIVE_CAR_METHOD] == METHOD_HISTORY and charger.data[CONF_ACTIVE_CAR_AUTO] is True
+    # the question on the phone is replaced silently, and says that it was assumed
+    assert answer["data"]["actions"] == [] and answer["data"]["alert_once"] is True and answer["data"]["tag"] == "cjp_charger_1_choose_car"
+    assert "Cable Juice Planner (two)" in answer["message"] and answer["message"] != answer["title"]
+    await _unload(hass, cars)
+
+
+async def test_nothing_is_assumed_before_the_hour(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _ask(hass, freezer, charger)
+    await _later(hass, freezer, 55)
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_too_few_or_unclear_plug_ins_are_no_basis(hass: HomeAssistant, freezer) -> None:
+    for seeded in (([1, 2], []), ([1, 2, 3], [4, 5]), ([1, 2, 3, 4], [5, 6, 7])):  # two samples; 3:2; 4:3 is not twice and not 70 %
+        charger, cars = await _setup(hass)
+        _seed(charger, cars[1].entry_id, seeded[0])
+        _seed(charger, cars[0].entry_id, seeded[1])
+        assert await _asked_then_an_hour(hass, freezer, charger) == []
+        assert active_car_id(hass, charger.entry_id) is None
+        await _unload(hass, cars)
+        await hass.config_entries.async_remove(charger.entry_id)
+
+
+async def test_what_was_only_a_guess_or_a_guest_is_no_basis(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2], METHOD_HISTORY)
+    _seed(charger, cars[1].entry_id, [3, 4], METHOD_GUEST)
+    _seed(charger, cars[1].entry_id, [5])
+    assert await _asked_then_an_hour(hass, freezer, charger) == []
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_a_car_that_is_not_at_home_is_not_assumed(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _ask(hass, freezer, charger)
+    await _set(hass, HOME["two"], "not_home")
+    await _later(hass, freezer, 61)
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_nothing_is_assumed_when_the_user_answered_or_finding_is_off(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _ask(hass, freezer, charger)
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "Cable Juice Planner (one)"}, blocking=True)
+    await _later(hass, freezer, 61)
+    assert active_car_id(hass, charger.entry_id) == cars[0].entry_id and charger.data[CONF_ACTIVE_CAR_METHOD] == METHOD_MANUAL
+    await _unload(hass, cars)
+    await hass.config_entries.async_remove(charger.entry_id)
+
+    charger, cars = await _setup(hass)
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_FIND_CAR_AUTO: False})
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    assert await _asked_then_an_hour(hass, freezer, charger) == []
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_an_assumed_car_that_is_given_up_is_not_assumed_again_for_the_plug_in(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _asked_then_an_hour(hass, freezer, charger)
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    charger.runtime_data._drop_found_car("what the cars report speaks against it")  # the same as an unplug of its cable or another car's report
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) is None
+    await _later(hass, freezer, 61)
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)

@@ -215,9 +215,11 @@ written next to the item. Slices are built in this order; every slice has tests,
 - [ ] **P** Trial charge as the last resort before the user is asked: the minimum current for the cars' update interval,
   once per plug-in, only with charger actions; the car that shows it is charging (its cable or a charging status, the
   charge port, the car's own battery level rising, ...) is chosen when it is exactly one
-- [ ] **H** After one hour without an answer the most likely car is chosen from the log of the same weekday (at least 3
+- [x] **H** After one hour without an answer the most likely car is chosen from the log of the same weekday (at least 3
   such plug-ins within 12 weeks, the plug-in hour within 3 hours, at least 70 % and twice the next car), only when the car
-  is home and not on another charger, and never when the trial charge suggested a guest. Marked as assumed
+  is home and not on another charger, and never when the trial charge suggested a guest (P is not built yet: that check
+  comes with it). Marked as assumed (method `history`, the question on the phone is replaced silently); a guess is never a
+  sample for the next guess, and a given-up guess is not made again for the plug-in
 - [ ] Not built: changing a car that was found from its cable sensor to another one; the camera
 - [x] `ha-dev`: a car of the old setup (before charger entries) that is migrated at the start, to see the upgrade
 
