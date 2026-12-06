@@ -181,8 +181,9 @@ guest is never a sample for finding the car from the log.
 **A short unplug is the same plug-in.** When the charger is plugged in again less than two minutes after it was
 unplugged (it restarted, or the cable was pushed in again), the car that was chosen is chosen again, as the same
 plug-in, and you are not asked. This holds for a choice of yours and for a car CJP found, but not when the chosen car's
-cable went out or the car is away in the meantime, or when another car's cable went on. Only the choice comes back:
-everything the cars do at an unplug is still done.
+cable went out or the car is away in the meantime, or when another car's cable went on. The choice that comes back is
+kept for now: if another car reports a plug-in after the replug, or the chosen car's cable goes out, the choice is given
+up and you are asked. Only the choice comes back: everything the cars do at an unplug is still done.
 
 **Read the car again when plugged in** (an option in the car's sensor settings, off by default): for a car whose
 integration updates slowly, CJP asks the integration (`homeassistant.update_entity`) to read the car's cable and

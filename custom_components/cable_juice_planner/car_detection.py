@@ -92,6 +92,7 @@ class CarDetector:
         """Follow the sensors of these cars (again when the cars or their sensors change). A car without a location is
         followed too: it is never found, but its report keeps another car from being found."""
         watched = {car.entry_id: (car.options.get(CABLE_KEY) or "", car.options.get(LOCATION_KEY) or "") for car in cars}
+        self._reread = {car.entry_id for car in cars if car.options.get(REREAD_KEY) and watched[car.entry_id][0]}
         if watched == self._cars:
             return
         for car_id in set(self._cars) | set(watched):
@@ -107,7 +108,6 @@ class CarDetector:
             if new and (value := _plugged(self.hass.states.get(new[0]) if new[0] else None)) is not None:
                 self._cable[car_id] = value
         self._cars = watched
-        self._reread = {car.entry_id for car in cars if car.options.get(REREAD_KEY) and watched[car.entry_id][0]}
         self.async_stop()
         if entities := sorted({entity for pair in watched.values() if pair[0] for entity in pair if entity}):
             self._unsub = [
@@ -139,6 +139,8 @@ class CarDetector:
                 await self.hass.services.async_call("homeassistant", "update_entity", {"entity_id": entities}, blocking=True)
         except (TimeoutError, HomeAssistantError) as err:
             _LOGGER.debug("The cars' sensors were not read again: %s", err)
+        except Exception:  # noqa: BLE001 - a car integration may raise anything: the user is asked all the same
+            _LOGGER.warning("The cars' sensors could not be read again", exc_info=True)
         return True
 
     @callback

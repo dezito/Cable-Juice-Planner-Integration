@@ -107,6 +107,9 @@ class ChargerUnit:
         self._detector.on_interval = self.log.set_interval
         self._remembered: dict[str, Any] | None = None  # the choice that was made while plugged in, for a short unplug
         self._unplugged_at: datetime.datetime | None = None
+        # a choice that came back after a short unplug: given up, and the user asked, when another car reports a plug-in or the
+        # chosen car's cable goes out (what the cars reported after the replug was not known when it came back)
+        self._provisional = False
         self._restoring = False  # the choice comes back as soon as the cars have seen the plug-in
         self._cancel_ask: Callable[[], None] | None = None
         self._cancel_contradiction: Callable[[], None] | None = None
@@ -190,15 +193,15 @@ class ChargerUnit:
             if self._plugged:
                 self._detector.charger_unplugged()
                 self._unplugged_at = dt_util.utcnow()
-            self._plugged, self._no_auto = False, False
+            self._plugged, self._no_auto, self._provisional = False, False, False
         elif status in PLUGGED_STATUS:
             plugged_in, self._plugged = self._plugged is False, True
             if plugged_in:
                 self._detector.charger_plugged_in()
                 if not self._restore_choice():
                     self.log.open(dt_util.utcnow())
-                    if len(candidate_cars(self.hass, self.entry.entry_id)) > 1 and self._detector.wants_reread():
-                        self.entry.async_create_task(self.hass, self._reread_cars(), name="cjp_reread_cars")
+                if find_car_auto(self.entry) and len(candidate_cars(self.hass, self.entry.entry_id)) > 1 and self._detector.wants_reread():
+                    self.entry.async_create_background_task(self.hass, self._reread_cars(), name="cjp_reread_cars")
 
     @callback
     def _status_changed(self, event: Event) -> None:
@@ -258,6 +261,8 @@ class ChargerUnit:
         car_id = remembered["car"]
         if any(other != car_id for other in self._detector.reported()):
             return False  # another car's cable went on: this is not what was there (also the end of a "none")
+        if remembered["auto"] and not find_car_auto(self.entry):
+            return False  # nothing is chosen from the cars' reports with the finding turned off
         if car_id is not None:
             cars = {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)}
             # the car of a guest's charge is not here: its own cable and place say nothing about the guest
@@ -265,6 +270,9 @@ class ChargerUnit:
             if (
                 car_id not in cars or not self._ready(car_id) or self._plugged_elsewhere(car_id)
                 or (own and (self._detector.went_out_since(car_id, unplugged_at) or self._detector.location_of(car_id) not in (None, "home")))
+                # a car found from its cable shows that cable now: not what was found (a choice of the user's is not checked
+                # against a sensor that may be behind)
+                or (own and remembered["auto"] and self._detector.is_unplugged(car_id))
             ):
                 return False
         # after the cars' own listeners have seen this status, as for a car found: else a car that gets the charger back
@@ -281,12 +289,13 @@ class ChargerUnit:
             not self._plugged or self.entry.data.get(CONF_ACTIVE_CAR) or self.entry.data.get(CONF_NO_CAR)
             or (car_id is not None and car_id not in {car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)})
         ):
-            if self._plugged and self._held() and self._free_car() is None:
-                self._ask_stop()  # the choice does not come back: asked as for any plug-in
+            if self._plugged:
+                self.log.open(dt_util.utcnow())  # it is a plug-in of its own after all
+                if self._held() and self._free_car() is None:
+                    self._ask_stop()  # the choice does not come back: asked as for any plug-in
             return
-        _LOGGER.info("%s: unplugged for less than two minutes, the choice of the car is kept", self.entry.title)
-        if remembered["method"] in (METHOD_MANUAL, METHOD_GUEST):
-            self._no_auto = True
+        _LOGGER.info("%s: unplugged for less than two minutes, the choice of the car is kept for now", self.entry.title)
+        self._provisional = True
         _store_active_car(
             self.hass, self.entry, car_id, auto=remembered["auto"], none=car_id is None, method=remembered["method"],
             guest=remembered["method"] == METHOD_GUEST,
@@ -320,7 +329,7 @@ class ChargerUnit:
     def _ask_user(self, coordinator) -> None:
         """Ask which car it is, after the cars that want it have read their sensors again."""
         if find_car_auto(self.entry) and not self._no_auto and self._detector.wants_reread() and len(candidate_cars(self.hass, self.entry.entry_id)) > 1:
-            self.entry.async_create_task(self.hass, self._ask_after_reread(), name="cjp_ask_car")
+            self.entry.async_create_background_task(self.hass, self._ask_after_reread(), name="cjp_ask_car")
         else:
             self._notify(coordinator)
 
@@ -329,8 +338,17 @@ class ChargerUnit:
         """Choose the car whose plug-in was seen, when only one was. Never in place of the user's choice.
 
         Only while the charger surely shows something plugged in: the car's plug-in is processed from that. Never with the
-        charger's switch "Find the car automatically" off.
+        charger's switch "Find the car automatically" off. A choice that came back after a short unplug is the exception: it
+        is given up when another car reports a plug-in.
         """
+        if self._provisional and self._plugged:
+            chosen = self.entry.data.get(CONF_ACTIVE_CAR)
+            if any(car != chosen for car in self._detector.reported()):
+                self._provisional = False
+                if chosen:
+                    self._drop_found_car("another car reports a plug-in too")
+                    return
+                self._forget_no_car()  # the end of a "none": a car of the house arrived
         cars = candidate_cars(self.hass, self.entry.entry_id)
         if (
             not find_car_auto(self.entry) or self._no_auto or self.entry.data.get(CONF_NO_CAR)
@@ -372,18 +390,25 @@ class ChargerUnit:
         _store_active_car(self.hass, self.entry, None)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
+    def _checked_car(self, car_id: str) -> bool:
+        """The car is the chosen one, and its cable is held against the choice: found from it, or kept over a short unplug.
+        Never a guest's: the car that charges it is not where the guest is."""
+        return (
+            self.entry.data.get(CONF_ACTIVE_CAR) == car_id and not self.entry.data.get(CONF_GUEST)
+            and bool(self.entry.data.get(CONF_ACTIVE_CAR_AUTO) or self._provisional)
+        )
+
     @callback
     def _chosen_car_unplugged(self, car_id: str) -> None:
         """A found car shows its cable out. The charger often reports a real unplug a little later, so wait for that."""
-        if not self.entry.data.get(CONF_ACTIVE_CAR_AUTO) or self.entry.data.get(CONF_ACTIVE_CAR) != car_id:
+        if not self._checked_car(car_id):
             return
 
         @callback
         def _check(_now) -> None:
             self._cancel_contradiction = None
             if (
-                self._plugged and self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and self.entry.data.get(CONF_ACTIVE_CAR) == car_id
-                and self._detector.is_unplugged(car_id)
+                self._plugged and self._checked_car(car_id) and self._detector.is_unplugged(car_id)
             ):
                 self._drop_found_car("its cable is out while the charger is plugged in")
 
@@ -397,7 +422,7 @@ class ChargerUnit:
         again, so nothing else would ever tell. The same two minutes as for a cable that goes out later."""
         chosen = self.entry.data.get(CONF_ACTIVE_CAR)
         if (
-            chosen and self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and status in PLUGGED_STATUS
+            chosen and self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and not self.entry.data.get(CONF_GUEST) and status in PLUGGED_STATUS
             and self._cancel_contradiction is None and self._detector.is_unplugged(chosen)
         ):
             self._chosen_car_unplugged(chosen)
@@ -414,6 +439,7 @@ class ChargerUnit:
     @callback
     def user_chose(self) -> None:
         """The user's word stands until the unplug, also when it is "no car"."""
+        self._provisional = False
         if self._plugged is not False:
             self._no_auto = True
 

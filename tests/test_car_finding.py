@@ -374,8 +374,11 @@ async def test_a_manual_choice_is_kept_over_a_short_unplug_and_stays_the_users(h
     await _set(hass, STATUS, "awaiting_start")
     assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
     assert charger.data[CONF_ACTIVE_CAR_METHOD] == METHOD_MANUAL and CONF_ACTIVE_CAR_AUTO not in charger.data
-    await _set(hass, CABLE["two"], "on")  # a car that reports later does not take the user's choice
-    assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
+    assert charger.runtime_data._provisional
+    with patch.object(charger.runtime_data, "_notify") as notify:
+        await _set(hass, CABLE["two"], "on")  # a car that reports after the replug: the kept choice was not certain
+        assert active_car_id(hass, charger.entry_id) is None
+        assert notify.call_count == 1
     await _unload(hass, cars)
 
 
@@ -433,4 +436,54 @@ async def test_a_restored_choice_is_one_plug_in_for_the_car(hass: HomeAssistant,
         await _set(hass, STATUS, "awaiting_start")
     assert active_car_id(hass, charger.entry_id) == cars[1].entry_id
     assert [call.args[0] for call in run.call_args_list].count("charger_status_changed") == 1
+    await _unload(hass, cars)
+
+
+async def test_a_kept_none_is_given_up_when_a_car_reports_after_the_replug(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "none"}, blocking=True)
+    await _set(hass, STATUS, "disconnected")
+    await _seconds(hass, freezer, 30)
+    await _set(hass, STATUS, "awaiting_start")
+    assert charger.data.get(CONF_NO_CAR) is True
+    await _set(hass, CABLE["two"], "on")  # the car of the house, slow to report
+    assert CONF_NO_CAR not in charger.data and active_car_id(hass, charger.entry_id) == cars[1].entry_id
+    await _unload(hass, cars)
+
+
+async def test_a_found_car_whose_cable_shows_out_when_the_charger_is_plugged_in_again_is_not_kept(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _found_and_unplugged(hass, freezer, 10)
+    # the cable sensor of the car went out a moment before the charger said so: nothing after the unplug was seen
+    unit = charger.runtime_data
+    unit._detector._cable[cars[1].entry_id] = False
+    await _set(hass, STATUS, "awaiting_start")
+    assert active_car_id(hass, charger.entry_id) is None
+    await _unload(hass, cars)
+
+
+async def test_a_car_integration_that_fails_does_not_keep_the_user_from_being_asked(hass: HomeAssistant, freezer) -> None:
+    async def update(call) -> None:
+        raise RuntimeError("the car integration is broken")
+
+    hass.services.async_register("homeassistant", "update_entity", update)
+    charger, cars = await _setup(hass, extra=READ_AGAIN)
+    with patch.object(charger.runtime_data, "_notify") as notify:
+        await _set(hass, STATUS, "awaiting_start")
+        await _later(hass, freezer, 16)
+        assert notify.call_count == 1
+    await _unload(hass, cars)
+
+
+async def test_the_option_to_read_the_car_again_follows_the_car_without_a_reload(hass: HomeAssistant) -> None:
+    from types import SimpleNamespace
+
+    charger, cars = await _setup(hass, extra=READ_AGAIN)
+    detector = charger.runtime_data._detector
+    assert detector.wants_reread()
+    off = [SimpleNamespace(entry_id=car.entry_id, options={**car.options, "reread_at_plugin": False}) for car in cars]
+    detector.async_watch(off)
+    assert not detector.wants_reread()
+    detector.async_watch([SimpleNamespace(entry_id=car.entry_id, options={**car.options, "reread_at_plugin": True}) for car in cars])
+    assert detector.wants_reread()
     await _unload(hass, cars)
