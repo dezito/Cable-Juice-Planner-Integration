@@ -118,9 +118,9 @@ blueprint:
         car_start_delay:
           name: Wait before starting the car
           description: >
-            Seconds before "Start charging in the car", counted from the run of this automation
-            (after the wait for the charger to be ready), so the charger (its own automation,
-            which runs apart from this one) has had time to get its commands. If the car got a
+            Seconds before "Start charging in the car", counted from when the charger is ready (or
+            the wait for it ran out), so the charger (its own automation, which runs apart from
+            this one) has had time to get its commands. If the car got a
             command before, the longer of this and "Wait between car commands" is used. 0 = no
             wait. Only used when the car is started.
           default: 0

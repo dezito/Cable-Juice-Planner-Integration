@@ -293,3 +293,35 @@ def test_a_car_with_a_restart_that_another_car_of_the_charger_lacks_has_it_in_th
     second = _old(CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=OTHER_STEP)
     charger, car = _blocks(_recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER})))
     assert charger["restart_actions"] == OTHER_STEP and "restart_actions" not in car
+
+
+def test_the_file_of_a_car_that_does_not_own_the_charger_decides_restart_and_notification_as_the_owner_does() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=STEP, notify_actions=STEP)
+    second = _old(CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=STEP, notify_actions=STEP)
+    owner = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER}))
+    other = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset(), owners={CHARGER: "Car two"})
+    # once in the owner's charger automation, in no car automation
+    assert _blocks(owner)[0]["restart_actions"] == STEP
+    assert all("restart_actions" not in block["use_blueprint"]["input"] for block in _automations(other.text))
+
+
+def test_a_charger_automation_of_the_charger_sensor_with_another_restart_gives_variants_and_the_cars_keep_theirs() -> None:
+    charger_sensor_automation = _old(CHARGER, start_actions=STEP, restart_actions=STEP)
+    car = _old(CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=OTHER_STEP)
+    recipe = _recipe(charger_sensor_automation, car, owned=frozenset({CHARGER}))
+    automations = _automations(recipe.text)
+    chargers = [a["use_blueprint"]["input"] for a in automations if a["use_blueprint"]["path"] == CHARGER_BLUEPRINT_PATH]
+    cars = [a["use_blueprint"]["input"] for a in automations if a["use_blueprint"]["path"] == CAR_BLUEPRINT_PATH]
+    assert len(chargers) == 2 and "Use ONE" in recipe.text
+    # the restart of the charger's own sensor is in its variant, the car's own is in the car's automation only
+    assert [c.get("restart_actions") for c in chargers].count(STEP) == 1 and [c.get("restart_actions") for c in chargers].count(OTHER_STEP) == 0
+    assert len(cars) == 1 and cars[0]["restart_actions"] == OTHER_STEP
+
+
+def test_a_car_with_only_charger_steps_and_its_own_restart_keeps_it_in_a_car_automation() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP, restart_actions=STEP)
+    second = _old(CAR, start_actions=STEP, restart_actions=OTHER_STEP)  # no car steps at all
+    recipe = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER}))
+    charger, car = _blocks(recipe)
+    assert not charger.get("restart_actions")
+    assert car["restart_actions"] == OTHER_STEP  # not lost: a car automation of its own for it

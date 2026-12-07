@@ -265,8 +265,13 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] The charger blueprint's fail-safe also fires for a charger that no car can use (as the earlier blueprint's did)
 - [x] The car blueprint's fail-safe notification says the car is started only when `fail_safe_car` and `car_active`; the
   notification with `fail_safe_car: false` has a test
-- [x] Restart and notification are not part of the disagreement check of a shared charger's automations: the same in all
-  cars (or only one has them) -> once in the charger's automation; different -> none there, each car keeps its own
+- [x] Restart and notification are not part of the disagreement check of a shared charger's automations (decided the same in
+  every car's file, `_once_modes`): the same in all that have them -> once in the charger's automation; different, all from
+  cars -> none there, each car keeps its own (a car automation is made for it when needed); different with one from the
+  charger's own sensor -> the charger's automations as versions to choose from
+- [ ] The state lists of car blueprint automations apply to CJP's status entity of each car's coordinator: on a shared
+  charger two cars can read the same status differently (and a state listed as charging in one and done in another is
+  dropped for that car). A car blueprint automation set on the charger's action sensor by mistake counts too
 - [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
   car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
 - [ ] The list of the lost-automation repair shows only the disabled ones: a deleted charger automation next to a disabled
