@@ -1,0 +1,704 @@
+blueprint:
+  name: Cable Juice Planner - charger
+  description: >
+    Carries out Cable Juice Planner's actions on a **charger**: enable/disable, start/stop,
+    charging current per phase and the circuit limit. Create **one automation per physical
+    charger** and select the charger's "Charger action"
+    (`sensor.cjp_charger_<n>_charger_action`, on the charger's device). It follows the car that
+    is on the charger, so it does not matter which car is plugged in. The car is told what to do
+    by the blueprint "Cable Juice Planner - car" (one automation per car): use both when both the
+    charger and the car are controlled, or only one of them.
+
+
+    **All actions are optional.** Fill in the action where your charger can do it. If the charger
+    cannot set the charging current, the blueprint just starts and stops charging.
+
+
+    **Order on start:** enable the charger → circuit limit → charging current → start the
+    charger, with an optional pause between two commands (Wait between charger commands). With a
+    charging state, start or stop is sent once more if it does not charge or stop within 30 s
+    (Check that it charges or stops). If one action fails (e.g. the charger's cloud does not
+    answer), the error is logged and the rest still run.
+
+
+    **One run per change:** the automation runs once each time Cable Juice Planner changes its
+    decision, and carries out everything that changed (the `changed` variable in the trace,
+    e.g. `['action', 'amps', 'circuit']`), so each trace shows one whole decision.
+
+
+    **Circuit limit (optional, e.g. an Easee master):** if several chargers share one circuit
+    limit, fill in "Set circuit current" **only in the automation of the charger that is the
+    master** (the charger the circuit is controlled from). Leave it empty in the other chargers'
+    automations. Link the chargers under the car's *Load balancing* settings (Chargers on the
+    same circuit); every charger of the circuit then gets the sum per phase of all the circuit's
+    chargers, so the master's automation sets the right limit for all of them.
+
+
+    **Fail-safe:** if `charger_action` is unavailable, or no new plan has been calculated for
+    the selected number of minutes (the `updated` attribute), it charges with the fail-safe
+    current, so the car is not left without power if the integration has stopped or hangs.
+    The integration itself sets `mode: error` and max amps when the calculation fails. This is
+    carried out as a normal action.
+
+
+    **Charging state (optional):** the charger's status sensor, "charging" switch/binary sensor
+    or power sensor tells the blueprint whether it is charging. Start is then not repeated while
+    charging or when the charger reports done (e.g. `completed`/`finished`), a start or stop that
+    did not take is sent once more, and the charger's integration can be restarted if it is not
+    charging.
+
+
+    **Restart (optional):** if the action has been `charge` for the selected number of
+    minutes without charging, your restart actions are run (e.g. reload the charger's
+    integration) – at most the selected number of times. Restarts of the car's integration
+    belong in the car's automation.
+
+
+    In the actions you can use the variables `phase_1`, `phase_2`, `phase_3` (amps),
+    `max_phase` (highest phase), `phases` (number of phases in use), `circuit_phase_1`,
+    `circuit_phase_2`, `circuit_phase_3` (circuit limit in amps), `charger_enabled`,
+    `fail_safe` (true in fail-safe) and `message` (in the notification).
+
+
+    **Ready-made setups:** others' setups for many chargers and cars, ready to paste,
+    are shared under [Blueprint setups](https://github.com/dezito/Cable-Juice-Planner-Integration/discussions/categories/blueprint-setups).
+  domain: automation
+  source_url: https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/custom_components/cable_juice_planner/blueprints/control_charger.yaml
+  input:
+    planner:
+      name: Cable Juice Planner
+      icon: mdi:ev-station
+      input:
+        action_sensor:
+          name: Charger action
+          description: >
+            The charger's sensor.cjp_charger_<n>_charger_action. The charging current per
+            phase and the circuit limit are read from its attributes (phase_1_amps,
+            phase_2_amps, phase_3_amps, circuit_phase_*_amps). The automation runs when its
+            decision attribute changes: once per change, with everything that changed in that
+            run. It follows the car on the charger and never commands a car.
+          selector:
+            entity:
+              filter:
+                - integration: cable_juice_planner
+                  domain: sensor
+                  device_class: enum
+    charger:
+      name: Charger
+      icon: mdi:ev-plug-type2
+      collapsed: true
+      input:
+        start_actions:
+          name: Start charging
+          description: >
+            What makes the charger charge: the charger's own service (e.g. start/resume in
+            Easee, Zaptec or Wallbox), a start/stop switch (e.g. Monta, OCPP, go-e) or a
+            button.
+          default: []
+          selector:
+            action: {}
+        stop_actions:
+          name: Stop charging
+          description: >
+            The opposite of start: the stop/pause service or the switch turned off. If the
+            charger pauses at 0 A, setting the charging current is enough (it is set to 0 on
+            stop).
+          default: []
+          selector:
+            action: {}
+        amps_actions:
+          name: Set charging current
+          description: >
+            The charger's charging current limit: a dynamic limit service (e.g. Easee, Zaptec)
+            or a number entity (e.g. OCPP, go-e, Wallbox) set to "{{ max_phase }}". If the
+            charger takes the current per phase, use "{{ phase_1 }}", "{{ phase_2 }}" and
+            "{{ phase_3 }}" (0 = the phase is not used). Run when the current changes and
+            before start.
+          default: []
+          selector:
+            action: {}
+        circuit_actions:
+          name: Set circuit current (master only)
+          description: >
+            Only for chargers controlled through a circuit limit (e.g. an Easee master), and
+            **only in the automation of the charger that is the master** – leave it empty in
+            the other chargers' automations on the same circuit, the master's automation sets
+            the circuit for all of them. E.g. easee.set_circuit_dynamic_limit with current_p1:
+            "{{ circuit_phase_1 }}", current_p2: "{{ circuit_phase_2 }}" and current_p3:
+            "{{ circuit_phase_3 }}". With chargers linked under Load balancing (Chargers on the
+            same circuit) it is the sum per grid phase of all the circuit's chargers (0 when
+            none of them charges); without, it is this charger's own circuit limit. In
+            fail-safe it is the fail-safe current, shared by the circuit's chargers. Run when
+            the circuit limit changes and before start.
+          default: []
+          selector:
+            action: {}
+        enable_actions:
+          name: Enable the charger
+          description: >
+            When the charger_enabled attribute becomes true (the integration restarts the
+            charger if it does not start charging), e.g. switch.turn_on on the charger's
+            "enabled" switch. Select the entity, not the whole device – otherwise all the
+            charger's switches are turned on.
+          default: []
+          selector:
+            action: {}
+        disable_actions:
+          name: Disable the charger
+          description: When the charger_enabled attribute becomes false (first half of the restart).
+          default: []
+          selector:
+            action: {}
+        command_delay:
+          name: Wait between charger commands
+          description: >
+            Seconds between two commands to the charger in the same run (enable/disable,
+            circuit current, charging current, start/stop), for a charger or cloud that should
+            not get commands right after each other (e.g. 2–5 s for Easee). There is no wait
+            before the first command. 0 = no wait.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 30
+              step: 1
+              unit_of_measurement: s
+              mode: box
+    state:
+      name: Charging state
+      icon: mdi:battery-charging
+      collapsed: true
+      input:
+        charger_status:
+          name: Status or "charging" entities (optional)
+          description: >
+            The charger's status sensor (e.g. charging/completed) or a switch / binary sensor
+            that is on while charging. With several entities, one of them is enough: it charges
+            when one of them is in "States that mean charging". Adjust the lists below to the
+            states your entities have (see their history).
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [sensor, binary_sensor, switch]
+        charging_states:
+          name: States that mean charging
+          description: E.g. charging, Charging or on.
+          default: [charging, "on"]
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              options: [charging, "on"]
+        completed_states:
+          name: States that mean done
+          description: >
+            The car is full or has reached its charge limit (like CHARGER_COMPLETED_STATUS),
+            e.g. completed, finished, Finishing or charge_complete.
+          default: [completed, finished]
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              options: [completed, finished]
+        not_ready_states:
+          name: States that mean the charger is not ready
+          description: >
+            The charger does not give power (yet or any more), e.g. awaiting_start, disconnected
+            or off (OCPP: Preparing). "Check that it charges or stops" counts a stop as done
+            when one status is one of these.
+          default: [awaiting_start, disconnected, "off"]
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              options: [awaiting_start, disconnected, "off"]
+        power_sensor:
+          name: Charging power (optional)
+          description: >
+            The charger's power sensors. It charges when one of them is above the threshold
+            below. Used together with the status if both are set.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: sensor
+                  device_class: power
+        power_threshold:
+          name: Charging above
+          description: >
+            Only when Charging power is selected: the power must be above this value before it
+            counts as charging. Keep it above the charger's standby consumption and below the
+            lowest charging power (6 A on 1 phase ≈ 1400 W). Used to not repeat start while
+            charging, and to see whether to restart.
+          default: 500
+          selector:
+            number:
+              min: 50
+              max: 5000
+              step: 50
+              unit_of_measurement: W
+              mode: box
+        check_charging:
+          name: Check that it charges or stops
+          description: >
+            30 s after a start: if none of the entities above charges ("States that mean
+            charging" or "States that mean done", or power above "Charging above"), the charging
+            current and start are sent once more. 30 s after a stop: if none of them has stopped
+            ("States that mean the charger is not ready", or power below "Charging above"), stop
+            is sent once more.
+          default: true
+          selector:
+            boolean: {}
+    restart:
+      name: Restart when not charging
+      icon: mdi:restart-alert
+      collapsed: true
+      input:
+        restart_actions:
+          name: Restart actions
+          description: >
+            Run when the action has been charge for the selected number of minutes without
+            charging (requires Charging state). E.g. homeassistant.reload_config_entry with one
+            of the charger's entities as target – it reloads that whole integration.
+          default: []
+          selector:
+            action: {}
+        restart_minutes:
+          name: Restart after
+          default: 10
+          selector:
+            number:
+              min: 5
+              max: 120
+              step: 5
+              unit_of_measurement: min
+              mode: box
+        restart_max:
+          name: Max number of restarts
+          description: Each time the action changes to charge.
+          default: 3
+          selector:
+            number:
+              min: 1
+              max: 10
+              step: 1
+              mode: box
+    fail_safe:
+      name: Fail-safe
+      icon: mdi:shield-car
+      collapsed: true
+      input:
+        fail_safe_minutes:
+          name: Fail-safe after
+          description: >
+            Minutes without a new calculation (or with an unavailable action) before charging
+            with the fail-safe current. Should be at least 3 times the integration's interval.
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 240
+              step: 5
+              unit_of_measurement: min
+              mode: box
+        fail_safe_amps:
+          name: Fail-safe charging current
+          default: 16
+          selector:
+            number:
+              min: 6
+              max: 32
+              step: 1
+              unit_of_measurement: A
+              mode: box
+        fail_safe_phases:
+          name: Fail-safe phases
+          default: 3
+          selector:
+            number:
+              min: 1
+              max: 3
+              step: 1
+              mode: box
+        notify_actions:
+          name: Notification
+          description: >
+            On fail-safe, restart and when the integration reports mode error. The message
+            variable holds the text, e.g. a notify service with message: "{{ message }}".
+          default: []
+          selector:
+            action: {}
+
+mode: queued
+max: 10
+
+triggers:
+  # the decision attribute holds the action, enabled, mode, amps and circuit:
+  # one run per change, however many of them changed (the changed variable tells which)
+  - trigger: state
+    entity_id: !input action_sensor
+    attribute: decision
+    id: change
+  - trigger: state
+    entity_id: !input action_sensor
+    to: [unavailable, unknown]
+    for:
+      minutes: !input fail_safe_minutes
+    id: fail_safe
+  - trigger: time_pattern
+    minutes: /5
+    id: watchdog
+  - trigger: homeassistant
+    event: start
+    id: start
+
+variables:
+  # the power units as factors to W (utils/power.py): an h is ignored (kWh is read as kW); no unit or another unit is read as W
+  power_factors:
+    mW: 0.001
+    W: 1
+    kW: 1000
+    MW: 1000000
+    GW: 1000000000
+  action_sensor: !input action_sensor
+  charger_status: !input charger_status
+  charging_states: !input charging_states
+  completed_states: !input completed_states
+  power_sensor: !input power_sensor
+  power_threshold: !input power_threshold
+  restart_minutes: !input restart_minutes
+  restart_max: !input restart_max
+  fail_safe_minutes: !input fail_safe_minutes
+  fail_safe_amps: !input fail_safe_amps
+  check_charging: !input check_charging
+  # the longest wait for charging/stopped before the repeat
+  check_seconds: 30
+  not_ready_states: !input not_ready_states
+  command_delay: !input command_delay
+  fail_safe_phases: !input fail_safe_phases
+  action: "{{ states(action_sensor) }}"
+  charger_mode: "{{ state_attr(action_sensor, 'mode') or 'normal' }}"
+  # missing = enabled; default(true, true) would also turn false into true
+  charger_enabled: >
+    {% set enabled = state_attr(action_sensor, 'charger_enabled') %}
+    {{ enabled is none or enabled | bool(true) }}
+  fail_safe: >
+    {% set s = states[action_sensor] %}
+    {% if s is none %}
+      true
+    {% elif s.state not in ['charge', 'stop'] %}
+      {{ (now() - s.last_changed).total_seconds() > fail_safe_minutes * 60 }}
+    {% else %}
+      {% set updated = as_timestamp(s.attributes.get('updated'), 0) %}
+      {{ updated > 0 and (as_timestamp(now()) - updated) > fail_safe_minutes * 60 }}
+    {% endif %}
+  # the status and power entities as lists (older automations hold one entity id, or "")
+  status_entities: "{{ ([charger_status] if charger_status is string else charger_status or []) | reject('eq', '') | list }}"
+  power_entities: "{{ ([power_sensor] if power_sensor is string else power_sensor or []) | reject('eq', '') | list }}"
+  # one of the entities is enough
+  already_charging: >
+    {% set ns = namespace(on=false) %}
+    {% for e in power_entities if states(e) | is_number %}
+      {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) > power_threshold %}{% set ns.on = true %}{% endif %}
+    {% endfor %}
+    {{ ns.on or status_entities | map('states') | select('in', charging_states) | list | count > 0 }}
+  has_charging_state: "{{ status_entities | count > 0 or power_entities | count > 0 }}"
+  # minutes the action has been charge (last_changed only moves when the state changes)
+  charge_minutes: >
+    {% set s = states[action_sensor] %}
+    {{ ((now() - s.last_changed).total_seconds() / 60) | int if s is not none and s.state == 'charge' else 0 }}
+  restart_attempt: "{{ ((charge_minutes - restart_minutes) // restart_minutes) + 1 if charge_minutes >= restart_minutes else 0 }}"
+  charger_done: "{{ status_entities | map('states') | select('in', completed_states) | list | count > 0 }}"
+  phase_1: "{{ (fail_safe_amps if fail_safe else state_attr(action_sensor, 'phase_1_amps')) | int(0) }}"
+  phase_2: "{{ (fail_safe_amps if fail_safe and fail_safe_phases >= 2 else 0 if fail_safe else state_attr(action_sensor, 'phase_2_amps')) | int(0) }}"
+  phase_3: "{{ (fail_safe_amps if fail_safe and fail_safe_phases >= 3 else 0 if fail_safe else state_attr(action_sensor, 'phase_3_amps')) | int(0) }}"
+  max_phase: "{{ [phase_1, phase_2, phase_3] | max }}"
+  phases: "{{ [phase_1, phase_2, phase_3] | select('gt', 0) | list | count }}"
+  # circuit limit (sum of the circuit's chargers when they are linked under Load balancing)
+  circuit_phase_1: "{{ phase_1 if fail_safe else state_attr(action_sensor, 'circuit_phase_1_amps') | int(0) }}"
+  circuit_phase_2: "{{ phase_2 if fail_safe else state_attr(action_sensor, 'circuit_phase_2_amps') | int(0) }}"
+  circuit_phase_3: "{{ phase_3 if fail_safe else state_attr(action_sensor, 'circuit_phase_3_amps') | int(0) }}"
+  # what this change changed: action, enabled, mode, amps and/or circuit
+  changed: >
+    {% set ns = namespace(items=[]) %}
+    {% if trigger.id == 'change' and trigger.to_state %}
+      {% set before = trigger.from_state.attributes if trigger.from_state else {} %}
+      {% set after = trigger.to_state.attributes %}
+      {% if not trigger.from_state or trigger.from_state.state != trigger.to_state.state %}
+        {% set ns.items = ns.items + ['action'] %}
+      {% endif %}
+      {% for name, keys in [
+           ('enabled', ['charger_enabled']),
+           ('mode', ['mode']),
+           ('amps', ['phase_1_amps', 'phase_2_amps', 'phase_3_amps']),
+           ('circuit', ['circuit_phase_1_amps', 'circuit_phase_2_amps', 'circuit_phase_3_amps'])] %}
+        {% set diff = namespace(found=false) %}
+        {% for key in keys %}
+          {% if before.get(key) != after.get(key) %}{% set diff.found = true %}{% endif %}
+        {% endfor %}
+        {% if diff.found %}{% set ns.items = ns.items + [name] %}{% endif %}
+      {% endfor %}
+      {# stop again: it charges although the integration said stop (only counts up, 0 after a restart) #}
+      {% if after.get('stop_request') | int(0) > before.get('stop_request') | int(0) %}
+        {% set ns.items = ns.items + ['stop'] %}
+      {% endif %}
+    {% endif %}
+    {{ ns.items }}
+  # a new action (or Home Assistant start / back from unavailable): the whole start or stop
+  whole_decision: "{{ trigger.id in ['start', 'fail_safe'] or 'action' in changed }}"
+
+actions:
+  - choose:
+      # ---- fail-safe: the planner is gone or does not calculate any more ----
+      - conditions:
+          - condition: template
+            value_template: "{{ fail_safe }}"
+        sequence:
+          # not while it charges, and not when the charger says the car is done
+          - if:
+              - condition: template
+                value_template: "{{ not already_charging and not charger_done }}"
+            then:
+              - variables:
+                  message: >
+                    Cable Juice Planner has not updated {{ action_sensor }} for over
+                    {{ fail_safe_minutes }} min (action: {{ action }}). Charging with fail-safe
+                    {{ fail_safe_amps }} A on {{ fail_safe_phases }} phase(s).
+              - continue_on_error: true
+                sequence: !input enable_actions
+              # pause between two charger commands (Wait between charger commands), reused below
+              - &pause
+                if:
+                  - condition: template
+                    value_template: "{{ command_delay > 0 }}"
+                then:
+                  - delay: "{{ command_delay }}"
+              - continue_on_error: true
+                sequence: !input circuit_actions
+              - *pause
+              - continue_on_error: true
+                sequence: !input amps_actions
+              - *pause
+              - continue_on_error: true
+                sequence: !input start_actions
+              # check that it charges, reused below
+              - &check_start
+                if:
+                  - condition: template
+                    value_template: "{{ check_charging and has_charging_state }}"
+                then:
+                  # until one of them charges (or is done)
+                  - wait_template: >
+                      {% set ns = namespace(on=false) %}
+                      {% for e in power_entities if states(e) | is_number %}
+                        {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) > power_threshold %}{% set ns.on = true %}{% endif %}
+                      {% endfor %}
+                      {{ ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
+                    timeout: "{{ check_seconds }}"
+                    continue_on_timeout: true
+                  - if:
+                      - condition: template
+                        value_template: "{{ not wait.completed and (fail_safe or states(action_sensor) == 'charge') }}"
+                    then:
+                      - continue_on_error: true
+                        sequence: !input amps_actions
+                      - *pause
+                      - continue_on_error: true
+                        sequence: !input start_actions
+              # notify when the fail-safe starts and at most once an hour while it lasts
+              - if:
+                  - condition: template
+                    value_template: "{{ trigger.id != 'watchdog' or now().minute < 5 }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input notify_actions
+      # ---- charging was asked for but does not happen: restart the integration ----
+      - conditions:
+          - condition: template
+            value_template: >
+              {{ trigger.id == 'watchdog' and has_charging_state and action == 'charge' and charger_enabled
+                 and not already_charging and not charger_done
+                 and 1 <= restart_attempt <= restart_max
+                 and (charge_minutes - restart_minutes) % restart_minutes < 5 }}
+        sequence:
+          - variables:
+              message: >
+                Not charging, although Cable Juice Planner has asked for it for
+                {{ charge_minutes }} min. Restarting (attempt {{ restart_attempt }} of
+                {{ restart_max }}).
+          - continue_on_error: true
+            sequence: !input restart_actions
+          - continue_on_error: true
+            sequence: !input notify_actions
+          # after the restart: send the current decision again
+          - delay: 60
+          - continue_on_error: true
+            sequence: !input enable_actions
+          - *pause
+          - continue_on_error: true
+            sequence: !input circuit_actions
+          - *pause
+          - continue_on_error: true
+            sequence: !input amps_actions
+          - *pause
+          - continue_on_error: true
+            sequence: !input start_actions
+          - *check_start
+      # ---- the integration reports an error (it already asks for max amps) ----
+      - conditions:
+          - condition: template
+            value_template: "{{ 'mode' in changed and charger_mode == 'error' }}"
+        sequence:
+          - variables:
+              message: >
+                Cable Juice Planner could not calculate the charging plan and is charging
+                with max current. See the notifications in Home Assistant.
+          - continue_on_error: true
+            sequence: !input notify_actions
+          - continue_on_error: true
+            sequence: !input circuit_actions
+          - *pause
+          - continue_on_error: true
+            sequence: !input amps_actions
+          - if:
+              - condition: template
+                value_template: "{{ not charger_done }}"
+            then:
+              - *pause
+              - continue_on_error: true
+                sequence: !input start_actions
+              - *check_start
+      # ---- normal operation: everything this change changed, in one run ----
+      - conditions:
+          - condition: template
+            value_template: "{{ (whole_decision or changed | count > 0) and action in ['charge', 'stop'] }}"
+        sequence:
+          # enabled on its own (with a new action the start below enables the charger)
+          - if:
+              - condition: template
+                value_template: "{{ 'enabled' in changed and not charger_enabled }}"
+            then:
+              - continue_on_error: true
+                sequence: !input disable_actions
+              # pause when more charger commands follow
+              - if:
+                  - condition: template
+                    value_template: "{{ command_delay > 0 and (whole_decision or 'circuit' in changed or 'amps' in changed) }}"
+                then:
+                  - delay: "{{ command_delay }}"
+          - if:
+              - condition: template
+                value_template: "{{ 'enabled' in changed and charger_enabled and not whole_decision }}"
+            then:
+              - continue_on_error: true
+                sequence: !input enable_actions
+              - if:
+                  - condition: template
+                    value_template: "{{ command_delay > 0 and ('circuit' in changed or 'amps' in changed) }}"
+                then:
+                  - delay: "{{ command_delay }}"
+          - if:
+              - condition: template
+                value_template: "{{ whole_decision }}"
+            then:
+              - if:
+                  - condition: template
+                    value_template: "{{ charger_enabled }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input enable_actions
+                  - *pause
+              - if:
+                  - condition: template
+                    value_template: "{{ action == 'charge' }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input circuit_actions
+                  - *pause
+                  - continue_on_error: true
+                    sequence: !input amps_actions
+                  # a new charge decision always starts; after a restart only when not charging/done
+                  - if:
+                      - condition: template
+                        value_template: "{{ 'action' in changed or not (already_charging or charger_done) }}"
+                    then:
+                      - *pause
+                      - continue_on_error: true
+                        sequence: !input start_actions
+                      - *check_start
+                else:
+                  - continue_on_error: true
+                    sequence: !input stop_actions
+                  - *pause
+                  - continue_on_error: true
+                    sequence: !input amps_actions
+                  - *pause
+                  - continue_on_error: true
+                    sequence: !input circuit_actions
+                  # still charging: stop once more
+                  - if:
+                      - condition: template
+                        value_template: "{{ check_charging and has_charging_state }}"
+                    then:
+                      # until one of them has stopped
+                      - wait_template: >
+                          {% set ns = namespace(off=false) %}
+                          {% for e in power_entities if states(e) | is_number %}
+                            {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) < power_threshold %}{% set ns.off = true %}{% endif %}
+                          {% endfor %}
+                          {{ ns.off or status_entities | map('states') | select('in', not_ready_states) | list | count > 0 }}
+                        timeout: "{{ check_seconds }}"
+                        continue_on_timeout: true
+                      - if:
+                          - condition: template
+                            value_template: "{{ not wait.completed and states(action_sensor) == 'stop' }}"
+                        then:
+                          - continue_on_error: true
+                            sequence: !input stop_actions
+                          - *pause
+                          - continue_on_error: true
+                            sequence: !input amps_actions
+            # the same action: only what changed
+            else:
+              - if:
+                  - condition: template
+                    value_template: "{{ 'circuit' in changed }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input circuit_actions
+                  - if:
+                      - condition: template
+                        value_template: "{{ command_delay > 0 and 'amps' in changed }}"
+                    then:
+                      - delay: "{{ command_delay }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ 'amps' in changed }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input amps_actions
+              # it charges although the action is stop (e.g. the car or the charger started by
+              # itself when plugged in): stop and the current (0 A) once more
+              - if:
+                  - condition: template
+                    value_template: "{{ 'stop' in changed and action == 'stop' }}"
+                then:
+                  - if:
+                      - condition: template
+                        value_template: "{{ 'amps' in changed and command_delay > 0 }}"
+                    then:
+                      - delay: "{{ command_delay }}"
+                  - continue_on_error: true
+                    sequence: !input stop_actions
+                  - *pause
+                  - continue_on_error: true
+                    sequence: !input amps_actions
+              - if:
+                  - condition: template
+                    value_template: "{{ 'stop' in changed and not charger_enabled and 'enabled' not in changed }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input disable_actions

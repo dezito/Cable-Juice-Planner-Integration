@@ -1,4 +1,4 @@
-"""The charger control blueprint reads its power sensors in the units of utils/power.py (its Jinja power_factors table)."""
+"""The blueprints (the earlier one, the charger's and the car's) read its power sensors in the units of utils/power.py (its Jinja power_factors table)."""
 from __future__ import annotations
 
 from typing import Any
@@ -13,14 +13,14 @@ from homeassistant.util import yaml as yaml_util
 from custom_components.cable_juice_planner.management.blueprint_install import SOURCE
 from custom_components.cable_juice_planner.utils.power import POWER_UNITS, power_factor_to_w
 
-BLUEPRINT = SOURCE / "charger_control.yaml"
+BLUEPRINTS = ("charger_control.yaml", "control_charger.yaml")
 ENTITY = "sensor.test_power"
 THRESHOLD = 300
 
 
-@pytest.fixture(scope="module")
-def parsed() -> dict[str, Any]:
-    return yaml_util.parse_yaml(BLUEPRINT.read_text(encoding="utf-8"))
+@pytest.fixture(scope="module", params=BLUEPRINTS)
+def parsed(request: pytest.FixtureRequest) -> dict[str, Any]:
+    return yaml_util.parse_yaml((SOURCE / request.param).read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
