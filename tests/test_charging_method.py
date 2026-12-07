@@ -163,6 +163,7 @@ async def test_an_update_with_fill_up_on_chooses_weekly_removes_the_switch_and_s
     issue = _issue(hass, mock_entry)
     assert issue is not None and issue.translation_key == FILL_UP_REMOVED_ISSUE and issue.is_persistent and not issue.is_fixable
     assert issue.translation_placeholders["switch"] == FILL_UP and issue.translation_placeholders["select"] == SELECT
+    assert issue.config_entry_id == mock_entry.entry_id  # removed with the entry
     assert MIGRATED_CHARGING_METHOD not in mock_entry.data, "the start value is gone once the select has applied it"
     assert hass.states.get(f"sensor.{OBJECT_PREFIX}_current_charging_rule").state[0] != "⛔"
     await async_unload_and_join(hass, mock_entry)

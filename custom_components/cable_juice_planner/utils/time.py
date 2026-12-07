@@ -5,7 +5,7 @@ import datetime
 from typing import Any
 
 from homeassistant.components.time import TimeEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -35,6 +35,12 @@ class CJPTime(CJPUpdatingEntity, TimeEntity, RestoreEntity):
     def __init__(self, coordinator: CJPCoordinator, key: str, info: dict[str, Any]) -> None:
         super().__init__(coordinator, "time", key)
         self._default = _parse(info["default"])
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

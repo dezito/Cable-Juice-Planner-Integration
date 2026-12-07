@@ -782,7 +782,7 @@ def test_battery_forecast_shows_charging_for_a_trip_tomorrow(trip: dict) -> None
             expected.append({"time": TRIP_GOTO.isoformat(), "end": TRIP_HOMECOMING.isoformat(), "km": km})
         else:
             part = (day_plan["end_of_day"] - max(day_plan["start_of_day"], now)) / (day_plan["end_of_day"] - day_plan["start_of_day"])
-            expected.append({"time": max(day_plan["start_of_day"], now).isoformat(), "end": day_plan["end_of_day"].isoformat(), "km": round(50.0 * part, 0)})
+            expected.append({"time": max(day_plan["start_of_day"], now).isoformat(), "end": day_plan["end_of_day"].isoformat(), "km": round(50.0 * part, 0), "spread": True})
     assert result.attributes["current_charging_rule"]["distance_forecast"] == expected
 
 
@@ -807,7 +807,7 @@ def test_planned_driving_shows_every_active_rule(method: str, trip_day: int) -> 
     for day in range(8):  # Thursday to Thursday, Saturday and Sunday are workdays
         plan_day = engine.charging_plan[day]
         if not plan_day["workday"] and not plan_day["trip"]:  # (a work day and a trip's day are driven by their own distance)
-            expected.append({"time": max(plan_day["start_of_day"], now).isoformat(), "end": plan_day["end_of_day"].isoformat(), "km": round(40.0 * (part if day == 0 else 1.0), 0)})
+            expected.append({"time": max(plan_day["start_of_day"], now).isoformat(), "end": plan_day["end_of_day"].isoformat(), "km": round(40.0 * (part if day == 0 else 1.0), 0), "spread": True})
         if day in (2, 3):
             expected.append({"time": plan_day["work_goto"].isoformat(), "end": plan_day["work_homecoming"].isoformat(), "km": 100.0 if day == 2 else 60.0})
         if day == trip_day:
@@ -1969,7 +1969,10 @@ def test_the_displays_show_the_set_departure_while_the_car_is_charged_after_it()
     today = engine.charging_plan[0]
     assert today["work_goto"] > departure and today["work_departure"] == departure
     assert str(departure) in str(result.attributes)
-    assert "*07:00*" in str(result.attributes) and "*07:30*" not in str(result.attributes)
+    attrs = str(result.attributes)
+    moved = f"{today['work_goto']:%H:%M}"
+    assert f"{DAY:%d/%m}***<br>***07:00-" in attrs, "today's row shows the departure as set"
+    assert f"***{moved}" not in attrs and f"*{moved}*" not in attrs
 
     settings = {
         "trip_date_time": departure,

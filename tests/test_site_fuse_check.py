@@ -40,7 +40,9 @@ QUIET = [10.0] * FULL
 
 def _site(hass: HomeAssistant, **options) -> CJPSite:
     values = {"fuse_l1": 25, "fuse_l2": 25, "fuse_l3": 25, "margin": 1, **PHASES, **options}
-    return CJPSite(hass, make_site_entry(**values))
+    entry = make_site_entry(**values)
+    entry.add_to_hass(hass)  # registered like a real site entry: its repairs are linked to it
+    return CJPSite(hass, entry)
 
 
 def _issue(hass: HomeAssistant, site: CJPSite):
@@ -222,6 +224,7 @@ async def test_the_repair_is_judged_on_the_house_and_the_cars(hass: HomeAssistan
         hass, site, {ENTITIES[0]: [32.0] * 3 + QUIET, ENTITIES[1]: QUIET, ENTITIES[2]: QUIET, CHARGER: [3680.0] * (FULL + 3)}, units
     )
     assert _issue(hass, site) is not None, "32 A on L1 (the house and the car) is over the fuse, not the 16 A left for the house"
+    assert _issue(hass, site).config_entry_id == site.entry.entry_id  # removed with the site entry
 
 
 async def test_a_fuse_of_zero_is_not_judged_and_keeps_the_repair(hass: HomeAssistant) -> None:

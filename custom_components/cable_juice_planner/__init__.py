@@ -56,11 +56,11 @@ from .const import (
     upgrade_options,
 )
 from .management.blueprint_install import async_install_blueprints
-from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard
+from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, dashboard_issue_id
 from .management.dependency_checks import remove_issues
+from .management.frontend import async_load_cards, async_unload_cards
 from .management.voltage_issue import async_check_voltage, async_remove_voltage_issue
 from .management.health_checks import async_remove_health_store
-from .management.dashboard_cards import async_dismiss_card_notification
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
 from .utils.helpers import float_or_none
 from .site import CJPSite, fuse_issue_id, phase_units_issue_id
@@ -231,6 +231,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     entry.runtime_data = coordinator
     await coordinator.async_setup()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # the bundled dashboard cards: served and loaded on every page, whatever the dashboard option says. The cleanup is
+    # registered first, so it also runs when the loading or a later setup step fails (Home Assistant runs on_unload then)
+    entry.async_on_unload(lambda: async_unload_cards(hass, entry.entry_id))
+    await async_load_cards(hass, entry.entry_id)
     if MIGRATED_CHARGING_METHOD in entry.data:
         # the select has applied it: it is a start value, not a setting (the method is the select's own state from now on).
         # The select's state is written now, not at the next dump of the restore states (15 minutes: a power cut before it
@@ -245,11 +249,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
         await _async_run_after_home_assistant_started(
             hass,
             entry,
-            lambda: async_setup_dashboard(hass, entry, coordinator.config, coordinator.prefix, coordinator.t),
+            lambda: async_setup_dashboard(hass, entry, coordinator.config, coordinator.prefix),
             f"cjp_{coordinator.prefix}_dashboard_startup",
         )
     else:
-        async_dismiss_card_notification(hass, entry)
+        ir.async_delete_issue(hass, DOMAIN, dashboard_issue_id(entry.entry_id))
     coordinator.async_start()
     # after the update listener is added: writing the link must not reload the car. The entry's task: an unload waits for it
     entry.async_create_task(hass, async_link_car(hass, entry.entry_id), name=f"cjp_{coordinator.prefix}_link_charger")
@@ -362,6 +366,7 @@ async def _async_migrate_removed_fill_up(hass: HomeAssistant, entry: ConfigEntry
                 hass,
                 DOMAIN,
                 f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}",
+                config_entry_id=entry.entry_id,
                 is_fixable=False,
                 is_persistent=True,
                 severity=ir.IssueSeverity.WARNING,
@@ -468,8 +473,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool
         await entry.runtime_data.async_unload()
         # also a car that was disabled: its charger has one car less
         async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
-        # the panel goes away with the entry; a reload creates the notification again if cards are still missing
-        async_dismiss_card_notification(hass, entry)
     return unloaded
 
 
@@ -488,7 +491,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
     ir.async_delete_issue(hass, DOMAIN, car_automation_issue_id(entry.entry_id))
     from .management.storage import CJPStorage  # noqa: PLC0415
 
-    async_dismiss_card_notification(hass, entry)
     remove_issues(hass, entry.entry_id)
     ir.async_delete_issue(hass, DOMAIN, f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}")
     async_remove_voltage_issue(hass, entry.entry_id)

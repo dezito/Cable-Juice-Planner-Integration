@@ -3,7 +3,7 @@
 # 🚗Cable Juice Planner🔋🌞📅 for Home Assistant
 
 [![Version](https://img.shields.io/github/v/release/dezito/Cable-Juice-Planner-Integration?style=flat-square&label=version&color=00B894)](https://github.com/dezito/Cable-Juice-Planner-Integration/releases)
-[![Home Assistant 2025.12+](https://img.shields.io/badge/Home%20Assistant-2025.12%2B-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
+[![Home Assistant 2026.11+](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![Validate](https://img.shields.io/github/actions/workflow/status/dezito/Cable-Juice-Planner-Integration/validate.yml?branch=main&style=flat-square&label=validate)](https://github.com/dezito/Cable-Juice-Planner-Integration/actions/workflows/validate.yml)
 [![Tests](https://img.shields.io/github/actions/workflow/status/dezito/Cable-Juice-Planner-Integration/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/dezito/Cable-Juice-Planner-Integration/actions/workflows/tests.yml)
 [![Last commit](https://img.shields.io/github/last-commit/dezito/Cable-Juice-Planner-Integration?style=flat-square)](https://github.com/dezito/Cable-Juice-Planner-Integration/commits)
@@ -28,7 +28,11 @@ car's measured consumption.
 
 Want to see how CJP compares with EV Smart Charging, ha-evcc and provider solutions? See [How CJP compares](docs/comparison.md).
 
+<!-- ha-marketplace:exclude-start -->
+
 [![Open Cable Juice Planner in the Marketplace in your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dezito&repository=Cable-Juice-Planner-Integration&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
 
 **How it works:** prices, solar and car → **plan** → [charger action entities](#how-to-control-the-charger-and-the-car) → the included **blueprint** → your charger and car.
 CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automation
@@ -105,7 +109,7 @@ The complete list is in [Features and charging rules](docs/features.md).
 
 ## Requirements
 
-- Home Assistant **2025.12** or newer with recorder (default). The [analysis](docs/dashboard-analysis.md#analysis) and the charging loss read
+- Home Assistant **2026.11** or newer with recorder (default). The [analysis](docs/dashboard-analysis.md#analysis) and the charging loss read
   its history: the longer `purge_keep_days`, the more there is from the first day (e.g. 30 days).
 - A charger with **status**, **power** (W) and **kWh** sensors
 - Price integration: [Energi Data Service](https://github.com/MTrab/energidataservice), [Strømligning](https://github.com/MTrab/stromligning), [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant) and/or a spot forecast integration, EPEX Spot, GE-Spot, Octopus Energy or Nord Pool (HACS)
@@ -114,11 +118,7 @@ The complete list is in [Features and charging rules](docs/features.md).
   [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/) or
   [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast)), a weather
   integration with `weather.get_forecasts` and a home battery. See [Getting started](docs/getting-started.md#1-check-what-you-need)
-- For the dashboard (install these HACS frontend cards): [Mushroom](https://github.com/piitaya/lovelace-mushroom),
-  [ApexCharts Card](https://github.com/RomRider/apexcharts-card),
-  [Config Template Card](https://github.com/iantrich/config-template-card) and
-  [card-mod](https://github.com/thomasloven/lovelace-card-mod) (only styling). If Home Assistant can't find
-  some of them, a persistent notification lists them with links
+- Nothing to install for the dashboard: its cards come with the integration (no HACS frontend cards)
 
 ### Works with any charger and car
 
@@ -140,7 +140,11 @@ load balancing can't regulate the current. See [Charger and car control](docs/ch
 
 ### HACS (recommended)
 
+<!-- ha-marketplace:exclude-start -->
+
 [![Open Cable Juice Planner in the Marketplace in your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dezito&repository=Cable-Juice-Planner-Integration&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
 
 1. Open **HACS**, search for **Cable Juice Planner**, install it, and restart Home Assistant.
 2. Add the integration:
@@ -150,6 +154,8 @@ load balancing can't regulate the current. See [Charger and car control](docs/ch
    or **Settings → Devices & services → Add integration → Cable Juice Planner**.
 3. Create the automation that controls the charger, e.g. with the [blueprint](docs/charger-control.md#the-blueprint).
 
+<!-- ha-marketplace:exclude-start -->
+
 If **Cable Juice Planner** does not show up in the HACS search, add it as a custom repository first: **HACS** → ⋮ →
 **Custom repositories** → `https://github.com/dezito/Cable-Juice-Planner-Integration` with type **Integration**, then search again.
 
@@ -157,6 +163,8 @@ If **Cable Juice Planner** does not show up in the HACS search, add it as a cust
 
 Download `cable_juice_planner.zip` from the [latest release](https://github.com/dezito/Cable-Juice-Planner-Integration/releases/latest),
 unpack it into `config/custom_components/cable_juice_planner` and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -173,16 +181,16 @@ Everything can be changed afterwards under **Configure** on the integration, via
 
 | Entity | Content |
 |---|---|
-| `sensor.cjp_<prefix>_charger_action` | `charge` or `stop`, with the current per phase, the charge limit and `charger_enabled` as attributes |
+| `sensor.cjp_<prefix>_charger_action` | `charge` or `stop`, with the current per phase, the charge limit and `charger_enabled` as attributes, and the preheating (`preheat`: `on`, `stop`, `off`) and `wake_request` for the car |
 | `sensor.cjp_<prefix>_charger_phase_1_amps` … `_3_amps` | desired charging current per phase in A (0 = phase not used) |
 | `sensor.cjp_<prefix>_charging_watts` | desired charging power |
 | `sensor.cjp_<prefix>_charging_limit` | desired charge limit on the car in % (only with EV integration) |
-| `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `defrost`) and `preheat_stop` |
+| `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `departure_at`, `until`, `defrost`) and `preheat_stop` (data: `departure`, `departure_at`) |
 
 The easiest way is the **blueprint** that is installed with the integration
 (*Settings → Automations & scenes → Blueprints → Cable Juice Planner - charger control*): one automation per
-car, with a section for the charger and one for the car, and a fail-safe that charges at a fixed current if
-the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
+car, with a section for the charger and one for the car, preheating and wake-up of the car, and a fail-safe
+that charges at a fixed current if the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
 setups and examples.
 
 Find a ready-made setup for your charger and car, or share your own, under
@@ -200,7 +208,7 @@ See [Multiple cars](docs/load-balancing.md).
 
 Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner` (without prefix) or `/cjp-tesla`, with four views:
 
-- **Overview:** battery level forecast, prices with solar and the charging plan, current rule, status, trip, history
+- **Overview:** battery level forecast, prices with solar and the charging plan, status, forced charging, plan overview, charging history, trip, manual charging
 - **Settings:** charging rules; car, learning and forecasts; and test, checks and help, each section with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
 - **What-if:** simulated comparisons that never change the plan, e.g. against a price-optimized charger and charging at once ([details](docs/dashboard-analysis.md#what-if))

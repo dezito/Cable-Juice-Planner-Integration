@@ -139,6 +139,12 @@ class CJPChargerFacingSensor(CJPSensor):
     _followed: str | None = None  # the entry id of the car whose updates are followed, besides the own
     _unfollow = None
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._follow))
@@ -210,6 +216,12 @@ class CJPChargerTestSensor(CJPUpdatingEntity, SensorEntity, RestoreEntity):
     def __init__(self, coordinator: CJPCoordinator) -> None:
         super().__init__(coordinator, "sensor", "charger_test")
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         if (last := await self.async_get_last_state()) is not None and last.state in ("done", "stopped", "failed", "running"):
@@ -247,6 +259,12 @@ class CJPLinkSensor(SensorEntity):
         self.entity_id = entity_id
         # the device of the entry already exists (car entities, the site sensors, the charger setup)
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
@@ -304,6 +322,12 @@ class CJPChargerActionSensor(SensorEntity):
         self._unsubs: list = []
         self._last: dict[str, Any] | None = None
         self._kept: tuple[str, str, dict[str, Any]] | None = None  # the car's decision shown last
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._follow))
@@ -399,6 +423,12 @@ class CJPSiteSensor(SensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, site.entry.entry_id)}, name=SITE_TITLE, manufacturer=MANUFACTURER, model=SITE_TITLE, entry_type=DeviceEntryType.SERVICE,
         )
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_SITE_UPDATE, self._update))

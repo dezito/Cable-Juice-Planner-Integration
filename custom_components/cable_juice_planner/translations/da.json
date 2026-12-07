@@ -579,7 +579,7 @@
         },
         "data_description": {
           "cron_interval": "Minutter mellem hver kontrol af planen og ladningen.",
-          "dashboard": "Tilføjer et færdigt Cable Juice Planner dashboard til sidepanelet for denne instans. Kræver HACS-kortene mushroom, apexcharts-card, config-template-card og card-mod (valgfrit). En notifikation viser manglende kort.",
+          "dashboard": "Tilføjer et færdigt Cable Juice Planner dashboard til sidepanelet for denne instans. Det bruger de kort, der følger med integrationen, så der skal ikke installeres HACS-kort.",
           "enable_diagnostic_file_log": "Skriver en detaljeret log til cable_juice_planner_PREFIX.log i konfigurationsmappen (2 MB pr. fil, 3 rotationer)."
         }
       },
@@ -1416,7 +1416,7 @@
         },
         "data_description": {
           "cron_interval": "Minutter mellem hver kontrol af planen og ladningen.",
-          "dashboard": "Tilføjer et færdigt Cable Juice Planner dashboard til sidepanelet for denne instans. Kræver HACS-kortene mushroom, apexcharts-card, config-template-card og card-mod (valgfrit). En notifikation viser manglende kort.",
+          "dashboard": "Tilføjer et færdigt Cable Juice Planner dashboard til sidepanelet for denne instans. Det bruger de kort, der følger med integrationen, så der skal ikke installeres HACS-kort.",
           "enable_diagnostic_file_log": "Skriver en detaljeret log til cable_juice_planner_PREFIX.log i konfigurationsmappen (2 MB pr. fil, 3 rotationer)."
         }
       },
@@ -2347,6 +2347,10 @@
     "circuit_zero_on_stop": {
       "title": "Kredsløbsgrænsen sættes til 0 A, når bilen er stoppet ({prefix})",
       "description": "Valget **Sæt kredsløbsgrænsen til 0 A ved stop** er slået til for {prefix}. Hvert stop sætter så også kredsløbsgrænsen til 0 A, så en bil, der starter af sig selv ved tilslutning, ikke kan lade.\n\nDet er kun rigtigt, så længe laderen står alene på sit kredsløb. Deler en anden lader nu kredsløbet (fx en, der er kommet til senere), får den ingen strøm, mens denne bils plan siger stop, hvilket er det meste af døgnet. Tjek, at der ikke er andre ladere på kredsløbet. Er der det, så slå valget fra, eller kobl laderne sammen under **Ladere på samme kreds** på siden Lastfordeling: et sammenkoblet kredsløb ændres aldrig af dette valg. Cable Juice Planner kan ikke se ladere, der ikke er koblet sammen.\n\nStår laderen virkelig alene, så vælg **Ignorer** på denne reparation. Den forsvinder af sig selv, når valget slås fra. Slå valget fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A."
+    },
+    "dashboard_custom_old_cards": {
+      "title": "Gemt dashboard bruger gamle kort",
+      "description": "Den gemte kopi af Cable Juice Planner-dashboardet for {name} bruger stadig kort fra tidligere versioner (ApexCharts, Config Template eller Timer Bar). Integrationens egne kort erstatter dem, så kopien kan vise fejl. Nulstil dashboardet med knappen Nulstil dashboard i integrationen for at få de nye kort, eller ret kopien. Meddelelsen forsvinder, når kopien er ren, eller dashboardet nulstilles."
     }
   }
 }

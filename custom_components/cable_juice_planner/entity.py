@@ -1,13 +1,15 @@
 """Base entity for Cable Juice Planner."""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import State, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.typing import UndefinedType
+
+if TYPE_CHECKING:  # annotations only: Undefined is new in Home Assistant 2026.12 (UndefinedType is deprecated)
+    from homeassistant.helpers.typing import Undefined
 
 from .const import (
     DOMAIN,
@@ -112,7 +114,7 @@ class CJPEntity(Entity):
         )
 
     @property
-    def name(self) -> str | UndefinedType | None:
+    def name(self) -> str | Undefined | None:
         """Name in the language chosen for the entry, HA's translation_key uses its own UI language."""
         name = self.coordinator.entity_names.get(f"{self._platform_domain}.{self._text_key}")
         if name is None:
@@ -169,6 +171,12 @@ class CJPEntity(Entity):
 
 class CJPUpdatingEntity(CJPEntity):
     """Entity that writes its state when the coordinator publishes its key."""
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

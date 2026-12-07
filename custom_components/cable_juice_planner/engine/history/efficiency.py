@@ -6,6 +6,7 @@ import logging
 
 from ...const import (
     CHARGER_CHARGING_STATUS,
+    CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
@@ -244,6 +245,10 @@ class HistoryEfficiency:
 
     def drive_efficiency(self, state=None) -> None:  # noqa: C901
         state = str(state).lower()
+        if self.preheating and not self.preheat_running() and state in (*CHARGER_READY_STATUS, *CHARGER_CHARGING_STATUS, *CHARGER_COMPLETED_STATUS, *EV_PLUGGED_STATES):
+            # plugged in after an unplug these statistics did not see (unavailable between, a restart, away): the flag of
+            # that preheating is over, so the next unplug saves them again (also a plug-in straight to charging)
+            self.preheating = False
         states = (*CHARGER_READY_STATUS, *CHARGER_NOT_READY_STATUS, *EV_PLUGGED_STATES, *EV_UNPLUGGED_STATES, *HEATING_STATES)
         if state not in states:
             _LOGGER.warning("Ignoring state not in %s: %s", states, state)

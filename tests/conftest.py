@@ -274,5 +274,8 @@ async def loaded_entry(hass: HomeAssistant, mock_entry: MockConfigEntry) -> Asyn
     set_source_states(hass)
     await async_setup(hass, mock_entry)
     yield mock_entry
+    # a test that ends on a saved options flow leaves the reload of the update listener running (NOT_LOADED or
+    # SETUP_IN_PROGRESS): wait for it, or the state check below skips the unload and the reloaded entry's timers linger
+    await hass.async_block_till_done(wait_background_tasks=True)
     if mock_entry.state is ConfigEntryState.LOADED:
         await async_unload_and_join(hass, mock_entry)

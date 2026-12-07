@@ -5,34 +5,47 @@ With **Dashboard in the sidebar** on (default), each car gets its own dashboard,
 haven't set up are removed. You choose the **Sidebar icon** of each car when you add it (default
 `mdi:ev-station`) and can change it under **Configure → General**.
 
-It needs these HACS frontend cards: [Mushroom](https://github.com/piitaya/lovelace-mushroom),
-[ApexCharts Card](https://github.com/RomRider/apexcharts-card),
-[Config Template Card](https://github.com/iantrich/config-template-card) and
-[card-mod](https://github.com/thomasloven/lovelace-card-mod) (only for styling). If Home Assistant can't find
-some of them, a persistent notification lists the missing cards with links to them, see
-[the cards are missing](faq-troubleshooting.md#the-dashboard-shows-errors-or-a-notification-says-cards-are-missing).
+Its cards come with the integration, so no HACS card is needed. A dashboard you edit in the UI keeps your edits; a saved
+copy with cards of an earlier version gets a repair, see [the dashboard shows errors](faq-troubleshooting.md#the-dashboard-shows-errors-or-a-repair-says-the-saved-dashboard-uses-old-cards).
 
 ## Overview
+
+<details markdown="1">
+<summary>Screenshot of the whole Overview page</summary>
+
+<p align="center"><img src="images/dashboard-overview.png" alt="The whole Overview page of the Cable Juice Planner dashboard" width="100%"></p>
+
+</details>
 
 | Card | Shows |
 |---|---|
 | **Battery level** | the forecast battery level with the planned charging hours |
 | **Electricity prices** | the prices with the solar forecast and the charging plan |
-| **Current rule** | the current charging rule |
 | **Manual / forced charging** | the switches – forced charging only while it is relevant |
-| **Status** | above the trip: battery level (and the [simulated one](cookbook.md#car-integration-that-updates-slowly) when it is on), charging limit, the charger's power and state, estimated range and kWh cost price |
+| **Status** | the battery level as a gauge: the car's, the [simulated one](cookbook.md#car-integration-that-updates-slowly) while the simulation is on, or without a car integration the virtual one. Under it the charger's action and the charging rule, and the charger's power as a chip. With a car integration, the tiles show the other battery level (the one the plan uses, or the car's own while the gauge shows the simulated one) and the charge limit, and also the charger's status, the kWh cost price, the estimated range, the next departure with the level expected at it and the share of departures that were ready in time. The plan boxes (next charge, next trip, the level at departure and the cheapest three hours of the real prices, none when only forecast prices lie ahead) are under the battery chart |
 | **Trip** | departure, arrival, target and preheating |
 | **Public charging** | only while a charge waits for its price |
-| **Charging history** | each charge with time, reason, %, kWh, price and price/kWh, and per month km, kWh, share from solar and price |
-| **Overview** | the plan with a reason for each hour, the departure plan (each row's price and the kWh bought for it, with their own cost when the row's price is a share or counts stored energy or solar, and a total of what the plan buys), the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. With the card_mod add-on installed, tables have no visible row or column borders and every other table row is slightly shaded, starting with the first row (not in a table with one row). The solar steps table under *Settings → Solar → Read more* has the same style |
+| **Charging history** | after the overview, above the trip: each charge with time, reason, %, kWh, price and price/kWh, and per month km, kWh, share from solar and price |
+| **Overview** | the plan with a reason for each hour, the departure plan (each row's price and the kWh bought for it, with their own cost when the row's price is a share or counts stored energy or solar, and a total of what the plan buys), the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. The tables have no visible borders and every other row is shaded, starting with the first row (not in a table with one row); the solar steps table under *Settings → Solar → Read more* has the same style |
 
 | Battery and charging plan | Electricity prices |
 | --- | --- |
 | ![Battery level forecast with planned driving and planned charging](images/battery-and-charging-plan.png) | ![Electricity prices with solar forecast and planned charging](images/electricity-prices-per-hour.png) |
 
+| Status | Battery level costs and charging overview | Charging history |
+| --- | --- | --- |
+| ![The status card with the battery level gauge, the charger's power and the tiles](images/overview-status.png) | ![Battery level costs and charging overview](images/battery-level-costs-and-charging-overview.png) | ![Charging history](images/charging-history.png) |
+
 At the top: **Force planning** recalculates the plan now. The overview also has the emoji explanation – see [Emojis](emojis.md).
 
 ## Settings
+
+<details markdown="1">
+<summary>Screenshot of the whole Settings page</summary>
+
+<p align="center"><img src="images/dashboard-settings.png" alt="The whole Settings page of the Cable Juice Planner dashboard" width="100%"></p>
+
+</details>
 
 All settings, in three groups under a heading of their own like the analysis, the most important first, each section with a
 **Read more** from the entities' help texts:
@@ -63,6 +76,13 @@ is hidden with its heading.
 The plan is recalculated 5 seconds after a change.
 
 ## Analysis
+
+<details markdown="1">
+<summary>Screenshot of the whole Analysis page</summary>
+
+<p align="center"><img src="images/dashboard-analysis.png" alt="The whole Analysis page of the Cable Juice Planner dashboard" width="100%"></p>
+
+</details>
 
 Most analysis data is calculated from Home Assistant's history and CJP's own data, and refreshed every night.
 Charging-loss and battery-level power learning update hourly. The comparisons need plug-in times and hourly prices,
@@ -193,6 +213,13 @@ Above the table it says whether *Learn departure and homecoming* is on. The sect
 unplugged between 04:00 and 12:00 and plugged in again the same day on a workday; CJP records the connections from the
 start and keeps them as far back as its charging history reaches. The switch is under *Settings → Learning*.
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/learned-departure-and-homecoming.png" alt="Entered against learned departure and homecoming per weekday" width="760"></p>
+
+</details>
+
 ### Price forecast
 
 How well the price integration's forecast (e.g. Carnot in Energi Data Service, or Strømligning) hit the
@@ -320,6 +347,13 @@ table. The columns are phases, level, charges measured there, how many count (th
 power and the limit, which is 10 % under what was measured. A limit marked ↘️ was not learned in the level itself: it is
 the car's own top power or the limit of a lower level.
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/charging-power-by-battery-level.png" alt="Learned and measured charging power by battery level with the table per band" width="760"></p>
+
+</details>
+
 ### Battery capacity
 
 kWh from the charger per 1 % per month and power group, from the [charging loss](charging-loss.md)
@@ -339,7 +373,21 @@ The driving efficiency, the battery level (and the simulated one when it is on),
 charge limit, and the solar charging over time. On a wide screen the driving efficiency is on the left and the other two
 graphs are on the right.
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/analysis-history.png" alt="The history graphs: driving efficiency, battery level and charge limit, and charged by solar" width="100%"></p>
+
+</details>
+
 ## What-if
+
+<details markdown="1">
+<summary>Screenshot of the whole What-if page</summary>
+
+<p align="center"><img src="images/dashboard-what-if.png" alt="The whole What-if page of the Cable Juice Planner dashboard" width="100%"></p>
+
+</details>
 
 The What-if view collects simulated comparisons based on the history CJP has recorded. They never change the
 live plan, the settings, the car or the charger, and they are estimates, not guaranteed or actual savings.
@@ -355,6 +403,13 @@ With a virtual EV (no car integration) no drive is ever recorded, so the dashboa
 *EV solar energy replaced by grid energy* and the fixed monthly price do not use drives and stay.
 
 ### CJP against price-optimized charging and charging at once
+
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/what-if-cjp-against-price-optimized.png" alt="CJP against price-optimized charging and charging at once: the inputs, the latest result per month and the cost per month" width="760"></p>
+
+</details>
 
 Compares three ways of charging at home over the connections CJP has recorded (its measured plug-ins and unplugs at home). *Price-optimized charging* here is a calculated charger used for the comparison, not the [Smart charging method](rules/smart.md); *CJP* is what the charging method in use actually charged:
 
@@ -490,7 +545,7 @@ leans the other way). The card says how many connections this concerns, their kW
 comparison without solar uses the same estimate for the table per month: a month gets a CJP figure and a difference only when
 every connection in it has one, and the table and the estimate line stay on the measured span.
 
-Charts under the results (they need the apexcharts-card, like the other charts) show the cost per month of the three, the
+Charts under the results (drawn by the integration's own charts, like the other charts) show the cost per month of the three, the
 difference per month of price-optimized charging and of charging at once against CJP (positive: CJP cheaper), and a line chart of the cumulative saving of CJP per
 month. The settings comparison
 has a monthly cost chart and a cumulative difference line, the comparison without solar monthly cost, price per kWh
@@ -551,6 +606,13 @@ once are grid only.
 
 ### Reserve and maximum level
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/what-if-reserve-and-maximum-level.png" alt="Reserve and maximum level: the inputs, the latest result per month and the cost per month for the current and the alternative settings" width="760"></p>
+
+</details>
+
 Compares your **current settings** with an **alternative daily reserve** (*min daily battery level*, the level the
 car should still have when it comes home) and/or an **alternative maximum recommended level** over a past
 period. Neither the live settings nor the plan are changed, and the current settings are replayed as they are
@@ -590,6 +652,13 @@ maximum, forced charging when plugged in below the reserve and solar. The next d
 guess it. It is an estimate, not a guaranteed or actual saving.
 
 ### Without solar: planned from the grid
+
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/what-if-without-solar.png" alt="Without solar: planned from the grid: the inputs, the latest result per month and the graphs of cost, price per kWh and energy per month" width="760"></p>
+
+</details>
 
 Takes the solar charging out completely and plans the period you choose (the *What-if period*) again with the
 grid only, using the current reserve and maximum recommended level and the recorded driving. It is the same
@@ -704,6 +773,13 @@ level for the comparison without solar.
 
 ### EV solar energy replaced by grid energy
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/what-if-solar-replaced-by-grid.png" alt="EV solar energy replaced by grid energy: the table per month, the grid cost against the sale value and the cumulative solar advantage" width="760"></p>
+
+</details>
+
 Shows what the energy your EV took from solar would have cost if the EV had charged **at the same times from
 the grid** instead, and the solar had been exported. It is calculated continuously from the sessions CJP
 recorded (no button, no starting level) and shown on `sensor.<prefix>_what_if_solar` (its state is the solar
@@ -790,6 +866,13 @@ existing installation shows no result at first: it fills as new solar sessions a
 not a guaranteed or actual saving.
 
 ### Fixed monthly charging price
+
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/what-if-fixed-monthly-price.png" alt="Fixed monthly charging price: the price, the recorded cost against the subscription per month and the graph" width="760"></p>
+
+</details>
 
 Enter a fixed monthly charging price on the What-if view to compare it with the cost recorded in CJP's
 charging history. A value of 0 disables the comparison. Only completed calendar months with recorded costs

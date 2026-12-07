@@ -21,7 +21,11 @@ from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
 from .schema import build_schema, CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
-ENERGY_OPTION_KEYS = {"solar_power": "production_entity_id", "battery_power": "powerwall_watt_flow_entity_id"}
+ENERGY_OPTION_KEYS = {
+    "solar_power": "production_entity_id",
+    "battery_power": "powerwall_watt_flow_entity_id",
+    "battery_capacity": "powerwall_battery_size",
+}
 
 
 class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
@@ -126,13 +130,18 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
                 self._car_name = (user_input.get(CONF_CAR_NAME) or "").strip()
                 self._options["language"] = user_input.get("language", self._options["language"])
                 self._options["dashboard_icon"] = icon["dashboard_icon"]
-                # pre-filled from the Energy dashboard where the field is still empty: a restored backup or an import replaces
-                # the options below, so their values win. Only the form shows the suggestion (suggested_value), the user decides.
+                # pre-filled from the Energy dashboard where the field is still empty or at its default: a restored backup or
+                # an import replaces the options below, so their values win. The form only shows the value, the user decides.
                 # skip_used=False: the cars of one house share its solar and battery sensors, so every car gets the suggestion.
-                for key, entity_id in (await async_energy_suggestions(self.hass, DOMAIN, ENERGY_OPTION_KEYS, skip_used=False)).items():
+                defaults = default_options()
+                suggestions = await async_energy_suggestions(self.hass, DOMAIN, ENERGY_OPTION_KEYS, skip_used=False)
+                if "battery_power" not in suggestions:
+                    # the size fields are hidden without the battery's power sensor: a value nobody sees is not filled in
+                    suggestions.pop("battery_capacity", None)
+                for key, value in suggestions.items():
                     option_key = ENERGY_OPTION_KEYS[key]
-                    if not self._options.get(option_key):
-                        self._options[option_key] = entity_id
+                    if not self._options.get(option_key) or self._options[option_key] == defaults.get(option_key):
+                        self._options[option_key] = value
                 self._queue = list(CONFIG_FLOW_STEPS)
                 self._backups = await self.hass.async_add_executor_job(list_backups, backup_dir(self.hass))
                 if self._backups:

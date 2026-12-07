@@ -455,3 +455,20 @@ def test_switched_off_weekly_charging_keeps_the_minimum_as_its_floor() -> None:
     assert engine.charge_hours["total_procent"] >= 20.0
     foresighted, _ = _plan(12, level=10.0, settings={**settings, "charging_method": "fremsynet"})
     assert foresighted.charge_hours["total_kwh"] == 0.0
+
+
+def test_the_spread_driving_is_flagged_and_the_trips_and_work_days_are_not() -> None:
+    """A day without work or trip is driven spread over the day: its distance_forecast items carry spread: true (a departure
+    check must skip them). The work day and the trip keep the shape they had: no spread key."""
+    trip = {
+        "trip_date_time": _at(DAY + datetime.timedelta(days=1), 8), "trip_homecoming_date_time": _at(DAY + datetime.timedelta(days=2), 18),
+        "trip_range_needed": 80.0,
+    }
+    _, result = _plan(12, settings={"charging_method": "fremsynet", "typical_daily_distance": 50.0, **MONDAY, **trip})
+    items = result.attributes["current_charging_rule"]["distance_forecast"]
+    spread = [item for item in items if item.get("spread")]
+    other = [item for item in items if "spread" not in item]
+    assert spread and other, items
+    assert all(item["spread"] is True for item in spread)
+    assert len(spread) + len(other) == len(items)
+    assert sorted(item["km"] for item in other) == [40.0, 80.0], other

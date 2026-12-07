@@ -9,16 +9,20 @@ views:
   max_columns: 4
   dense_section_placement: true
   badges:
-  - type: custom:mushroom-template-badge
-    content: '@@debug_info@@'
+  - type: entity
+    entity: input_boolean.dezito_show_debug_button
+    name: '@@debug_info@@'
     icon: mdi:mushroom
     color: yellow
+    show_name: false
+    show_state: true
+    show_icon: true
+    state_content: name
     tap_action:
       action: perform-action
       perform_action: cable_juice_planner.debug_info
       data:
         config_entry_id: __ENTRY_ID__
-    label: ''
     visibility:
     - condition: state
       entity: input_boolean.dezito_show_debug_button
@@ -39,7 +43,8 @@ views:
   sections:
   - type: grid
     cards:
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      price_sensor: sensor.price_chart_provider
       graph_span: 7d
       span:
         start: hour
@@ -60,11 +65,8 @@ views:
         apex_config:
           title:
             text: '%'
-            rotate: -90
             style:
               color: '#4CAF50'
-              fontSize: 12px
-              fontWeight: 700
         min: 0
         max: 100
         decimals: 0
@@ -72,11 +74,8 @@ views:
         apex_config:
           title:
             text: 'kWh'
-            rotate: -90
             style:
               color: '#2196F3'
-              fontSize: 12px
-              fontWeight: 700
         min: 0
         opposite: true
         decimals: 1
@@ -84,69 +83,14 @@ views:
         apex_config:
           title:
             text: '@@distance@@'
-            rotate: -90
             style:
               color: '#FF9800'
-              fontSize: 12px
-              fontWeight: 700
         min: 0
         opposite: true
         decimals: 0
       apex_config:
-        chart:
-          events:
-            mounted: |
-              EVAL:function(chart) {
-                // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
-                // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
-                // A failure must never reach the card: it would stay without data.
-                try {
-                  const globals = chart.w.globals;
-                  chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
-                    title.setAttribute('y', globals.translateY - 14);
-                    title.removeAttribute('transform');
-                    const box = title.getBBox();
-                    const matrix = title.getCTM();
-                    const left = box.x + (matrix ? matrix.e : 0);
-                    let shift = 0;
-                    if (left < 4) shift = 4 - left;
-                    if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
-                    if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
-                  });
-                } catch (error) {
-                  console.warn('axis names', error);
-                }
-              }
-            updated: |
-              EVAL:function(chart) {
-                // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
-                // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
-                // A failure must never reach the card: it would stay without data.
-                try {
-                  const globals = chart.w.globals;
-                  chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
-                    title.setAttribute('y', globals.translateY - 14);
-                    title.removeAttribute('transform');
-                    const box = title.getBBox();
-                    const matrix = title.getCTM();
-                    const left = box.x + (matrix ? matrix.e : 0);
-                    let shift = 0;
-                    if (left < 4) shift = 4 - left;
-                    if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
-                    if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
-                  });
-                } catch (error) {
-                  console.warn('axis names', error);
-                }
-              }
         tooltip:
-          shared: true
-          intersect: false
-          followCursor: true
-          fixed:
-            enabled: false
           x:
-            show: true
             format: ddd dd/MM HH:mm
         dataLabels:
           enabled: false
@@ -173,7 +117,6 @@ views:
             return [time, km];
           });
         show:
-          in_brush: true
           legend_value: false
       - entity: sensor.cjp_current_charging_rule
         name: '@@battery_forecast@@'
@@ -187,7 +130,6 @@ views:
           const flow = entity.attributes.battery_forecast || [];
           return flow.map(p => [new Date(p.time).getTime(), Number(p.battery_level)]);
         show:
-          in_brush: true
           legend_value: false
       - entity: sensor.cjp_current_charging_rule
         yaxis_id: charge
@@ -213,7 +155,6 @@ views:
             return [time, charging ? Number(charging.kwh) : 0];
           });
         show:
-          in_brush: true
           legend_value: false
       grid_options:
         columns: full
@@ -222,24 +163,30 @@ views:
     column_span: 2
   - type: grid
     cards:
-    - type: custom:mushroom-entity-card
-      entity: sensor.cjp_current_charging_rule
-      primary_info: state
-      secondary_info: none
-      icon_type: none
-      card_mod:
-        style:
-          mushroom-state-info$: |
-            .container {
-             --card-primary-font-size: 20px;
-             align-items: center;
-            padding-bottom: 10px !important;
-            padding-top: 10px !important;
-            }
-            .primary {
-              text-align: center !important;
-              white-space: pre-wrap !important;
-            }
+    - type: custom:cjp-status-card
+      entities:
+      - entity: sensor.mcqueen_battery_level
+        name:
+          type: entity
+      # the virtual battery level, or with a car integration the simulated one
+      - entity: number.cjp_battery_level
+        name:
+          type: entity
+      - entity: sensor.cjp_charging_limit
+        name:
+          type: entity
+      - entity: sensor.bil_lader_power
+        name:
+          type: entity
+      - entity: sensor.bil_lader_status
+        name:
+          type: entity
+      - entity: sensor.cjp_estimated_range
+        name:
+          type: entity
+      - entity: sensor.cjp_kwh_cost_price
+        name:
+          type: entity
       grid_options: &id001
         columns: full
     # forced charging: only while the battery is under the daily minimum
@@ -267,8 +214,9 @@ views:
       card:
         type: vertical-stack
         cards:
-        - type: heading
+        - type: custom:cjp-heading-card
           heading: '@@section_forced_charging@@'
+          heading_style: subtitle
           icon: mdi:battery-alert-variant-outline
         - type: entities
           state_color: true
@@ -277,7 +225,7 @@ views:
           - entity: switch.cjp_forced_charging_daily_battery_level
             name:
               type: entity
-        - type: markdown
+        - type: custom:cjp-markdown-card
           content: |-
             @@forced_charging_off@@
 
@@ -289,69 +237,19 @@ views:
 
             </details>{% endif %}
       grid_options: *id001
-    - type: markdown
-      card_mod: &id003
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
-            td details details:not(:only-of-type):nth-of-type(odd) {
-              background: rgba(127, 127, 127, 0.1);
-              border-radius: 4px;
-            }
-      content: '{{ state_attr(''sensor.cjp_charging_history'', ''history'') }}'
-      grid_options: *id001
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: '{{ state_attr(''sensor.cjp_overview'', ''overview'') }}'
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
-      heading: '@@section_status@@'
-      icon: mdi:car-electric
-    - type: entities
-      state_color: true
-      show_header_toggle: false
-      entities:
-      - entity: sensor.mcqueen_battery_level
-        name:
-          type: entity
-      # the virtual battery level, or with a car integration the simulated one
-      - entity: number.cjp_battery_level
-        name:
-          type: entity
-      - entity: sensor.cjp_charging_limit
-        name:
-          type: entity
-      - entity: sensor.bil_lader_power
-        name:
-          type: entity
-      - entity: sensor.bil_lader_status
-        name:
-          type: entity
-      - entity: sensor.cjp_estimated_range
-        name:
-          type: entity
-      - entity: sensor.cjp_kwh_cost_price
-        name:
-          type: entity
+    - type: custom:cjp-markdown-card
+      content: '{{ state_attr(''sensor.cjp_charging_history'', ''history'') }}'
       grid_options: *id001
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_trip@@'
+      heading_style: subtitle
       icon: mdi:bag-suitcase
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('number.cjp_trip_charge_procent', 'help') %}
@@ -392,10 +290,11 @@ views:
       card:
         type: vertical-stack
         cards:
-        - type: heading
+        - type: custom:cjp-heading-card
           heading: '@@section_public_charging@@'
+          heading_style: subtitle
           icon: mdi:ev-plug-type2
-        - type: markdown
+        - type: custom:cjp-markdown-card
           content: |-
             {% set ns = namespace(help=none) %}
             {% set ns.help = ns.help or state_attr('number.cjp_public_charging_session_cost', 'help') %}
@@ -405,8 +304,7 @@ views:
 
             </details>{% endif %}
           grid_options: *id001
-        - type: markdown
-          card_mod: *id003
+        - type: custom:cjp-markdown-card
           content: |-
             {% set sessions = (state_attr('binary_sensor.cjp_public_charging_session_done', 'public_charging_session') or []) | selectattr('timestamp', 'defined') | list %}
             {% if sessions | length > 1 %}<ha-alert alert-type="info">@@pc_queue@@: <b>{{ sessions | length }}</b></ha-alert>
@@ -440,10 +338,11 @@ views:
               type: entity
           grid_options: *id001
       grid_options: *id001
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_manual_charging@@'
+      heading_style: subtitle
       icon: mdi:hand-back-right
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         @@manual_charging_intro@@
 
@@ -466,7 +365,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: '{{ state_attr(''sensor.cjp_emoji_description'', ''description'') }}'
       grid_options: *id001
 - type: sections
@@ -480,23 +379,18 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_settings_charging@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:format-list-checks
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_workplan@@'
+      heading_style: subtitle
       icon: mdi:briefcase-clock
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('switch.cjp_workplan_charging', 'help') %}
@@ -665,10 +559,11 @@ views:
         rows: auto
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_charging_method@@'
+      heading_style: subtitle
       icon: mdi:brain
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('select.cjp_charging_method', 'help') %}
@@ -694,10 +589,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_preheat@@'
+      heading_style: subtitle
       icon: mdi:car-defrost-front
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set preheat_help = state_attr('number.cjp_preheat_minutes_before', 'help') %}
         {% if preheat_help %}<details><summary>@@read_more@@</summary>
@@ -716,10 +612,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_cheap@@'
+      heading_style: subtitle
       icon: mdi:cash-clock
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(limits_help=none, targets_help=none) %}
         {% set ns.limits_help = state_attr('switch.cjp_cheap_grid_charging', 'help') %}
@@ -754,11 +651,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_solar@@'
+      heading_style: subtitle
       icon: mdi:solar-power-variant
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set solar_help = state_attr('switch.cjp_solar_charging', 'help') %}
         {% if solar_help %}<details><summary>@@read_more@@</summary>
@@ -786,10 +683,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_powerwall@@'
+      heading_style: subtitle
       icon: mdi:home-battery
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set powerwall_help = state_attr('number.cjp_ev_charge_after_powerwall_battery_level', 'help') %}
         {% if powerwall_help %}<details><summary>@@read_more@@</summary>
@@ -811,10 +709,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_full_charge@@'
+      heading_style: subtitle
       icon: mdi:battery-check
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('number.cjp_full_charge_recommended', 'help') %}
@@ -839,22 +738,17 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_settings_car@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:tune
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_battery_levels@@'
+      heading_style: subtitle
       icon: mdi:battery-heart-variant
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('number.cjp_max_recommended_charge_limit_battery_level', 'help') %}
@@ -884,10 +778,11 @@ views:
   # @@section_simulated_battery@@ with a car integration (dashboard_build)
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_virtual_ev@@'
+      heading_style: subtitle
       icon: mdi:car-cog
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('number.cjp_battery_level', 'help') %}
@@ -913,10 +808,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_charging_loss@@'
+      heading_style: subtitle
       icon: mdi:robot
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(help=none) %}
         {% set ns.help = ns.help or state_attr('switch.cjp_calculate_charging_loss', 'help') %}
@@ -939,10 +835,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_learning@@'
+      heading_style: subtitle
       icon: mdi:school
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(learn_help=none, learn_departure_help=none, temperature_help=none, soc_power_help=none, sections=[]) %}
         {% set ns.learn_help = state_attr('switch.cjp_learn_driving_distance', 'help') %}
@@ -978,10 +875,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_forecast_settings@@'
+      heading_style: subtitle
       icon: mdi:chart-timeline-variant
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set ns = namespace(forecast_help=none, forecast_type_description=none, price_help=none, sections=[], forecast_section='') %}
         {% set ns.forecast_help = state_attr('switch.cjp_auto_forecast_type', 'help') %}
@@ -1019,22 +917,17 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_settings_help@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:lifebuoy
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_chargers@@'
+      heading_style: subtitle
       icon: mdi:ev-station
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@help_chargers@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -1044,15 +937,16 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_charger_test@@'
+      heading_style: subtitle
       icon: mdi:test-tube
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@help_charger_test@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -1065,7 +959,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set result = state_attr('sensor.cjp_charger_test', 'markdown') or '' %}
         {% if result %}<details{% if is_state('sensor.cjp_charger_test', 'running') %} open{% endif %}><summary>@@test_result_show@@</summary>
@@ -1076,13 +970,14 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_price_check@@'
+      heading_style: subtitle
       icon: mdi:cash-check
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@help_price_check@@\n\n</details>"
       grid_options: *id001
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set check = state_attr('sensor.cjp_current_charging_rule', 'price_check') or {} %}
         {% set providers = check.get('providers') or {} %}
@@ -1120,13 +1015,14 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_solar_check@@'
+      heading_style: subtitle
       icon: mdi:solar-power-variant-outline
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@help_solar_check@@\n\n</details>"
       grid_options: *id001
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set check = state_attr('sensor.cjp_current_charging_rule', 'solar_check') or {} %}
         {% set sources = {'solcast_solar': 'Solcast PV Forecast', 'forecast_solar': 'Forecast.Solar', 'helios_forecast': 'Helios Forecast'} %}
@@ -1161,10 +1057,11 @@ views:
       grid_options: *id001
   - type: grid
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_problem@@'
+      heading_style: subtitle
       icon: mdi:bug-outline
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@help_problem@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -1183,48 +1080,23 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_results_plan@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:chart-box-outline
   # charging economy per month (engine/economy.py)
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_economy@@'
+      heading_style: subtitle
       icon: mdi:cash-multiple
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@economy_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
-            td details details:not(:only-of-type):nth-of-type(odd) {
-              background: rgba(127, 127, 127, 0.1);
-              border-radius: 4px;
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% set e = states.sensor.cjp_economy.attributes %}
         @@economy_intro@@
@@ -1242,7 +1114,8 @@ views:
         {%- endif %}
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
       header:
         show: true
         title: '@@economy_sources_title@@'
@@ -1264,9 +1137,6 @@ views:
           legend_value: false
           in_header: false
       apex_config:
-        tooltip:
-          shared: true
-          intersect: false
         chart:
           height: 280px
         dataLabels:
@@ -1297,7 +1167,8 @@ views:
           return (entity.attributes.months || []).map(m => { const d = new Date(m.month + '-15T12:00:00');  return [d.getTime(), m.public]; });
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
       header:
         show: true
         title: '@@economy_prices_title@@'
@@ -1319,9 +1190,6 @@ views:
           legend_value: false
           in_header: false
       apex_config:
-        tooltip:
-          shared: true
-          intersect: false
         chart:
           height: 280px
         markers:
@@ -1356,14 +1224,15 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_planned@@'
+      heading_style: subtitle
       icon: mdi:calendar-check
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@planned_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_analysis.attributes %}
         {% if a.planned_days -%}
@@ -1373,7 +1242,8 @@ views:
         {%- endif %}
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
       header:
         show: true
         title: '@@planned_title@@'
@@ -1394,9 +1264,6 @@ views:
           legend_value: false
           in_header: false
       apex_config:
-        tooltip:
-          shared: true
-          intersect: false
         chart:
           height: 260px
         dataLabels:
@@ -1420,15 +1287,15 @@ views:
       grid_options:
         columns: full
     # ready at departure
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_departures@@'
+      heading_style: subtitle
       icon: mdi:car-clock
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@departures_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_analysis.attributes %}
         {% if a.departures -%}
@@ -1448,29 +1315,23 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_driving@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:road-variant
-  # driving against the outdoor temperature: apexcharts only has a time axis, so -30 °C is drawn at midnight and 1 °C as 1 hour
+  # driving against the outdoor temperature: the chart only has a time axis, so -30 °C is drawn at midnight and 1 °C as 1 hour
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_drive_temperature@@'
+      heading_style: subtitle
       icon: mdi:snowflake-thermometer
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@drive_temperature_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_analysis.attributes %}
         {% set f = a.temperature_fit %}
@@ -1505,7 +1366,9 @@ views:
         {%- endif %}
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
+      live_axis: temp
       header:
         show: true
         title: '@@drive_temperature_title@@'
@@ -1540,11 +1403,7 @@ views:
           labels:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((value - b.getTime()) / 3600000 - 30) + ' °C'; }
-          tooltip:
-            enabled: false
         tooltip:
-          shared: true
-          intersect: false
           x:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((value - b.getTime()) / 3600000 - 30).toFixed(1).replace('.', ',') + ' °C'; }
@@ -1571,15 +1430,15 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_learn_distance@@'
+      heading_style: subtitle
       icon: mdi:map-marker-distance
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@learn_distance_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set days = [('monday', '@@monday@@'), ('tuesday', '@@tuesday@@'), ('wednesday', '@@wednesday@@'), ('thursday', '@@thursday@@'), ('friday', '@@friday@@'), ('saturday', '@@saturday@@'), ('sunday', '@@sunday@@')] -%}
         {% set typical = 'number.cjp_typical_daily_distance' -%}
@@ -1605,19 +1464,15 @@ views:
       grid_options:
         columns: full
     # learned departure and homecoming per weekday (engine/workplan.py): entered times against the learned_time attribute
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_learn_departure@@'
+      heading_style: subtitle
       icon: mdi:clock-time-eight-outline
-    - type: markdown
-      content: "<details><summary>@@read_more@@</summary>
-
-@@learn_departure_explain@@
-
-</details>"
+    - type: custom:cjp-markdown-card
+      content: "<details><summary>@@read_more@@</summary>\n\n@@learn_departure_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set days = [('monday', '@@monday@@'), ('tuesday', '@@tuesday@@'), ('wednesday', '@@wednesday@@'), ('thursday', '@@thursday@@'), ('friday', '@@friday@@'), ('saturday', '@@saturday@@'), ('sunday', '@@sunday@@')] -%}
         {% set learning = is_state('switch.cjp_learn_departure_time', 'on') -%}
@@ -1650,24 +1505,19 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_forecasts@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:chart-timeline-variant
   # the price forecast of the price integration against the real prices (engine/analysis)
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_price_forecast@@'
+      heading_style: subtitle
       icon: mdi:chart-bell-curve-cumulative
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@price_forecast_explain@@\n\n</details>"
       grid_options:
         columns: full
@@ -1679,27 +1529,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
-            td details details:not(:only-of-type):nth-of-type(odd) {
-              background: rgba(127, 127, 127, 0.1);
-              border-radius: 4px;
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
         {% macro p(v) %}{{ (v * 100) | round(0) | int ~ ' %' if v is number else '–' }}{% endmacro %}
@@ -1726,7 +1556,8 @@ views:
         {%- endif %}
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
       header:
         show: true
         title: '@@price_forecast_title@@'
@@ -1749,9 +1580,6 @@ views:
           legend_value: false
           in_header: false
       apex_config:
-        tooltip:
-          shared: true
-          intersect: false
         chart:
           height: 260px
       series:
@@ -1813,7 +1641,8 @@ views:
           return hours.map(h => [new Date(h.t + ':00:00').getTime(), h.corrected !== null && h.corrected !== undefined ? h.corrected : null]);
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
       header:
         show: true
         title: '@@price_forecast_error_title@@'
@@ -1836,9 +1665,6 @@ views:
           legend_value: false
           in_header: false
       apex_config:
-        tooltip:
-          shared: true
-          intersect: false
         chart:
           height: 240px
         markers:
@@ -1885,10 +1711,11 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_forecast@@'
+      heading_style: subtitle
       icon: mdi:chart-timeline-variant
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@forecast_explain@@\n\n</details>"
       grid_options:
         columns: full
@@ -1903,27 +1730,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
-            td details details:not(:only-of-type):nth-of-type(odd) {
-              background: rgba(127, 127, 127, 0.1);
-              border-radius: 4px;
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
         {% macro p(v) %}{{ (v * 100) | round(0) | int ~ ' %' if v is number else '–' }}{% endmacro %}
@@ -1975,29 +1782,23 @@ views:
   - type: grid
     column_span: 4
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@group_car_battery@@'
       heading_style: title
-      card_mod:
-        style: |
-          ha-card {
-            --ha-heading-card-title-font-size: 22px;
-            border-bottom: 1px solid var(--divider-color);
-          }
       icon: mdi:car-battery
-  # charging loss per power: apexcharts only has a time axis, so 1 kW is drawn as 1 hour after midnight
+  # charging loss per power: the chart only has a time axis, so 1 kW is drawn as 1 hour after midnight
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_loss@@'
+      heading_style: subtitle
       icon: mdi:chart-bell-curve-cumulative
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@loss_analysis_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_charging_loss_model.attributes %}
         @@loss_intro@@
@@ -2043,7 +1844,9 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
+      live_axis: power
       header:
         show: true
         title: '@@loss_chart_title@@'
@@ -2082,11 +1885,7 @@ views:
           labels:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((value - b.getTime()) / 3600000) + ' kW'; }
-          tooltip:
-            enabled: false
         tooltip:
-          shared: true
-          intersect: false
           x:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((value - b.getTime()) / 3600000).toFixed(1).replace('.', ',') + ' kW'; }
@@ -2124,7 +1923,9 @@ views:
           const b = new Date(); b.setHours(0, 0, 0, 0);
           return (entity.attributes.segments || []).filter(s => s.phases !== 1).map(s => [b.getTime() + s.kw * 3600000, s.loss * 100]).sort((x, y) => x[0] - y[0]);
       grid_options: *id001
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
+      live_axis: power
       header:
         show: true
         title: '@@loss_parts_title@@'
@@ -2161,11 +1962,7 @@ views:
           labels:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((value - b.getTime()) / 3600000) + ' kW'; }
-          tooltip:
-            enabled: false
         tooltip:
-          shared: true
-          intersect: false
           x:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((value - b.getTime()) / 3600000).toFixed(1).replace('.', ',') + ' kW'; }
@@ -2187,10 +1984,11 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_soc_power@@'
+      heading_style: subtitle
       icon: mdi:car-electric-outline
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@soc_power_explain@@\n\n</details>"
       grid_options:
         columns: full
@@ -2205,8 +2003,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod: *id003
+    - type: custom:cjp-markdown-card
       content: |-
         {% set rows = state_attr('sensor.cjp_soc_charging_power_model', 'bands') or [] %}
         {% set minimum = state_attr('sensor.cjp_soc_charging_power_model', 'minimum_sessions') or 3 %}
@@ -2225,7 +2022,9 @@ views:
         @@soc_power_no_data@@
         {% endif %}
       grid_options: *id001
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      analysis: true
+      live_axis: soc
       header:
         show: true
         title: '@@soc_power_chart_title@@'
@@ -2255,8 +2054,6 @@ views:
             formatter: |
               EVAL:function (_value, timestamp) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((timestamp - b.getTime()) / 3600000).toFixed(0) + ' %'; }
         tooltip:
-          shared: true
-          intersect: false
           x:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((value - b.getTime()) / 3600000).toFixed(0) + ' %'; }
@@ -2292,14 +2089,17 @@ views:
           return (entity.attributes.bands || []).filter(r => r.phases === 3 && r.observed_kw !== null && r.observed_kw !== undefined).map(r => [b.getTime() + (r.soc_start + 5) * 3600000, r.observed_kw]);
       grid_options: *id001
     # battery capacity over time: kWh from the charger per % and month
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@section_capacity@@'
+      heading_style: subtitle
       icon: mdi:battery-clock
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@capacity_explain@@\n\n</details>"
       grid_options:
         columns: full
-    - type: custom:apexcharts-card
+    - type: custom:cjp-chart-card
+      effects_off: [projection]
+      analysis: true
       header:
         show: true
         title: '@@capacity_title@@'
@@ -2320,9 +2120,6 @@ views:
           legend_value: false
           in_header: false
       apex_config:
-        tooltip:
-          shared: true
-          intersect: false
         chart:
           height: 260px
         markers:
@@ -2367,7 +2164,8 @@ views:
         columns: full
   - type: grid
     cards:
-    - type: history-graph
+    - type: custom:cjp-chart-card
+      analysis: true
       title: '@@history_efficiency@@'
       hours_to_show: 720
       entities:
@@ -2377,7 +2175,8 @@ views:
     column_span: 2
   - type: grid
     cards:
-    - type: history-graph
+    - type: custom:cjp-chart-card
+      analysis: true
       title: '@@history_battery@@'
       hours_to_show: 48
       min_y_axis: 0
@@ -2387,7 +2186,8 @@ views:
       - entity: number.cjp_battery_level
       - entity: sensor.cjp_charging_limit
       grid_options: *id001
-    - type: history-graph
+    - type: custom:cjp-chart-card
+      analysis: true
       title: '@@history_solar@@'
       hours_to_show: 168
       entities:
@@ -2406,10 +2206,11 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@what_if_a_title@@'
+      heading_style: subtitle
       icon: mdi:battery-charging-high
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_a_explain@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -2452,23 +2253,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_what_if.attributes %}
         {% set r = a.result %}
@@ -2579,7 +2364,7 @@ views:
         </details>
         {%- endif %}
       grid_options: *id001
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if
       variables:
@@ -2601,7 +2386,9 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
+          # costs: the dearest month is no best month and no record to celebrate
+          effects_off: [best, confetti]
           header:
             show: true
             title: '@@what_if_chart_cost_title@@'
@@ -2621,9 +2408,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -2653,7 +2437,7 @@ views:
               const r = entity.attributes.result;
               const num = v => v !== null && v !== undefined && Number.isFinite(Number(v));
               return ((r && r.months) || []).filter(m => num(m.asap_cost)).map(m => { const d = new Date(m.month + '-15T12:00:00'); return [d.getTime(), m.asap_cost]; });
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if
       variables:
@@ -2675,7 +2459,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_diff_title@@'
@@ -2695,9 +2479,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -2722,7 +2503,7 @@ views:
               if (!r || !r.comparable) return [];
               const num = v => v !== null && v !== undefined && Number.isFinite(Number(v));
               return ((r && r.months) || []).filter(m => num(m.cjp_vs_asap_adjusted)).map(m => { const d = new Date(m.month + '-15T12:00:00'); return [d.getTime(), Math.round(-m.cjp_vs_asap_adjusted * 100) / 100 + 0]; });
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if
       variables:
@@ -2744,7 +2525,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_saving_title@@'
@@ -2765,9 +2546,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -2798,10 +2576,11 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@what_if_b_title@@'
+      heading_style: subtitle
       icon: mdi:battery-heart-variant
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_b_explain@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -2823,23 +2602,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_what_if_settings.attributes %}
         {% set r = a.result %}
@@ -2901,7 +2664,7 @@ views:
         </details>
         {%- endif %}
       grid_options: *id001
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_settings
       variables:
@@ -2923,7 +2686,9 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_settings', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_settings', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
+          # costs: the dearest month is no best month and no record to celebrate
+          effects_off: [best, confetti]
           header:
             show: true
             title: '@@what_if_chart_settings_title@@'
@@ -2943,9 +2708,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -2968,7 +2730,7 @@ views:
               const r = entity.attributes.result;
               const num = v => v !== null && v !== undefined && Number.isFinite(Number(v));
               return ((r && r.months) || []).filter(m => num(m.alternative_cost)).map(m => { const d = new Date(m.month + '-15T12:00:00'); return [d.getTime(), m.alternative_cost]; });
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_settings
       variables:
@@ -2990,7 +2752,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_settings', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_settings', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_cumulative_diff_title@@'
@@ -3011,9 +2773,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -3036,10 +2795,11 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@what_if_ns_title@@'
+      heading_style: subtitle
       icon: mdi:weather-sunny-off
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_ns_explain@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -3055,23 +2815,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_what_if_no_solar.attributes %}
         {% set r = a.result %}
@@ -3153,7 +2897,7 @@ views:
         </details>
         {%- endif %}
       grid_options: *id001
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_no_solar
       variables:
@@ -3175,7 +2919,9 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_no_solar', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_no_solar', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
+          # costs: the dearest month is no best month and no record to celebrate
+          effects_off: [best, confetti]
           header:
             show: true
             title: '@@what_if_chart_ns_title@@'
@@ -3195,9 +2941,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -3220,7 +2963,7 @@ views:
               const r = entity.attributes.result;
               const num = v => v !== null && v !== undefined && Number.isFinite(Number(v));
               return ((r && r.months) || []).filter(m => num(m.recorded_cost)).map(m => { const d = new Date(m.month + '-15T12:00:00'); return [d.getTime(), m.recorded_cost]; });
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_no_solar
       variables:
@@ -3242,7 +2985,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_no_solar', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_no_solar', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_unit_title@@'
@@ -3264,9 +3007,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -3289,7 +3029,7 @@ views:
             data_generator: |
               const r = entity.attributes.result;
               return ((r && r.months) || []).filter(m => m.recorded_cost !== null && m.recorded_kwh > 0 && Number.isFinite(Number(m.recorded_cost / m.recorded_kwh))).map(m => [new Date(m.month + '-15T12:00:00').getTime(), Number(m.recorded_cost / m.recorded_kwh)]);
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_no_solar
       variables:
@@ -3311,7 +3051,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_no_solar', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_no_solar', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_energy_title@@'
@@ -3331,9 +3071,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -3358,29 +3095,14 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@what_if_d_title@@'
+      heading_style: subtitle
       icon: mdi:solar-power-variant-outline
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_d_explain@@\n\n</details>"
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% set a = states.sensor.cjp_what_if_solar.attributes %}
         {% set r = a.result %}
@@ -3443,7 +3165,7 @@ views:
         {%- endif %}
       grid_options: *id001
   # simulated comparisons that never change the plan, the settings, the car or the charger
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_solar
       variables:
@@ -3465,7 +3187,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_solar', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_solar', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_solar_value_title@@'
@@ -3485,9 +3207,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -3508,7 +3227,7 @@ views:
             data_generator: |
               const r = entity.attributes.result;
               return ((r && r.months) || []).filter(m => true && Number.isFinite(Number(m.sell_value))).map(m => [new Date(m.month + '-15T12:00:00').getTime(), Number(m.sell_value)]);
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if_solar
       variables:
@@ -3530,7 +3249,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_what_if_solar', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_what_if_solar', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_solar_cumulative_title@@'
@@ -3551,9 +3270,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:
@@ -3574,10 +3290,11 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: heading
+    - type: custom:cjp-heading-card
       heading: '@@economy_subscription_title@@'
+      heading_style: subtitle
       icon: mdi:cash-clock
-    - type: markdown
+    - type: custom:cjp-markdown-card
       content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_explain@@\n\n@@economy_subscription_explain@@\n\n</details>"
       grid_options: *id001
     - type: entities
@@ -3586,23 +3303,7 @@ views:
         name:
           type: entity
       grid_options: *id001
-    - type: markdown
-      card_mod:
-        style:
-          .: |
-            ha-card {
-              --markdown-table-border-color: transparent
-            }
-          ha-markdown$: |
-            table, th, td {
-              border: none !important;
-            }
-            table {
-              border-collapse: collapse;
-            }
-            table tbody tr:not(:only-child):nth-child(odd) td {
-              background: rgba(127, 127, 127, 0.08);
-            }
+    - type: custom:cjp-markdown-card
       content: |-
         {% set e = states.sensor.cjp_economy.attributes %}
         {% set sub = e.subscription_total %}
@@ -3628,7 +3329,7 @@ views:
         {% if sub.comparable_months %}**@@economy_subscription_total@@ ({{ sub.comparable_months }}):** {{ '%.2f' | format(sub.recorded_cost) }} @@valuta@@ &rarr; {{ '%.2f' | format(sub.price) }} @@valuta@@ &middot; @@economy_subscription_difference@@ {{ '%.2f' | format(sub.saving) }} @@valuta@@{% endif %}
         {%- endif %}
       grid_options: *id001
-    - type: custom:config-template-card
+    - type: custom:cjp-template-card
       entities:
       - sensor.cjp_economy
       variables:
@@ -3650,7 +3351,7 @@ views:
         type: conditional
         conditions: "${points > 0 ? [{condition: 'state', entity: 'sensor.cjp_economy', state_not: '__no_points__'}] : [{condition: 'state', entity: 'sensor.cjp_economy', state: '__no_points__'}]}"
         card:
-          type: custom:apexcharts-card
+          type: custom:cjp-chart-card
           header:
             show: true
             title: '@@what_if_chart_subscription_title@@'
@@ -3671,9 +3372,6 @@ views:
               legend_value: false
               in_header: false
           apex_config:
-            tooltip:
-              shared: true
-              intersect: false
             chart:
               height: 280px
             dataLabels:

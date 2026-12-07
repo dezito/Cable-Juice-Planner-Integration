@@ -72,13 +72,23 @@ test requirements in the active environment:
 python -m pip install -r requirements_test.txt
 ```
 
+## JavaScript tests of the dashboard cards
+
+`tests/frontend/` holds the JavaScript tests of the bundled cards (`custom_components/<domain>/frontend/<prefix>-cards.js`);
+the folder is the same in BattMind and Cable Juice Planner. `tests/test_frontend_js.py` runs every `*_test.js` with Node
+(on the GitHub runner Node is installed). Without Node the tests are skipped; set `CARDS_JS_RUNTIME` to a Node executable,
+or to an Electron one such as VS Code's `Code.exe` (run as Node), to run them anyway. `tests/frontend/run_tests.ps1` runs
+the same scripts on Windows and prints their output (`-ShowOutput`, or a test name to run only that one).
+`tests/test_frontend_shared.py` compares the shared regions of the cards file, `tests/frontend/` and
+`docs/development/dashboard-cards.md` with the sibling repository when it is checked out next to this one.
+
 ## GitHub Actions
 
 `.github/workflows/tests.yml` runs the whole suite on every push and pull request on a Linux runner with
 Python 3.14: it installs `requirements_test.txt` and runs `python -m pytest -q -n auto`, so it uses the same pinned
 dependencies and `pytest.ini` as a local run. The README's *Tests* badge shows the result for `main`.
 A second job in the same workflow, `ruff`, checks for errors only (`F` and `E9`, a pinned Ruff version, with
-`--target-version py313`: the Python of the oldest supported Home Assistant), so it also shows on the *Tests* badge.
+`--target-version py314`: the Python of the oldest supported Home Assistant), so it also shows on the *Tests* badge.
 Run the command from the workflow locally with that version. Fix findings by hand: an import that looks unused
 can be one the package passes on.
 `requirements_test.txt` pins the same Ruff version, so the shared Windows venv has it. Change it together with the

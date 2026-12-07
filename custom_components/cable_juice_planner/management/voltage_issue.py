@@ -40,6 +40,7 @@ def async_check_voltage(hass: HomeAssistant, entry: ConfigEntry) -> None:
         hass,
         DOMAIN,
         issue_id,
+        config_entry_id=entry.entry_id,
         is_fixable=True,
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,

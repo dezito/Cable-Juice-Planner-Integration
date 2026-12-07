@@ -97,13 +97,18 @@ Read the relevant documentation before changing behavior. In particular:
   `tests/test_detection.py` in sync. What the history cannot decide stays
   unknown and keeps the current value; never turn unknown into a default.
 - The config flow pre-fills the solar and battery power sensors from the Energy dashboard (`flow/energy_prefs.py`, the same
-  file as in BattMind; change both together and keep `tests/test_energy_prefs.py` in sync): `suggested_value` only, on empty
-  fields of the first setup; only a sole solar or battery source with an existing `sensor.` whose unit passes
+  file as in BattMind; change both together and keep `tests/test_energy_prefs.py` in sync): `suggested_value` only, on
+  fields of the first setup that are empty or at their default; only a sole solar or battery source with an existing
+  `sensor.` whose unit passes
   `unit_factor_to_w()` in `flow/detection.py` (W, kW, MW, mW, GW; not kWh, not no unit; deliberately stricter than
   `power_unit_known()`); not skipped for a sensor another car entry uses (`skip_used=False`), because the cars of one house
   share its solar and battery sensors, so every car gets the suggestion. For an inverted or two-sensor battery the
   suggestion is the sensor the Energy dashboard generates for it, which disappears if that Energy configuration is changed.
   The battery sign still comes from the recorder; a PyScript import or a restored backup wins.
+  The battery size (`powerwall_battery_size`) is also filled in from the Energy battery's usable capacity (`capacity` or
+  `entity_capacity`, rounded down to 0.1 kWh, 0.1–1000 kWh) when the field is empty or at its default; with `skip_used` it
+  follows the battery power sensor, and in CJP only together with a battery power suggestion.
+- Fields with a `visible` condition (`flow/schema.py` `VISIBLE`) keep their saved value while hidden.
 - BattMind reads the option `charger_power_entity_id` of this integration's
   config entries to leave the chargers out of its house consumption. Do not
   rename or move that option without changing BattMind too. It also reads
@@ -357,6 +362,32 @@ private agent memory). Update or remove a note when it stops being true.
   SITE_RELEASE_SECONDS. Planned hours follow the live house rule, never an empty house for lack of data; while the
   house is unknown only the beyond-full departure notice is sent.
 - Forecasts from other integrations are fetched before the job lock.
+
+### Dashboard cards (bundled frontend)
+- The dashboard uses the integration's own cards in `custom_components/<domain>/frontend/<prefix>-cards.js`
+  (`battmind-cards.js` / `cjp-cards.js`, `battmind-*` / `cjp-*` elements). They ship inside the integration and
+  are loaded with `frontend.add_extra_js_url`; never publish them as a separate HACS/marketplace card and never write
+  Lovelace resources (user decision).
+- BattMind and Cable Juice Planner each have their own copy (user decision). They must look and behave the same:
+  general changes (style, effects, chart engine, tooltip, zoom, bug fixes, in-card texts) are made in both
+  repositories in the same change, inside the `/* ---- shared ---- */` regions. Only integration-specific parts
+  (status tiles, insights, calendar, demo scenarios, element names) differ. The other copy lives in the sibling
+  repository; compare the shared regions before finishing.
+- The overview has no separate card for `sensor.<prefix>_current_charging_rule`: the status card sits in its place
+  and the charging history (`sensor.<prefix>_charging_history`) where the status section was (user decision).
+- The overview has a Read more only where it had one before the port (BattMind's overview has none, and no Status
+  heading). Headings have two levels in both dashboards: a group heading is `heading_style: title`, every section
+  heading `heading_style: subtitle` (user decisions).
+- The debug tab (effects and states with demo data) is added only when `input_boolean.dezito_show_debug_button`
+  exists; its content shows while the boolean is on. Its texts (effect labels, demo view, demo entity names) may be
+  Danish only; every other in-card text comes in every dashboard language.
+- The generated dashboard uses only the integration's own cards and Home Assistant's built-in cards and badges:
+  no third-party cards (Mushroom, Timer Bar, card-mod, ApexCharts, Config Template) and no `card_mod` styling
+  (user decision).
+- `tests/test_frontend_shared.py` compares the shared regions, `tests/frontend/` and
+  `docs/development/dashboard-cards.md` with the sibling repository when it is checked out; `tests/test_frontend_js.py`
+  runs the JavaScript tests (Node, or `CARDS_JS_RUNTIME`). Run both before finishing a change to the cards.
+- Details: `docs/development/dashboard-cards.md`.
 
 ### HACS default-catalog review
 
@@ -730,7 +761,7 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   price period (15 minutes or an hour) for 7 days, real and forecast in one list. The sell price in it has `sell_fee` off already, so a
   chart never takes it off again (a test checks that the chart has no placeholder); it is `null` where the plan has none (a sell price from the
   price history is one), never the buy price or 0. The forecast zone starts at the first forecast period and is empty without one.
-  It is as high as the highest price above 0, else as deep as the lowest price (1 when every price is 0). Prices may be
+  It sits on its own hidden 0..1 axis with the value 1, so it fills the chart's full height whatever the prices. Prices may be
   0 or negative: the title shows the true lowest, mean and highest price; only the ends of the colour scale are 5 % in
   from them, never past the mean. A chart's
   card lists the plan entity in `entities` (an empty list never re-renders the card, so the chart would stay as it was at
@@ -1037,7 +1068,7 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   entities after their input and keeps registered service names
   (`number.set_value`), except `notify`/`script` services. Since 2026.10 a
   device has `config_entry_id`; `config_entries` is deprecated, so support
-  both (minimum is 2025.12).
+  both (minimum is 2026.11; the `config_entries` fallback can be removed).
 - Any logged-in user may download a debug file, also through the signed link of the notification; only creating it
   needs an admin (user decision). The gaps in free text are accepted (user decision).
 
@@ -1153,6 +1184,12 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   Drive windows: work departure to homecoming (a homecoming at or before the departure is the next morning), trip
   departure to homecoming, spread driving 06:00–22:00 (the chart still spreads the km over the whole day). The switch is
   part of the plan hash.
+- Preheat (`engine/control/preheat.py`): `preheat_info` is the lifecycle, published as the charger action's `preheat`
+  attribute (`on`/`stop`/`off`), kept in the runtime state and forgotten after its departure day. `preheating` is only
+  the drive-statistics flag, written by `drive_efficiency` (and restored at startup). An unplug or a sure away (a
+  readable location, and nothing shows the car plugged in) ends it as `off`, never `stop`, and only after the drive
+  statistics read their flag. The charger blueprint starts only on a new `preheat_started_at` and stops only on
+  `on` -> `stop`; its fail-safe ignores the preheat triggers.
 
 ### Health checks (repairs)
 
@@ -1389,7 +1426,7 @@ Versioned GitHub actions are pinned to a commit SHA with the version in a commen
 3. After the last change, run Ruff as CI does (the `ruff` job in
    `.github/workflows/tests.yml`), from the repository root with the shared test
    venv's Python (`docs/development/testing.md`):
-   `python -m ruff check --select F,E9 --target-version py313 .`
+   `python -m ruff check --select F,E9 --target-version py314 .`
    Do not use `--fix`. `python -m ruff --version` must match the version the
    workflow pins; if Ruff is missing or differs, say so and do not report the
    check as passed.

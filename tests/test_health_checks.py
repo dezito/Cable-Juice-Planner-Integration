@@ -206,6 +206,7 @@ async def test_a_disabled_or_missing_entity_is_a_repair_until_it_is_back(hass, e
 
     found = issue(hass, entry, ISSUE_MISSING)
     assert found is not None and found.translation_key == ISSUE_MISSING and not found.is_fixable
+    assert found.config_entry_id == entry.entry_id  # removed with the entry
     assert found.severity == ir.IssueSeverity.WARNING
     assert found.translation_placeholders["prefix"] == "bm"
     assert found.translation_placeholders["disabled"] == "- sensor.charger_power"

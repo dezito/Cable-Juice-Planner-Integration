@@ -21,10 +21,13 @@ entities, and your automation does it – easiest with the blueprint that comes 
 | ↳ attribute `car_active` | only when [several cars use the charger](#several-cars-on-one-charger): `false` while this car is not the one plugged in |
 | ↳ attributes `charger`, `charger_number`, `charger_status_entity`, `charger_power_entity` | which charger the car is on now and that charger's status and power entities; they follow the car to another charger and are not part of `decision` |
 | ↳ attribute `updated` | the time of the latest calculation (heartbeat) |
+| ↳ attribute `preheat` | only with an EV integration: `on` while a preheating CJP started runs, `stop` when CJP asks to stop it (the car did not leave), `off` when there is none or the car was unplugged or is away from home (it drives: nothing to stop; a location that is unavailable, or a car the charger or its port still shows plugged in, is not away). Kept over a restart. Not part of `decision` |
+| ↳ attributes `preheat_departure`, `preheat_started_at`, `preheat_until`, `preheat_defrost` | the departure the preheating is for, when CJP started it, until when it runs at the latest (`on`: the end of the stop window, 3 × *Preheat minutes before* + 10 minutes after the departure) or when CJP asked for the stop (`stop`), and whether it freezes (times in ISO with the time zone) |
+| ↳ attribute `wake_request` | counts up each time CJP wakes the car; missing until the first wake-up and after a restart or reload of the integration. Not part of `decision` |
 | `sensor.cjp_<prefix>_charger_phase_1_amps` … `_3_amps` | the same current per phase as sensors |
 | `sensor.cjp_<prefix>_charging_watts` | the wanted charging power |
 | `sensor.cjp_<prefix>_charging_limit` | the wanted charge limit on the car in % (only with an EV integration) |
-| `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `defrost`) and `preheat_stop` |
+| `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure` as HH:MM, `departure_at` and `until` in ISO, `defrost`) and `preheat_stop` (data: `departure`, `departure_at`) |
 
 `wake_up` is sent when the cable or charge port is not ready and the car is at home. The regular check (every cron interval)
 never sends it while the car is away from home (the car's location entity is not `home`), whatever the charger's status or
@@ -466,6 +469,37 @@ If `charger_action` becomes unavailable, or its `updated` attribute is older tha
 current** (default 16 A) on **Fail-safe phases** (default 3) and sends the **Notification**. The variable
 `fail_safe` is `true` in your actions.
 
+### Preheating and wake-up
+
+CJP [preheats the car](rules/workplan.md#preheating) before a departure only when the car's climate entity (a climate
+entity, switch or button) is set up in the integration and preheating is on for the day or the trip. Without it the
+inputs of this section do nothing. They are all optional: leave them empty and the automation does what it did before.
+
+- **Car climate**: turned on (**HVAC mode** *Turn on*, or set to *Heat/cool*, *Heat* or *Auto*) when CJP starts the
+  preheating, and the **Temperature** is set (0 = keep the car's own). For a car without a climate entity use **Start
+  preheating** and **Stop preheating** (e.g. buttons); the variables `preheat_departure` and `preheat_defrost` can be
+  used in them.
+- **Defrost on/off**: only when CJP says it freezes (−1 °C or below outside or in the forecast; the lead time is then
+  doubled). **Seat and steering wheel heating on/off**: on every preheating.
+- **Wake up the car**: when CJP wakes the car (`wake_request` counts up) and before a preheating.
+- **Wait between car commands** (Car) is also the pause between these commands.
+
+**Stop.** When CJP asks for the stop (the car did not leave), the climate is turned off when it is not off – also in
+the car's own mode, e.g. `heating` – and the stop, defrost-off and seat-off actions run. A car that is unplugged
+(it drives) is never turned off. **Max duration** (default 120 min, 0 = none) is a safety net: at the first check (every
+5 minutes) after that long since CJP started it, the preheating is stopped once, but a climate you changed to another
+mode stays (with *Turn on* any mode but off counts). CJP's own stop still follows and turns off a climate that is still
+on, e.g. one the max left because the car reports its own mode.
+
+**Restarts.** The preheating is started on a new `preheat_started_at` while `preheat` is `on` (also a second preheating
+the same day), never when the attributes come back after a restart or a reload of Home Assistant or the integration,
+so a running preheating is not started again. A
+stop that comes back that way within 30 minutes is still carried out, for a climate that is still as the blueprint set
+it.
+
+These runs never touch the charging, also not in fail-safe. If you already act on `event.cjp_<prefix>_ev_request` in
+an automation of your own (see below), leave this section empty, or the car gets every command twice.
+
 ## Test your charger automation
 
 To find out whether your automation does what the plan asks, run the test: turn on **Test my charger automation**
@@ -473,6 +507,10 @@ under *Settings* on the dashboard (the switch `switch.cjp_<prefix>_charger_test_
 not full. CJP then publishes one charging current after the other on `sensor.cjp_<prefix>_charger_action`, reads
 the charger's power sensor, and shows the result as a table under the switch (the attribute `markdown` of
 `sensor.cjp_<prefix>_charger_test`). Click *Show the test result* to see it; it is open while the test runs.
+
+<p align="center">
+  <img src="images/settings-test-my-charger-automation.png" alt="The Test my charger automation section with its switch, the status and Show the test result" width="380">
+</p>
 
 As soon as CJP knows which steps it will try (a few seconds after the start), the table lists every one of them, so you
 can see what will be tested and how far the test is: ⏳ waits, ▶️ is tested now, and a step gets its result (✅, ⚠️,
@@ -624,13 +662,14 @@ What the test does and does not do:
 
 ## Your own automations
 
-Without the blueprint, e.g. the charge limit and the car requests:
+Without the blueprint, e.g. the charge limit and the car requests (the blueprint's
+[Preheating and wake-up](#preheating-and-wake-up) does the second; use one of them, not both):
 
 ```yaml
 alias: CJP - charge limit
 triggers:
   - trigger: state
-    entity_id: sensor.cjp_charging_limit
+    entity_id: sensor.cjp_<prefix>_charging_limit
 conditions:
   - "{{ trigger.to_state.state | is_number }}"
 actions:
@@ -643,7 +682,7 @@ actions:
 alias: CJP - wake and preheat the car
 triggers:
   - trigger: state
-    entity_id: event.cjp_ev_request
+    entity_id: event.cjp_<prefix>_ev_request
 actions:
   - choose:
       - conditions: "{{ trigger.to_state.attributes.event_type == 'wake_up' }}"

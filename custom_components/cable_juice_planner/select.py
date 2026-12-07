@@ -56,6 +56,12 @@ class CJPActiveCarSelect(SelectEntity):
         self.entity_id = f"select.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_active_car"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
 
@@ -118,6 +124,12 @@ class CJPSelect(CJPUpdatingEntity, SelectEntity, RestoreEntity):
         self._default = info["default"]
         if key not in PRIMARY_SELECT_SETTINGS:
             self._attr_entity_category = EntityCategory.CONFIG
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

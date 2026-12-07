@@ -579,7 +579,7 @@
         },
         "data_description": {
           "cron_interval": "Minuty między kontrolami planu i ładowania.",
-          "dashboard": "Dodaje gotowy panel Cable Juice Planner do paska bocznego dla tej instancji. Wymaga kart HACS mushroom, apexcharts-card, config-template-card i card-mod (opcjonalnie). Powiadomienie wymienia brakujące karty.",
+          "dashboard": "Dodaje gotowy panel Cable Juice Planner do paska bocznego dla tej instancji. Używa kart dołączonych do integracji, więc karty HACS nie są potrzebne.",
           "enable_diagnostic_file_log": "Zapisuje szczegółowy log do cable_juice_planner_PREFIX.log w folderze konfiguracji (2 MB na plik, 3 rotacje)."
         }
       },
@@ -1416,7 +1416,7 @@
         },
         "data_description": {
           "cron_interval": "Minuty między kontrolami planu i ładowania.",
-          "dashboard": "Dodaje gotowy panel Cable Juice Planner do paska bocznego dla tej instancji. Wymaga kart HACS mushroom, apexcharts-card, config-template-card i card-mod (opcjonalnie). Powiadomienie wymienia brakujące karty.",
+          "dashboard": "Dodaje gotowy panel Cable Juice Planner do paska bocznego dla tej instancji. Używa kart dołączonych do integracji, więc karty HACS nie są potrzebne.",
           "enable_diagnostic_file_log": "Zapisuje szczegółowy log do cable_juice_planner_PREFIX.log w folderze konfiguracji (2 MB na plik, 3 rotacje)."
         }
       },
@@ -2347,6 +2347,10 @@
     "circuit_zero_on_stop": {
       "title": "Limit obwodu jest ustawiany na 0 A, gdy samochód jest zatrzymany ({prefix})",
       "description": "Opcja **Ustaw limit obwodu na 0 A przy zatrzymaniu** jest włączona dla {prefix}. Każde zatrzymanie ustawia wtedy też limit obwodu na 0 A, więc samochód, który sam zaczyna ładować po podłączeniu, nie może ładować.\n\nJest to prawidłowe tylko, gdy ładowarka jest sama na swoim obwodzie. Jeśli obwód dzieli teraz inna ładowarka (na przykład dodana później), nie dostaje prądu, gdy plan tego samochodu mówi stop, czyli przez większość doby. Sprawdź, czy na obwodzie nie ma innej ładowarki. Jeśli jest, wyłącz opcję albo połącz ładowarki w polu **Ładowarki w tym samym obwodzie** na stronie Rozdział mocy: połączony obwód nigdy nie jest zmieniany przez tę opcję. Cable Juice Planner nie widzi ładowarek, które nie są połączone.\n\nJeśli ładowarka naprawdę jest sama, wybierz **Ignoruj** przy tej naprawie. Zniknie sama po wyłączeniu opcji. Wyłącz opcję przed usunięciem integracji lub jej automatyzacji, inaczej obwód pozostanie na 0 A."
+    },
+    "dashboard_custom_old_cards": {
+      "title": "Zapisany panel używa starych kart",
+      "description": "Zapisana kopia panelu Cable Juice Planner dla {name} nadal używa kart z wcześniejszych wersji (ApexCharts, Config Template lub Timer Bar). Karty integracji je zastępują, więc kopia może pokazywać błędy. Zresetuj panel przyciskiem Resetuj pulpit w integracji, aby uzyskać nowe karty, albo popraw kopię. Komunikat zniknie, gdy kopia będzie czysta lub panel zostanie zresetowany."
     }
   }
 }
