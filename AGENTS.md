@@ -1265,7 +1265,11 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
 - `blueprint_automation_lost` needs the automation to have been seen on first,
   so users with their own automation never get it. Automations without an
   `id` or outside `automations.yaml` (packages, YAML mode) are not found. A
-  registry-disabled automation counts as off.
+  registry-disabled automation counts as off. The charger blueprint's and the
+  car blueprint's automations are each judged on their own action sensor (seen
+  on once per sensor, `blueprint_seen_sensors` in the health store); the earlier
+  blueprint's are one group, and an automation of it that is on satisfies every
+  sensor and the other way round.
 - `charger_not_following` gets its events (`gave_up`, `no_rule`) from the
   engine through `JobResult.charger_problems`. Events while a charger test
   holds the charger and within `NOT_FOLLOWING_AFTER_TEST` minutes

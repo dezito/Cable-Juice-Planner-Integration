@@ -997,7 +997,7 @@ class HealthWatcher:
             return
         registry = er.async_get(self.hass)
         found: set[str] = set()
-        unclear = False
+        unclear: set[str | None] = set()
         # per judged group: the legacy one (None) and each action sensor of the new blueprints
         active: set[str | None] = set()
         disabled: dict[str | None, list[str]] = {}
@@ -1005,7 +1005,7 @@ class HealthWatcher:
             group = None if blueprint == LEGACY_BLUEPRINT_PATH else sensor
             entity_id = registry.async_get_entity_id("automation", "automation", automation_id)
             if entity_id is None:
-                unclear = True
+                unclear.add(group)
                 continue
             found.add(entity_id)
             entry = registry.async_get(entity_id)
@@ -1014,7 +1014,7 @@ class HealthWatcher:
                 # disabled in the entity registry: it has no state at all, and it is off
                 disabled.setdefault(group, []).append(str(entry.name or entry.original_name or entity_id))
             elif state is None or state.state not in AUTOMATION_STATES:
-                unclear = True
+                unclear.add(group)
             elif state.state == "on":
                 active.add(group)
             else:
@@ -1026,6 +1026,7 @@ class HealthWatcher:
             changed = True
         # the sensors that are not the car's or its chargers' any more are forgotten
         seen = [sensor for sensor in self._data["blueprint_seen_sensors"] if sensor in sensors]
+        dropped = len(seen) != len(self._data["blueprint_seen_sensors"])
         for sensor in sorted(active - {None}):
             if sensor not in seen:
                 seen.append(sensor)
@@ -1036,18 +1037,24 @@ class HealthWatcher:
             self._save()
         lost: list[str] = []
         flagged = False
+        blocked = False
         if self._data["blueprint_seen"] and not active:
+            # any automation that can't be judged may be on: it would be the one that is missing
             flagged = True
+            blocked |= bool(unclear)
             lost += disabled.get(None, [])
         for sensor in seen:
-            if sensor not in active:
+            # the earlier blueprint's automation does both jobs, so it satisfies every sensor
+            if sensor not in active and None not in active:
                 flagged = True
+                blocked |= sensor in unclear or None in unclear
                 lost += disabled.get(sensor, [])
         if flagged:
-            if not unclear:
+            if not blocked:
                 # every automation is off, or none is left in automations.yaml (then NOTHING is shown)
                 self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(lost)})
-        elif active:
+        elif active or (dropped and not unclear):
+            # a sensor that is not the car's or its chargers' any more is not judged: its repair goes
             self._set_issue(ISSUE_BLUEPRINT, False, {})
 
     # ------------------------------------------------------------------ #

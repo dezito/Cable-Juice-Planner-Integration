@@ -264,6 +264,13 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] Restart and notification take part in the merge of a shared charger's automations: two cars with different ones give
   variants and a note to choose one, and one car's restart or notification is lost. Leave them out of the disagreement
   check and keep the differing values in each car's own block
+- [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
+  car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
+- [ ] The list of the lost-automation repair shows only the disabled ones: a deleted charger automation next to a disabled
+  car automation lists only the car's (the "–" means deleted only when nothing is disabled)
+- [ ] While `blueprint_update_charger_control` is open, `_async_check_single_entity_inputs` skips the earlier blueprint: with
+  the new name that is every user until the update is done
+- [ ] `blueprint_automation_ids` is only used by tests now
 - [ ] The file of a charger's owner is only written while the owner is loaded: an owner that fails to set up leaves the
   charger's block in no file until it runs
 - [ ] ha-dev (charger-units instance) restarted; the repair, the recipe file and the log (blocking calls) not read: needs

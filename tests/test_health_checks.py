@@ -1189,6 +1189,63 @@ async def test_the_sensors_seen_on_are_kept_over_a_restart(hass, entry, automati
     second.stop()
 
 
+async def test_going_back_to_the_earlier_automation_is_no_repair(hass, entry, automations, watchers) -> None:
+    """The new automations were on, the user turned them off and the earlier one on again: it does both jobs."""
+    watcher, entities = _split(hass, automations, watchers, entry, legacy="off")
+    await start(hass, watcher)
+    for key in ("car", "charger"):
+        assert hass.states.get(entities[key]).state == "on"
+    hass.states.async_set(entities["legacy"], "on", {"friendly_name": "Legacy"})
+    await settle(hass)
+    for key in ("car", "charger"):
+        hass.states.async_set(entities[key], "off", {"friendly_name": key})
+        await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+    write_automations(automations, blueprint_item(OTHER_ID))  # the new ones deleted
+    hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+    await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+
+async def test_an_automation_that_cannot_be_judged_in_another_group_does_not_hold_back_a_lost_one(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    other = register_automation(hass, "1700000000009", "unavailable", "Other charger")
+    write_automations(
+        automations,
+        blueprint_item(AUTOMATION_ID, ACTION, CAR_BLUEPRINT),
+        blueprint_item(CHARGER_ID, CHARGER_ACTION, CHARGER_BLUEPRINT),
+        blueprint_item("1700000000009", "sensor.cjp_charger_9_charger_action", CHARGER_BLUEPRINT),
+    )
+    watcher._charger_action_sensors = lambda: [CHARGER_ACTION, "sensor.cjp_charger_9_charger_action"]
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None and found.translation_placeholders["automations"] == "- Charger"
+    assert other
+
+
+async def test_a_charger_that_is_no_longer_the_cars_takes_its_repair_with_it(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+    await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is not None
+
+    watcher._charger_action_sensors = lambda: []  # the charger was taken off the car
+    await watcher.async_check()
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+
+@pytest.mark.parametrize("stored", [None, "sensor.x", [1, "sensor.cjp_charger_1_charger_action", None]])
+async def test_the_sensors_seen_on_are_read_from_the_store_as_a_list_of_texts_only(hass, entry, automations, watchers, storage, stored) -> None:
+    seed(storage, entry, {"blueprint_seen": False, "blueprint_seen_sensors": stored, "status_unknown": {}, "charger_events": []})
+    watcher = make(hass, entry, automations, watchers, charger_action_sensors=lambda: [CHARGER_ACTION])
+    await watcher.async_load()
+    assert watcher._data["blueprint_seen_sensors"] == ([CHARGER_ACTION] if isinstance(stored, list) else [])
+
+
 async def test_a_blueprint_repair_stays_ignored(hass, entry, automations, watchers) -> None:
     write_automations(automations, blueprint_item(AUTOMATION_ID))
     entity_id = register_automation(hass, state="on")
