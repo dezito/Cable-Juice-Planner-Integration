@@ -1,0 +1,205 @@
+"""The setup of the earlier blueprint, split in the charger blueprint and the car blueprint (management/blueprint_recipe.py)."""
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from homeassistant.components.automation import DOMAIN as AUTOMATION
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+
+from custom_components.cable_juice_planner.const import DOMAIN
+from custom_components.cable_juice_planner.management.automation_inputs import (
+    CAR_BLUEPRINT_PATH,
+    CHARGER_BLUEPRINT_PATH,
+    LEGACY_BLUEPRINT_PATH,
+)
+from custom_components.cable_juice_planner.management.blueprint_install import SOURCE
+from custom_components.cable_juice_planner.management.blueprint_recipe import (
+    blueprint_inputs,
+    build_recipe,
+    legacy_automations,
+    recipe_name,
+    write_recipe,
+)
+
+CAR = "sensor.cjp_one_charger_action"
+OTHER_CAR = "sensor.cjp_two_charger_action"
+CHARGER = "sensor.cjp_charger_1_charger_action"
+OTHER_CHARGER = "sensor.cjp_charger_2_charger_action"
+STEP = [{"action": "switch.turn_on", "target": {"entity_id": "switch.x"}}]
+OTHER_STEP = [{"action": "switch.turn_off", "target": {"entity_id": "switch.y"}}]
+
+
+def _old(sensor: str, **inputs: Any) -> dict:
+    return {"id": "1", "alias": "old", "use_blueprint": {"path": LEGACY_BLUEPRINT_PATH, "input": {"action_sensor": sensor, **inputs}}}
+
+
+def _recipe(*old: dict, **more: Any):
+    return build_recipe(
+        list(old), car_sensor=CAR, car_title="Car one", charger_sensor=CHARGER, charger_title="Charger 1",
+        charger_sensors=(CHARGER,), **more,
+    )
+
+
+def _automations(text: str) -> list[dict]:
+    return yaml.safe_load(text)
+
+
+def test_the_inputs_of_the_new_blueprints_are_what_the_split_is_made_from() -> None:
+    charger, car = blueprint_inputs("control_charger.yaml"), blueprint_inputs("control_car.yaml")
+    assert {"start_actions", "circuit_actions", "enable_actions"} <= charger - car
+    assert {"car_start_actions", "preheat_climate", "wake_actions", "wait_for_charger"} <= car - charger
+    assert {"charging_states", "restart_actions", "fail_safe_minutes", "notify_actions"} <= charger & car
+    # everything the earlier blueprint has is in one of the new ones, except the charger's input that the car reads itself now
+    assert blueprint_inputs("charger_control.yaml") - charger - car == set()
+
+
+def test_the_automations_of_the_earlier_blueprint_are_found(tmp_path: Path) -> None:
+    path = tmp_path / "automations.yaml"
+    path.write_text(
+        yaml.safe_dump([
+            _old(CAR, start_actions=STEP),
+            {"id": "2", "use_blueprint": {"path": CAR_BLUEPRINT_PATH, "input": {"action_sensor": CAR}}},
+            {"id": "3", "alias": "own", "triggers": []},
+            _old(CAR),
+        ]),
+        encoding="utf-8",
+    )
+    assert [automation["use_blueprint"]["input"].get("start_actions") for automation in legacy_automations(str(path))] == [STEP, None]
+
+
+def test_a_file_that_cannot_be_read_is_not_known_to_have_none(tmp_path: Path) -> None:
+    assert legacy_automations(str(tmp_path / "missing.yaml")) == []
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("- id: [unclosed\n", encoding="utf-8")
+    assert legacy_automations(str(broken)) is None
+    not_a_list = tmp_path / "dict.yaml"
+    not_a_list.write_text("a: 1\n", encoding="utf-8")
+    assert legacy_automations(str(not_a_list)) is None
+    secret = tmp_path / "secret.yaml"
+    secret.write_text("- id: '1'\n  alias: !secret name\n", encoding="utf-8")
+    assert legacy_automations(str(secret)) is None  # a secret is never read out into a file of the recipe
+
+
+def test_the_charger_steps_go_to_the_chargers_automation_and_the_cars_to_the_cars() -> None:
+    recipe = _recipe(_old(
+        CAR, start_actions=STEP, circuit_actions=[], car_start_actions=OTHER_STEP, wake_actions=[], preheat_climate=["climate.car"],
+        charging_states=["charging"], fail_safe_minutes=30, command_delay=3, car_command_delay=2,
+    ))
+    assert (recipe.chargers, recipe.cars) == (1, 1)
+    charger, car = _automations(recipe.text)
+    assert charger["use_blueprint"]["path"] == CHARGER_BLUEPRINT_PATH and car["use_blueprint"]["path"] == CAR_BLUEPRINT_PATH
+    assert charger["use_blueprint"]["input"] == {
+        "action_sensor": CHARGER, "start_actions": STEP, "circuit_actions": [], "charging_states": ["charging"], "fail_safe_minutes": 30, "command_delay": 3,
+    }
+    assert car["use_blueprint"]["input"] == {
+        "action_sensor": CAR, "car_start_actions": OTHER_STEP, "wake_actions": [], "preheat_climate": ["climate.car"],
+        "charging_states": ["charging"], "fail_safe_minutes": 30, "car_command_delay": 2,
+    }
+    assert charger["alias"] == "Cable Juice Planner - Charger 1" and car["alias"] == "Cable Juice Planner - Car one"
+
+
+def test_a_car_without_charger_steps_gets_no_automation_for_the_charger() -> None:
+    recipe = _recipe(_old(CAR, car_start_actions=STEP, start_actions=[], amps_actions=[]))
+    assert (recipe.chargers, recipe.cars) == (0, 1)
+    assert [automation["use_blueprint"]["path"] for automation in _automations(recipe.text)] == [CAR_BLUEPRINT_PATH]
+
+
+def test_a_charger_without_car_steps_gets_no_automation_for_the_car() -> None:
+    recipe = _recipe(_old(CAR, start_actions=STEP, car_start_actions=[], car_limit_actions=[]))
+    assert (recipe.chargers, recipe.cars) == (1, 0)
+    assert [automation["use_blueprint"]["path"] for automation in _automations(recipe.text)] == [CHARGER_BLUEPRINT_PATH]
+
+
+def test_an_automation_of_the_chargers_own_sensor_stays_the_chargers() -> None:
+    """It never commanded a car: car steps it holds are not carried over, and it is said so."""
+    recipe = build_recipe(
+        [_old(OTHER_CHARGER, start_actions=STEP, car_start_actions=OTHER_STEP)],
+        car_sensor=CAR, car_title="Car one", charger_sensor=CHARGER, charger_title="Charger 1", charger_sensors=(CHARGER, OTHER_CHARGER),
+    )
+    assert (recipe.chargers, recipe.cars) == (1, 0)
+    [charger] = _automations(recipe.text)
+    assert charger["use_blueprint"]["input"]["action_sensor"] == OTHER_CHARGER and charger["use_blueprint"]["input"]["start_actions"] == STEP
+    assert "car_start_actions" not in charger["use_blueprint"]["input"]
+    assert recipe.dropped == ["car_start_actions"]
+
+
+def test_an_automation_of_another_sensor_is_not_carried_over() -> None:
+    recipe = _recipe(_old(OTHER_CAR, start_actions=STEP, car_start_actions=STEP), _old("sensor.unknown", start_actions=STEP))
+    assert recipe.text == "" and (recipe.chargers, recipe.cars) == (0, 0)
+
+
+def test_cars_on_one_charger_become_one_automation_of_the_charger_when_they_agree() -> None:
+    master = _old(CAR, start_actions=STEP, circuit_actions=OTHER_STEP, car_start_actions=STEP)
+    other = _old(CAR, start_actions=STEP, circuit_actions=[], car_start_actions=OTHER_STEP)
+    recipe = _recipe(master, other)
+    chargers = [a for a in _automations(recipe.text) if a["use_blueprint"]["path"] == CHARGER_BLUEPRINT_PATH]
+    assert recipe.chargers == 1 and len(chargers) == 1
+    assert chargers[0]["use_blueprint"]["input"]["circuit_actions"] == OTHER_STEP  # what one of them had empty is not a disagreement
+    assert "choose" not in recipe.text.lower()
+
+
+def test_cars_on_one_charger_that_disagree_give_each_variant_and_a_note() -> None:
+    recipe = _recipe(_old(CAR, start_actions=STEP), _old(CAR, start_actions=OTHER_STEP))
+    chargers = _automations(recipe.text)
+    assert recipe.chargers == 1 and len(chargers) == 2
+    assert [a["use_blueprint"]["input"]["start_actions"] for a in chargers] == [STEP, OTHER_STEP]
+    assert [a["alias"] for a in chargers] == ["Cable Juice Planner - Charger 1 (1)", "Cable Juice Planner - Charger 1 (2)"]
+    assert "Use ONE of the 2" in recipe.text
+
+
+def test_inputs_the_new_blueprints_do_not_have_are_listed_and_left_out() -> None:
+    recipe = _recipe(_old(CAR, start_actions=STEP, old_input="x"))
+    assert recipe.dropped == ["old_input"]
+    assert "old_input" not in _automations(recipe.text)[0]["use_blueprint"]["input"]
+    assert "# Not used by the new blueprints: old_input" in recipe.text
+
+
+def test_every_input_of_the_recipe_is_an_input_of_its_blueprint() -> None:
+    inputs = {key: STEP for key in blueprint_inputs("charger_control.yaml") if key.endswith("_actions")}
+    recipe = _recipe(_old(CAR, **inputs))
+    names = {CHARGER_BLUEPRINT_PATH: blueprint_inputs("control_charger.yaml"), CAR_BLUEPRINT_PATH: blueprint_inputs("control_car.yaml")}
+    for automation in _automations(recipe.text):
+        blueprint = automation["use_blueprint"]
+        assert set(blueprint["input"]) <= names[blueprint["path"]]
+
+
+def test_the_recipe_is_written_once_and_only_when_it_changes(tmp_path: Path) -> None:
+    path = tmp_path / recipe_name("one")
+    assert path.name == "cable_juice_planner_one_blueprint_setup.yaml"
+    write_recipe(str(path), "a\n")
+    stamp = path.stat().st_mtime_ns
+    write_recipe(str(path), "a\n")
+    assert path.stat().st_mtime_ns == stamp
+    write_recipe(str(path), "b\n")
+    assert path.read_text(encoding="utf-8") == "b\n" and not (tmp_path / f"{path.name}.tmp").exists()
+
+
+@pytest.fixture
+def blueprints(hass: HomeAssistant, tmp_path: Path) -> None:
+    hass.config.config_dir = str(tmp_path)
+    target = tmp_path / "blueprints" / "automation" / DOMAIN
+    target.mkdir(parents=True)
+    for name in ("control_charger.yaml", "control_car.yaml"):
+        shutil.copy(SOURCE / name, target)
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_the_automations_of_the_recipe_load_in_home_assistant(hass: HomeAssistant, blueprints: None) -> None:
+    recipe = _recipe(_old(
+        CAR, start_actions=STEP, amps_actions=OTHER_STEP, circuit_actions=STEP, car_start_actions=OTHER_STEP, car_limit_actions=STEP,
+        preheat_climate=["climate.car"], charger_status=["sensor.status"], charging_states=["charging"], power_threshold=500, check_charging=True,
+        command_delay=0, fail_safe_amps=10, restart_max=3, wait_for_charger=True,
+    ))
+    automations = _automations(recipe.text)
+    assert len(automations) == 2
+    assert await async_setup_component(hass, AUTOMATION, {AUTOMATION: [{"id": str(index), **automation} for index, automation in enumerate(automations)]})
+    await hass.async_block_till_done()
+    assert {state.entity_id for state in hass.states.async_all(AUTOMATION)} == {
+        "automation.cable_juice_planner_charger_1", "automation.cable_juice_planner_car_one",
+    }
