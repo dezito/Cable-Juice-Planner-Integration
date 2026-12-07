@@ -60,6 +60,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 tests/                                   Pytest suite
 ├── conftest.py                          Shared fixtures and simulated HA entities
 ├── test_engine.py / test_economy.py     Engine and cost/economy behavior
+├── test_reference_scenarios.py          Charge plans of realistic days locked to their result (action, periods with kWh and price, limit): a planner change shows here and is taken over on purpose
 ├── test_shadow_plan.py                  The shadow plan: the same plan as a real run with those settings, and no trace on the engine, the job result or what the job publishes
 ├── test_charging_method.py              The charging method select: start from an older version with the removed fill_up switch (the repair), backup or PyScript helper, every method with the work plan, what the engine reads
 ├── test_charging_always_off.py          The methods Always charge and Do not charge: no planned hours or notifications, the control, manual charging
