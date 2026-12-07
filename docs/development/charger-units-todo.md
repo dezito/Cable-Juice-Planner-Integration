@@ -254,7 +254,9 @@ automation per car, is split in one for the charger and one for the car. The old
 
 - [x] The health check `blueprint_automation_lost` judges the charger blueprint's and the car blueprint's automations
   each on its own action sensor (seen on once per sensor, kept in the health store as `blueprint_seen_sensors`); the
-  earlier blueprint's is judged as a group and is satisfied by any automation of the new ones that is on
+  earlier blueprint's is judged as a group and is satisfied by any automation of the new ones that is on, and the other
+  way round (also for a car's non-default chargers); an unclear automation holds back only its own group; a sensor that
+  is no longer the car's is forgotten with its repair
 - [ ] A car-only setup loses the status aliases: `status_aliases` needs CJP's status entity in `charger_status`, and the
   car blueprint tells users not to add it there
 - [ ] `car_start_delay` is counted from the trigger in the car blueprint, no longer from after the charger's command chain

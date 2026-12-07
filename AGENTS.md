@@ -1269,7 +1269,9 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   car blueprint's automations are each judged on their own action sensor (seen
   on once per sensor, `blueprint_seen_sensors` in the health store); the earlier
   blueprint's are one group, and an automation of it that is on satisfies every
-  sensor and the other way round.
+  sensor and the other way round. An automation that can't be judged holds back
+  only its own group; a sensor that is no longer the car's is forgotten with its
+  repair.
 - `charger_not_following` gets its events (`gave_up`, `no_rule`) from the
   engine through `JobResult.charger_problems`. Events while a charger test
   holds the charger and within `NOT_FOLLOWING_AFTER_TEST` minutes

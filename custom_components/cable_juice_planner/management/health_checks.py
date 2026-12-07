@@ -984,13 +984,16 @@ class HealthWatcher:
     async def _async_check_blueprint(self) -> None:
         """The automations made from the charger blueprints. Seen on once: then a disabled or deleted one is a repair.
 
-        The earlier blueprint (charger and car in one automation) is judged as one: it is fine while any automation of the car's
-        sensors is on, also one of the new blueprints (the user moved on). The charger blueprint and the car blueprint are judged
-        each on its own action sensor: once the automation of a sensor has been seen on, it must stay on, whatever the automation
-        of the other sensor does.
+        The earlier blueprint (charger and car in one automation) is judged as one group: it is fine while any automation of the
+        car's sensors is on, also one of the new blueprints (the user moved on). The charger blueprint and the car blueprint are
+        judged each on its own action sensor: once the automation of a sensor has been seen on, it must stay on, whatever the
+        automation of the other sensor does. An automation of the earlier blueprint that is on does both jobs, so it satisfies
+        every sensor (a simplification for a car with several chargers: it did its default charger's).
 
         automations.yaml is read in the executor. An automation that can't be found in the entity registry or has no state yet
-        is not judged, and neither is a file that can't be read: the repair stays as it is then."""
+        is not judged: it holds back only the group it belongs to (the earlier group is held back by any of them, a sensor's
+        also by the earlier group), and a group that can't be judged leaves the repair as it is. So does a file that can't be
+        read. A sensor that is not the car's or its chargers' any more is forgotten, and its repair goes with it."""
         sensors = [self._action_sensor, *self._charger_action_sensors()]
         items = await self.hass.async_add_executor_job(blueprint_automations, self._automations_path, *sensors)
         if self._stopped or items is None:
@@ -1035,26 +1038,23 @@ class HealthWatcher:
             changed = True
         if changed:
             self._save()
-        lost: list[str] = []
-        flagged = False
-        blocked = False
+        # the groups that have lost their automation, each with whether it can be judged now
+        lost: list[tuple[str | None, bool]] = []
         if self._data["blueprint_seen"] and not active:
             # any automation that can't be judged may be on: it would be the one that is missing
-            flagged = True
-            blocked |= bool(unclear)
-            lost += disabled.get(None, [])
+            lost.append((None, not unclear))
         for sensor in seen:
             # the earlier blueprint's automation does both jobs, so it satisfies every sensor
             if sensor not in active and None not in active:
-                flagged = True
-                blocked |= sensor in unclear or None in unclear
-                lost += disabled.get(sensor, [])
-        if flagged:
-            if not blocked:
-                # every automation is off, or none is left in automations.yaml (then NOTHING is shown)
-                self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(lost)})
-        elif active or (dropped and not unclear):
-            # a sensor that is not the car's or its chargers' any more is not judged: its repair goes
+                lost.append((sensor, sensor not in unclear and None not in unclear))
+        judged = [group for group, clear in lost if clear]
+        if judged:
+            # every automation is off, or none is left in automations.yaml (then NOTHING is shown)
+            names = [name for group in judged for name in disabled.get(group, [])]
+            self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(names)})
+        elif dropped or (active and not lost):
+            # a sensor that is not the car's or its chargers' any more is not judged: its repair goes with it (the repair of
+            # a group that can't be judged now is raised again when it is)
             self._set_issue(ISSUE_BLUEPRINT, False, {})
 
     # ------------------------------------------------------------------ #

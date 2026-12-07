@@ -1225,6 +1225,34 @@ async def test_an_automation_that_cannot_be_judged_in_another_group_does_not_hol
     assert found is not None and found.translation_placeholders["automations"] == "- Charger"
 
 
+async def test_a_group_that_cannot_be_judged_holds_back_only_itself(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    hass.states.async_set(entities["charger"], "unavailable", {"friendly_name": "Charger"})
+    hass.states.async_set(entities["car"], "off", {"friendly_name": "Car"})
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None and found.translation_placeholders["automations"] == "- Car"  # the charger's is not judged
+
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None and found.translation_placeholders["automations"] == "- Car\n- Charger"
+
+
+async def test_a_charger_taken_off_the_car_takes_its_repair_also_while_the_car_automation_cannot_be_judged(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+    await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is not None
+
+    hass.states.async_set(entities["car"], "unavailable", {"friendly_name": "Car"})
+    watcher._charger_action_sensors = lambda: []
+    await watcher.async_check()
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None  # the car's is raised when it can be judged, if it is lost
+
+
 async def test_a_charger_that_is_no_longer_the_cars_takes_its_repair_with_it(hass, entry, automations, watchers) -> None:
     watcher, entities = _split(hass, automations, watchers, entry)
     await start(hass, watcher)
