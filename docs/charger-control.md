@@ -222,6 +222,10 @@ only while something is plugged in and the car chosen last has started and is no
 guest is never a sample for finding the car from the log.
 The dashboard of the car that was chosen last on the charger (the one that charges the guest) shows under *Charger* that a guest
 is plugged in there (attribute `guest_on` of its *Chargers* sensor), also when that car itself is plugged in on another charger.
+When that car is found on another charger from its own cable sensor, or chosen there, while the guest is still plugged in, the guest is handed to another car of the
+charger: its manual charging switches are turned on as the first car's were (the first car's are turned off), the guest goes on
+charging, and you get a message about it. Only when no other car of the charger has started and is free, the guest is over
+and the car is taken to be where it was found.
 
 **A short unplug is the same plug-in.** When the charger is plugged in again less than two minutes after it was
 unplugged (it restarted, or the cable was pushed in again), the car that was chosen is chosen again, as the same

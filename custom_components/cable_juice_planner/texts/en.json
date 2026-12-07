@@ -8,7 +8,8 @@
       "guest": "Guest car",
       "selected": "{car} chosen on {charger}",
       "selected_guest": "Guest car on {charger}: charge it with the manual switches of {car}",
-      "assumed": "No answer for an hour: {car} is assumed on {charger}, as it usually is at this time of the week. Wrong? Choose the car in the select"
+      "assumed": "No answer for an hour: {car} is assumed on {charger}, as it usually is at this time of the week. Wrong? Choose the car in the select",
+      "guest_moved": "{car} was found at {found}. The guest car at {charger} goes on being charged with the manual switches of {substitute}."
     },
     "charger_upgrade": {
       "car_line": "- **{car}** – charger: {charger}; backup: {backup}",

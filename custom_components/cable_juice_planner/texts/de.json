@@ -8,7 +8,8 @@
       "guest": "Gastauto",
       "selected": "{car} an {charger} gewählt",
       "selected_guest": "Gastauto an {charger}: mit den manuellen Schaltern von {car} laden",
-      "assumed": "Seit einer Stunde keine Antwort: An {charger} wird {car} angenommen, weil dieses Auto zu dieser Zeit der Woche meistens angeschlossen ist. Falsch? Das Auto in der Auswahl ändern"
+      "assumed": "Seit einer Stunde keine Antwort: An {charger} wird {car} angenommen, weil dieses Auto zu dieser Zeit der Woche meistens angeschlossen ist. Falsch? Das Auto in der Auswahl ändern",
+      "guest_moved": "{car} wurde an {found} gefunden. Das Gastauto an {charger} wird mit den manuellen Schaltern von {substitute} weitergeladen."
     },
     "charger_upgrade": {
       "car_line": "- **{car}** – Ladestation: {charger}; Backup: {backup}",

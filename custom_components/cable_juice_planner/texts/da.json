@@ -8,7 +8,8 @@
       "guest": "Gæstebil",
       "selected": "{car} valgt på {charger}",
       "selected_guest": "Gæstebil på {charger}: lad den med {car}s manuelle kontakter",
-      "assumed": "Ingen svarede i en time: {car} antages på {charger}, fordi det plejer at være den bil på denne ugedag og tid. Forkert? Vælg bilen i valglisten"
+      "assumed": "Ingen svarede i en time: {car} antages på {charger}, fordi det plejer at være den bil på denne ugedag og tid. Forkert? Vælg bilen i valglisten",
+      "guest_moved": "{car} er fundet på {found}. Gæstebilen på {charger} lades videre med {substitute}s manuelle kontakter."
     },
     "charger_upgrade": {
       "car_line": "- **{car}** – lader: {charger}; backup: {backup}",

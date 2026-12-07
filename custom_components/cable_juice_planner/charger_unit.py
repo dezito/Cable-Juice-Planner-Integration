@@ -188,14 +188,19 @@ class ChargerUnit:
             return None
         return cars[0].entry_id
 
-    def _plugged_elsewhere(self, car_id: str) -> bool:
-        """The car is taken to be the one plugged in on another charger: it is not on this one too."""
+    def _plugged_elsewhere(self, car_id: str, found: bool = False) -> bool:
+        """The car is taken to be the one plugged in on another charger: it is not on this one too. found: the car is found
+        here from its own cable sensor, so it may leave a guest it only stands in for (another car takes the guest over)."""
         car = self.hass.config_entries.async_get_entry(car_id)
         current = current_charger_id(car) if car is not None else None
-        return (
+        if not (
             current is not None and current != self.entry.entry_id
             and active_car_id(self.hass, current) == car_id and not _surely_unplugged(self.hass, current)
-        )
+        ):
+            return False
+        # the car only stands in for a guest there: it is free to be here when another car can take the guest over
+        other = self.hass.config_entries.async_get_entry(current)
+        return not (found and other is not None and other.data.get(CONF_GUEST) and guest_substitute(self.hass, other, car_id) is not None)
 
     def _coordinator(self):
         """A set up car of the charger (its texts are loaded): it knows the charger's states and how the user is notified."""
@@ -510,7 +515,7 @@ class ChargerUnit:
             if self._cancel_ask:
                 self._cancel_ask()
                 self._ask_later(None)
-        elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]) and not self._plugged_elsewhere(reported[0]):
+        elif reported and self._detector.is_home(reported[0]) and self._ready(reported[0]) and not self._plugged_elsewhere(reported[0], found=True):
             _LOGGER.info("%s: car found from its cable sensor", self.entry.title)
             # a car that reported while the trial charge ran (or because of it) is labelled so: its cable sensor is the evidence
             _store_active_car(self.hass, self.entry, reported[0], auto=True, method=METHOD_TRIAL_CHARGE if self._trial is not None else METHOD_PLUG_SENSOR)
@@ -777,6 +782,21 @@ class ChargerUnit:
         persistent_notification.async_create(self.hass, message, title=title, notification_id=f"cjp_charger_{number}_assumed_car")
         self.entry.async_create_task(
             self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car_assumed"
+        )
+
+    @callback
+    def notify_guest_moved(self, leaving: ConfigEntry | None, substitute: ConfigEntry, found_on: ConfigEntry) -> None:
+        """Tell the user that the guest is charged with another car's switches now: the car it stood in for is back."""
+        coordinator = self._coordinator()
+        if coordinator is None or leaving is None:
+            return
+        message = coordinator.t(
+            "ui.charger_choice.guest_moved", car=car_label(leaving), found=found_on.title, charger=self.entry.title, substitute=car_label(substitute)
+        )
+        title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
+        self.entry.async_create_task(
+            self.hass, coordinator._async_notify({"message": message, "title": title, "data": {"tag": f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_guest_moved"}}),
+            name="cjp_guest_moved",
         )
 
     @callback
@@ -1182,7 +1202,56 @@ def _store_active_car(
         return
     for other in charger_entries(hass):
         if other.entry_id != charger.entry_id and other.data.get(CONF_ACTIVE_CAR) == car_id:
+            # the car was the stand-in of a guest there: another car of that charger takes the guest over, and charges on
+            if other.data.get(CONF_GUEST) and async_hand_over_guest(hass, other, car_id, charger) is not None:
+                continue
             _store_active_car(hass, other, None)
+
+
+@callback
+def guest_substitute(hass: HomeAssistant, charger: ConfigEntry, leaving: str) -> ConfigEntry | None:
+    """The car whose manual switches can charge the guest on this charger instead of the one that leaves: started, not the
+    one that leaves, and not plugged in on another charger (also not as the stand-in of another guest). One that is already
+    on this charger first (the charger is not held while it takes over), then the likeliest."""
+    unit = getattr(charger, "runtime_data", None)
+    if unit is None:
+        return None
+    free = [
+        car for car in unit._ranked_cars()
+        if car.entry_id != leaving and getattr(getattr(car, "runtime_data", None), "started", False)
+        and not unit._plugged_elsewhere(car.entry_id)
+    ]
+    free.sort(key=lambda car: current_charger_id(car) != charger.entry_id)  # stable: the likeliest stays first
+    return free[0] if free else None
+
+
+MANUAL_CHARGING_KEYS = ("allow_manual_charging_now", "allow_manual_charging_solar")
+
+
+@callback
+def async_hand_over_guest(hass: HomeAssistant, charger: ConfigEntry, leaving: str, found_on: ConfigEntry) -> ConfigEntry | None:
+    """The car whose manual switches charge a guest here has been found on another charger: the guest goes on being charged,
+    with the manual switches of another car (they are turned on as the leaving car's were, and the leaving car's turned off),
+    and the user is told. None when no other car can take it: the guest then ends as before."""
+    old = getattr(hass.config_entries.async_get_entry(leaving), "runtime_data", None)
+    if old is None or _surely_unplugged(hass, charger.entry_id):
+        return None  # the guest is no longer plugged in here: nothing to hand over
+    substitute = guest_substitute(hass, charger, leaving)
+    if substitute is None:
+        return None
+    new = substitute.runtime_data
+    on = [key for key in MANUAL_CHARGING_KEYS if old.settings.get(key)]
+    _store_active_car(hass, charger, substitute.entry_id, method=METHOD_GUEST, guest=True)
+    # source "engine": the switches' states are written to Home Assistant (a reload or restart restores them from there)
+    for key in on:
+        new.async_set_setting(key, True, source="engine")  # before the old ones go off: the guest is charged all the time
+    for key in on:
+        old.async_set_setting(key, False, source="engine")
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    unit = getattr(charger, "runtime_data", None)
+    if unit is not None:
+        unit.notify_guest_moved(hass.config_entries.async_get_entry(leaving), substitute, found_on)
+    return substitute
 
 
 @callback

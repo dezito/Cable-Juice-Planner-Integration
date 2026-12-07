@@ -633,3 +633,89 @@ async def test_each_charger_remembers_its_own_last_car_for_a_guest(hass: HomeAss
     assert second.data[CONF_LAST_CAR] == third.entry_id and first.data[CONF_LAST_CAR] == car.entry_id
     await async_unload_and_join(hass, third)
     await async_unload_and_join(hass, car)
+
+
+async def _guest_on_first_charger(hass: HomeAssistant, with_second_car: bool):
+    """Car one stands in for a guest on charger 1, its manual charging on; a second car (or none) could take the guest over."""
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car
+    from custom_components.cable_juice_planner.const import METHOD_GUEST
+
+    car, mine, other = await _two_chargers(hass)
+    third = make_entry("three")
+    if with_second_car:
+        await async_setup(hass, third)
+        await _give(hass, third, [mine, other])
+    await _give(hass, car, [mine, other])
+    first, second = hass.config_entries.async_get_entry(mine), hass.config_entries.async_get_entry(other)
+    _store_active_car(hass, first, car.entry_id, method=METHOD_GUEST, guest=True)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.cjp_one_allow_manual_charging_now"}, blocking=True)
+    await _settle(hass)
+    return car, third, first, second
+
+
+async def test_a_guests_stand_in_found_on_another_charger_hands_the_guest_to_another_car(hass: HomeAssistant) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from custom_components.cable_juice_planner.const import CONF_GUEST, METHOD_MANUAL
+
+    car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
+    assert first.data[CONF_GUEST] is True and active_car_id(hass, first.entry_id) == car.entry_id
+    hass.states.async_set(CHARGER_STATUS, "awaiting_start")  # the guest is plugged in on charger 1
+    # so the car is free to be found on charger 2 (a stand-in only), as long as another car can take the guest
+    assert second.runtime_data._plugged_elsewhere(car.entry_id) is True  # not for a guess or a restore
+    assert second.runtime_data._plugged_elsewhere(car.entry_id, found=True) is False
+    with patch.object(first.runtime_data._coordinator(), "_async_notify", new=AsyncMock()) as sent:
+        async_set_active_car(hass, second, car.entry_id)  # the car is home again and plugged in on charger 2
+        await _settle(hass)
+    assert active_car_id(hass, second.entry_id) == car.entry_id and second.data.get(CONF_GUEST) is None
+    # the guest goes on with the other car's manual switch, the car's own is off, and the user is told
+    assert first.data[CONF_GUEST] is True and active_car_id(hass, first.entry_id) == third.entry_id
+    assert third.runtime_data.settings.get("allow_manual_charging_now") is True
+    assert not car.runtime_data.settings.get("allow_manual_charging_now")
+    # written to Home Assistant too: a reload or a restart restores the switches from there
+    assert hass.states.get("switch.cjp_three_allow_manual_charging_now").state == "on"
+    assert hass.states.get("switch.cjp_one_allow_manual_charging_now").state == "off"
+    assert sent.await_count == 1 and "Cable Juice Planner (three)" in sent.await_args.args[0]["message"]
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_guest_ends_when_no_other_car_can_take_it_over(hass: HomeAssistant) -> None:
+    from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR_METHOD, CONF_GUEST, METHOD_GUEST
+
+    car, _third, first, second = await _guest_on_first_charger(hass, with_second_car=False)
+    hass.states.async_set(CHARGER_STATUS, "awaiting_start")
+    assert second.runtime_data._plugged_elsewhere(car.entry_id) is True  # nobody to take the guest: the car is taken to be there
+    hass.states.async_set("sensor.other_charger_status", "awaiting_start")  # the car is plugged in on charger 2
+    async_set_active_car(hass, second, car.entry_id)
+    await _settle(hass)
+    # the guest is over: charger 1 is back to its only car found as usual, nobody is substituted
+    assert CONF_GUEST not in first.data and first.data.get(CONF_ACTIVE_CAR_METHOD) != METHOD_GUEST
+    assert second.data.get("active_car") == car.entry_id  # the choice on charger 2 was kept
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_guest_that_is_no_longer_plugged_in_is_not_handed_over(hass: HomeAssistant) -> None:
+    from custom_components.cable_juice_planner.charger_unit import async_hand_over_guest
+
+    car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
+    hass.states.async_set(CHARGER_STATUS, "disconnected")
+    assert async_hand_over_guest(hass, first, car.entry_id, second) is None
+    assert not third.runtime_data.settings.get("allow_manual_charging_now")
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+async def test_two_guests_whose_stand_ins_could_swap_do_not_recurse(hass: HomeAssistant) -> None:
+    """Each charger holds a guest: asking whether a car is plugged in elsewhere does not ask the other charger back."""
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car
+    from custom_components.cable_juice_planner.const import METHOD_GUEST
+
+    car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
+    _store_active_car(hass, second, third.entry_id, method=METHOD_GUEST, guest=True)
+    hass.states.async_set(CHARGER_STATUS, "awaiting_start")
+    hass.states.async_set("sensor.other_charger_status", "awaiting_start")
+    for unit_entry, car_entry in ((first, third), (second, car), (first, car), (second, third)):
+        unit_entry.runtime_data._plugged_elsewhere(car_entry.entry_id, found=True)  # no RecursionError
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)

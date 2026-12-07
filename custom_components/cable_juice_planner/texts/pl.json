@@ -8,7 +8,8 @@
       "guest": "Auto gościa",
       "selected": "Wybrano {car} na {charger}",
       "selected_guest": "Auto gościa na {charger}: ładuj je ręcznymi przełącznikami {car}",
-      "assumed": "Brak odpowiedzi od godziny: na {charger} przyjęto {car}, bo zwykle to ono jest podłączone o tej porze tygodnia. To błąd? Wybierz auto na liście wyboru"
+      "assumed": "Brak odpowiedzi od godziny: na {charger} przyjęto {car}, bo zwykle to ono jest podłączone o tej porze tygodnia. To błąd? Wybierz auto na liście wyboru",
+      "guest_moved": "Znaleziono {car} przy {found}. Auto gościa przy {charger} jest dalej ładowane ręcznymi przełącznikami {substitute}."
     },
     "charger_upgrade": {
       "car_line": "- **{car}** – ładowarka: {charger}; kopia zapasowa: {backup}",
