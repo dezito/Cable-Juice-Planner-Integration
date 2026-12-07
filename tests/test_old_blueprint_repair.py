@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.cable_juice_planner.charger_unit import old_blueprint_issue_id
-from custom_components.cable_juice_planner.const import CONF_CHARGERS, CONF_DEFAULT_CHARGER, DOMAIN
+from custom_components.cable_juice_planner.const import CONF_DEFAULT_CHARGER, DOMAIN
 
 from .conftest import MOCK_OPTIONS, async_setup, async_unload_and_join, make_entry, set_source_states
 from .test_several_chargers import OTHER, _give, _other_states, _settle

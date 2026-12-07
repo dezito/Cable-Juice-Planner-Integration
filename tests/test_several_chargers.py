@@ -656,7 +656,7 @@ async def _guest_on_first_charger(hass: HomeAssistant, with_second_car: bool):
 async def test_a_guests_stand_in_found_on_another_charger_hands_the_guest_to_another_car(hass: HomeAssistant) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from custom_components.cable_juice_planner.const import CONF_GUEST, METHOD_MANUAL
+    from custom_components.cable_juice_planner.const import CONF_GUEST
 
     car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
     assert first.data[CONF_GUEST] is True and active_car_id(hass, first.entry_id) == car.entry_id
