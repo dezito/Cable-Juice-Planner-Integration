@@ -261,6 +261,9 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] The charger blueprint's fail-safe also fires for a charger that no car can use (as the earlier blueprint's did)
 - [ ] The car blueprint's fail-safe notification says the car is started with fail-safe also when `car_active` is false (it is
   not started then); `notify_actions` with `fail_safe_car: false` has no test
+- [ ] Restart and notification take part in the merge of a shared charger's automations: two cars with different ones give
+  variants and a note to choose one, and one car's restart or notification is lost. Leave them out of the disagreement
+  check and keep the differing values in each car's own block
 - [ ] The file of a charger's owner is only written while the owner is loaded: an owner that fails to set up leaves the
   charger's block in no file until it runs
 - [ ] ha-dev (charger-units instance) restarted; the repair, the recipe file and the log (blocking calls) not read: needs

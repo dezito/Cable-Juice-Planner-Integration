@@ -137,7 +137,7 @@ class CoordinatorStatusStates:
 
         An automation of a charger's own sensor is in the file of every car that can use the charger: the lowest entry id has the
         charger's. For the default charger it is the lowest of the cars that have it as their default and an automation of their own
-        (or all of them, when the charger's own sensor has one), so the charger's steps are in a file that is written."""
+        (or all of them, when the charger's own sensor has one). The same test for every car, so exactly one file has the charger's."""
         used = {automation["use_blueprint"]["input"].get(ACTION_INPUT) for automation in found}
         ids = dict.fromkeys([*(self.entry.data.get(CONF_CHARGERS) or []), *([default.entry_id] if default is not None else [])])
         owned: set[str] = set()
@@ -148,13 +148,17 @@ class CoordinatorStatusStates:
                 continue
             sensor = f"sensor.cjp_charger_{charger.data.get(CONF_CHARGER_NUMBER)}_charger_action"
             if sensor in used:
-                eligible = candidate_cars(self.hass, charger_id)
+                # every car that has the charger in its chargers has the automation of the charger's sensor in its file
+                eligible = [car for car in candidate_cars(self.hass, charger_id) if charger_id in (car.data.get(CONF_CHARGERS) or [])]
             elif default is not None and charger_id == default.entry_id:
-                eligible = [self.entry, *(car for car, car_sensor in zip(others, other_sensors, strict=True) if car_sensor in used)]
+                own_sensor = f"sensor.{self.object_prefix}_charger_action"
+                eligible = [car for car, car_sensor in zip([self.entry, *others], [own_sensor, *other_sensors], strict=True) if car_sensor in used]
             else:
                 continue
             owner = min(eligible, key=lambda car: car.entry_id, default=None)
-            if owner is None or owner.entry_id == self.entry.entry_id:
+            if owner is None:
+                continue
+            if owner.entry_id == self.entry.entry_id:
                 owned.add(sensor)
             else:
                 owners[sensor] = owner.title

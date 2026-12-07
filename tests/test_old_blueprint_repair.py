@@ -13,7 +13,7 @@ from custom_components.cable_juice_planner.charger_unit import old_blueprint_iss
 from custom_components.cable_juice_planner.const import CONF_DEFAULT_CHARGER, DOMAIN
 
 from .conftest import MOCK_OPTIONS, async_setup, async_unload_and_join, make_entry, set_source_states
-from .test_several_chargers import OTHER, _give, _other_states, _settle
+from .test_several_chargers import OTHER, _give, _other_states, _settle, _two_chargers
 
 OLD = "cable_juice_planner/charger_control.yaml"
 STEP = [{"action": "switch.turn_on", "target": {"entity_id": "switch.charger"}}]
@@ -220,13 +220,44 @@ async def test_a_car_with_another_default_charger_does_not_put_its_steps_in_this
         issue = _issue(hass, car)
         assert issue is not None
         texts[car.title] = (tmp_path / issue.translation_placeholders["file"]).read_text(encoding="utf-8")
-    both = "".join(texts.values())
     charger_blocks = [a for text in texts.values() for a in yaml.safe_load_all(text) if a and a["use_blueprint"]["path"].endswith("control_charger.yaml")]
     by_sensor = {a["use_blueprint"]["input"]["action_sensor"] for a in charger_blocks}
     assert len(charger_blocks) == len(by_sensor) == 2 and "sensor.cjp_charger_2_charger_action" in by_sensor  # one automation per charger
     circuit = [a for a in charger_blocks if a["use_blueprint"]["input"].get("circuit_actions")]
     assert [a["use_blueprint"]["input"]["action_sensor"] for a in circuit] == ["sensor.cjp_charger_1_charger_action"]  # not car two's charger
-    assert both
+    first = next(a for a in charger_blocks if a["use_blueprint"]["input"]["action_sensor"] == "sensor.cjp_charger_1_charger_action")
+    assert not first["use_blueprint"]["input"].get("start_actions")  # car two's steps are for its own charger
 
     await async_unload_and_join(hass, one)
     await async_unload_and_join(hass, two)
+
+
+async def test_a_default_charger_has_its_automation_in_one_file_when_only_one_car_has_an_automation_of_a_charger_it_can_use(
+    hass: HomeAssistant, tmp_path: Path
+) -> None:
+    one, shared, other = await _two_chargers(hass)
+    three = make_entry("three")
+    await async_setup(hass, three)
+    assert three.data[CONF_DEFAULT_CHARGER] == shared
+    low, high = sorted((one, three), key=lambda car: car.entry_id)
+    await _give(hass, low, [shared, other])  # the lower car can use the other charger too
+    await _settle(hass)
+    prefix = {one: "one", three: "three"}
+    _write(
+        tmp_path,
+        _old("sensor.cjp_charger_2_charger_action", alias="Other charger", circuit_actions=STEP),  # in the file of the lower car only
+        _old(f"sensor.cjp_{prefix[high]}_charger_action", alias="High", start_actions=STEP, car_start_actions=STEP),
+    )
+    for car in (one, three):
+        await car.runtime_data._async_load_status_aliases()
+
+    blocks = []
+    for car in (one, three):
+        issue = _issue(hass, car)
+        assert issue is not None
+        text = (tmp_path / issue.translation_placeholders["file"]).read_text(encoding="utf-8")
+        blocks += [a["use_blueprint"]["input"]["action_sensor"] for a in yaml.safe_load_all(text) if a and a["use_blueprint"]["path"].endswith("control_charger.yaml")]
+    assert sorted(blocks) == ["sensor.cjp_charger_1_charger_action", "sensor.cjp_charger_2_charger_action"]  # each charger once
+
+    await async_unload_and_join(hass, one)
+    await async_unload_and_join(hass, three)
