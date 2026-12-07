@@ -160,14 +160,14 @@ def build_recipe(
         return recipe
     header = [
         "# The setup of the earlier blueprint split in the charger blueprint and the car blueprint.",
-        "# Each automation below is one block between the lines of three dashes. Home Assistant: Settings > Automations > Create automation >",
+        "# Each automation below is one block between lines of three dashes. Home Assistant: Settings > Automations > Create automation >",
         "# Create new automation > the three dots > Edit in YAML, paste ONE block (without the dashes), save, and do the same for the others.",
         "# Then delete the earlier automation, or turn it off first to try the new ones.",
         *notes,
     ]
     if recipe.dropped:
         header.append(f"# Not carried over, the new blueprints have no such input: {', '.join(recipe.dropped)}")
-    recipe.text = "\n".join(header) + "\n" + "".join("---\n" + yaml_util.dump(automation) for automation in out)
+    recipe.text = "\n".join(header) + "\n" + "".join("---\n" + yaml_util.dump(automation) for automation in out) + "---\n"
     return recipe
 
 

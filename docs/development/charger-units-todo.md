@@ -250,6 +250,17 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] Not built: a normalised "charger is ready" on the car's sensor; the car's automation compares the charger's status
   with its own `not_ready_states` list
 
+### From the review of stage 7 (open)
+
+- [ ] **Blocks merging:** the health check that a car's automation exists is too loose after the split. An enabled car
+  automation hides a disabled charger automation, so a migrated user no longer gets the repair for the charger's.
+  Check the charger's sensor and the car's sensor each against their own blueprint
+- [ ] A car-only setup loses the status aliases: `status_aliases` needs CJP's status entity in `charger_status`, and the
+  car blueprint tells users not to add it there
+- [ ] `car_start_delay` is counted from the trigger in the car blueprint, no longer from after the charger's command chain
+- [ ] The charger blueprint's fail-safe also fires for a charger that no car can use (as the earlier blueprint's did)
+- [ ] Not seen in ha-dev yet: whether a block of the recipe file is accepted in the automation editor's "Edit in YAML"
+
 ## Known risks
 
 - **Blueprint fail-safe:** an unknown or unavailable `charger_action` starts

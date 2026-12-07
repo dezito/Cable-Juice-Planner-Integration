@@ -17,7 +17,7 @@ from homeassistant.core import Event, callback
 from homeassistant.helpers import issue_registry as ir
 
 from ..charger_unit import candidate_cars, car_automation_issue_id, duplicated_charger_sensor, old_blueprint_issue_id
-from ..const import CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, DOMAIN, normalize_state
+from ..const import CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, CONF_ENTITY_PREFIX, DOMAIN, normalize_prefix, normalize_state, object_prefix
 from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
 from ..management.blueprint_recipe import build_recipe, legacy_automations, recipe_name, remove_recipe, write_recipe
 
@@ -95,26 +95,22 @@ class CoordinatorStatusStates:
         default = self.hass.config_entries.async_get_entry(self.entry.data.get(CONF_DEFAULT_CHARGER) or "")
         charger_sensor = f"sensor.cjp_charger_{default.data.get(CONF_CHARGER_NUMBER)}_charger_action" if default is not None else ""
         others = [car for car in candidate_cars(self.hass, default.entry_id) if car.entry_id != self.entry.entry_id] if default is not None else []
-        other_sensors = tuple(
-            f"sensor.{coordinator.object_prefix}_charger_action"
-            for car in others
-            if (coordinator := getattr(car, "runtime_data", None)) is not None and hasattr(coordinator, "object_prefix")
-        )
+        # from the entries, not from the cars that are loaded: the owner of the charger's file must see every car's automation
+        other_sensors = tuple(f"sensor.{object_prefix(normalize_prefix(car.data.get(CONF_ENTITY_PREFIX)))}_charger_action" for car in others)
         owner = min([self.entry, *others], key=lambda car: car.entry_id)
-        mine = [
-            automation for automation in found
-            if automation["use_blueprint"]["input"].get(ACTION_INPUT) in (car_sensor, *charger_sensors, *other_sensors)
-        ]
+        # the repair is for what this car's own sensor and its chargers' sensors still have; the other cars' automations only
+        # add to the charger's automation
+        mine = [automation for automation in found if automation["use_blueprint"]["input"].get(ACTION_INPUT) in (car_sensor, *charger_sensors)]
         recipe = await self.hass.async_add_executor_job(
             partial(
-                build_recipe, mine, car_sensor=car_sensor, car_title=self.entry.title, charger_sensor=charger_sensor,
+                build_recipe, found, car_sensor=car_sensor, car_title=self.entry.title, charger_sensor=charger_sensor,
                 charger_title=default.title if default is not None else "", charger_sensors=charger_sensors, other_car_sensors=other_sensors,
                 charger_owner=owner.entry_id == self.entry.entry_id, owner_title=owner.title,
             )
         )
         name = recipe_name(self.prefix)
         file = self.hass.config.path(name)
-        if not recipe.text:
+        if not mine or not recipe.text:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             await self.hass.async_add_executor_job(remove_recipe, file)
             return

@@ -137,8 +137,6 @@ async def test_a_charger_two_cars_use_has_its_automation_in_one_file_only(hass: 
     one, two = make_entry("one"), make_entry("two")
     await async_setup(hass, one)
     await async_setup(hass, two)
-    await one.runtime_data._async_check_old_blueprint()
-    await two.runtime_data._async_check_old_blueprint()
 
     assert one.data["default_charger"] == two.data["default_charger"]
     paths = {}
@@ -149,6 +147,23 @@ async def test_a_charger_two_cars_use_has_its_automation_in_one_file_only(hass: 
     # one file has the charger's automation, both have their car's
     assert sorted(len(p) for p in paths.values()) == [1, 2]
     assert all("cable_juice_planner/control_car.yaml" in p for p in paths.values())
+
+    await async_unload_and_join(hass, one)
+    await async_unload_and_join(hass, two)
+
+
+async def test_a_car_that_is_moved_has_no_repair_for_the_automation_of_another_car(hass: HomeAssistant, tmp_path: Path) -> None:
+    _write(tmp_path, _old("sensor.cjp_one_charger_action", alias="One", start_actions=STEP, car_start_actions=STEP))
+    set_source_states(hass)
+    one, two = make_entry("one"), make_entry("two")
+    await async_setup(hass, one)
+    await async_setup(hass, two)
+
+    assert _issue(hass, one) is not None
+    assert _issue(hass, two) is None  # the automation is the first car's, not the second's
+    assert not (tmp_path / "cable_juice_planner_two_blueprint_setup.yaml").exists()
+    issue = _issue(hass, one)
+    assert issue.translation_placeholders["automations"] == "- One"
 
     await async_unload_and_join(hass, one)
     await async_unload_and_join(hass, two)
