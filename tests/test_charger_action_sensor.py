@@ -119,4 +119,3 @@ async def test_each_sensor_says_which_charger_or_car_it_is_connected_to(hass: Ho
     await hass.async_block_till_done()
     assert hass.states.get(SENSOR).attributes["car"] is None
     await _unload(hass, cars)
-
