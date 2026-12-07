@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, active_car_id, car_label, cars_of, charger_action_state, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
+from .charger_unit import ChargerUnit, active_car_id, car_label, cars_of, charger_action_state, charger_link_attributes, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
 from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
@@ -163,11 +163,14 @@ class CJPChargerFacingSensor(CJPSensor):
             self._followed = followed
             if followed is not None:
                 self._unfollow = async_dispatcher_connect(self.hass, SIGNAL_UPDATE.format(entry_id=followed), self._source_update)
-        if changed or held or followed is not None or self._shown_held:
+        link = charger_link_attributes(self.hass, self.coordinator.entry) if self._key == "charger_action" else None
+        if changed or held or followed is not None or self._shown_held or link != self._shown_link:
             self.async_write_ha_state()
         self._shown_held = held
+        self._shown_link = link
 
     _shown_held = False
+    _shown_link: dict | None = None
 
     @callback
     def _source_update(self, key: Any) -> None:
@@ -189,6 +192,8 @@ class CJPActionSensor(CJPChargerFacingSensor):
         attributes = {**published, **self.help_attributes()}
         if published:
             attributes["decision"] = charger_decision(self.native_value, attributes)
+        # which charger the car is on (not in the decision: the automation runs on a decision only)
+        attributes.update(charger_link_attributes(self.hass, self.coordinator.entry))
         return attributes or None
 
 
@@ -338,7 +343,9 @@ class CJPChargerActionSensor(SensorEntity):
         if attributes:
             # car_active false: an automation of this sensor never commands a car, whatever it has steps for
             attributes = {**attributes, "decision": charger_decision(value, attributes), "car_active": False}
-        self._attr_extra_state_attributes = attributes
+        # which car is on the charger (not in the decision, which the automation of a charger runs on)
+        car = self.hass.config_entries.async_get_entry(car_id) if car_id else None
+        self._attr_extra_state_attributes = {**attributes, "car": car_label(car) if car is not None else None}
         self.async_write_ha_state()
 
 

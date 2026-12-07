@@ -19,6 +19,7 @@ entities, and your automation does it – easiest with the blueprint that comes 
 | ↳ attribute `charging_limit` | the charge limit for the car in % |
 | ↳ attribute `mode` | `normal` or `error` (the calculation failed) |
 | ↳ attribute `car_active` | only when [several cars use the charger](#several-cars-on-one-charger): `false` while this car is not the one plugged in |
+| ↳ attributes `charger`, `charger_number`, `charger_status_entity`, `charger_power_entity` | which charger the car is on now and that charger's status and power entities; they follow the car to another charger and are not part of `decision` |
 | ↳ attribute `updated` | the time of the latest calculation (heartbeat) |
 | `sensor.cjp_<prefix>_charger_phase_1_amps` … `_3_amps` | the same current per phase as sensors |
 | `sensor.cjp_<prefix>_charging_watts` | the wanted charging power |
@@ -267,7 +268,7 @@ Limits:
 Every charger also has `sensor.cjp_charger_<n>_charger_action`. It shows the decision of the car on the charger, with
 the same attributes as that car's sensor, and **stop** when no car on it is known or its car has not started. While
 that car is only set up again (e.g. after a changed option), the sensor keeps its last decision with its `updated`, so
-no stop is sent in the middle of a charge and the fail-safe still counts from it. Use it to have one automation per
+no stop is sent in the middle of a charge and the fail-safe still counts from it. Its attribute `car` says which car is on the charger now (none: `null`). Use it to have one automation per
 physical charger: choose it as *Charger action* in the blueprint and fill in the charger's actions only. Its
 `car_active` is always `false`, so the car's actions are skipped even when they are filled in; keep those in an
 automation of the car's own sensor, with the charger actions left empty.

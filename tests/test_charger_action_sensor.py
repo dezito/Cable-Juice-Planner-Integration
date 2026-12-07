@@ -96,3 +96,27 @@ async def test_the_automation_of_the_chargers_sensor_is_found_for_its_car(hass: 
     assert found == [{"action_sensor": SENSOR}]
 
     await _unload(hass, cars)
+
+
+async def test_each_sensor_says_which_charger_or_car_it_is_connected_to(hass: HomeAssistant) -> None:
+    """Attributes outside the decision, so the automations do not run again for them."""
+    from custom_components.cable_juice_planner.charger_unit import car_label
+
+    first, second = cars = await _cars(hass, "one", "two")
+    (charger,) = charger_entries(hass)
+    await _choose_car(hass, "Cable Juice Planner (two)")
+    await hass.async_block_till_done()
+    state = hass.states.get(SENSOR)
+    assert state.attributes["car"] == car_label(second)
+    for car in cars:  # a car's own sensor: the charger it is on, and that charger's entities (not part of the decision)
+        attributes = hass.states.get(f"sensor.cjp_{car.runtime_data.object_prefix.split('cjp_')[-1]}_charger_action").attributes
+        entities = charger.data["entities"]
+        assert attributes["charger"] == charger.title and attributes["charger_number"] == 1
+        assert attributes["charger_status_entity"] == entities["status_entity_id"]
+        assert attributes["charger_power_entity"] == entities["charger_power_entity_id"]
+        assert "Charger 1" not in attributes.get("decision", "")  # the decision is the same as before
+    await _choose_car(hass, "none")
+    await hass.async_block_till_done()
+    assert hass.states.get(SENSOR).attributes["car"] is None
+    await _unload(hass, cars)
+

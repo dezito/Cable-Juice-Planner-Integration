@@ -1005,6 +1005,23 @@ def charger_source(hass: HomeAssistant, car: ConfigEntry) -> tuple[str, bool]:
     return (loaded or ids)[0], True
 
 
+@callback
+def charger_link_attributes(hass: HomeAssistant, car: ConfigEntry) -> dict[str, Any]:
+    """The charger the car is on now, and the charger's status and power entities: attributes of the car's action sensor, so the
+    car's automation (or anything else) need not name them, and they follow the car to another charger. Not part of the
+    decision: a move runs the automation through the car becoming active, not through these."""
+    charger = hass.config_entries.async_get_entry(current_charger_id(car) or "")
+    if charger is None:
+        return {}
+    entities = charger.data.get(CONF_CHARGER_ENTITIES) or {}
+    return {
+        "charger": charger.title,
+        "charger_number": charger.data.get(CONF_CHARGER_NUMBER),
+        "charger_status_entity": entities.get("status_entity_id") or None,
+        "charger_power_entity": entities.get("charger_power_entity_id") or None,
+    }
+
+
 def charger_is_shared(hass: HomeAssistant, car: ConfigEntry) -> bool:
     """Other cars use this car's charger too: what the charger shows is not always this car's."""
     charger_id = current_charger_id(car)
