@@ -325,3 +325,27 @@ def test_a_car_with_only_charger_steps_and_its_own_restart_keeps_it_in_a_car_aut
     charger, car = _blocks(recipe)
     assert not charger.get("restart_actions")
     assert car["restart_actions"] == OTHER_STEP  # not lost: a car automation of its own for it
+
+
+def test_a_car_without_charger_steps_has_not_the_restart_the_charger_automation_has() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP, restart_actions=STEP)
+    second = _old(CAR, car_start_actions=STEP, restart_actions=STEP)  # only car steps, the same restart
+    charger, car = _blocks(_recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER})))
+    assert charger["restart_actions"] == STEP
+    assert "restart_actions" not in car and car["car_start_actions"] == STEP  # it would run twice otherwise
+
+
+def test_a_car_without_charger_steps_keeps_a_restart_that_is_not_the_charger_automations() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP, restart_actions=STEP)
+    second = _old(CAR, car_start_actions=STEP, restart_actions=OTHER_STEP)
+    charger, car = _blocks(_recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER})))
+    assert charger["restart_actions"] == STEP and car["restart_actions"] == OTHER_STEP
+
+
+def test_the_file_of_a_car_that_does_not_own_the_charger_has_no_choose_one_note_without_automations() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP, car_start_actions=STEP)
+    second = _old(CAR, start_actions=OTHER_STEP, car_start_actions=STEP)  # the charger steps disagree
+    owner = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER}))
+    other = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset(), owners={CHARGER: "Car two"})
+    assert "Use ONE" in owner.text
+    assert "Use ONE" not in other.text and "in the file of Car two" in other.text

@@ -133,12 +133,12 @@ def build_recipe(
             car_parts.append(({key: value for key, value in inputs.items() if key in car_keys}, target if has_charger and target else ""))
     # the same decision in the file of every car (before it is known whose file has the charger's automation)
     out: list[dict[str, Any]] = []
-    in_charger: dict[str, set[str]] = {}  # per charger the restart/notification inputs that the charger's automation has
+    in_charger: dict[str, dict[str, Any]] = {}  # per charger the restart/notification inputs (and values) its automation has
     for sensor, parts in per_charger.items():
         title = charger_title if sensor == charger_sensor else sensor
         modes = _once_modes(parts)
         merged = _merge([inputs for inputs, _ in parts], modes)
-        in_charger[sensor] = {key for key, mode in modes.items() if mode == "charger"}
+        in_charger[sensor] = {key: next(part[key] for part, _ in parts if _present(part.get(key))) for key, mode in modes.items() if mode == "charger"}
         variants: list[dict[str, Any]] = []
         if merged is not None and "mixed" not in modes.values():
             variants = [merged]
@@ -146,11 +146,11 @@ def build_recipe(
             variants = [_variant(inputs, from_car, modes) for inputs, from_car in parts]
         if "cars" in modes.values():
             notes.append(f"# {title}: its cars have different restart actions or notifications, so each stays in the car's own automation.")
-        if len(variants) > 1:
-            notes.append(f"# {title}: the earlier automations of its cars do not agree. Use ONE of the {len(variants)} automations below for it.")
         if owned is not None and sensor not in owned:
             notes.append(f"# {title} is used by more cars: its automation is in the file of {(owners or {}).get(sensor) or 'another car'}, make it once.")
             continue
+        if len(variants) > 1:
+            notes.append(f"# {title}: the earlier automations of its cars do not agree. Use ONE of the {len(variants)} automations below for it.")
         for index, inputs in enumerate(variants, start=1):
             suffix = f" ({index})" if len(variants) > 1 else ""
             out.append(_automation(f"Cable Juice Planner - {title}{suffix}", CHARGER_BLUEPRINT_PATH, sensor, inputs))
@@ -159,11 +159,15 @@ def build_recipe(
     for inputs, charger in car_parts:
         # what the charger's automation has is left out of the car's: the charging state's entities, and restart and notification
         # when the charger's cars have the same
-        if charger:
-            kept = {key: value for key, value in inputs.items() if key not in STATE_ENTITIES and key not in in_charger.get(charger, ())}
-            if kept != inputs:
-                stripped = True
-            inputs = kept
+        # (a car automation without charger steps too: its restart is in the charger's automation when it is the same one)
+        agreed = in_charger.get(charger or charger_sensor, {})
+        kept = {
+            key: value for key, value in inputs.items()
+            if not (charger and key in STATE_ENTITIES) and not (key in agreed and agreed[key] == value)
+        }
+        if kept != inputs:
+            stripped = True
+        inputs = kept
         if not any(_filled(inputs.get(key)) for key in (*car_only, *ONCE)):
             continue  # nothing left that is the car's alone
         out.append(_automation(f"Cable Juice Planner - {car_title}", CAR_BLUEPRINT_PATH, car_sensor, inputs))

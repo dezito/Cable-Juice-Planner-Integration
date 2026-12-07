@@ -218,3 +218,27 @@ async def test_a_car_only_setup_reads_the_states_of_its_car_automation(hass: Hom
         assert entry.runtime_data.status_aliases == {"vehicle_charging": "charging", "finishing": "completed"}
     finally:
         await async_unload_and_join(hass, entry)
+
+
+async def test_a_car_automation_on_the_chargers_sensor_does_not_count_without_the_status_entity(hass: HomeAssistant) -> None:
+    """The car blueprint belongs on the car's sensor: on the charger's it is a mistake, and its lists are not read as the car's."""
+    Path(hass.config.path("automations.yaml")).write_text("[]\n", encoding="utf-8")
+    set_source_states(hass, charger_status="Finishing")
+    entry = make_entry()
+    await async_setup(hass, entry)
+    try:
+        coordinator = entry.runtime_data
+        assert coordinator.charger_action_sensor != ACTION
+        content = yaml.safe_dump([{
+            "id": "mistake", "alias": "mistake",
+            "use_blueprint": {
+                "path": "cable_juice_planner/control_car.yaml",
+                "input": {"action_sensor": coordinator.charger_action_sensor, "completed_states": ["Finishing"]},
+            },
+        }])
+        Path(hass.config.path("automations.yaml")).write_text(content, encoding="utf-8")
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert coordinator.status_aliases == {}
+    finally:
+        await async_unload_and_join(hass, entry)

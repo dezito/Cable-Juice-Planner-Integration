@@ -177,7 +177,11 @@ class CoordinatorStatusStates:
             self.charger_action_sensor,
         )
         found = [inputs for _, inputs in with_paths]
-        car_found = [inputs for blueprint, inputs in with_paths if blueprint == CAR_BLUEPRINT_PATH]
+        # only the car blueprint on the car's own sensor: on the charger's sensor it is a mistake that must not count here
+        car_found = [
+            inputs for blueprint, inputs in with_paths
+            if blueprint == CAR_BLUEPRINT_PATH and inputs.get("action_sensor") == f"sensor.{self.object_prefix}_charger_action"
+        ]
         # before the comparison below: a reload that only changes these steps is kept too
         self.car_limit_steps = has_steps(found, *LIMIT_INPUTS)
         self.charger_amps_steps = has_steps(found, *AMPS_INPUTS)

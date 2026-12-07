@@ -271,7 +271,14 @@ automation per car, is split in one for the charger and one for the car. The old
   charger's own sensor -> the charger's automations as versions to choose from
 - [ ] The state lists of car blueprint automations apply to CJP's status entity of each car's coordinator: on a shared
   charger two cars can read the same status differently (and a state listed as charging in one and done in another is
-  dropped for that car). A car blueprint automation set on the charger's action sensor by mistake counts too
+  dropped for that car). (A car blueprint automation set on the charger's action sensor by mistake no longer counts)
+- [x] A car automation without charger steps has the restart/notification left out when the charger's automation has the
+  same one (it would run twice); a different one stays in the car's block. A file of a car that does not own the charger has
+  no "Use ONE of the automations below" note (it has no charger block)
+- [ ] "Mixed" restart (one from the charger's own sensor, one from a car, different) gives versions that differ only in the
+  restart: choosing the wrong one loses the restart of the charger's sensor. Rare (an automation on a charger's sensor
+  only exists for testers of this branch)
+- [ ] A restart that only one car of a shared charger has goes in the charger's automation and so runs for every car on it
 - [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
   car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
 - [ ] The list of the lost-automation repair shows only the disabled ones: a deleted charger automation next to a disabled
