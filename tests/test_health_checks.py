@@ -1211,7 +1211,7 @@ async def test_going_back_to_the_earlier_automation_is_no_repair(hass, entry, au
 async def test_an_automation_that_cannot_be_judged_in_another_group_does_not_hold_back_a_lost_one(hass, entry, automations, watchers) -> None:
     watcher, entities = _split(hass, automations, watchers, entry)
     await start(hass, watcher)
-    other = register_automation(hass, "1700000000009", "unavailable", "Other charger")
+    register_automation(hass, "1700000000009", "unavailable", "Other charger")
     write_automations(
         automations,
         blueprint_item(AUTOMATION_ID, ACTION, CAR_BLUEPRINT),
@@ -1223,7 +1223,6 @@ async def test_an_automation_that_cannot_be_judged_in_another_group_does_not_hol
     await settle(hass)
     found = issue(hass, entry, ISSUE_BLUEPRINT)
     assert found is not None and found.translation_placeholders["automations"] == "- Charger"
-    assert other
 
 
 async def test_a_charger_that_is_no_longer_the_cars_takes_its_repair_with_it(hass, entry, automations, watchers) -> None:
