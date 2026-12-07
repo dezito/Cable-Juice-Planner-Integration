@@ -982,7 +982,7 @@ def test_what_if_view_holds_the_subscription_comparison() -> None:
     view = yaml.safe_load(text)["views"][3]
     assert view["path"] == "what-if" and view["title"] == "What-if" and view["icon"] == "mdi:flask-outline"
     headings = [c["heading"] for c in _cards(view) if c.get("type") == "custom:cjp-heading-card"]
-    assert headings == ["CJP mod prisoptimeret opladning og opladning med det samme", "Reserve og maksimalt niveau", "Uden sol: planlagt fra nettet", "Bilens solenergi erstattet af nettet", "Fast månedlig ladepris"]
+    assert headings == ["CJP mod Smart og Lad altid", "Reserve og maksimalt niveau", "Uden sol: planlagt fra nettet", "Bilens solenergi erstattet af nettet", "Fast månedlig ladepris"]
     entities = [row["entity"] for c in _cards(view) if c.get("type") == "entities" for row in c["entities"]]
     assert entities == [
         "number.cjp_tesla_what_if_days", "number.cjp_tesla_what_if_max_recommended_battery_level",

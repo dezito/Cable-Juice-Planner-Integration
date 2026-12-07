@@ -48,7 +48,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.json import cached_json_fragment, json_fragment
 from homeassistant.helpers.storage import Store
 
-from ..const import CONF_CAR_NAME, DOMAIN, ENTITY_ID_PREFIX, PRICE_CORRECTION_MAX, WEEKDAYS, dashboard_icon, hidden_settings, is_battery_simulation_enabled, is_ev_configured, is_public_charging_configured, normalize_language, normalize_prefix, object_prefix, price_scale, sidebar_title
+from ..const import CHARGING_METHOD_FREMSYNET, CHARGING_METHOD_WEEKLY, CHARGING_METHODS, CONF_CAR_NAME, DOMAIN, ENTITY_ID_PREFIX, PRICE_CORRECTION_MAX, WEEKDAYS, dashboard_icon, hidden_settings, is_battery_simulation_enabled, is_ev_configured, is_public_charging_configured, normalize_language, normalize_prefix, object_prefix, price_scale, sidebar_title
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..prices import price_chart_provider_name, price_dashboard_entities
@@ -84,6 +84,10 @@ EV_SECTIONS = (
 # (virtual EV) no drive is ever recorded or derived, so they never give a result: left out of the view.
 # The solar scenario (D) and the fixed monthly price do not use drives and stay.
 EV_WHAT_IF_SECTIONS = ("@@what_if_a_title@@", "@@what_if_b_title@@", "@@what_if_ns_title@@")
+# What-if Scenario A names its CJP column after the charging method chosen now (user decision). Only these methods give
+# the plain name: Smart and Always charge are compared columns of their own, and Do not charge books nothing itself, so
+# those keep CJP in front of the name. The column always shows what CJP booked, also under earlier methods.
+WHAT_IF_OWN_METHODS = (CHARGING_METHOD_FREMSYNET, CHARGING_METHOD_WEEKLY)
 # the integration's own cards (frontend/cjp-cards.js) the template uses; built-in types are accepted too
 HEADING_CARD = "custom:cjp-heading-card"
 MARKDOWN_CARD = "custom:cjp-markdown-card"
@@ -557,6 +561,11 @@ def render_dashboard(
     texts["dashboard.report_ha_version"] = HA_VERSION
     # one price chart for every price integration: it names the one whose buy sensor it watches
     texts["dashboard.price_provider"] = price_chart_provider_name(config["prices"]["entity_ids"])
+    # the CJP column of What-if Scenario A by the charging method chosen now; the dashboard picks one at render time
+    methods = "ui.cheap_grid_charge_hours.departure_plan.method"
+    for method in CHARGING_METHODS:
+        name = texts[f"{methods}.{method}"]
+        texts[f"dashboard.what_if_cjp_{method}"] = name if method in WHAT_IF_OWN_METHODS else f"{texts['dashboard.what_if_col_cjp']} ({name})"
     if abs(config["prices"].get("refund", 0.0)):
         # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
         texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]

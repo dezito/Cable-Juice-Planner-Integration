@@ -2247,6 +2247,9 @@ views:
         {% set estimate_notes = {'none_available': '@@what_if_a_estimates_none_available@@', 'no_record': '@@what_if_a_estimates_no_record@@', 'outside_charging': '@@what_if_a_estimates_outside_charging@@', 'no_prices': '@@what_if_a_estimates_no_prices@@'} %}
         {% set estimate_reasons = {'no_statistics': '@@what_if_estimate_reason_no_statistics@@', 'too_few_measured': '@@what_if_estimate_reason_too_few_measured@@', 'not_validated': '@@what_if_estimate_reason_not_validated@@', 'no_older_connections': '@@what_if_estimate_reason_no_older_connections@@', 'anchor_mismatch': '@@what_if_estimate_reason_anchor_mismatch@@', 'no_plan': '@@what_if_estimate_reason_no_plan@@', 'no_workdays': '@@what_if_estimate_reason_no_workdays@@', 'too_few_drives': '@@what_if_estimate_reason_too_few_drives@@', 'no_modelled_connections': '@@what_if_estimate_reason_no_modelled_connections@@'} %}
         {% set booking_reasons = {'no_power_history': '@@what_if_a_booking_no_power_history@@', 'no_prices': '@@what_if_a_booking_no_prices@@', 'no_sell_prices': '@@what_if_a_booking_no_sell_prices@@', 'no_levels': '@@what_if_a_booking_no_levels@@', 'implausible': '@@what_if_a_booking_implausible@@', 'outside_charging': '@@what_if_a_booking_outside_charging@@'} %}
+        {% set cjp = {'fremsynet': '@@what_if_cjp_fremsynet@@', 'smart': '@@what_if_cjp_smart@@', 'weekly': '@@what_if_cjp_weekly@@', 'always': '@@what_if_cjp_always@@', 'off': '@@what_if_cjp_off@@'}.get(states('select.cjp_charging_method'), '@@what_if_col_cjp@@') %}
+        {% set smart_vs = '@@what_if_col_smart_vs_cjp@@' | replace('{method}', cjp) %}
+        {% set always_vs = '@@what_if_col_immediate_vs_cjp@@' | replace('{method}', cjp) %}
         {% if at and at.status == 'running' -%}
         <ha-alert alert-type="info">@@what_if_running@@{% if at.get('progress') %} &middot; {{ at.progress.done }} / {{ at.progress.total }} @@what_if_connections@@{% endif %}</ha-alert>
         {%- elif at and at.status == 'unavailable' -%}
@@ -2293,7 +2296,7 @@ views:
         {% set ca = ds.get('cjp_asap') if (ds and r.comparable) else none %}
         {% set uvs = u.get('cjp_vs_smart') if u else none %}
         {% set uva = u.get('cjp_vs_asap') if u else none %}
-        | | @@what_if_col_cjp@@ | @@what_if_col_smart@@ | @@what_if_col_immediate@@ | @@what_if_col_smart_vs_cjp@@ | @@what_if_col_immediate_vs_cjp@@ |
+        | | {{ cjp }} | @@what_if_col_smart@@ | @@what_if_col_immediate@@ | {{ smart_vs }} | {{ always_vs }} |
         |:---|---:|---:|---:|---:|---:|
         | @@what_if_a_row_target@@ | &ndash; | {{ r.target.battery_level | round(0) }} % | {{ r.target.battery_level | round(0) }} % | | |
         | @@what_if_a_row_days@@ | @@what_if_a_every_day@@ | {{ day_selections.get(r.day_selection, r.day_selection) }} | @@what_if_a_every_day@@ | | |
@@ -2309,7 +2312,7 @@ views:
         @@what_if_annual_too_short@@ ({{ an.basis_days }} @@what_if_days_unit@@)
         {%- endif %}
         {% if ds and r.comparable %}
-        {% for key, label, sg in [('cjp_asap', '@@what_if_col_immediate@@ &minus; @@what_if_col_cjp@@', -1), ('cjp_smart', '@@what_if_col_smart@@ &minus; @@what_if_col_cjp@@', -1), ('smart_asap', '@@what_if_col_smart@@ &minus; @@what_if_col_immediate@@', 1)] -%}
+        {% for key, label, sg in [('cjp_asap', '@@what_if_col_immediate@@ &minus; ' ~ cjp, -1), ('cjp_smart', '@@what_if_col_smart@@ &minus; ' ~ cjp, -1), ('smart_asap', '@@what_if_col_smart@@ &minus; @@what_if_col_immediate@@', 1)] -%}
         {%- set x = ds.get(key) %}
 
         **{{ label }}:** @@what_if_row_cost@@ {{ '%.2f' | format(((sg * x.cost) + 0.0) | round(2) + 0.0) }} @@valuta@@ &middot; @@what_if_row_terminal@@ {{ ('%.2f' | format(((sg * x.terminal_adjustment) + 0.0) | round(2) + 0.0) ~ ' @@valuta@@ (' ~ '%.1f' | format(((sg * x.terminal_energy_kwh) + 0.0) | round(1) + 0.0) ~ ' kWh)') if x.terminal_adjustment is not none else '&ndash;' }} &middot; **@@what_if_row_adjusted@@ {{ ('%.2f' | format(((sg * x.adjusted_cost) + 0.0) | round(2) + 0.0) ~ ' @@valuta@@') if x.adjusted_cost is not none else '&ndash;' }}**
@@ -2318,7 +2321,7 @@ views:
         {% if r.months -%}
         **@@what_if_months@@**
 
-        | @@economy_month@@ | @@what_if_connections@@ | @@what_if_col_cjp@@ | @@what_if_col_smart@@ | @@what_if_col_immediate@@ | @@what_if_col_smart_vs_cjp@@ | @@what_if_col_immediate_vs_cjp@@ |
+        | @@economy_month@@ | @@what_if_connections@@ | {{ cjp }} | @@what_if_col_smart@@ | @@what_if_col_immediate@@ | {{ smart_vs }} | {{ always_vs }} |
         |:---|---:|---:|---:|---:|---:|---:|
         {% for m in r.months | reverse -%}
         | **{{ m.month }}** | {{ m.windows }}{% if m.get('estimated_connections') %} ({{ m.estimated_connections }} @@what_if_annual_estimate@@){% endif %} | {{ '%.2f' | format((m.cjp_cost) | round(2) + 0.0) }} @@valuta@@ | {{ '%.2f' | format((m.smart_cost) | round(2) + 0.0) }} @@valuta@@ | {{ '%.2f' | format((m.asap_cost) | round(2) + 0.0) }} @@valuta@@ | {{ (('%.2f' | format((0 - m.cjp_vs_smart_adjusted) | round(2) + 0.0) ~ ' @@valuta@@') if m.cjp_vs_smart_adjusted is not none else '&ndash;') if r.comparable else (('&asymp; ' ~ '%.2f' | format((0 - m.cjp_vs_smart_unit) | round(2) + 0.0) ~ ' @@valuta@@') if m.get('cjp_vs_smart_unit') is not none else '&ndash;') }} | {{ (('%.2f' | format((0 - m.cjp_vs_asap_adjusted) | round(2) + 0.0) ~ ' @@valuta@@') if m.cjp_vs_asap_adjusted is not none else '&ndash;') if r.comparable else (('&asymp; ' ~ '%.2f' | format((0 - m.cjp_vs_asap_unit) | round(2) + 0.0) ~ ' @@valuta@@') if m.get('cjp_vs_asap_unit') is not none else '&ndash;') }} |
@@ -2328,7 +2331,7 @@ views:
         {% set dv = r.get('derived') %}
         {% if dv -%}
 
-        @@what_if_derived_line@@ (**@@what_if_annual_estimate@@**): {{ dv.windows }} @@what_if_connections@@{% if dv.modelled %} ({{ dv.modelled }} @@what_if_derived_modelled@@){% endif %}, {{ dv.first | timestamp_custom('%Y-%m-%d', true) }} &ndash; {{ dv.last | timestamp_custom('%Y-%m-%d', true) }} &middot; @@what_if_col_cjp@@ {{ '%.2f' | format((dv.cjp_cost) | round(2) + 0.0) }} @@valuta@@ ({{ '%.1f' | format((dv.cjp_kwh) | round(1) + 0.0) }} kWh) &middot; @@what_if_col_smart@@ {{ '%.2f' | format((dv.smart_cost) | round(2) + 0.0) }} @@valuta@@ &middot; @@what_if_col_immediate@@ {{ '%.2f' | format((dv.asap_cost) | round(2) + 0.0) }} @@valuta@@
+        @@what_if_derived_line@@ (**@@what_if_annual_estimate@@**): {{ dv.windows }} @@what_if_connections@@{% if dv.modelled %} ({{ dv.modelled }} @@what_if_derived_modelled@@){% endif %}, {{ dv.first | timestamp_custom('%Y-%m-%d', true) }} &ndash; {{ dv.last | timestamp_custom('%Y-%m-%d', true) }} &middot; {{ cjp }} {{ '%.2f' | format((dv.cjp_cost) | round(2) + 0.0) }} @@valuta@@ ({{ '%.1f' | format((dv.cjp_kwh) | round(1) + 0.0) }} kWh) &middot; @@what_if_col_smart@@ {{ '%.2f' | format((dv.smart_cost) | round(2) + 0.0) }} @@valuta@@ &middot; @@what_if_col_immediate@@ {{ '%.2f' | format((dv.asap_cost) | round(2) + 0.0) }} @@valuta@@
         {%- endif %}
         {% if r.warnings -%}
 
@@ -2348,6 +2351,7 @@ views:
     - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if
+      - select.cjp_charging_method
       variables:
         points: "states['sensor.cjp_what_if'] ? Number(states['sensor.cjp_what_if'].attributes.chart_cost_points) : 0"
         span_days: |
@@ -2362,6 +2366,7 @@ views:
             const first = new Date(Number(keys[0].slice(0, 4)), Number(keys[0].slice(5, 7)) - 1, 1);
             return Math.max(Math.round((end - first) / 86400000), 62);
           })()
+        cjp: "({fremsynet: '@@what_if_cjp_fremsynet@@', smart: '@@what_if_cjp_smart@@', weekly: '@@what_if_cjp_weekly@@', always: '@@what_if_cjp_always@@', off: '@@what_if_cjp_off@@'})[(states['select.cjp_charging_method'] || {}).state] || '@@what_if_col_cjp@@'"
       grid_options: *id001
       card:
         type: conditional
@@ -2398,7 +2403,7 @@ views:
                 format: MMM yy
           series:
           - entity: sensor.cjp_what_if
-            name: '@@what_if_col_cjp@@'
+            name: ${vars.cjp}
             color: '#1baf7a'
             data_generator: |
               const r = entity.attributes.result;
@@ -2421,6 +2426,7 @@ views:
     - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if
+      - select.cjp_charging_method
       variables:
         points: "states['sensor.cjp_what_if'] ? Number(states['sensor.cjp_what_if'].attributes.chart_difference_points) : 0"
         span_days: |
@@ -2435,6 +2441,7 @@ views:
             const first = new Date(Number(keys[0].slice(0, 4)), Number(keys[0].slice(5, 7)) - 1, 1);
             return Math.max(Math.round((end - first) / 86400000), 62);
           })()
+        cjp: "({fremsynet: '@@what_if_cjp_fremsynet@@', smart: '@@what_if_cjp_smart@@', weekly: '@@what_if_cjp_weekly@@', always: '@@what_if_cjp_always@@', off: '@@what_if_cjp_off@@'})[(states['select.cjp_charging_method'] || {}).state] || '@@what_if_col_cjp@@'"
       grid_options: *id001
       card:
         type: conditional
@@ -2469,7 +2476,7 @@ views:
                 format: MMM yy
           series:
           - entity: sensor.cjp_what_if
-            name: '@@what_if_col_smart_vs_cjp@@'
+            name: ${'@@what_if_col_smart_vs_cjp@@'.replace('{method}', vars.cjp)}
             color: '#2a78d6'
             data_generator: |
               const r = entity.attributes.result;
@@ -2477,7 +2484,7 @@ views:
               const num = v => v !== null && v !== undefined && Number.isFinite(Number(v));
               return ((r && r.months) || []).filter(m => num(m.cjp_vs_smart_adjusted)).map(m => { const d = new Date(m.month + '-15T12:00:00'); return [d.getTime(), Math.round(-m.cjp_vs_smart_adjusted * 100) / 100 + 0]; });
           - entity: sensor.cjp_what_if
-            name: '@@what_if_col_immediate_vs_cjp@@'
+            name: ${'@@what_if_col_immediate_vs_cjp@@'.replace('{method}', vars.cjp)}
             color: '#eb6834'
             data_generator: |
               const r = entity.attributes.result;
@@ -2487,6 +2494,7 @@ views:
     - type: custom:cjp-template-card
       entities:
       - sensor.cjp_what_if
+      - select.cjp_charging_method
       variables:
         points: "states['sensor.cjp_what_if'] ? Number(states['sensor.cjp_what_if'].attributes.chart_difference_points) : 0"
         span_days: |
@@ -2501,6 +2509,7 @@ views:
             const first = new Date(Number(keys[0].slice(0, 4)), Number(keys[0].slice(5, 7)) - 1, 1);
             return Math.max(Math.round((end - first) / 86400000), 62);
           })()
+        cjp: "({fremsynet: '@@what_if_cjp_fremsynet@@', smart: '@@what_if_cjp_smart@@', weekly: '@@what_if_cjp_weekly@@', always: '@@what_if_cjp_always@@', off: '@@what_if_cjp_off@@'})[(states['select.cjp_charging_method'] || {}).state] || '@@what_if_col_cjp@@'"
       grid_options: *id001
       card:
         type: conditional
@@ -2538,7 +2547,7 @@ views:
                 format: MMM yy
           series:
           - entity: sensor.cjp_what_if
-            name: '@@what_if_chart_saving_vs_asap@@'
+            name: ${'@@what_if_chart_saving_vs_asap@@'.replace('{method}', vars.cjp)}
             color: '#eb6834'
             data_generator: |
               const r = entity.attributes.result;
@@ -2546,7 +2555,7 @@ views:
               let sum = 0;
               return ((r && r.months) || []).filter(m => m.cjp_vs_asap_adjusted !== null && m.cjp_vs_asap_adjusted !== undefined && Number.isFinite(Number(m.cjp_vs_asap_adjusted))).map(m => { sum -= Number(m.cjp_vs_asap_adjusted); return [new Date(m.month + '-15T12:00:00').getTime(), Math.round(sum * 100) / 100]; });
           - entity: sensor.cjp_what_if
-            name: '@@what_if_chart_saving_vs_smart@@'
+            name: ${'@@what_if_chart_saving_vs_smart@@'.replace('{method}', vars.cjp)}
             color: '#2a78d6'
             data_generator: |
               const r = entity.attributes.result;

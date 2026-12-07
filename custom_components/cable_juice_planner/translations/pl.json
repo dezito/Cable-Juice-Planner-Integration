@@ -1720,7 +1720,7 @@
         "name": "Wybierz typ prognozy"
       },
       "what_if_day_selection": {
-        "name": "What-if dni z ładowaniem cenowo zoptymalizowanym",
+        "name": "What-if dni z metodą Smart",
         "state": {
           "all": "Wszystkie dni",
           "work_plan": "Dni planu pracy",

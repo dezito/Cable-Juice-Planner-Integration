@@ -392,31 +392,30 @@ graphs are on the right.
 The What-if view collects simulated comparisons based on the history CJP has recorded. They never change the
 live plan, the settings, the car or the charger, and they are estimates, not guaranteed or actual savings.
 Each comparison states which data it uses and when it is unavailable; missing or invalid data is never
-replaced with a favourable value. The view holds the comparison of what CJP charged with price-optimized charging and charging at
-once, the comparison of the daily reserve and maximum level, the charging planned from the grid only (*Without solar:
+replaced with a favourable value. The view holds the comparison of what CJP charged with Smart and Always charge, the comparison of the daily reserve and maximum level, the charging planned from the grid only (*Without solar:
 planned from the grid*), the EV's solar energy replaced by grid energy, and the comparison with a fixed monthly
 charging price; more are added as they are built.
 
-*CJP against price-optimized charging and charging at once*, *Reserve and maximum level* and *Without solar: planned from the grid* replay the
+*CJP against Smart and Always charge*, *Reserve and maximum level* and *Without solar: planned from the grid* replay the
 drives between the connections, so they need the car integration (the car's odometer, range and battery level).
 With a virtual EV (no car integration) no drive is ever recorded, so the dashboard leaves these three out.
 *EV solar energy replaced by grid energy* and the fixed monthly price do not use drives and stay.
 
-### CJP against price-optimized charging and charging at once
+### CJP against Smart and Always charge
 
 <details markdown="1">
 <summary>Screenshot</summary>
 
-<p align="center"><img src="images/what-if-cjp-against-price-optimized.png" alt="CJP against price-optimized charging and charging at once: the inputs, the latest result per month and the cost per month" width="760"></p>
+<p align="center"><img src="images/what-if-cjp-against-price-optimized.png" alt="CJP against Smart and Always charge: the inputs, the latest result per month and the cost per month" width="760"></p>
 
 </details>
 
-Compares three ways of charging at home over the connections CJP has recorded (its measured plug-ins and unplugs at home). *Price-optimized charging* here is a calculated charger used for the comparison, not the [Smart charging method](rules/smart.md); *CJP* is what the charging method in use actually charged:
+Compares what CJP charged with the charging methods [Smart](rules/smart.md) and *Always charge*, replayed at home over the connections CJP has recorded (its measured plug-ins and unplugs at home). Smart and Always charge are calculations for the comparison, not what the car did. Smart here is a simplified replay of the method, not what Smart would have done: it knows every price in advance (hindsight), keeps no time in reserve before the departure and uses the grid only, which all make it look cheaper than the method itself. The CJP column is named after the charging method chosen now: *Foresighted AI charging* or *Optimal weekly charging*; with *Smart*, *Always charge* or *Do not charge* it is *CJP (Smart)* and so on, because the first two are columns of their own and the last books nothing itself; *CJP* while the method is unknown. Whatever its name, the column shows what CJP actually charged, also under methods chosen earlier in the period:
 
 - **CJP:** what CJP actually charged in each connection, as CJP booked it in its charging history: kWh, battery percent and
   cost, without public charging (a public charge merged into a day is taken out). It is not replayed. The booked cost is one
   price per session, the price at the time CJP booked it (normally when the session ends), so it can differ from the hourly prices it
-  was charged at; with solar and the home battery at CJP's own value, while price-optimized charging and charging at once are grid only: part
+  was charged at; with solar and the home battery at CJP's own value, while Smart and Always charge are grid only: part
   of a difference to them can therefore be solar, which only CJP uses. The card shows how much of what CJP charged came from
   solar or the home battery. Every entry of the charging history is laid over the connections by time: an entry inside one
   connection gives all of its figures to it. Sessions of the same calendar day are merged in the history (the first start to the last end, the hours between are lost;
@@ -426,18 +425,18 @@ Compares three ways of charging at home over the connections CJP has recorded (i
   read as ending the same day, so it can be given wholly to the connection of its first session). Grid energy booked at 0 is a
   missing price (CJP writes it when it could not calculate the price and had none for that time): that connection cannot be read, it is never a free night. Charging that overlaps no connection (charging at another place, or a
   missing connection) is missing from CJP's column; its kWh is in the coverage data (`recorded_outside_kwh`) but the card does not show it.
-- **Price-optimized charging:** replayed from the battery level the car came home with. It charges in the cheapest hours before the
+- **Smart:** replayed from the battery level the car came home with. It charges in the cheapest hours before the
   *planned* departure (the departure of the work plan on the day the car leaves, or 07:00 with *Smart* or *Optimal weekly charging* as the charging method; otherwise
   the real unplug) up to the target level (the *What-if max recommended charging limit*; 0 uses the live maximum recommended level). A charger that is told
   a departure time does not know when the car really leaves, so the real unplug is not used.
-- **Charging at once:** replayed the same way, charging from the plug-in to the same target, the way most chargers do.
+- **Always charge:** replayed the same way, charging from the plug-in to the same target, the way most chargers do.
 
-Price-optimized charging and charging at once fill up to the target after every drive. CJP may charge a lot one day (when it is cheapest) and
+Smart and Always charge fill up to the target after every drive. CJP may charge a lot one day (when it is cheapest) and
 little or nothing on other days, so the three end at different battery levels, on purpose: that is what makes the comparison
 interesting. They use exactly the same connections, drives, public charges, charging loss, learned charging power by battery
 level and hourly grid prices.
 
-**Hours without a price.** An hour of a connection without a price gets one estimated (flat) price for price-optimized charging and charging at once,
+**Hours without a price.** An hour of a connection without a price gets one estimated (flat) price for Smart and Always charge,
 because they have nothing to choose between then, while CJP keeps the hourly prices it really charged at. Such connections lean
 towards CJP.
 
@@ -453,10 +452,9 @@ that is shown too. The monthly odometer is not used for this: only the monthly t
 **Comparing them.** The three aim at different levels, so only what must be delivered is compared: the driving. If one of them
 could not cover the driving of the others, the cost differences are only an indication (see below). The *adjusted difference* values a difference in the battery
 level at the end at what the calculation that holds more energy actually paid per kWh, so one calculation cannot look cheaper
-by ending with less energy. Three differences are shown. The table has the columns *Price-optimized charging vs CJP* and *Charging at once vs CJP* (the other minus CJP, so
-a positive number means CJP was cheaper), and the lines under it also give price-optimized charging minus
-charging at once; a negative number means the first was cheaper. The attributes of the sensor hold the pairs the other way
-around (`differences.cjp_smart` is CJP minus price-optimized charging): the card turns the sign.
+by ending with less energy. Three differences are shown. The table has the columns *Smart vs CJP* and *Always charge vs CJP*, with *CJP* replaced by the name of the CJP column (the other minus CJP, so
+a positive number means CJP was cheaper), and the lines under it also give Smart minus Always charge; a negative number means the first was cheaper. The attributes of the sensor hold the pairs the other way
+around (`differences.cjp_smart` is CJP minus Smart): the card turns the sign.
 
 **Price per kWh.** The table also shows the average price per kWh of each (its cost divided by the energy from the
 charger) and, in the two difference columns, the price per kWh of the other minus that of CJP. When the three do not deliver the same (one of them could not
@@ -470,8 +468,8 @@ its solar and home battery energy at CJP's own value, so it is lower the more so
 **Decimals.** Money, also the price per kWh, is shown with two decimals and energy with one decimal in the tables of the comparison (the charts use
 whole numbers).
 
-**Per year.** The card shows the adjusted differences per year (price-optimized charging against CJP, charging at once against CJP; the attribute
-`annual` holds CJP minus the other, and also price-optimized charging minus charging at once); the raw costs are not scaled, because they end at different battery levels. The adjusted
+**Per year.** The card shows the adjusted differences per year (Smart against CJP, Always charge against CJP; the attribute
+`annual` holds CJP minus the other, and also Smart minus Always charge); the raw costs are not scaled, because they end at different battery levels. The adjusted
 differences are scaled to 365 days by the days the connections span. With a year (360 days) or more of data that is shown as a
 year of data; with less (at least 30 days) it is an **estimate**, and is labelled so, and say nothing about the seasons the data does not cover
 (the card shows the days and the months the estimate rests on). Below 30 days, or without the battery level at the last unplug,
@@ -546,7 +544,7 @@ comparison without solar uses the same estimate for the table per month: a month
 every connection in it has one, and the table and the estimate line stay on the measured span.
 
 Charts under the results (drawn by the integration's own charts, like the other charts) show the cost per month of the three, the
-difference per month of price-optimized charging and of charging at once against CJP (positive: CJP cheaper), and a line chart of the cumulative saving of CJP per
+difference per month of Smart and of Always charge against CJP (positive: CJP cheaper), and a line chart of the cumulative saving of CJP per
 month. The settings comparison
 has a monthly cost chart and a cumulative difference line, the comparison without solar monthly cost, price per kWh
 and energy charts (planned and recorded), the solar comparison monthly grid cost against sale value and the
@@ -564,18 +562,18 @@ Settings on the What-if view (they never change the live plan or settings):
 | Setting | Meaning |
 |---|---|
 | *What-if period* | how many days back to compare, from 7 up to all the data CJP keeps: the months of charging history set in the setup (default 12) plus one month (at least 400 days), so 403 days by default and 775 with 24 months. The extra month keeps the whole month of a year ago in reach while the current month runs, so a month can be compared with the same month last year. Only completed connections inside it are used, and of those the ones with a complete record of what CJP charged, in stretches without a gap |
-| *What-if EV max recommended charging limit* | 0 uses the live *max recommended charge limit* and never changes it. It is the level price-optimized charging and charging at once charge to here, and the alternative maximum in *Reserve and maximum level* (the same setting) |
+| *What-if EV max recommended charging limit* | 0 uses the live *max recommended charge limit* and never changes it. It is the target level of Smart and Always charge here, and the alternative maximum in *Reserve and maximum level* (the same setting) |
 | *What-if battery level at first plug-in* | the battery level when the first compared connection began. 0 reads it from Home Assistant's history; enter a value if that is missing. Without it there is no result. The level at the last unplug, and the levels at the start and end of every later stretch after a gap, are read the same way and are never entered. An entered level is not used when estimated connections come before the first measured one |
-| *What-if price-optimized charging days* | all days, the work plan's days, Monday to Friday, the weekend, or *Selected days* (then switch on the *What-if Monday ... Sunday* switches you want). Days count by the day the car leaves (the end of the connection). The work plan's days are the days as they are set now, not as they were in the past. On the other days price-optimized charging charges at once, so only the selected days differ; what CJP charged never changes. A selection with no days gives no result |
+| *What-if Smart days* | all days, the work plan's days, Monday to Friday, the weekend, or *Selected days* (then switch on the *What-if Monday ... Sunday* switches you want). Days count by the day the car leaves (the end of the connection). The work plan's days are the days as they are set now, not as they were in the past. On the other days Smart charges at once, like Always charge, so only the selected days differ; what CJP charged never changes. A selection with no days gives no result |
 | *Run what-if* (button) | calculates. It never changes the plan, the settings, the car or the charger |
 
 The latest successful result is kept across restarts and shown on the view, and on
-`sensor.<prefix>_what_if` (its state is the adjusted cost difference of CJP minus charging at once, the details are in the
+`sensor.<prefix>_what_if` (its state is the adjusted cost difference of CJP minus Always charge, the details are in the
 attributes: `cjp`, `smart` and `asap` hold the cost of the three, `differences` the three
 differences, `energy` the battery levels at both ends, `annual` the estimate per year and `chart_cost_points` and
 `chart_difference_points` how many points the charts have: the view hides a chart without points). A calculation that gives no result (for example without recorded drives, without a
 starting level or with a charging history that does not reach the connections) leaves the previous result in place and says why; one that is
-labelled *estimated* (prices estimated for price-optimized charging and charging at once) is a result and replaces it. If a connection ends while the
+labelled *estimated* (prices estimated for Smart and Always charge) is a result and replaces it. If a connection ends while the
 levels are being read, the calculation is refused (the level would belong to another connection) and can simply be run again. A
 result saved by an earlier model of this comparison is not shown any more: run the calculation again.
 
@@ -591,18 +589,16 @@ result saved by an earlier model of this comparison is not shown any more: run t
 | Levels at both ends | entered, or the recorder state, or the hourly mean from the long-term statistics | never defaulted: an unknown starting level gives no result; an unknown end level gives a result without the energy balance and without an adjusted difference |
 | Loss and charging power | the configured or measured charging loss, and the learned power by battery level when learning of charging power is switched on | |
 
-**What stops or limits a result.** An hour without a price in a connection where CJP did not charge is not a stop for price-optimized charging and
-charging at once: it uses the price sensor's recorded history, else an estimated price (the average of the priced hours, the same
+**What stops or limits a result.** An hour without a price in a connection where CJP did not charge is not a stop for Smart and Always charge: it uses the price sensor's recorded history, else an estimated price (the average of the priced hours, the same
 for every calculation), and the connection is counted and the result labelled *estimated*. With fewer than half of the
 connections priced there is no result. Public charges are not replayed as events (see the table above), so they never stop the
 replay. Entries that had to be left out (an invalid drive) are counted and shown as a warning.
-If the energy balance of price-optimized charging or charging at once does not add up the result is withheld. Where CJP's record
+If the energy balance of Smart or Always charge does not add up the result is withheld. Where CJP's record
 charges past 100 %, its reconstructed level is cut at 100 %.
 
 **Not included:** it is a hindsight comparison, not a forecast and not a guaranteed or actual saving:
-Price-optimized charging knows every price of the connection in advance, CJP's column is only as complete as its charging history, charging at
-another charger cannot be seen, and CJP's cost includes solar and the home battery at CJP's own value while price-optimized charging and charging at
-once are grid only.
+Smart knows every price of the connection in advance, CJP's column is only as complete as its charging history, charging at
+another charger cannot be seen, and CJP's cost includes solar and the home battery at CJP's own value while Smart and Always charge are grid only.
 
 ### Reserve and maximum level
 
@@ -623,14 +619,14 @@ this one and *Without solar* model the daily charging rule). In every connection
 cheapest hours of the connection, to the level that the next recorded drive needs plus the reserve, never above
 the maximum level. A drive that needs more than the maximum is still covered, as CJP lifts the limit for a trip.
 The reserve can therefore have no effect when the maximum already decides the level (for example a drive plus the
-reserve above the maximum). Charging at once, in the comparison above, always charges to a fixed target and does
+reserve above the maximum). Always charge, in the comparison above, always charges to a fixed target and does
 not use the reserve at all.
 
 | Setting | Meaning |
 |---|---|
 | *What-if period* and *What-if battery level at first plug-in* | the same two settings as the calculation above |
 | *What-if alternative daily arrival battery level* | the reserve to try. 0 uses the current setting and never changes it, so a reserve of exactly 0 % cannot be tried (use 1) |
-| *What-if EV max recommended charging limit* | the maximum recommended level to try. 0 uses the current setting and never changes it. The same setting is the level price-optimized charging and charging at once charge to in the calculation above |
+| *What-if EV max recommended charging limit* | the maximum recommended level to try. 0 uses the current setting and never changes it. The same setting is the target level of Smart and Always charge in the calculation above |
 | *Run what-if settings* (button) | calculates. It never changes the plan, the settings, the car or the charger. Both values at 0 (or equal to the current settings) give nothing to compare |
 
 The latest successful result is kept across restarts and shown on `sensor.<prefix>_what_if_settings` (its
@@ -767,7 +763,7 @@ set now, not as it was in the past) is used in two ways:
   measured connections only (the energy charged, cost, price per kWh and solar energy rows); the monthly table covers the
   whole period.
 
-Every result table also shows the settings it used: the target battery level and the days with price-optimized charging for the comparison of CJP with price-optimized charging and charging at once, the current and
+Every result table also shows the settings it used: the target battery level and the days with Smart for the comparison of CJP with Smart and Always charge, the current and
 the alternative daily reserve and maximum level for the settings comparison, and the daily reserve and maximum
 level for the comparison without solar.
 
