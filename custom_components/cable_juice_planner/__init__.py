@@ -24,7 +24,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .management.automation_inputs import automations_using_entity
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
-from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, car_automation_issue_id, car_label, reload_key, shared_issue_id
+from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, car_automation_issue_id, car_label, old_blueprint_issue_id, reload_key, shared_issue_id
 from .upgrade_notice import async_note_upgraded_car
 from .const import (
     CONF_ENTITY_PREFIX,
@@ -489,6 +489,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         return
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
     ir.async_delete_issue(hass, DOMAIN, car_automation_issue_id(entry.entry_id))
+    ir.async_delete_issue(hass, DOMAIN, old_blueprint_issue_id(entry.entry_id))
     from .management.storage import CJPStorage  # noqa: PLC0415
 
     remove_issues(hass, entry.entry_id)

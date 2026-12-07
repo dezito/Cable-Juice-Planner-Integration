@@ -428,6 +428,18 @@ Points a HACS reviewer raised; check every change against them.
   reads `automations.yaml` (read only) and raises the non-fixable repair
   `blueprint_single_entity_inputs` listing the automations, checked after
   start and on `automation_reloaded`.
+- Blueprints: `control_charger.yaml` (one automation per charger, on the
+  charger's action sensor) and `control_car.yaml` (one per car, on the car's;
+  it reads the charger's status and power from the sensor's attributes) split
+  the earlier `charger_control.yaml`, which still works and is left
+  byte-identical on purpose: any change opens `blueprint_update` for every
+  installed copy, and while it is open the charger power units are limited to
+  W and kW. The three share their input names, so the readers in
+  `management/automation_inputs.py` take a set of paths (`BLUEPRINT_PATHS`);
+  a new blueprint needs its path there and the same input names. The repair
+  `old_blueprint_in_use` and `management/blueprint_recipe.py` only read
+  `automations.yaml`; the split setup goes to a file of its own in the config
+  folder.
 
 ### Home Assistant quality scale
 

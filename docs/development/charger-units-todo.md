@@ -227,6 +227,29 @@ written next to the item. Slices are built in this order; every slice has tests,
 - [ ] Not built: changing a car that was found from its cable sensor to another one; the camera
 - [x] `ha-dev`: a car of the old setup (before charger entries) that is migrated at the start, to see the upgrade
 
+## Stage 7: a blueprint for the charger and one for the car
+
+User decision (breaking change accepted): the earlier blueprint, which commands the charger and the car in one
+automation per car, is split in one for the charger and one for the car. The old file is kept and works.
+
+- [x] The car's action sensor says which charger it is on (`charger`, `charger_number`, `charger_status_entity`,
+  `charger_power_entity`) and the charger's which car (`car`); not part of `decision`
+- [x] `control_charger.yaml`: one automation per charger, on the charger's sensor, the charger's actions only
+- [x] `control_car.yaml`: one automation per car; the charger's status and power come from the sensor's attributes
+  (wait for the charger, check that it charges), so it does not matter which charger the car is on. Preheating and
+  wake-up moved here; its tests run on both blueprints
+- [x] The readers (`management/automation_inputs.py`) take a set of blueprint paths; the input names are the same in all
+  three, and the trial charge, status aliases, the "car automation commands a charger" repair and the health check
+  use the union of a car's and its charger's automations
+- [x] The earlier blueprint is left byte-identical on purpose: any change opens the `blueprint_update` repair for every
+  installed copy, and while it is open the charger power units are limited to W and kW (`OLD_BLUEPRINT_POWER_UNITS`)
+- [x] Repair `old_blueprint_in_use` (not fixable) and the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` with
+  the setup split in the two (`management/blueprint_recipe.py`); never writes `automations.yaml`
+- [ ] Not built: marking the earlier blueprint's name as deprecated (see above: needs a decision on the update repair),
+  and removing it
+- [ ] Not built: a normalised "charger is ready" on the car's sensor; the car's automation compares the charger's status
+  with its own `not_ready_states` list
+
 ## Known risks
 
 - **Blueprint fail-safe:** an unknown or unavailable `charger_action` starts

@@ -2,7 +2,7 @@
 
 <!-- {% raw %} -->
 
-Actions for the [charger control blueprint](charger-control.md#the-blueprint) with a few common chargers.
+Actions for the [charger blueprint](charger-control.md#the-blueprints) with a few common chargers.
 Choose *Edit in YAML* in the blueprint's field and paste. The variables (`max_phase` and the others in
 [Charger and car control](charger-control.md#charger-and-car)) come from CJP, so you don't read any sensor
 yourself.

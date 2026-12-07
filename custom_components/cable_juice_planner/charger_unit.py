@@ -902,6 +902,10 @@ def car_automation_issue_id(car_id: str) -> str:
     return f"car_automation_commands_charger_{car_id}"
 
 
+def old_blueprint_issue_id(car_id: str) -> str:
+    return f"old_blueprint_in_use_{car_id}"
+
+
 def shared_issue_id(charger_id: str) -> str:
     return f"{SHARED_CHARGER_ISSUE}_{charger_id}"
 

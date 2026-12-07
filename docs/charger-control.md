@@ -3,7 +3,8 @@
 <!-- {% raw %} -->
 
 CJP sends **no commands** to the charger or the car. It publishes what should happen on the action
-entities, and your automation does it – easiest with the blueprint that comes with the integration.
+entities, and your automation does it – easiest with the two blueprints that come with the integration: one for
+a charger and one for a car.
 
 ## The action entities
 
@@ -33,11 +34,29 @@ entities, and your automation does it – easiest with the blueprint that comes 
 never sends it while the car is away from home (the car's location entity is not `home`), whatever the charger's status or
 the cable sensor says; it then shows that the car is not at home. A plug-in seen by the charger still wakes the car.
 
-## The blueprint
+## The blueprints
 
-**Cable Juice Planner - charger control** is installed with the integration. It is placed in
-`config/blueprints/automation/cable_juice_planner/charger_control.yaml` on startup and can be found under
-*Settings → Automations & scenes → Blueprints*.
+Two blueprints are installed with the integration. They are placed in
+`config/blueprints/automation/cable_juice_planner/` on startup and can be found under
+*Settings → Automations & scenes → Blueprints*:
+
+| Blueprint | File | One automation per | *Charger action* to select |
+|---|---|---|---|
+| **Cable Juice Planner - charger** | `control_charger.yaml` | physical charger | the charger's `sensor.cjp_charger_<n>_charger_action` |
+| **Cable Juice Planner - car** | `control_car.yaml` | car | the car's `sensor.cjp_<prefix>_charger_action` |
+
+The charger's automation commands the charger and never a car; the car's automation commands the car and never a
+charger. Use both when both are controlled, or only one of them (a charger that can't be controlled needs no
+charger automation, a car that can't be controlled needs no car automation).
+
+**It does not matter which charger the car is plugged in.** The car's *Charger action* follows the car: its attributes
+`charger`, `charger_status_entity` and `charger_power_entity` say which charger it is on, and the car's automation reads
+the charger's status and power from them (to wait for the charger and to see whether it charges), so it needs no change
+when the car is moved. The charger's automation follows whichever car is on the charger.
+
+The earlier blueprint **Cable Juice Planner - charger control** (`charger_control.yaml`, charger and car in one
+automation) still works and is still read like the new ones, but it is no longer developed: see
+[Moving from the earlier blueprint](#moving-from-the-earlier-blueprint).
 
 The file is never overwritten on its own. If a new version arrives with a HACS update (or you have edited
 the file yourself), a repair shows up after restart under *Settings → System → Repairs*. If you choose to
@@ -49,8 +68,8 @@ An automation with a single entity there still works, but the automation editor 
 saving the automation without selecting the entity again removes it. A repair lists those automations: open
 each one, select the entities again and save. Cable Juice Planner never changes your automations itself.
 
-Create **one automation per car**. Under *Cable Juice Planner* select the car's **Charger action** – the
-current per phase is read from its attributes.
+Create **one automation per charger** and **one per car**. Under *Cable Juice Planner* select the
+**Charger action** – the current per phase is read from its attributes.
 
 Others may already have set it up for your charger or car: see
 [Blueprint setups](https://github.com/dezito/Cable-Juice-Planner-Integration/discussions/categories/blueprint-setups).
@@ -60,26 +79,27 @@ charger or car can copy it.
 
 ### Charger and car
 
-The blueprint has one section for the **charger** and one for the **car**. All actions are optional: fill in
-each task where your setup can do it – in the charger, in the car or both (e.g. the current in the charger
-and the charge limit in the car).
+All actions are optional: fill in each task where your setup can do it – in the charger, in the car or both (e.g.
+the current in the charger and the charge limit in the car).
 
-| Section | Inputs |
+| Blueprint | Inputs |
 |---|---|
-| Charger | Start charging, Stop charging, Set charging current, Set circuit current (master only), Enable the charger, Disable the charger, Wait between charger commands |
-| Car | Wait before starting the car, Wait for the charger to be ready, Start charging in the car, Stop charging in the car, Set charging current in the car, Set charge limit in the car, Wait between car commands |
+| Charger | Start charging, Stop charging, Set charging current, Set circuit current (master only), Enable the charger, Disable the charger, Wait between charger commands; the charging state, restart, fail-safe and notification |
+| Car | Wait before starting the car, Wait for the charger to be ready, Start charging in the car, Stop charging in the car, Set charging current in the car, Set charge limit in the car, Wait between car commands; the charging state, restart, fail-safe and notification; [preheating and wake-up](#preheating-and-wake-up) |
 
-On start: charge limit in the car → enable the charger → circuit limit → current in the charger → current in
-the car → start the charger → start the car. On stop, both are stopped.
+On start the charger's automation does: enable the charger → circuit limit → current in the charger → start the
+charger. The car's does at the same time: charge limit in the car → current in the car → (wait for the charger) →
+start the car. On stop, both are stopped. The two never wait for each other except for **Wait for the charger to be
+ready** and **Wait before starting the car** of the car's automation.
 
 The waits:
 
 | Input | Default | What it does |
 |---|---|---|
-| Wait between charger commands | 0 s | Pause between two charger commands in the same run (enable/disable, circuit current, charging current, start/stop) – not before the first one, and not for the car's commands. E.g. 2–5 s for Easee. |
-| Wait between car commands | 0 s | Pause between two commands to the car in the same run (charge limit, charging current, start) – not before the first one. |
-| Wait before starting the car | 0 s | Fixed time from the charger's commands to **Start charging in the car**. If the car got a command before, the longer of this and *Wait between car commands* is used. |
-| Wait for the charger to be ready | on | Before **Start charging in the car**, wait (at most 30 s) while every status entity under *Charging state* is one of **States that mean the charger is not ready** (default `awaiting_start`, `disconnected`, `off`), e.g. until the Easee cloud has applied the current. A car told to charge before the charger gives power may give up. Turn it off if the status entities are only the car's – they stay "not ready" until the car is started. |
+| Wait between charger commands | 0 s | Charger blueprint: pause between two charger commands in the same run (enable/disable, circuit current, charging current, start/stop) – not before the first one. E.g. 2–5 s for Easee. |
+| Wait between car commands | 0 s | Car blueprint: pause between two commands to the car in the same run (charge limit, charging current, start) – not before the first one. |
+| Wait before starting the car | 0 s | Car blueprint: fixed time before **Start charging in the car**, so the charger's own automation has had time. If the car got a command before, the longer of this and *Wait between car commands* is used. |
+| Wait for the charger to be ready | on | Car blueprint: before **Start charging in the car**, wait (at most 30 s) while the status of the charger the car is on (read from the car's *Charger action*) is one of **States that mean the charger is not ready** (default `awaiting_start`, `disconnected`, `off`), e.g. until the Easee cloud has applied the current. A car told to charge before the charger gives power may give up. Without a charger status entity in CJP it does nothing. |
 
 The automation carries out one decision at a time, so while a wait or check runs, a new decision (e.g. stop)
 waits for it – about a minute at most with the defaults. If one action fails (e.g. the charger's cloud doesn't answer), the
@@ -127,11 +147,11 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
   been found: after the time the cars may take to report their plug-in (below), else at once. The choice is forgotten at
   every unplug (a short unplug of under two minutes is the same plug-in). The last car is never assumed at once; only after an
   hour without an answer is the car that is nearly always the one at this time of the week assumed (*Nobody answers*, below).
-- **Keep one automation per car.** All cars on the charger publish the same charger decision (the active car's, or the
-  stop), so their automations never work against each other.
-- **Only the car on the charger gets the car's commands.** The others publish the attribute `car_active: false`; the
-  blueprint then skips every car action. Update the blueprint when the repair asks. Your own automations must send
-  nothing to the car while it is `false`.
+- **One automation for the charger and one per car.** Use the charger blueprint once, on the charger's own action
+  sensor, and the car blueprint once per car. The charger publishes the decision of the car on it (or the stop), and a
+  car on it never needs its automation changed.
+- **Only the car on the charger gets the car's commands.** The others publish the attribute `car_active: false`; the car
+  blueprint then skips every car action. Your own automations must send nothing to the car while it is `false`.
 - A car that is not on the charger sees nothing plugged in, and books nothing the charger measures. Load balancing
   counts the charger once.
 
@@ -272,21 +292,21 @@ Every charger also has `sensor.cjp_charger_<n>_charger_action`. It shows the dec
 the same attributes as that car's sensor, and **stop** when no car on it is known or its car has not started. While
 that car is only set up again (e.g. after a changed option), the sensor keeps its last decision with its `updated`, so
 no stop is sent in the middle of a charge and the fail-safe still counts from it. Its attribute `car` says which car is on the charger now (none: `null`). Use it to have one automation per
-physical charger: choose it as *Charger action* in the blueprint and fill in the charger's actions only. Its
-`car_active` is always `false`, so the car's actions are skipped even when they are filled in; keep those in an
-automation of the car's own sensor, with the charger actions left empty.
+physical charger: choose it as *Charger action* in the charger blueprint. Its `car_active` is always `false`, so the
+car's actions are skipped even when they are filled in with the earlier blueprint; the car's actions belong in an
+automation of the car's own sensor (the car blueprint).
 
 ### Several chargers for one car
 
 A car can use several chargers at home, on the same grid connection, e.g. one in the garage and one in the drive. Choose
 them on the car's page *Charger*: the **default charger**, and *The car can also charge at* for the others.
 
-**Set up the automations first.** Make one automation per charger with the blueprint, on the charger's own action sensor
-(above), with the charger's actions only. Keep only the car's actions in the automation of the car's own sensor: that
-sensor follows the charger the car is on, so charger actions there would command one charger with the decision for
-another. A repair tells you when they are still there. The same goes for another car that uses one of these chargers:
-the charger's automation commands it, so keep only the car's actions in that car's automation too (a repair tells you
-when both have the charger's actions).
+**Set up the automations first.** Make one automation per charger with the charger blueprint, on the charger's own
+action sensor (above), and one per car with the car blueprint, on the car's own sensor. The car's sensor follows the
+charger the car is on, so charger actions in an automation of it (the earlier blueprint) would command one charger with
+the decision for another: a repair tells you when they are still there. The same goes for another car that uses one of
+these chargers: the charger's automation commands it, so the car's automation holds the car's actions only (a repair
+tells you when both have the charger's actions).
 
 - The car has the sensors, limits and settings of **one** charger at a time: its default one, or the one it is plugged
   into. A move to another charger sets the car up again, which takes a moment; the action sensors of the two chargers
@@ -318,8 +338,8 @@ Limits:
 ### Shared circuit
 
 For chargers controlled through a circuit limit, e.g. Easee chargers behind a master. Fill in **Set circuit
-current (master only)** **only in the automation of the car whose charger is the master**, and leave it empty in
-the other cars' automations – otherwise several automations set the same circuit. A single charger is its own
+current (master only)** of the charger blueprint **only in the automation of the charger that is the master**, and
+leave it empty in the other chargers' automations – otherwise several automations set the same circuit. A single charger is its own
 master, so fill it in there too: Easee sets the current per phase through the circuit limit, while the charger's
 own limit (**Set charging current**) is the highest current it may use on its phases, and the lower of the two
 applies. Example for Easee:
@@ -337,7 +357,7 @@ Link the chargers under each car's *Load balancing* page (**Chargers on the same
 [Shared circuit](load-balancing.md#shared-circuit-eg-easee-master)). Every car of the circuit then gets the sum
 per grid phase of all the circuit's chargers, and the master's automation runs when it changes – also when
 another car on the circuit starts or stops. The charging current of each charger (**Set charging current**) is
-still set in each car's own automation. Without linked chargers the values are the car's own circuit limit;
+still set in each charger's own automation. Without linked chargers the values are the car's own circuit limit;
 when [load balancing](load-balancing.md) changes the car's current, the circuit limit is exactly that current,
 also when it moves the car to 1 phase. In fail-safe the circuit gets the fail-safe current, which the
 circuit's chargers share.
@@ -379,21 +399,24 @@ does not charge. A charge publishes the circuit again before it starts the charg
 ### Charging state
 
 Tells the blueprint whether it charges, so start isn't sent again and again. Status and power can each be
-several entities, e.g. both the charger's and the car's – **one of them is enough**:
+several entities – **one of them is enough**. In the charger's automation they are the charger's. In the car's
+automation they are the car's own, **and the status and power of the charger the car is on are added from the car's
+*Charger action*** (`charger_status_entity`, `charger_power_entity`), so they need not be filled in:
 
 | Input | Meaning |
 |---|---|
-| Status or "charging" entities | the charger's and/or the car's status sensor, or a switch/binary sensor that is `on` while charging |
+| Status or "charging" entities | the status sensor, or a switch/binary sensor that is `on` while charging |
 | States that mean charging / done | e.g. `charging` and `completed`, `finished` (OCPP: `Charging`, `Finishing`) |
 | States that mean the charger is not ready | e.g. `awaiting_start`, `disconnected`, `off` (OCPP: `Preparing`) – the charger gives no power (yet or any more) |
-| Charging power + Charging above | power sensors for the charger and/or the car, with a threshold (default 500 W) |
+| Charging power + Charging above | power sensors, with a threshold (default 500 W) |
 | Check that it charges or stops | on by default – see below |
 
 A new charging decision from CJP always sends start.
 
 **Cable Juice Planner reads the same lists.** For the charger's status sensor in *Cable Juice Planner*'s own setup (**Charger →
 Status**), the states in *States that mean charging* and *States that mean done* of an automation made from this blueprint
-count as charging and done too, when that sensor is one of the automation's *Status or "charging" entities*. They are added
+count as charging and done too, when that sensor is one of the automation's *Status or "charging" entities* (fill it in the
+charger's automation, where it belongs). They are added
 to the states CJP knows (the usual ones of Easee, Zaptec, Ohme, Wallbox, myenergi, Tesla and others, e.g. `charging`;
 `completed`, `complete`, `charge_complete`, `finished`), which always apply and are never moved to another meaning: a state that is also one of those (or that is `ready`, `connected`, `disconnected` …) is left out,
 and so is a state that is listed as both charging and done. *States that mean the charger is not ready* is not used, because
@@ -411,9 +434,13 @@ one of them is enough:
 | Started | in *States that mean charging* or *States that mean done* | above *Charging above* |
 | Stopped | in *States that mean the charger is not ready* | below *Charging above* |
 
-If it hasn't started, the charging current and start are sent once more to the charger and the car; if it
-hasn't stopped, stop and the current are sent once more. Because one entity is enough, the charger's entities
-alone can check a car that can't be read.
+If it hasn't started, the charging current and start are sent once more by each automation to what it commands;
+if it hasn't stopped, stop and the current are sent once more. Because one entity is enough, the charger's entities
+alone check a car that can't be read, which is why the car's automation reads them too.
+
+The lists of states belong to each automation: the car's automation applies its lists to the car's entities and to the
+charger's. A car that is used on chargers with different states adds the states of all of them (the defaults cover the
+usual ones).
 
 **Charging without a rule:** a car or charger can start by itself when it is plugged in (e.g. a charger that
 resets its current limit for a new session, or a car that charges as soon as the cable is in) while the action
@@ -457,10 +484,10 @@ want CJP's alone.
 ### Restart when not charging
 
 Actions that run when the action has been `charge` for a while (**Restart after**, e.g. 10 minutes) without
-charging – typically `homeassistant.reload_config_entry` targeting one of the charger's or the car's
-entities, which reloads that integration. It is repeated after another 10 and 20 minutes (**Max number of
-restarts**, default 3), you get a notification, and 1 minute later the current and start are sent again.
-Needs *Charging state*.
+charging – typically `homeassistant.reload_config_entry` targeting one of the entities of the integration, which
+reloads it. It is repeated after another 10 and 20 minutes (**Max number of restarts**, default 3), you get a
+notification, and 1 minute later the current and start are sent again. Needs *Charging state*. Each automation
+restarts what it commands: the charger's reloads the charger's integration, the car's the car's.
 
 ### Fail-safe
 
@@ -469,9 +496,14 @@ If `charger_action` becomes unavailable, or its `updated` attribute is older tha
 current** (default 16 A) on **Fail-safe phases** (default 3) and sends the **Notification**. The variable
 `fail_safe` is `true` in your actions.
 
+The car's automation also starts the car then (**Start the car in fail-safe**, on by default). The car's attributes are
+gone with the sensor, so it is not known which charger the car is on, or whether another car is on a shared charger:
+every car's automation starts its car. Turn it off if cars that are not plugged in should be left alone. Fill in the
+**Notification** in one of the two automations only, or you are notified twice.
+
 ### Preheating and wake-up
 
-CJP [preheats the car](rules/workplan.md#preheating) before a departure only when the car's climate entity (a climate
+In the car blueprint. CJP [preheats the car](rules/workplan.md#preheating) before a departure only when the car's climate entity (a climate
 entity, switch or button) is set up in the integration and preheating is on for the day or the trip. Without it the
 inputs of this section do nothing. They are all optional: leave them empty and the automation does what it did before.
 
@@ -499,6 +531,26 @@ it.
 
 These runs never touch the charging, also not in fail-safe. If you already act on `event.cjp_<prefix>_ev_request` in
 an automation of your own (see below), leave this section empty, or the car gets every command twice.
+
+### Moving from the earlier blueprint
+
+The earlier blueprint **Cable Juice Planner - charger control** has one automation per car that commands the
+charger and the car. It keeps working, but it is no longer developed. A repair *replace the earlier blueprint* lists
+the automations of a car (and of its chargers' sensors) that use it. It writes the setup of the two new blueprints
+to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assistant configuration folder:
+
+- Open it in the File editor. It holds one charger automation per charger and one car automation per car, made from
+  the inputs of the earlier automation: the charger's steps and settings go to the charger automation, the car's steps
+  and the preheating to the car automation, and what both have (charging state, restart, fail-safe, notification) to
+  both. A charger several earlier automations commanded gets one automation when their inputs agree; where they differ
+  each version is given, with a note to choose one.
+- For each automation in it: *Settings → Automations & scenes → Create automation → Create new automation → ⋮ → Edit in
+  YAML*, paste the automation (without the leading dash) and save. Delete the earlier automation, or turn it off first to
+  try the new ones.
+- Fill in the notification in only one of the two new automations, and the circuit current only on the master charger.
+- Cable Juice Planner never changes `automations.yaml`: Home Assistant owns it. The repair goes when no automation uses
+  the earlier blueprint any more; a file that can't be read leaves it as it is. Inputs the new blueprints don't have are
+  listed at the top of the file.
 
 ## Test your charger automation
 

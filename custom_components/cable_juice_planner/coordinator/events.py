@@ -99,6 +99,7 @@ class CoordinatorEvents:
     def _charger_links_changed(self) -> None:
         """The car got or lost a shared charger: for it that is a plug-in or an unplug."""
         self._background(self._async_check_charger_commands(), "charger_commands")  # the car's chargers may have changed
+        self._background(self._async_check_old_blueprint(), "old_blueprint")
         guest = self.charger_guest()
         if guest != self._was_guest:
             self._was_guest = guest

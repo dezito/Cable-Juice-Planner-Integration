@@ -42,6 +42,8 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── verification.py                  The self test of each price provider on its own prices (the same file in both repositories)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
+│   ├── automation_inputs.py             Reads the inputs of the blueprint automations in automations.yaml (the three blueprint paths)
+│   ├── blueprint_recipe.py              The setup of the earlier blueprint split in the charger and car blueprint, as YAML (never written to automations.yaml)
 │   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
 │   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
 ├── utils/                               Shared utilities and datetime/time platform implementations
@@ -52,7 +54,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── datetime.py / time.py / event.py / entity.py  Platform entry points, event platform, and shared entity base
 ├── repairs.py / site.py                 Repairs and site-related entities
 ├── translations/ texts/                 HA strings and user-facing descriptions
-├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
+├── dashboard/ blueprints/               Bundled dashboard and the automation blueprints (control_charger.yaml, control_car.yaml, and the earlier charger_control.yaml)
 │   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
 ├── frontend/                            cjp-cards.js: the dashboard cards (their shared regions are the same file as in BattMind)
 └── manifest.json                        HA integration metadata
@@ -99,7 +101,9 @@ tests/                                   Pytest suite
 ├── test_trip_away.py                    A trip remembered after its reset: nothing booked while away, forgotten when the car is home again, by the reset button or a new departure, across a restart
 ├── test_night_shift.py                  Night shifts: away from the departure to the next morning, yesterday’s shift only while the car is away, a virtual car plugged in is home
 ├── test_notices.py                      More notifications: each fires once, not after a restart, not from missing or stale data, not with its switch off
-├── test_blueprint_control.py / test_blueprint_install.py  Charger actions and installation
+├── test_blueprint_control.py / test_blueprint_install.py  The earlier blueprint's charger actions and installation
+├── test_blueprint_charger.py / test_blueprint_car.py  The charger blueprint and the car blueprint
+├── test_blueprint_paths.py / test_blueprint_recipe.py / test_old_blueprint_repair.py  The readers of the three blueprints, the split setup, the repair
 ├── test_preheat.py                      Preheating: one start per departure, kept over a restart, forgotten the next day, ended by an unplug, published on the charger action; the wake-up counter
 ├── test_blueprint_preheat.py            The blueprint's preheating and wake-up: never the charging, start only on a real change, stop, max duration, lost stop
 ├── fixtures/                            Legacy PyScript config for the import tests

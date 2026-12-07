@@ -15,9 +15,10 @@ from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.core import Event, callback
 from homeassistant.helpers import issue_registry as ir
 
-from ..charger_unit import car_automation_issue_id, duplicated_charger_sensor
+from ..charger_unit import car_automation_issue_id, current_charger_id, duplicated_charger_sensor, old_blueprint_issue_id
 from ..const import CONF_CHARGERS, DOMAIN, normalize_state
-from ..management.automation_inputs import AMPS_INPUTS, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
+from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
+from ..management.blueprint_recipe import build_recipe, legacy_automations, recipe_name, write_recipe
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,9 +78,42 @@ class CoordinatorStatusStates:
             translation_placeholders={"car": self.entry.title, "sensor": sensor, "sensors": sensors},
         )
 
+    async def _async_check_old_blueprint(self) -> None:
+        """A repair while an automation of the earlier blueprint (charger and car in one automation) commands the car or its charger.
+
+        The setup of those automations split in the charger blueprint and the car blueprint is written to a file in the config
+        folder, for the user to paste into new automations. automations.yaml is only read, never written (Home Assistant owns it),
+        and a file that cannot be read leaves the repair as it is."""
+        issue_id = old_blueprint_issue_id(self.entry.entry_id)
+        found = await self.hass.async_add_executor_job(legacy_automations, self.hass.config.path(AUTOMATION_CONFIG_PATH))
+        if found is None:
+            return
+        car_sensor, charger_sensors = f"sensor.{self.object_prefix}_charger_action", tuple(self.charger_action_sensors)
+        mine = [automation for automation in found if automation["use_blueprint"]["input"].get(ACTION_INPUT) in (car_sensor, *charger_sensors)]
+        charger = self.hass.config_entries.async_get_entry(current_charger_id(self.entry) or "")
+        recipe = build_recipe(
+            mine, car_sensor=car_sensor, car_title=self.entry.title, charger_sensor=self.charger_action_sensor,
+            charger_title=charger.title if charger is not None else "", charger_sensors=charger_sensors,
+        )
+        if not recipe.text:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        name = recipe_name(self.prefix)
+        try:
+            await self.hass.async_add_executor_job(write_recipe, self.hass.config.path(name), recipe.text)
+        except OSError as err:
+            _LOGGER.warning("Could not write %s with the setup for the new blueprints: %s", name, err)
+            return
+        names = "\n".join(f"- {automation.get('alias') or automation.get('id') or '?'}" for automation in mine)
+        ir.async_create_issue(
+            self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="old_blueprint_in_use",
+            translation_placeholders={"car": self.entry.title, "automations": names, "file": name},
+        )
+
     async def _async_load_status_aliases(self) -> bool:
         """Read the automations and keep the states of the blueprint. True when they changed."""
         await self._async_check_charger_commands()
+        await self._async_check_old_blueprint()
         status_entity = self.config["charger"]["entity_ids"]["status_entity_id"]
         found = await self.hass.async_add_executor_job(
             automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action",

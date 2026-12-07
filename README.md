@@ -36,7 +36,7 @@ Want to see how CJP compares with EV Smart Charging, ha-evcc and provider soluti
 
 **How it works:** prices, solar and car → **plan** → [charger action entities](#how-to-control-the-charger-and-the-car) → the included **blueprint** → your charger and car.
 CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automation
-applies it. The [blueprint](docs/charger-control.md#the-blueprint) with a fail-safe does that for you.
+applies it. The [blueprint](docs/charger-control.md#the-blueprints) with a fail-safe does that for you.
 
 > [!NOTE]
 > Coming from the [PyScript version](https://github.com/dezito/Cable-Juice-Planner)? Keep it running while the integration is added, so its helpers and sensors can be copied. See [Switching from the PyScript version](docs/migration.md).
@@ -122,7 +122,7 @@ The complete list is in [Features and charging rules](docs/features.md).
 
 ### Works with any charger and car
 
-CJP does not depend on a specific charger or car integration. The [blueprint](docs/charger-control.md#the-blueprint)
+CJP does not depend on a specific charger or car integration. The [blueprint](docs/charger-control.md#the-blueprints)
 lets you pick the actions your own integrations offer for *start/stop*, *charging current*, *charge limit* and
 *enable/disable*, so you set up the control yourself in the automation editor – typically with a few
 actions:
@@ -152,7 +152,7 @@ load balancing can't regulate the current. See [Charger and car control](docs/ch
    [![Open your Home Assistant and add Cable Juice Planner.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=cable_juice_planner)
 
    or **Settings → Devices & services → Add integration → Cable Juice Planner**.
-3. Create the automation that controls the charger, e.g. with the [blueprint](docs/charger-control.md#the-blueprint).
+3. Create the automation that controls the charger, e.g. with the [blueprint](docs/charger-control.md#the-blueprints).
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -188,9 +188,9 @@ Everything can be changed afterwards under **Configure** on the integration, via
 | `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `departure_at`, `until`, `defrost`) and `preheat_stop` (data: `departure`, `departure_at`) |
 
 The easiest way is the **blueprint** that is installed with the integration
-(*Settings → Automations & scenes → Blueprints → Cable Juice Planner - charger control*): one automation per
-car, with a section for the charger and one for the car, preheating and wake-up of the car, and a fail-safe
-that charges at a fixed current if the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
+(*Settings → Automations & scenes → Blueprints*): *Cable Juice Planner - charger* (one automation per charger) and
+*Cable Juice Planner - car* (one per car, with preheating and wake-up of the car), so it does not matter which charger a
+car is plugged in, and a fail-safe that charges at a fixed current if the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
 setups and examples.
 
 Find a ready-made setup for your charger and car, or share your own, under
