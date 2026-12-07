@@ -39,6 +39,9 @@ class CoordinatorEvents:
     """Triggers, charger and meter changes, settings changes and button presses."""
 
     leaving_charger = False  # being moved to another of its chargers: what the charger measures is no longer its
+    # the guest it charged was handed to another car (charger_unit.async_hand_over_guest): what it still books of that charge
+    # (the open session, the last kWh the meter shows) is the guest's, until it has let go of the charger
+    guest_handed_over = False
 
     def _register_triggers(self) -> None:
         interval = min(int(self.config["cron_interval"]), 15)
@@ -83,7 +86,13 @@ class CoordinatorEvents:
         return self.leaving_charger or charger_away(self.hass, self.entry)
 
     def charger_guest(self) -> bool:
-        """This car is the one whose manual switches charge a guest's car on its charger (charger_unit.py)."""
+        """This car is the one whose manual switches charge a guest's car on its charger (charger_unit.py), or was until it
+        handed the guest to another car and has not yet closed what it charged."""
+        if self.guest_handed_over:
+            if self.engine.charger_was_away or not self.charger_away():
+                self.guest_handed_over = False  # closed and booked as the guest's, or the car has the charger again
+            else:
+                return True
         return charger_guest(self.hass, self.entry)
 
     @callback

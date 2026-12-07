@@ -1241,6 +1241,7 @@ def async_hand_over_guest(hass: HomeAssistant, charger: ConfigEntry, leaving: st
         return None
     new = substitute.runtime_data
     on = [key for key in MANUAL_CHARGING_KEYS if old.settings.get(key)]
+    old.guest_handed_over = True  # what it closes of the guest's charge (session, last kWh) is booked as the guest's
     _store_active_car(hass, charger, substitute.entry_id, method=METHOD_GUEST, guest=True)
     # source "engine": the switches' states are written to Home Assistant (a reload or restart restores them from there)
     for key in on:

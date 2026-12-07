@@ -666,12 +666,16 @@ async def test_a_guests_stand_in_found_on_another_charger_hands_the_guest_to_ano
     assert second.runtime_data._plugged_elsewhere(car.entry_id, found=True) is False
     with patch.object(first.runtime_data._coordinator(), "_async_notify", new=AsyncMock()) as sent:
         async_set_active_car(hass, second, car.entry_id)  # the car is home again and plugged in on charger 2
+        # what the car still closes of the guest's charge is booked as the guest's, although it is no longer the stand-in
+        assert car.runtime_data.guest_handed_over is True and car.runtime_data.charger_guest() is True
         await _settle(hass)
     assert active_car_id(hass, second.entry_id) == car.entry_id and second.data.get(CONF_GUEST) is None
     # the guest goes on with the other car's manual switch, the car's own is off, and the user is told
     assert first.data[CONF_GUEST] is True and active_car_id(hass, first.entry_id) == third.entry_id
     assert third.runtime_data.settings.get("allow_manual_charging_now") is True
     assert not car.runtime_data.settings.get("allow_manual_charging_now")
+    # moved to charger 2 and set up again: the mark is gone, the car is nobody's stand-in there
+    assert car.runtime_data.guest_handed_over is False and car.runtime_data.charger_guest() is False
     # written to Home Assistant too: a reload or a restart restores the switches from there
     assert hass.states.get("switch.cjp_three_allow_manual_charging_now").state == "on"
     assert hass.states.get("switch.cjp_one_allow_manual_charging_now").state == "off"
