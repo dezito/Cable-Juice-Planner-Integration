@@ -1,6 +1,12 @@
 blueprint:
-  name: Cable Juice Planner - charger control
+  name: Cable Juice Planner - charger control (no longer used)
   description: >
+    **No longer used.** Make new automations from **Cable Juice Planner - charger** (one per
+    charger) and **Cable Juice Planner - car** (one per car) instead. Automations made from
+    this blueprint keep working with no change; Cable Juice Planner shows a repair with the
+    setup split in the two new blueprints, to paste into new automations.
+
+
     Carries out Cable Juice Planner's actions on the charger and/or the car: enable/disable,
     start/stop, charging current per phase and the car's charge limit. Create one automation
     per car – select the car's "Charger action".

@@ -8,7 +8,8 @@ is: Home Assistant keeps an "Ignore" while the repair stays, and a repair that i
 The repairs (the keys of "issues" in strings.json):
 - entities_missing: a configured entity is disabled, or neither in the entity registry nor in the states.
 - entity_units: a power, battery level or kWh meter sensor has a unit that the code can't read.
-- blueprint_automation_lost: the automation made from the charger blueprint was seen running, and is now off or gone.
+- blueprint_automation_lost: the automation made from a charger blueprint (the earlier one, or the charger's or the car's of the new
+  ones) was seen running, and is now off or gone.
 - charger_status_unknown: the charger's status is a value CJP does not know, and it has been held for a while.
 - charger_not_following: the charger repeatedly did not follow the plan (the restarts gave up, or it charged without a rule).
 - power_without_unit: a power sensor without a unit whose values look like kW (read as W it is 1000 times too small).
@@ -63,7 +64,7 @@ from ..const import (
     StateSet,
 )
 from ..utils.power import POWER_UNITS, power_unit_known
-from .automation_inputs import blueprint_automation_ids
+from .automation_inputs import LEGACY_BLUEPRINT_PATH, blueprint_automations
 from .blueprint_install import ISSUE_PREFIX as BLUEPRINT_UPDATE_PREFIX
 from .value_checks import (
     KW_LOOKING_MAX,
@@ -362,6 +363,7 @@ class HealthWatcher:
         # consumption_frozen: the frozen house consumption sensor (entity, value, since) or None; kept in the store across restarts
         self._data: dict[str, Any] = {
             "blueprint_seen": False,
+            "blueprint_seen_sensors": [],
             "status_unknown": {},
             "charger_events": [],
             "scale_flagged": {},
@@ -385,8 +387,10 @@ class HealthWatcher:
             return
         status = stored.get("status_unknown")
         events = stored.get("charger_events")
+        seen_sensors = stored.get("blueprint_seen_sensors")
         self._data = {
             "blueprint_seen": stored.get("blueprint_seen") is True,
+            "blueprint_seen_sensors": [sensor for sensor in seen_sensors if isinstance(sensor, str)] if isinstance(seen_sensors, list) else [],
             "status_unknown": {
                 str(value): moment for value, moment in status.items() if _parse(moment) is not None
             } if isinstance(status, dict) else {},
@@ -978,21 +982,27 @@ class HealthWatcher:
             self._save()
 
     async def _async_check_blueprint(self) -> None:
-        """The automation made from the charger blueprint. Seen on once: then a disabled or deleted one is a repair.
+        """The automations made from the charger blueprints. Seen on once: then a disabled or deleted one is a repair.
+
+        The earlier blueprint (charger and car in one automation) is judged as one: it is fine while any automation of the car's
+        sensors is on, also one of the new blueprints (the user moved on). The charger blueprint and the car blueprint are judged
+        each on its own action sensor: once the automation of a sensor has been seen on, it must stay on, whatever the automation
+        of the other sensor does.
 
         automations.yaml is read in the executor. An automation that can't be found in the entity registry or has no state yet
         is not judged, and neither is a file that can't be read: the repair stays as it is then."""
-        ids = await self.hass.async_add_executor_job(
-            blueprint_automation_ids, self._automations_path, self._action_sensor, *self._charger_action_sensors()
-        )
-        if self._stopped or ids is None:
+        sensors = [self._action_sensor, *self._charger_action_sensors()]
+        items = await self.hass.async_add_executor_job(blueprint_automations, self._automations_path, *sensors)
+        if self._stopped or items is None:
             return
         registry = er.async_get(self.hass)
         found: set[str] = set()
-        active = False
         unclear = False
-        disabled: list[str] = []
-        for automation_id in ids:
+        # per judged group: the legacy one (None) and each action sensor of the new blueprints
+        active: set[str | None] = set()
+        disabled: dict[str | None, list[str]] = {}
+        for automation_id, sensor, blueprint in items:
+            group = None if blueprint == LEGACY_BLUEPRINT_PATH else sensor
             entity_id = registry.async_get_entity_id("automation", "automation", automation_id)
             if entity_id is None:
                 unclear = True
@@ -1002,22 +1012,43 @@ class HealthWatcher:
             state = self.hass.states.get(entity_id)
             if entry is not None and entry.disabled_by:
                 # disabled in the entity registry: it has no state at all, and it is off
-                disabled.append(str(entry.name or entry.original_name or entity_id))
+                disabled.setdefault(group, []).append(str(entry.name or entry.original_name or entity_id))
             elif state is None or state.state not in AUTOMATION_STATES:
                 unclear = True
             elif state.state == "on":
-                active = True
+                active.add(group)
             else:
-                disabled.append(str(state.attributes.get("friendly_name") or entity_id))
+                disabled.setdefault(group, []).append(str(state.attributes.get("friendly_name") or entity_id))
         self._watch_automations(found)
-        if active:
-            if not self._data["blueprint_seen"]:
-                self._data["blueprint_seen"] = True
-                self._save()
+        changed = False
+        if None in active and not self._data["blueprint_seen"]:
+            self._data["blueprint_seen"] = True
+            changed = True
+        # the sensors that are not the car's or its chargers' any more are forgotten
+        seen = [sensor for sensor in self._data["blueprint_seen_sensors"] if sensor in sensors]
+        for sensor in sorted(active - {None}):
+            if sensor not in seen:
+                seen.append(sensor)
+        if seen != self._data["blueprint_seen_sensors"]:
+            self._data["blueprint_seen_sensors"] = seen
+            changed = True
+        if changed:
+            self._save()
+        lost: list[str] = []
+        flagged = False
+        if self._data["blueprint_seen"] and not active:
+            flagged = True
+            lost += disabled.get(None, [])
+        for sensor in seen:
+            if sensor not in active:
+                flagged = True
+                lost += disabled.get(sensor, [])
+        if flagged:
+            if not unclear:
+                # every automation is off, or none is left in automations.yaml (then NOTHING is shown)
+                self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(lost)})
+        elif active:
             self._set_issue(ISSUE_BLUEPRINT, False, {})
-        elif not unclear and self._data["blueprint_seen"]:
-            # every automation is off, or none is left in automations.yaml (then NOTHING is shown)
-            self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(disabled)})
 
     # ------------------------------------------------------------------ #
     # Listeners and storage

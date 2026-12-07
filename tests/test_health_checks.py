@@ -316,13 +316,13 @@ async def test_an_attribute_change_of_a_listed_automation_is_no_check(hass, entr
     write_automations(automations, blueprint_item(AUTOMATION_ID))
     entity_id = register_automation(hass, state="on")
     calls: list[tuple] = []
-    original = health_checks.blueprint_automation_ids
+    original = health_checks.blueprint_automations
 
     def counted(*args):
         calls.append(args)
         return original(*args)
 
-    monkeypatch.setattr(health_checks, "blueprint_automation_ids", counted)
+    monkeypatch.setattr(health_checks, "blueprint_automations", counted)
     await start(hass, make(hass, entry, automations, watchers))
     checked = len(calls)
     hass.states.async_set(entity_id, "on", {"friendly_name": "Laden", "last_triggered": "2026-11-21T10:00:00+00:00"})
@@ -1104,6 +1104,88 @@ async def test_seen_on_is_kept_over_a_restart(hass, entry, automations, watchers
 
     second = await start(hass, make(hass, entry, automations, watchers))
     assert issue(hass, entry, ISSUE_BLUEPRINT), "the flag was stored, so the repair is raised after the restart too"
+    second.stop()
+
+
+CHARGER_ACTION = "sensor.cjp_charger_1_charger_action"
+CAR_BLUEPRINT = "cable_juice_planner/control_car.yaml"
+CHARGER_BLUEPRINT = "cable_juice_planner/control_charger.yaml"
+CHARGER_ID = "1700000000003"
+
+
+def _split(hass, automations, watchers, entry, car="on", charger="on", legacy=None):
+    """A car automation and a charger automation of the new blueprints (and a legacy one when it has a state)."""
+    items = [
+        blueprint_item(AUTOMATION_ID, ACTION, CAR_BLUEPRINT),
+        blueprint_item(CHARGER_ID, CHARGER_ACTION, CHARGER_BLUEPRINT),
+    ]
+    entities = {
+        "car": register_automation(hass, AUTOMATION_ID, car, "Car"),
+        "charger": register_automation(hass, CHARGER_ID, charger, "Charger"),
+    }
+    if legacy is not None:
+        items.append(blueprint_item(OTHER_ID))
+        entities["legacy"] = register_automation(hass, OTHER_ID, legacy, "Legacy")
+    write_automations(automations, *items)
+    return make(hass, entry, automations, watchers, charger_action_sensors=lambda: [CHARGER_ACTION]), entities
+
+
+async def test_a_disabled_charger_automation_is_a_repair_while_the_car_automation_is_on(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None and found.translation_placeholders["automations"] == "- Charger"
+
+    hass.states.async_set(entities["charger"], "on", {"friendly_name": "Charger"})
+    await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+
+async def test_a_disabled_car_automation_is_a_repair_while_the_charger_automation_is_on(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    hass.states.async_set(entities["car"], "off", {"friendly_name": "Car"})
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None and found.translation_placeholders["automations"] == "- Car"
+
+
+async def test_the_earlier_automation_off_is_no_repair_when_the_new_ones_are_on(hass, entry, automations, watchers) -> None:
+    """The user tries the new automations first, or has moved on and turned the earlier one off."""
+    watcher, entities = _split(hass, automations, watchers, entry, legacy="on")
+    await start(hass, watcher)
+    hass.states.async_set(entities["legacy"], "off", {"friendly_name": "Legacy"})
+    await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+
+async def test_an_earlier_automation_that_is_gone_is_no_repair_when_a_new_charger_automation_is_on(hass, entry, automations, watchers) -> None:
+    """A charger-only recipe: the car's earlier automation was deleted and there is no car automation of the new blueprint."""
+    write_automations(automations, blueprint_item(AUTOMATION_ID))
+    register_automation(hass, AUTOMATION_ID, "on", "Legacy")
+    watcher = await start(hass, make(hass, entry, automations, watchers, charger_action_sensors=lambda: [CHARGER_ACTION]))
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None  # seen on
+
+    write_automations(automations, blueprint_item(CHARGER_ID, CHARGER_ACTION, CHARGER_BLUEPRINT))
+    register_automation(hass, CHARGER_ID, "on", "Charger")
+    hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+    await settle(hass)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+    watcher.stop()
+
+
+async def test_the_sensors_seen_on_are_kept_over_a_restart(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    first = await start(hass, watcher)
+    first.stop()
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+
+    second = await start(hass, make(hass, entry, automations, watchers, charger_action_sensors=lambda: [CHARGER_ACTION]))
+    assert issue(hass, entry, ISSUE_BLUEPRINT), "the charger's automation was seen on, so its being off is a repair after the restart too"
     second.stop()
 
 

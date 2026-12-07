@@ -60,7 +60,15 @@ def automations_using_blueprint(path: str, *action_sensors: str) -> list[dict]:
 
 
 def blueprint_automation_ids(path: str, *action_sensors: str) -> list[str] | None:
-    """The ids of the automations in the file at path that use a CJP blueprint for one of action_sensors (health checks).
+    """The ids of the automations in the file at path that use a CJP blueprint for one of action_sensors (see
+    blueprint_automations)."""
+    found = blueprint_automations(path, *action_sensors)
+    return None if found is None else [item[0] for item in found]
+
+
+def blueprint_automations(path: str, *action_sensors: str) -> list[tuple[str, str, str]] | None:
+    """The automations in the file at path that use a CJP blueprint for one of action_sensors, as (id, action sensor, blueprint
+    path) (health checks).
 
     Blocking file I/O, read only. [] when the file is missing or holds no such automation. None when the file exists but can't
     be read or isn't a list of automations (an empty file included): then it is not known whether the automation is still
@@ -74,13 +82,13 @@ def blueprint_automation_ids(path: str, *action_sensors: str) -> list[str] | Non
         return None
     if not isinstance(automations, list):
         return None
-    ids: list[str] = []
+    ids: list[tuple[str, str, str]] = []
     for automation in automations:
         blueprint = automation.get("use_blueprint") if isinstance(automation, dict) else None
         if not isinstance(blueprint, dict) or blueprint.get("path") not in BLUEPRINT_PATHS or not isinstance(blueprint.get("input"), dict):
             continue
         if blueprint["input"].get(ACTION_INPUT) in action_sensors and automation.get("id") is not None:
-            ids.append(str(automation["id"]))
+            ids.append((str(automation["id"]), blueprint["input"][ACTION_INPUT], blueprint["path"]))
     return ids
 
 

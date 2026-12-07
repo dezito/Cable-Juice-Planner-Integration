@@ -54,7 +54,7 @@ charger automation, a car that can't be controlled needs no car automation).
 the charger's status and power from them (to wait for the charger and to see whether it charges), so it needs no change
 when the car is moved. The charger's automation follows whichever car is on the charger.
 
-The earlier blueprint **Cable Juice Planner - charger control** (`charger_control.yaml`, charger and car in one
+The earlier blueprint **Cable Juice Planner - charger control (no longer used)** (`charger_control.yaml`, charger and car in one
 automation) still works and is still read like the new ones, but it is no longer developed: see
 [Moving from the earlier blueprint](#moving-from-the-earlier-blueprint).
 
@@ -534,8 +534,11 @@ an automation of your own (see below), leave this section empty, or the car gets
 
 ### Moving from the earlier blueprint
 
-The earlier blueprint **Cable Juice Planner - charger control** has one automation per car that commands the
-charger and the car. It keeps working, but it is no longer developed. A repair *replace the earlier blueprint* lists
+The earlier blueprint **Cable Juice Planner - charger control (no longer used)** has one automation per car that commands the
+charger and the car. It keeps working, but it is no longer developed, and its name says so. Only the name and the
+description of the bundled file changed, so the repair that offers to update the installed copy shows up for it
+too: updating changes nothing in your automations. (Until the installed copy is updated, a charger power sensor in a
+unit other than W or kW is reported, because the older copy reads only those.) A repair *replace the earlier blueprint* lists
 the automations of a car (and of its chargers' sensors) that use it. It writes the setup of the two new blueprints
 to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assistant configuration folder:
 

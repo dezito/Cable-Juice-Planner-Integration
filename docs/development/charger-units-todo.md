@@ -241,20 +241,20 @@ automation per car, is split in one for the charger and one for the car. The old
 - [x] The readers (`management/automation_inputs.py`) take a set of blueprint paths; the input names are the same in all
   three, and the trial charge, status aliases, the "car automation commands a charger" repair and the health check
   use the union of a car's and its charger's automations
-- [x] The earlier blueprint is left byte-identical on purpose: any change opens the `blueprint_update` repair for every
-  installed copy, and while it is open the charger power units are limited to W and kW (`OLD_BLUEPRINT_POWER_UNITS`)
+- [x] The earlier blueprint's name and description say "(no longer used)", nothing else changed (user decision: the
+  `blueprint_update` repair then opens for every installed copy, and while it is open the charger power units are
+  limited to W and kW, `OLD_BLUEPRINT_POWER_UNITS`; one click on the repair ends both)
 - [x] Repair `old_blueprint_in_use` (not fixable) and the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` with
   the setup split in the two (`management/blueprint_recipe.py`); never writes `automations.yaml`
-- [ ] Not built: marking the earlier blueprint's name as deprecated (see above: needs a decision on the update repair),
-  and removing it
+- [ ] Not built: removing the earlier blueprint
 - [ ] Not built: a normalised "charger is ready" on the car's sensor; the car's automation compares the charger's status
   with its own `not_ready_states` list
 
 ### From the review of stage 7 (open)
 
-- [ ] **Blocks merging:** the health check that a car's automation exists is too loose after the split. An enabled car
-  automation hides a disabled charger automation, so a migrated user no longer gets the repair for the charger's.
-  Check the charger's sensor and the car's sensor each against their own blueprint
+- [x] The health check `blueprint_automation_lost` judges the charger blueprint's and the car blueprint's automations
+  each on its own action sensor (seen on once per sensor, kept in the health store as `blueprint_seen_sensors`); the
+  earlier blueprint's is judged as a group and is satisfied by any automation of the new ones that is on
 - [ ] A car-only setup loses the status aliases: `status_aliases` needs CJP's status entity in `charger_status`, and the
   car blueprint tells users not to add it there
 - [ ] `car_start_delay` is counted from the trigger in the car blueprint, no longer from after the charger's command chain

@@ -483,11 +483,13 @@ Then set the battery levels: **min. daily battery level** (e.g. 30 %) and **max.
 ## 5. Control the charger
 
 CJP only publishes what should happen: `sensor.cjp_<prefix>_charger_action` (`charge` or `stop`) with the
-current per phase and the charge limit. The blueprint that comes with the integration turns it into commands:
+current per phase and the charge limit. The two blueprints that come with the integration turn it into commands, one
+for the charger and one for the car:
 
-1. *Settings → Automations & scenes → Blueprints* → **Cable Juice Planner - charger control** → **Create automation**.
-2. Select the car's **Charger action**.
-3. Fill in the actions for your charger and/or car. See [Charger and car control](charger-control.md).
+1. *Settings → Automations & scenes → Blueprints* → **Cable Juice Planner - charger** → **Create automation**. Select
+   the charger's **Charger action** (`sensor.cjp_charger_<number>_charger_action`). One automation per charger.
+2. The same with **Cable Juice Planner - car**: select the car's **Charger action**. One automation per car.
+3. Fill in the actions for your charger and car. See [Charger and car control](charger-control.md#the-blueprints).
 
 > [!TIP]
 > Start with the automation **off** and watch `sensor.cjp_<prefix>_charger_action` for a day or two. When
