@@ -723,3 +723,159 @@ async def test_two_guests_whose_stand_ins_could_swap_do_not_recurse(hass: HomeAs
         unit_entry.runtime_data._plugged_elsewhere(car_entry.entry_id, found=True)  # no RecursionError
     await async_unload_and_join(hass, third)
     await async_unload_and_join(hass, car)
+
+
+def _guest_entry(hours_ago: float, kwh: float, cost: float, start_meter: float, ended: str = "") -> tuple:
+    import datetime
+
+    from homeassistant.util import dt as dt_util
+
+    key = dt_util.now().replace(tzinfo=None, microsecond=0) - datetime.timedelta(hours=hours_ago)
+    ended = (key + datetime.timedelta(minutes=20)).strftime("%H:%M")  # ends in the same day as it starts
+    return key, {
+        "ended": ended, "emoji": "👤", "percentage": 0.0, "kWh": kwh, "kWh_from_public": 0.0, "kWh_from_grid": kwh,
+        "kWh_from_local_energy": 0.0, "solar_kwh_of_local_energy": 0.0, "powerwall_kwh_of_local_energy": 0.0, "cost": cost,
+        "public_cost": 0.0, "unit": round(cost / kwh, 3), "start_charger_meter": start_meter, "end_charger_meter": start_meter + kwh,
+        "charging_type": ["manual"], "guest": True,
+    }
+
+
+async def test_a_guest_handed_over_is_one_charge_on_the_car_that_ends_it(hass: HomeAssistant) -> None:
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car, async_move_guest_history
+    from custom_components.cable_juice_planner.const import CONF_GUEST_MOVED
+
+    car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
+    hass.states.async_set(CHARGER_STATUS, "awaiting_start")
+    async_set_active_car(hass, second, car.entry_id)  # the car is found on charger 2: the guest goes to the car "three"
+    await _settle(hass)
+    assert [record["car"] for record in first.data[CONF_GUEST_MOVED]] == [car.entry_id]
+    _as_if_hours_ago(hass, first, car, third)
+    # what each car booked of the guest, with a charge of its own before it that must stay
+    own_key, own = _guest_entry(30, 5.0, 10.0, 100.0, "09:00")
+    own.pop("guest")
+    first_key, first_entry = _guest_entry(3, 2.0, 4.0, 200.0, "13:00")
+    last_key, last_entry = _guest_entry(1, 3.0, 9.0, 202.0, "15:00")
+    car.runtime_data.engine.charging_history_db.update({own_key: own, first_key: first_entry})
+    third.runtime_data.engine.charging_history_db[last_key] = last_entry
+    _store_active_car(hass, first, None)  # the guest is unplugged
+    assert first.data[CONF_GUEST_MOVED][0]["to"] == third.entry_id
+    await async_move_guest_history(hass, first.entry_id)
+    moved = third.runtime_data.engine.charging_history_db
+    assert list(moved) == [first_key] and moved[first_key]["kWh"] == 5.0 and moved[first_key]["cost"] == 13.0
+    assert moved[first_key]["unit"] == 2.6 and moved[first_key]["guest"] is True and moved[first_key]["percentage"] == 0.0
+    assert moved[first_key]["start_charger_meter"] == 200.0 and moved[first_key]["end_charger_meter"] == 205.0
+    assert moved[first_key]["ended"] == last_entry["ended"]
+    left = car.runtime_data.engine.charging_history_db
+    assert list(left) == [own_key] and not left[own_key].get("guest")  # its own charge stays, the guest's is gone
+    assert CONF_GUEST_MOVED not in first.data
+    # done once: the same call again changes nothing
+    await async_move_guest_history(hass, first.entry_id)
+    assert third.runtime_data.engine.charging_history_db[first_key]["kWh"] == 5.0
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_guest_charge_stays_when_the_last_car_booked_none(hass: HomeAssistant) -> None:
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car, async_move_guest_history
+    from custom_components.cable_juice_planner.const import CONF_GUEST_MOVED
+
+    car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
+    hass.states.async_set(CHARGER_STATUS, "awaiting_start")
+    async_set_active_car(hass, second, car.entry_id)
+    await _settle(hass)
+    _as_if_hours_ago(hass, first, car, third)
+    key, entry = _guest_entry(3, 2.0, 4.0, 200.0, "13:00")
+    car.runtime_data.engine.charging_history_db[key] = entry
+    _store_active_car(hass, first, None)
+    await async_move_guest_history(hass, first.entry_id)
+    assert list(car.runtime_data.engine.charging_history_db) == [key]  # nothing to fold it into: it stays where it is
+    assert not third.runtime_data.engine.charging_history_db and CONF_GUEST_MOVED not in first.data
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+def _as_if_hours_ago(hass: HomeAssistant, charger, *cars) -> None:
+    """The guest was plugged in 12 hours ago (the test's clock is only now) and the cars' open guest sessions are closed."""
+    import datetime
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.cable_juice_planner.const import CONF_GUEST_MOVED
+
+    since = (dt_util.now().replace(tzinfo=None, microsecond=0) - datetime.timedelta(hours=12)).isoformat()
+    records = [{**record, "since": since} for record in charger.data.get(CONF_GUEST_MOVED) or []]
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_GUEST_MOVED: records})
+    for car in cars:
+        engine = car.runtime_data.engine
+        for key in [key for key, entry in engine.charging_history_db.items() if isinstance(entry, dict) and entry.get("ended") == ">"]:
+            del engine.charging_history_db[key]
+        engine.reset_current_charging_session()
+
+
+async def _handed_over(hass: HomeAssistant):
+    """Car one handed the guest to car three on charger 1; both are started, their histories empty."""
+    car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
+    hass.states.async_set(CHARGER_STATUS, "awaiting_start")
+    async_set_active_car(hass, second, car.entry_id)
+    await _settle(hass)
+    _as_if_hours_ago(hass, first, car, third)
+    return car, third, first, second
+
+
+async def test_all_guest_entries_of_the_last_car_are_folded_with_the_handed_over_ones(hass: HomeAssistant) -> None:
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car, async_move_guest_history
+
+    car, third, first, _second = await _handed_over(hass)
+    a_key, a_entry = _guest_entry(4, 2.0, 4.0, 200.0, "12:30")
+    b1_key, b1 = _guest_entry(3, 1.0, 3.0, 202.0, "13:00")
+    b2_key, b2 = _guest_entry(1, 2.0, 5.0, 203.0, "15:00")
+    car.runtime_data.engine.charging_history_db[a_key] = a_entry
+    third.runtime_data.engine.charging_history_db.update({b1_key: b1, b2_key: b2})
+    _store_active_car(hass, first, None)
+    await async_move_guest_history(hass, first.entry_id)
+    moved = third.runtime_data.engine.charging_history_db
+    assert list(moved) == [a_key] and moved[a_key]["kWh"] == 5.0 and moved[a_key]["cost"] == 12.0
+    assert moved[a_key]["start_charger_meter"] == 200.0 and moved[a_key]["end_charger_meter"] == 205.0 and "charging_session" not in moved[a_key]
+    assert not car.runtime_data.engine.charging_history_db
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+async def test_nothing_is_folded_across_an_entry_of_the_cars_own(hass: HomeAssistant) -> None:
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car, async_move_guest_history
+
+    car, third, first, _second = await _handed_over(hass)
+    a_key, a_entry = _guest_entry(4, 2.0, 4.0, 200.0, "12:30")
+    own_key, own = _guest_entry(3, 1.0, 3.0, 202.0, "13:00")
+    own.pop("guest")
+    b_key, b_entry = _guest_entry(1, 2.0, 5.0, 203.0, "15:00")
+    car.runtime_data.engine.charging_history_db[a_key] = a_entry
+    third.runtime_data.engine.charging_history_db.update({own_key: own, b_key: b_entry})
+    _store_active_car(hass, first, None)
+    await async_move_guest_history(hass, first.entry_id)
+    assert set(third.runtime_data.engine.charging_history_db) == {own_key, b_key}  # as they were: the chain is the car's own
+    assert list(car.runtime_data.engine.charging_history_db) == [a_key]
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_car_with_an_open_session_is_tried_again(hass: HomeAssistant) -> None:
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.cable_juice_planner.charger_unit import _store_active_car, async_move_guest_history
+    from custom_components.cable_juice_planner.const import CONF_GUEST_MOVED
+
+    car, third, first, _second = await _handed_over(hass)
+    a_key, a_entry = _guest_entry(4, 2.0, 4.0, 200.0, "12:30")
+    b_key, b_entry = _guest_entry(1, 3.0, 9.0, 202.0, "15:00")
+    car.runtime_data.engine.charging_history_db[a_key] = a_entry
+    third.runtime_data.engine.charging_history_db[b_key] = b_entry
+    _store_active_car(hass, first, None)
+    car.runtime_data.engine.current_charging_session.update({"start": dt_util.now().replace(tzinfo=None), "guest": True})  # still closing
+    await async_move_guest_history(hass, first.entry_id)
+    assert first.data[CONF_GUEST_MOVED][0]["car"] == car.entry_id and list(third.runtime_data.engine.charging_history_db) == [b_key]
+    car.runtime_data.engine.current_charging_session.update({"start": None, "guest": False})
+    await async_move_guest_history(hass, first.entry_id, 1)
+    assert CONF_GUEST_MOVED not in first.data and third.runtime_data.engine.charging_history_db[a_key]["kWh"] == 5.0
+    await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)

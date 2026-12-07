@@ -224,7 +224,8 @@ class HistoryUnbooked:
         if odometer:
             entry["odometer"] = int(odometer)
         db[key] = entry
-        self.record_entry_deviation(key, entry, flags)  # for the monthly summary (deviations.py)
+        if not self.charger_guest():  # a guest's charge is no deviation of this car (deviations.py)
+            self.record_entry_deviation(key, entry, flags)  # for the monthly summary (deviations.py)
         self._unbooked_judged = None
         self._unbooked_floor = None
         _LOGGER.info("Booked %.2f kWh that no session booked (%s) at %s: %.3f/kWh, %.2f", kwh, how, key, price, kwh * price)

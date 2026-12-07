@@ -196,7 +196,7 @@ class HistoryCombine:
                     if started == when:
                         # kept until it is merged by day: booked after the fact at the price of its own intervals (unbooked.py),
                         # and what the monthly summary counted of the session (deviations.py)
-                        for marker in ("booked_late", "deviation", "left_charger"):  # left_charger: see charger_meter.py
+                        for marker in ("booked_late", "deviation", "left_charger", "guest_from"):  # left_charger: see charger_meter.py, guest_from: guest_move.py
                             if data.get(marker):
                                 combined_db[started][marker] = data[marker]
 

@@ -58,6 +58,7 @@ from .const import (
     CONF_DEFAULT_CHARGER,
     CONF_FIND_CAR_AUTO,
     CONF_GUEST,
+    CONF_GUEST_MOVED,
     CONF_LAST_CAR,
     CONF_NEEDS_CHARGER,
     CONF_NO_CAR,
@@ -97,6 +98,11 @@ SAME_PLUG_IN = datetime.timedelta(seconds=120)
 STALE_AWAY_AFTER = datetime.timedelta(hours=1)
 # the question was not answered for this long: the car that is almost always the one at this time of the week is assumed
 GUESS_AFTER = datetime.timedelta(hours=1)
+# the guest's charge a car handed over is moved to the car that ends it: first when the guest has been unplugged for a while (the
+# last car has closed its session), then again when that car's session was still open
+GUEST_MOVE_DELAY = 20.0
+GUEST_MOVE_RETRY = 120.0
+GUEST_MOVE_ATTEMPTS = 5
 GUESS_MIN_SAMPLES = 3  # decided plug-ins of the same weekday and time of day that the guess needs
 GUESS_MIN_SHARE = 0.7  # of them, the likeliest car's share at least
 GUESS_MIN_RATIO = 2  # and at least this many times the second car's count
@@ -136,6 +142,7 @@ class ChargerUnit:
         self._trial_done = False  # a trial charge has been made for what is plugged in now
         self._guest_suspected = False  # the trial made the charger draw power, and no car of the house reported: a guest's car?
         self._cancel_contradiction: Callable[[], None] | None = None
+        self._cancel_move: Callable[[], None] | None = None  # the guest's charge is moved to the car that ended the guest
 
     async def async_load_log(self) -> None:
         """The plug-in log, and how often the cars' sensors report that it has learned."""
@@ -158,6 +165,8 @@ class ChargerUnit:
         self._detector.async_watch(candidate_cars(self.hass, self.entry.entry_id))
         unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._notification_action))
         unsubs.append(self._stop_detecting)
+        if any(record.get("to") for record in self.entry.data.get(CONF_GUEST_MOVED) or []):
+            self.schedule_guest_move(GUEST_MOVE_RETRY)  # a restart between the guest and the move of its charge
         return unsubs
 
     @callback
@@ -167,12 +176,27 @@ class ChargerUnit:
 
     @callback
     def _cancel_timers(self) -> None:
-        for cancel in (self._cancel_ask, self._cancel_guess, self._cancel_contradiction, self._cancel_trial):
+        for cancel in (self._cancel_ask, self._cancel_guess, self._cancel_contradiction, self._cancel_trial, self._cancel_move):
             if cancel:
                 cancel()
         # a trial charge that is running is not kept: the charger stops charging with the published state of an unloaded unit
-        self._cancel_ask = self._cancel_guess = self._cancel_contradiction = self._cancel_trial = None
+        self._cancel_ask = self._cancel_guess = self._cancel_contradiction = self._cancel_trial = self._cancel_move = None
         self._trial = None
+
+    @callback
+    def schedule_guest_move(self, delay: float = GUEST_MOVE_DELAY, attempt: int = 0) -> None:
+        """Move the guest's charge that cars handed over to the car that ended the guest, after ``delay`` seconds."""
+        if self._cancel_move:
+            self._cancel_move()
+
+        @callback
+        def _run(_now) -> None:
+            self._cancel_move = None
+            self.entry.async_create_background_task(
+                self.hass, async_move_guest_history(self.hass, self.entry.entry_id, attempt), "cjp_move_guest_history"
+            )
+
+        self._cancel_move = async_call_later(self.hass, delay, _run)
 
     def _held(self) -> bool:
         """Which car is on the charger cannot be told: several can use it, or its one car is on another, and none is chosen."""
@@ -884,7 +908,7 @@ def shared_issue_id(charger_id: str) -> str:
 
 def reload_key(entry: ConfigEntry) -> tuple:
     """What the charger's entities are made from: the chosen car and the kept settings change without a reload."""
-    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_LAST_CAR, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
+    kept = (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_FIND_CAR_AUTO, CONF_GUEST, CONF_GUEST_MOVED, CONF_LAST_CAR, CONF_CHARGER_SETTINGS, CONF_NO_CAR)
     return entry.title, {key: value for key, value in entry.data.items() if key not in kept}, dict(entry.options)
 
 
@@ -1178,6 +1202,11 @@ def _store_active_car(
         key: value for key, value in charger.data.items()
         if key not in (CONF_ACTIVE_CAR, CONF_ACTIVE_CAR_AUTO, CONF_ACTIVE_CAR_METHOD, CONF_CHOSEN_AT, CONF_NO_CAR, CONF_GUEST)
     }
+    # the guest ends here: what cars handed over of it goes to the car that was its stand-in last
+    ended = charger.data.get(CONF_GUEST) and not guest and charger.data.get(CONF_ACTIVE_CAR)
+    moves = bool(ended and charger.data.get(CONF_GUEST_MOVED))
+    if moves:
+        data[CONF_GUEST_MOVED] = [{**record, "to": record.get("to") or ended} for record in charger.data[CONF_GUEST_MOVED]]
     if none:
         data[CONF_NO_CAR] = True
     if car_id is not None:
@@ -1198,6 +1227,8 @@ def _store_active_car(
             unit.note_choice(car_id, auto, none, method, chosen_at, keep_memory)
             if car_id is None or method:
                 unit.log.decide(car_id, method)
+            if moves:
+                unit.schedule_guest_move()
     if car_id is None:
         return
     for other in charger_entries(hass):
@@ -1242,6 +1273,18 @@ def async_hand_over_guest(hass: HomeAssistant, charger: ConfigEntry, leaving: st
     new = substitute.runtime_data
     on = [key for key in MANUAL_CHARGING_KEYS if old.settings.get(key)]
     old.guest_handed_over = True  # what it closes of the guest's charge (session, last kWh) is booked as the guest's
+    # kept on the charger until the guest ends: then its charge is moved to the car that was the stand-in last (not to a car that
+    # only passes it on again: a record of every car that handed it over)
+    unit = getattr(charger, "runtime_data", None)
+    plugged = getattr(getattr(unit, "_detector", None), "plugged_at", None)
+    since = dt_util.as_local(plugged) if plugged is not None else dt_util.now() - datetime.timedelta(hours=12)
+    until = dt_util.now().replace(tzinfo=None, microsecond=0)  # what the car books after this is not the guest's of this charge
+    hass.config_entries.async_update_entry(charger, data={
+        **charger.data,
+        CONF_GUEST_MOVED: [*(charger.data.get(CONF_GUEST_MOVED) or []), {
+            "car": leaving, "since": since.replace(tzinfo=None, microsecond=0).isoformat(), "until": until.isoformat(),
+        }],
+    })
     _store_active_car(hass, charger, substitute.entry_id, method=METHOD_GUEST, guest=True)
     # source "engine": the switches' states are written to Home Assistant (a reload or restart restores them from there)
     for key in on:
@@ -1249,10 +1292,73 @@ def async_hand_over_guest(hass: HomeAssistant, charger: ConfigEntry, leaving: st
     for key in on:
         old.async_set_setting(key, False, source="engine")
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
-    unit = getattr(charger, "runtime_data", None)
     if unit is not None:
         unit.notify_guest_moved(hass.config_entries.async_get_entry(leaving), substitute, found_on)
     return substitute
+
+
+async def async_move_guest_history(hass: HomeAssistant, charger_id: str, attempt: int = 0) -> None:
+    """The guest has ended: the guest entries of the cars that handed it over are folded into the guest entry of the car that
+    ended it, then removed from theirs (history/guest_move.py). A car that is not started or has a session open is tried again;
+    what cannot be moved stays where it is, which is only a guest line on another car."""
+    charger = hass.config_entries.async_get_entry(charger_id)
+    if charger is None:
+        return
+    asked = [record for record in charger.data.get(CONF_GUEST_MOVED) or [] if record.get("to")]
+    over: list[dict] = []
+    waiting: list[dict] = []
+    for record in asked:
+        try:
+            state = await _async_move_guest_record(hass, record)
+        except Exception as err:  # noqa: BLE001 - what is not moved stays where it is
+            _LOGGER.warning("The guest's charge of %s was not moved to %s: %s %s", record.get("car"), record.get("to"), err, type(err))
+            state = "over"
+        (waiting if state == "waiting" else over).append(record)
+    giving_up = attempt >= GUEST_MOVE_ATTEMPTS
+    if waiting and giving_up:
+        _LOGGER.warning("The guest's charge of %s was not moved: the cars were busy", [record.get("car") for record in waiting])
+    done = asked if (giving_up or not waiting) else over
+    charger = hass.config_entries.async_get_entry(charger_id)
+    if charger is None:
+        return
+    current = charger.data.get(CONF_GUEST_MOVED) or []
+    remaining = [record for record in current if record not in done]
+    if remaining != current:
+        data = {key: value for key, value in charger.data.items() if key != CONF_GUEST_MOVED}
+        hass.config_entries.async_update_entry(charger, data={**data, **({CONF_GUEST_MOVED: remaining} if remaining else {})})
+    if waiting and not giving_up and (unit := getattr(charger, "runtime_data", None)) is not None:
+        unit.schedule_guest_move(GUEST_MOVE_RETRY, attempt + 1)
+
+
+async def _async_move_guest_record(hass: HomeAssistant, record: dict) -> str:
+    """Move the guest entries of one car that handed the guest over. "waiting": a car is not ready (not started, session open)."""
+    source, target = hass.config_entries.async_get_entry(record["car"]), hass.config_entries.async_get_entry(record["to"])
+    if source is None or target is None or source is target:
+        return "over"
+    sources, targets = getattr(source, "runtime_data", None), getattr(target, "runtime_data", None)
+    if sources is None or targets is None or not getattr(sources, "started", False) or not getattr(targets, "started", False):
+        return "waiting"  # being set up again, as after it was moved to its charger
+    since = datetime.datetime.fromisoformat(record["since"])
+    until = datetime.datetime.fromisoformat(record["until"]) if record.get("until") else None
+    exported = await sources.async_run_job("export_guest_history", since, until)
+    if exported.error is not None or not exported.value:
+        return "over"
+    if exported.value["state"] == "open":
+        return "waiting"
+    if not exported.value["entries"]:
+        return "over"
+    imported = await targets.async_run_job("import_guest_history", since, exported.value["entries"], source.entry_id)
+    value = imported.value if imported.error is None else None
+    if not value or value["state"] == "nothing":
+        return "over"
+    if value["state"] == "open":
+        return "waiting"
+    dropped = await sources.async_run_job("drop_guest_history", value["keys"])
+    if dropped.error is None and (dropped.value or {}).get("state") == "open":
+        return "waiting"  # imported: the next try finds it taken over, and only removes it
+    if dropped.error is not None:
+        _LOGGER.warning("The guest's charge was moved to %s, but not removed from %s: %s", target.title, source.title, dropped.error)
+    return "over"
 
 
 @callback

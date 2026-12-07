@@ -224,9 +224,15 @@ The dashboard of the car that was chosen last on the charger (the one that charg
 is plugged in there (attribute `guest_on` of its *Chargers* sensor), also when that car itself is plugged in on another charger.
 When that car is found on another charger from its own cable sensor, or chosen there, while the guest is still plugged in, the guest is handed to another car of the
 charger: its manual charging switches are turned on as the first car's were (the first car's are turned off), the guest goes on
-charging, and you get a message about it. What the first car had charged of the guest stays in its history as a guest's
-session, including the last kWh the meter shows when it lets go of the charger (never as its own charging); the rest is booked
-on the car that took the guest over. Only when no other car of the charger has started and is free, the guest is over
+charging, and you get a message about it. What the first car had charged of the guest is booked as a guest's
+session, including the last kWh the meter shows when it lets go of the charger (never as its own charging), and the rest on the
+car that took the guest over. When the guest is unplugged (also when you choose another car then) and the last car has
+closed its guest session, the first car's guest sessions from the guest's plug-in to the hand-over are folded together with the
+last car's guest sessions into one, from the first start to the last end, with the summed kWh and cost, and the first car's guest
+sessions are removed. The first car's own sessions are not touched. A car that is not set up yet, or whose guest session is still
+open, is tried again (up to five times, two minutes apart). Nothing is moved, and the guest session stays on the first car, when
+the last car has no guest session (it charged less than the smallest session that is kept), when a session of its own lies
+between them, or when the charge spans almost a day or more. Only when no other car of the charger has started and is free, the guest is over
 and the car is taken to be where it was found.
 
 **A short unplug is the same plug-in.** When the charger is plugged in again less than two minutes after it was

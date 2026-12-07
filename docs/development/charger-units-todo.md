@@ -208,7 +208,9 @@ written next to the item. Slices are built in this order; every slice has tests,
 - [x] **G** "Guest car" on a charger: the charger does what the last chosen car's manual charging switches say
   (`allow_manual_charging_now` / `allow_manual_charging_solar`), nothing is planned; what is charged is booked in the
   history of the last chosen car, as a manual session that is flagged as a guest's. When that car is found on another charger,
-  the guest is handed to another car's manual switches and charging goes on (message `ui.charger_choice.guest_moved`); it ends only without one
+  the guest is handed to another car's manual switches and charging goes on (message `ui.charger_choice.guest_moved`); it ends only without one.
+  The cars that handed it over are kept on the charger (`guest_moved_from`); when the guest ends, their guest entries are folded into the last
+  car's guest entry (`history/guest_move.py`: export, import with the marker `guest_from`, drop; retried while the last car's session is open)
 - [x] **A4** Actionable buttons in the question (nonce, the first valid answer wins, replaced by a silent "selected"
   message, a swipe keeps things as they are). Android shows at most 3 buttons: the question has 3 (user decision, no setting), the most
   likely cars first, "Guest car" and "Open" last; other notify services keep the link and the persistent notification

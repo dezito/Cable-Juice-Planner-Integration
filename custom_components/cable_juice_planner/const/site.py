@@ -60,6 +60,7 @@ CONF_ACTIVE_CAR_AUTO = "active_car_auto"  # charger entry data: that choice was 
 CONF_ACTIVE_CAR_METHOD = "active_car_method"  # charger entry data: how that choice was made (METHOD_*)
 CONF_CHOSEN_AT = "chosen_at"  # charger entry data: when the user chose a car while nothing was plugged in (ISO time)
 CONF_GUEST = "guest_charging"  # charger entry data: a guest's car is plugged in; CONF_ACTIVE_CAR is the last chosen car, whose manual switches decide
+CONF_GUEST_MOVED = "guest_moved_from"  # charger entry data: [{"car", "since", "until", "to"}] cars that handed the guest over: their guest charge goes to the last one
 CONF_LAST_CAR = "last_car"  # charger entry data: the car that was chosen last (not as a guest): the guest charges as that car
 NOTIFY_BUTTONS = 3  # the answer buttons of the question "which car?": the Android companion app shows at most 3 actions
 CONF_FIND_CAR_AUTO = "find_car_auto"  # charger entry data: choose the car from the cars' own reports, the trial charge and the log
