@@ -1408,6 +1408,10 @@ Versioned GitHub actions are pinned to a commit SHA with the version in a commen
 (`.github/dependabot.yml`, weekly, to `develop`) updates them. `hacs/action@main` and
 `home-assistant/actions/hassfest@master` deliberately follow the newest, and CI has no type checker (user decision).
 
+Coverage gate (user decision): the `pytest` job fails under `--cov-fail-under` (see `docs/development/testing.md`). Lower it
+only as a user decision, never to get a change through; raise it when coverage has grown. `.github/workflows/newest-ha.yml`
+tests `develop` weekly against the newest Home Assistant; it warns and does not block `develop`.
+
 ## Before finishing a change
 
 1. Review the diff and confirm it contains only intended changes.
