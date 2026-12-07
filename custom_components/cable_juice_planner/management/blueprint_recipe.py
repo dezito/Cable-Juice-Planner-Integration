@@ -89,8 +89,8 @@ def build_recipe(
     charger_title: str,
     charger_sensors: tuple[str, ...] = (),
     other_car_sensors: tuple[str, ...] = (),
-    charger_owner: bool = True,
-    owner_title: str = "",
+    owned: frozenset[str] | None = None,
+    owners: dict[str, str] | None = None,
 ) -> Recipe:
     """The new automations for the earlier ones on car_sensor (the car's own) or on a charger's sensor.
 
@@ -98,7 +98,8 @@ def build_recipe(
     the charger it did to that one, so the charger's automation is made for it. charger_sensors are the action sensors of every
     charger the car can use: an automation of one of them is an automation of that charger.
 
-    A charger several cars use gets ONE automation, in the file of one of the cars (charger_owner; the others say where it is):
+    A charger several cars use gets ONE automation, in the file of one of the cars (owned: the charger sensors whose automation is in this file, None for all; for the others the notes say
+    in whose file it is, owners):
     other_car_sensors are the sensors of the other cars on the charger, whose earlier automations count for the charger only.
     The earlier automations of one charger become one automation when their charger inputs agree, or differ only in what is empty
     in one of them. Where they disagree, each is given, with a note to choose.
@@ -129,12 +130,12 @@ def build_recipe(
         elif has_charger:
             per_charger.setdefault(target, []).append({key: value for key, value in inputs.items() if key in charger_keys})
         if has_car:
-            car_parts.append(({key: value for key, value in inputs.items() if key in car_keys}, has_charger))
+            car_parts.append(({key: value for key, value in inputs.items() if key in car_keys}, has_charger and bool(target)))
     out: list[dict[str, Any]] = []
     for sensor, parts in per_charger.items():
         title = charger_title if sensor == charger_sensor else sensor
-        if not charger_owner and sensor == charger_sensor:
-            notes.append(f"# {title} is used by more cars: its automation is in the file of {owner_title or 'another car'}, make it once.")
+        if owned is not None and sensor not in owned:
+            notes.append(f"# {title} is used by more cars: its automation is in the file of {(owners or {}).get(sensor) or 'another car'}, make it once.")
             continue
         merged = _merge(parts)
         if merged is not None:
@@ -146,14 +147,15 @@ def build_recipe(
             suffix = f" ({index})" if len(variants) > 1 else ""
             out.append(_automation(f"Cable Juice Planner - {title}{suffix}", CHARGER_BLUEPRINT_PATH, sensor, inputs))
         recipe.chargers += 1
-    has_charger_automation = bool(out)
+    stripped = False
     for inputs, had_charger_steps in car_parts:
         # what the charger's automation has is left out of the car's: the charging state's entities, restart and notification
-        if has_charger_automation or (had_charger_steps and not charger_owner):
+        if had_charger_steps:
+            stripped = True
             inputs = {key: value for key, value in inputs.items() if key not in STATE_ENTITIES + ONCE}
         out.append(_automation(f"Cable Juice Planner - {car_title}", CAR_BLUEPRINT_PATH, car_sensor, inputs))
         recipe.cars += 1
-    if has_charger_automation and recipe.cars:
+    if stripped:
         notes.append("# The status and power entities, the restart actions and the notification are in the charger's automation only: add the car's own to the car's.")
     recipe.dropped = sorted(dropped)
     if not out and not notes:
@@ -227,3 +229,5 @@ def remove_recipe(path: str) -> None:
         os.remove(path)
     except FileNotFoundError:
         pass
+    except OSError as err:
+        _LOGGER.warning("Could not remove %s: %s", path, err)

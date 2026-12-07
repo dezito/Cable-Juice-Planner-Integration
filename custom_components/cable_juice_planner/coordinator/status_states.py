@@ -13,6 +13,7 @@ from typing import Any
 
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config import AUTOMATION_CONFIG_PATH
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, callback
 from homeassistant.helpers import issue_registry as ir
 
@@ -94,10 +95,14 @@ class CoordinatorStatusStates:
         # the charger the car is made for is its default one: that is the hardware its earlier steps commanded
         default = self.hass.config_entries.async_get_entry(self.entry.data.get(CONF_DEFAULT_CHARGER) or "")
         charger_sensor = f"sensor.cjp_charger_{default.data.get(CONF_CHARGER_NUMBER)}_charger_action" if default is not None else ""
-        others = [car for car in candidate_cars(self.hass, default.entry_id) if car.entry_id != self.entry.entry_id] if default is not None else []
-        # from the entries, not from the cars that are loaded: the owner of the charger's file must see every car's automation
+        # the cars with this charger as their default one: what their earlier automations did to a charger they did to this one.
+        # From the entries, not from the cars that are loaded: the owner of the charger's file must see every car's automation
+        others = [
+            car for car in candidate_cars(self.hass, default.entry_id)
+            if default is not None and car.entry_id != self.entry.entry_id and car.data.get(CONF_DEFAULT_CHARGER) == default.entry_id
+        ] if default is not None else []
         other_sensors = tuple(f"sensor.{object_prefix(normalize_prefix(car.data.get(CONF_ENTITY_PREFIX)))}_charger_action" for car in others)
-        owner = min([self.entry, *others], key=lambda car: car.entry_id)
+        owned, owners = self._charger_owners(found, default, others, other_sensors)
         # the repair is for what this car's own sensor and its chargers' sensors still have; the other cars' automations only
         # add to the charger's automation
         mine = [automation for automation in found if automation["use_blueprint"]["input"].get(ACTION_INPUT) in (car_sensor, *charger_sensors)]
@@ -105,7 +110,7 @@ class CoordinatorStatusStates:
             partial(
                 build_recipe, found, car_sensor=car_sensor, car_title=self.entry.title, charger_sensor=charger_sensor,
                 charger_title=default.title if default is not None else "", charger_sensors=charger_sensors, other_car_sensors=other_sensors,
-                charger_owner=owner.entry_id == self.entry.entry_id, owner_title=owner.title,
+                owned=owned, owners=owners,
             )
         )
         name = recipe_name(self.prefix)
@@ -124,6 +129,36 @@ class CoordinatorStatusStates:
             self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="old_blueprint_in_use",
             translation_placeholders={"car": self.entry.title, "automations": names, "file": name},
         )
+
+    def _charger_owners(
+        self, found: list[dict], default: ConfigEntry | None, others: list[ConfigEntry], other_sensors: tuple[str, ...]
+    ) -> tuple[frozenset[str], dict[str, str]]:
+        """Whose file has the automation of each charger: the charger sensors this car owns, and the title of the owner of the others.
+
+        An automation of a charger's own sensor is in the file of every car that can use the charger: the lowest entry id has the
+        charger's. For the default charger it is the lowest of the cars that have it as their default and an automation of their own
+        (or all of them, when the charger's own sensor has one), so the charger's steps are in a file that is written."""
+        used = {automation["use_blueprint"]["input"].get(ACTION_INPUT) for automation in found}
+        ids = dict.fromkeys([*(self.entry.data.get(CONF_CHARGERS) or []), *([default.entry_id] if default is not None else [])])
+        owned: set[str] = set()
+        owners: dict[str, str] = {}
+        for charger_id in ids:
+            charger = self.hass.config_entries.async_get_entry(charger_id)
+            if charger is None:
+                continue
+            sensor = f"sensor.cjp_charger_{charger.data.get(CONF_CHARGER_NUMBER)}_charger_action"
+            if sensor in used:
+                eligible = candidate_cars(self.hass, charger_id)
+            elif default is not None and charger_id == default.entry_id:
+                eligible = [self.entry, *(car for car, car_sensor in zip(others, other_sensors, strict=True) if car_sensor in used)]
+            else:
+                continue
+            owner = min(eligible, key=lambda car: car.entry_id, default=None)
+            if owner is None or owner.entry_id == self.entry.entry_id:
+                owned.add(sensor)
+            else:
+                owners[sensor] = owner.title
+        return frozenset(owned), owners
 
     async def _async_load_status_aliases(self) -> bool:
         """Read the automations and keep the states of the blueprint. True when they changed."""

@@ -147,8 +147,8 @@ def test_cars_on_one_charger_become_one_automation_of_the_charger_when_they_agre
 def test_cars_that_share_a_charger_give_it_one_automation_in_the_file_of_one_of_them() -> None:
     first = _old(OTHER_CAR, start_actions=STEP, car_start_actions=STEP)
     second = _old(CAR, start_actions=STEP, circuit_actions=OTHER_STEP, car_start_actions=OTHER_STEP)
-    owner = _recipe(first, second, other_car_sensors=(OTHER_CAR,), charger_owner=True)
-    other = _recipe(first, second, other_car_sensors=(OTHER_CAR,), charger_owner=False, owner_title="Car two")
+    owner = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER}))
+    other = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset(), owners={CHARGER: "Car two"})
     owned = _automations(owner.text)
     assert [a["use_blueprint"]["path"] for a in owned] == [CHARGER_BLUEPRINT_PATH, CAR_BLUEPRINT_PATH]
     assert owned[0]["use_blueprint"]["input"]["circuit_actions"] == OTHER_STEP  # merged from both cars' automations
@@ -159,7 +159,7 @@ def test_cars_that_share_a_charger_give_it_one_automation_in_the_file_of_one_of_
 
 
 def test_a_car_that_is_not_the_owner_and_has_only_charger_steps_still_gets_the_note() -> None:
-    recipe = _recipe(_old(CAR, start_actions=STEP), charger_owner=False, owner_title="Car two")
+    recipe = _recipe(_old(CAR, start_actions=STEP), owned=frozenset(), owners={CHARGER: "Car two"})
     assert recipe.text and not _automations(recipe.text)
     assert "is in the file of Car two" in recipe.text
 
@@ -251,3 +251,11 @@ async def test_the_automations_of_the_recipe_load_in_home_assistant(hass: HomeAs
     assert {state.entity_id for state in hass.states.async_all(AUTOMATION)} == {
         "automation.cable_juice_planner_charger_1", "automation.cable_juice_planner_car_one",
     }
+
+
+def test_the_restart_of_a_car_without_charger_steps_stays_in_its_own_block() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP)
+    second = _old(CAR, car_start_actions=STEP, restart_actions=OTHER_STEP)
+    recipe = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER}))
+    car = [a for a in _automations(recipe.text) if a["use_blueprint"]["path"] == CAR_BLUEPRINT_PATH]
+    assert len(car) == 1 and car[0]["use_blueprint"]["input"]["restart_actions"] == OTHER_STEP

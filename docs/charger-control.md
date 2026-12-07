@@ -544,11 +544,12 @@ to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assi
   charger's steps and settings go to the charger automation, the car's steps and the preheating to the car automation, and
   the lists of states, the fail-safe and the like to both. The charger's automation is made for the car's **default**
   charger, which is the hardware its earlier steps commanded.
-- The status and power entities, the restart actions and the notification go to the charger's automation only (a car
-  without a charger automation keeps them), so nothing is restarted or notified twice and the car's automation reads the
+- The status and power entities, the restart actions and the notification of an earlier automation with charger steps go to
+  the charger's automation only (an automation with car steps only keeps them in the car's), so nothing is restarted or notified twice and the car's automation reads the
   charger it is on from its action sensor. Add the car's own entities and restart to the car's automation if it has some.
-- A charger several cars use has its automation in the file of one of them only (the car with the lowest entry id; the
-  other files say so), made from the earlier automations of all of them: one automation when their charger inputs agree
+- A charger several cars use has its automation in the file of one of them only (the car with the lowest entry id among those
+  that have an earlier automation for it; the other files say so), made from the earlier automations of the cars that have it as
+  their default charger: one automation when their charger inputs agree
   or differ only in what is empty in one of them, else each version with a note to choose one.
 - For each block: *Settings → Automations & scenes → Create automation → Create new automation → ⋮ → Edit in YAML*,
   paste ONE block (without the dashes) and save. Delete the earlier automation, or turn it off first to try the new ones.
