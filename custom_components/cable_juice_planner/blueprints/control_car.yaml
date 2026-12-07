@@ -536,6 +536,10 @@ variables:
   action: "{{ states(action_sensor) }}"
   charger_mode: "{{ state_attr(action_sensor, 'mode') or 'normal' }}"
   charging_limit: "{{ state_attr(action_sensor, 'charging_limit') | int(0) }}"
+  # missing = enabled; the integration disables the charger for a moment when it restarts it (the car is not restarted then)
+  charger_enabled: >
+    {% set enabled = state_attr(action_sensor, 'charger_enabled') %}
+    {{ enabled is none or enabled | bool(true) }}
   # false only on a charger several cars share, while this car is not the one on it: the car then gets no commands
   # (missing = true: a car alone on its charger, and an older integration)
   car_active: "{{ state_attr(action_sensor, 'car_active') is not sameas false }}"
@@ -687,84 +691,89 @@ actions:
           # not while it charges, and not when the charger says the car is done
           - if:
               - condition: template
-                value_template: "{{ fail_safe_car and not already_charging and not charger_done }}"
+                value_template: "{{ not already_charging and not charger_done }}"
             then:
               - variables:
                   message: >
                     Cable Juice Planner has not updated {{ action_sensor }} for over
-                    {{ fail_safe_minutes }} min (action: {{ action }}). Starting the car with
-                    fail-safe {{ fail_safe_amps }} A on {{ fail_safe_phases }} phase(s).
-              # the car's charging current (never 0 A), reused below
-              - &car_amps
-                if:
+                    {{ fail_safe_minutes }} min (action: {{ action }}).
+                    {% if fail_safe_car %}Starting the car with fail-safe {{ fail_safe_amps }} A on
+                    {{ fail_safe_phases }} phase(s).{% endif %}
+              - if:
                   - condition: template
-                    value_template: "{{ car_active and max_phase > 0 }}"
+                    value_template: "{{ fail_safe_car }}"
                 then:
-                  # pause after another command to the car (Wait between car commands), reused below
-                  - &car_pause
+                  # the car's charging current (never 0 A), reused below
+                  - &car_amps
                     if:
                       - condition: template
-                        value_template: "{{ car_command_delay > 0 and car_sent }}"
+                        value_template: "{{ car_active and max_phase > 0 }}"
                     then:
-                      - delay: "{{ car_command_delay }}"
-                  - continue_on_error: true
-                    sequence: !input car_amps_actions
-                  - variables:
-                      car_sent: "{{ car_sent or car_amps_steps | count > 0 }}"
-              # start the car and check that it charges, reused below
-              - &start_car
-                sequence:
-                  # a charger whose cloud has not applied the current yet cannot give power
-                  - if:
-                      - condition: template
-                        value_template: >
-                          {{ wait_for_charger and car_start_steps | count > 0 and ready_entities | count > 0
-                             and ready_entities | map('states') | reject('in', not_ready_states) | list | count == 0 }}
-                    then:
-                      # until it is ready
-                      - wait_template: "{{ ready_entities | map('states') | reject('in', not_ready_states) | list | count > 0 }}"
-                        timeout: "{{ check_seconds }}"
-                        continue_on_timeout: true
-                  # Wait before starting the car, or Wait between car commands when that is longer
-                  - if:
-                      - condition: template
-                        value_template: >
-                          {{ car_start_steps | count > 0
-                             and [car_start_delay, car_command_delay if car_sent else 0] | max > 0 }}
-                    then:
-                      - delay: "{{ [car_start_delay, car_command_delay if car_sent else 0] | max }}"
-                  - if:
-                      - condition: template
-                        value_template: "{{ car_active }}"
-                    then:
+                      # pause after another command to the car (Wait between car commands), reused below
+                      - &car_pause
+                        if:
+                          - condition: template
+                            value_template: "{{ car_command_delay > 0 and car_sent }}"
+                        then:
+                          - delay: "{{ car_command_delay }}"
                       - continue_on_error: true
-                        sequence: !input car_start_actions
-                  # a car told to charge before the charger gives power may give up: start once more
-                  - if:
-                      - condition: template
-                        value_template: "{{ check_charging and has_charging_state }}"
-                    then:
-                      # until one of them charges (or is done)
-                      - wait_template: >
-                          {% set ns = namespace(on=false) %}
-                          {% for e in power_entities if states(e) | is_number %}
-                            {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) > power_threshold %}{% set ns.on = true %}{% endif %}
-                          {% endfor %}
-                          {{ ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
-                        timeout: "{{ check_seconds }}"
-                        continue_on_timeout: true
+                        sequence: !input car_amps_actions
+                      - variables:
+                          car_sent: "{{ car_sent or car_amps_steps | count > 0 }}"
+                  # start the car and check that it charges, reused below
+                  - &start_car
+                    sequence:
+                      # a charger whose cloud has not applied the current yet cannot give power
                       - if:
                           - condition: template
-                            value_template: "{{ not wait.completed and (fail_safe or states(action_sensor) == 'charge') }}"
+                            value_template: >
+                              {{ wait_for_charger and car_start_steps | count > 0 and ready_entities | count > 0
+                                 and ready_entities | map('states') | reject('in', not_ready_states) | list | count == 0 }}
                         then:
+                          # until it is ready
+                          - wait_template: "{{ ready_entities | map('states') | reject('in', not_ready_states) | list | count > 0 }}"
+                            timeout: "{{ check_seconds }}"
+                            continue_on_timeout: true
+                      # Wait before starting the car, or Wait between car commands when that is longer
+                      - if:
+                          - condition: template
+                            value_template: >
+                              {{ car_start_steps | count > 0
+                                 and [car_start_delay, car_command_delay if car_sent else 0] | max > 0 }}
+                        then:
+                          - delay: "{{ [car_start_delay, car_command_delay if car_sent else 0] | max }}"
+                      - if:
+                          - condition: template
+                            value_template: "{{ car_active }}"
+                        then:
+                          - continue_on_error: true
+                            sequence: !input car_start_actions
+                      # a car told to charge before the charger gives power may give up: start once more
+                      - if:
+                          - condition: template
+                            value_template: "{{ check_charging and has_charging_state }}"
+                        then:
+                          # until one of them charges (or is done)
+                          - wait_template: >
+                              {% set ns = namespace(on=false) %}
+                              {% for e in power_entities if states(e) | is_number %}
+                                {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) > power_threshold %}{% set ns.on = true %}{% endif %}
+                              {% endfor %}
+                              {{ ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
+                            timeout: "{{ check_seconds }}"
+                            continue_on_timeout: true
                           - if:
                               - condition: template
-                                value_template: "{{ car_active }}"
+                                value_template: "{{ not wait.completed and (fail_safe or states(action_sensor) == 'charge') }}"
                             then:
-                              - continue_on_error: true
-                                sequence: !input car_amps_actions
-                              - continue_on_error: true
-                                sequence: !input car_start_actions
+                              - if:
+                                  - condition: template
+                                    value_template: "{{ car_active }}"
+                                then:
+                                  - continue_on_error: true
+                                    sequence: !input car_amps_actions
+                                  - continue_on_error: true
+                                    sequence: !input car_start_actions
               # notify when the fail-safe starts and at most once an hour while it lasts
               - if:
                   - condition: template
@@ -776,7 +785,7 @@ actions:
       - conditions:
           - condition: template
             value_template: >
-              {{ trigger.id == 'watchdog' and has_charging_state and action == 'charge' and car_active
+              {{ trigger.id == 'watchdog' and has_charging_state and action == 'charge' and car_active and charger_enabled
                  and not already_charging and not charger_done
                  and 1 <= restart_attempt <= restart_max
                  and (charge_minutes - restart_minutes) % restart_minutes < 5 }}

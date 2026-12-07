@@ -263,7 +263,7 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
    circuit stays at 0 A otherwise.
 3. **HACS** → Cable Juice Planner → ⋮ → **Remove**, then restart Home Assistant.
 4. Optional: delete what is left in the config folder: `cable_juice_planner_backups/`, `cable_juice_planner_debug/`,
-   `blueprints/automation/cable_juice_planner/` and `cable_juice_planner_<prefix>.log`.
+   `blueprints/automation/cable_juice_planner/`, `cable_juice_planner_<prefix>.log` and `cable_juice_planner_<prefix>_blueprint_setup.yaml`.
 
 ## Support
 

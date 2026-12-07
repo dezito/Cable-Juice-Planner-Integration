@@ -420,3 +420,12 @@ async def test_the_fail_safe_does_not_start_a_car_that_charges(hass: HomeAssista
 
     await _watchdog(hass)
     assert calls == []
+
+
+async def test_the_fail_safe_does_not_start_a_car_that_is_not_on_the_shared_charger(hass: HomeAssistant, calls: list[str]) -> None:
+    _set_action(hass, "stop", updated=dt_util.now() - datetime.timedelta(hours=1), car_active=False)
+    await _setup(hass)
+    calls.clear()
+
+    await _watchdog(hass)
+    assert calls == []

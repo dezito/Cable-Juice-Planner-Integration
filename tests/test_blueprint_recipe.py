@@ -47,7 +47,7 @@ def _recipe(*old: dict, **more: Any):
 
 
 def _automations(text: str) -> list[dict]:
-    return yaml.safe_load(text)
+    return [automation for automation in yaml.safe_load_all(text) if automation]
 
 
 def test_the_inputs_of_the_new_blueprints_are_what_the_split_is_made_from() -> None:
@@ -144,6 +144,54 @@ def test_cars_on_one_charger_become_one_automation_of_the_charger_when_they_agre
     assert "choose" not in recipe.text.lower()
 
 
+def test_cars_that_share_a_charger_give_it_one_automation_in_the_file_of_one_of_them() -> None:
+    first = _old(OTHER_CAR, start_actions=STEP, car_start_actions=STEP)
+    second = _old(CAR, start_actions=STEP, circuit_actions=OTHER_STEP, car_start_actions=OTHER_STEP)
+    owner = _recipe(first, second, other_car_sensors=(OTHER_CAR,), charger_owner=True)
+    other = _recipe(first, second, other_car_sensors=(OTHER_CAR,), charger_owner=False, owner_title="Car two")
+    owned = _automations(owner.text)
+    assert [a["use_blueprint"]["path"] for a in owned] == [CHARGER_BLUEPRINT_PATH, CAR_BLUEPRINT_PATH]
+    assert owned[0]["use_blueprint"]["input"]["circuit_actions"] == OTHER_STEP  # merged from both cars' automations
+    # the car of the other file gets its own car automation only, and the file says where the charger's is
+    left = _automations(other.text)
+    assert [a["use_blueprint"]["path"] for a in left] == [CAR_BLUEPRINT_PATH]
+    assert "is in the file of Car two" in other.text and (owner.chargers, other.chargers) == (1, 0)
+
+
+def test_a_car_that_is_not_the_owner_and_has_only_charger_steps_still_gets_the_note() -> None:
+    recipe = _recipe(_old(CAR, start_actions=STEP), charger_owner=False, owner_title="Car two")
+    assert recipe.text and not _automations(recipe.text)
+    assert "is in the file of Car two" in recipe.text
+
+
+def test_restart_notification_and_the_entities_of_the_state_are_in_the_chargers_automation_only() -> None:
+    recipe = _recipe(_old(
+        CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=STEP, notify_actions=OTHER_STEP,
+        charger_status="sensor.status", power_sensor=["sensor.power"], charging_states=["charging"],
+    ))
+    charger, car = _automations(recipe.text)
+    charger_inputs, car_inputs = charger["use_blueprint"]["input"], car["use_blueprint"]["input"]
+    assert charger_inputs["restart_actions"] == STEP and charger_inputs["notify_actions"] == OTHER_STEP
+    assert charger_inputs["charger_status"] == ["sensor.status"]  # one entity of the earlier blueprint is a list now
+    assert charger_inputs["power_sensor"] == ["sensor.power"]
+    assert not {"restart_actions", "notify_actions", "charger_status", "power_sensor"} & set(car_inputs)
+    assert car_inputs["charging_states"] == ["charging"]  # the lists of states apply to both
+
+
+def test_a_car_without_a_charger_automation_keeps_the_state_and_the_notification() -> None:
+    recipe = _recipe(_old(CAR, car_start_actions=STEP, notify_actions=STEP, charger_status=["sensor.car"]))
+    [car] = _automations(recipe.text)
+    assert car["use_blueprint"]["input"]["notify_actions"] == STEP and car["use_blueprint"]["input"]["charger_status"] == ["sensor.car"]
+
+
+def test_without_a_charger_the_charger_steps_are_said_to_be_left_out() -> None:
+    recipe = build_recipe(
+        [_old(CAR, start_actions=STEP, car_start_actions=STEP)], car_sensor=CAR, car_title="Car one", charger_sensor="", charger_title="",
+    )
+    assert recipe.chargers == 0 and "the car has no charger" in recipe.text
+    assert [a["use_blueprint"]["path"] for a in _automations(recipe.text)] == [CAR_BLUEPRINT_PATH]
+
+
 def test_cars_on_one_charger_that_disagree_give_each_variant_and_a_note() -> None:
     recipe = _recipe(_old(CAR, start_actions=STEP), _old(CAR, start_actions=OTHER_STEP))
     chargers = _automations(recipe.text)
@@ -157,7 +205,7 @@ def test_inputs_the_new_blueprints_do_not_have_are_listed_and_left_out() -> None
     recipe = _recipe(_old(CAR, start_actions=STEP, old_input="x"))
     assert recipe.dropped == ["old_input"]
     assert "old_input" not in _automations(recipe.text)[0]["use_blueprint"]["input"]
-    assert "# Not used by the new blueprints: old_input" in recipe.text
+    assert "the new blueprints have no such input: old_input" in recipe.text
 
 
 def test_every_input_of_the_recipe_is_an_input_of_its_blueprint() -> None:

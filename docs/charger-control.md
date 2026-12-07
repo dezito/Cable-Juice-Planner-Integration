@@ -539,18 +539,23 @@ charger and the car. It keeps working, but it is no longer developed. A repair *
 the automations of a car (and of its chargers' sensors) that use it. It writes the setup of the two new blueprints
 to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assistant configuration folder:
 
-- Open it in the File editor. It holds one charger automation per charger and one car automation per car, made from
-  the inputs of the earlier automation: the charger's steps and settings go to the charger automation, the car's steps
-  and the preheating to the car automation, and what both have (charging state, restart, fail-safe, notification) to
-  both. A charger several earlier automations commanded gets one automation when their inputs agree; where they differ
-  each version is given, with a note to choose one.
-- For each automation in it: *Settings → Automations & scenes → Create automation → Create new automation → ⋮ → Edit in
-  YAML*, paste the automation (without the leading dash) and save. Delete the earlier automation, or turn it off first to
-  try the new ones.
-- Fill in the notification in only one of the two new automations, and the circuit current only on the master charger.
+- Open it in the configuration folder (e.g. with the File editor). It holds one charger automation per charger and one
+  car automation per car, each as a block between lines of three dashes, made from the inputs of the earlier automation: the
+  charger's steps and settings go to the charger automation, the car's steps and the preheating to the car automation, and
+  the lists of states, the fail-safe and the like to both. The charger's automation is made for the car's **default**
+  charger, which is the hardware its earlier steps commanded.
+- The status and power entities, the restart actions and the notification go to the charger's automation only (a car
+  without a charger automation keeps them), so nothing is restarted or notified twice and the car's automation reads the
+  charger it is on from its action sensor. Add the car's own entities and restart to the car's automation if it has some.
+- A charger several cars use has its automation in the file of one of them only (the car with the lowest entry id; the
+  other files say so), made from the earlier automations of all of them: one automation when their charger inputs agree
+  or differ only in what is empty in one of them, else each version with a note to choose one.
+- For each block: *Settings → Automations & scenes → Create automation → Create new automation → ⋮ → Edit in YAML*,
+  paste ONE block (without the dashes) and save. Delete the earlier automation, or turn it off first to try the new ones.
+- Put the circuit current only on the master charger's automation.
 - Cable Juice Planner never changes `automations.yaml`: Home Assistant owns it. The repair goes when no automation uses
   the earlier blueprint any more; a file that can't be read leaves it as it is. Inputs the new blueprints don't have are
-  listed at the top of the file.
+  listed at the top of the file. The file is removed when the repair goes, and when the car is removed.
 
 ## Test your charger automation
 
