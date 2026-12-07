@@ -109,7 +109,8 @@ def build_recipe(
     charger_only, car_only = charger_keys - car_keys, car_keys - charger_keys
     recipe = Recipe()
     per_charger: dict[str, list[dict[str, Any]]] = {}
-    car_parts: list[tuple[dict[str, Any], bool]] = []
+    car_parts: list[tuple[dict[str, Any], str]] = []  # the inputs, and the charger whose steps the automation had ('' none)
+    charger_once: dict[str, dict[str, Any]] = {}
     dropped: set[str] = set()
     notes: list[str] = []
     for automation in automations:
@@ -130,7 +131,7 @@ def build_recipe(
         elif has_charger:
             per_charger.setdefault(target, []).append({key: value for key, value in inputs.items() if key in charger_keys})
         if has_car:
-            car_parts.append(({key: value for key, value in inputs.items() if key in car_keys}, has_charger and bool(target)))
+            car_parts.append(({key: value for key, value in inputs.items() if key in car_keys}, target if has_charger and target else ""))
     out: list[dict[str, Any]] = []
     for sensor, parts in per_charger.items():
         title = charger_title if sensor == charger_sensor else sensor
@@ -140,6 +141,9 @@ def build_recipe(
         merged = _merge(parts)
         if merged is not None:
             variants = [merged]
+            charger_once[sensor] = {key: merged[key] for key in ONCE if key in merged}
+            if any(len({repr(part[key]) for part in parts if _present(part.get(key))}) > 1 for key in ONCE):
+                notes.append(f"# {title}: its cars have different restart actions or notifications, so each stays in the car's own automation.")
         else:
             variants = parts
             notes.append(f"# {title}: the earlier automations of its cars do not agree. Use ONE of the {len(parts)} automations below for it.")
@@ -148,15 +152,19 @@ def build_recipe(
             out.append(_automation(f"Cable Juice Planner - {title}{suffix}", CHARGER_BLUEPRINT_PATH, sensor, inputs))
         recipe.chargers += 1
     stripped = False
-    for inputs, had_charger_steps in car_parts:
-        # what the charger's automation has is left out of the car's: the charging state's entities, restart and notification
-        if had_charger_steps:
-            stripped = True
-            inputs = {key: value for key, value in inputs.items() if key not in STATE_ENTITIES + ONCE}
+    for inputs, charger in car_parts:
+        # what the charger's automation has is left out of the car's: the charging state's entities, and restart and notification
+        # when the charger's cars have the same
+        if charger:
+            agreed = charger_once.get(charger, {})
+            kept = {key: value for key, value in inputs.items() if key not in STATE_ENTITIES and not (key in agreed and agreed[key] == value)}
+            if kept != inputs:
+                stripped = True
+            inputs = kept
         out.append(_automation(f"Cable Juice Planner - {car_title}", CAR_BLUEPRINT_PATH, car_sensor, inputs))
         recipe.cars += 1
     if stripped:
-        notes.append("# The status and power entities, the restart actions and the notification are in the charger's automation only: add the car's own to the car's.")
+        notes.append("# The status and power entities, and the restart actions and notification of the charger's cars when they are the same, are in the charger's automation only: add the car's own to the car's.")
     recipe.dropped = sorted(dropped)
     if not out and not notes:
         return recipe
@@ -179,14 +187,23 @@ def _entities(key: str, value: Any) -> Any:
 
 
 def _merge(parts: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The charger inputs of several earlier automations as one, None when two of them have different values filled in."""
+    """The charger inputs of several earlier automations as one, None when two of them have different values filled in.
+
+    Restart and notification (ONCE) are not part of that: they are in the merge only when every car that has them has the
+    same; else the charger's automation has none, and each car keeps its own."""
     merged: dict[str, Any] = {}
     for part in parts:
         for key, value in part.items():
+            if key in ONCE:
+                continue
             if key not in merged or not _present(merged[key]):
                 merged[key] = value
             elif _present(value) and value != merged[key]:
                 return None
+    for key in ONCE:
+        values = [part[key] for part in parts if _present(part.get(key))]
+        if values and all(value == values[0] for value in values):
+            merged[key] = values[0]
     return merged
 
 

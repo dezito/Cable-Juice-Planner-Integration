@@ -19,7 +19,7 @@ from homeassistant.helpers import issue_registry as ir
 
 from ..charger_unit import candidate_cars, car_automation_issue_id, duplicated_charger_sensor, old_blueprint_issue_id
 from ..const import CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, CONF_ENTITY_PREFIX, DOMAIN, normalize_prefix, normalize_state, object_prefix
-from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, has_steps, status_aliases
+from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CAR_BLUEPRINT_PATH, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, blueprint_inputs_of, has_steps, status_aliases
 from ..management.blueprint_recipe import build_recipe, legacy_automations, recipe_name, remove_recipe, write_recipe
 
 _LOGGER = logging.getLogger(__name__)
@@ -172,14 +172,16 @@ class CoordinatorStatusStates:
         except Exception:  # noqa: BLE001 - a repair that fails must not keep the states of the blueprint from being read
             _LOGGER.debug("Could not check for the earlier blueprint", exc_info=True)
         status_entity = self.config["charger"]["entity_ids"]["status_entity_id"]
-        found = await self.hass.async_add_executor_job(
-            automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action",
+        with_paths = await self.hass.async_add_executor_job(
+            blueprint_inputs_of, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action",
             self.charger_action_sensor,
         )
+        found = [inputs for _, inputs in with_paths]
+        car_found = [inputs for blueprint, inputs in with_paths if blueprint == CAR_BLUEPRINT_PATH]
         # before the comparison below: a reload that only changes these steps is kept too
         self.car_limit_steps = has_steps(found, *LIMIT_INPUTS)
         self.charger_amps_steps = has_steps(found, *AMPS_INPUTS)
-        aliases: dict[str, str] = status_aliases(found, status_entity) if status_entity else {}
+        aliases: dict[str, str] = status_aliases(found, status_entity, car_found) if status_entity else {}
         if aliases == self.status_aliases:
             return False
         self.status_aliases = aliases

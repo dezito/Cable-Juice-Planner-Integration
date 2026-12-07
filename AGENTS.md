@@ -342,7 +342,8 @@ private agent memory). Update or remove a note when it stops being true.
   its source (the integration's `strings.json` or `const.py`) and a test in `tests/test_ev_wake_away.py`.
 - The charger blueprint's "States that mean charging" and "States that mean done" count for CJP's own status entity
   (`management/automation_inputs.py` `status_aliases`, `coordinator/status_states.py`): only when that entity is among the
-  automation's status entities, read only from `automations.yaml`. They can only add states: the built in states always
+  automation's status entities, or the automation is made from the car blueprint (it reads the charger's status from the
+  car's action sensor), read only from `automations.yaml`. They can only add states: the built in states always
   win, a state listed as both is dropped, and no data or fault state is mapped. "States that mean the charger is not
   ready" is not used, because it also holds states CJP reads as plugged in (`awaiting_start`). The mapping happens at
   the boundary (snapshot, history buffers, status events, the recorder history, repairs, load balancing) through

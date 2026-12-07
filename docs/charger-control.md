@@ -416,7 +416,8 @@ A new charging decision from CJP always sends start.
 **Cable Juice Planner reads the same lists.** For the charger's status sensor in *Cable Juice Planner*'s own setup (**Charger →
 Status**), the states in *States that mean charging* and *States that mean done* of an automation made from this blueprint
 count as charging and done too, when that sensor is one of the automation's *Status or "charging" entities* (fill it in the
-charger's automation, where it belongs). They are added
+charger's automation, where it belongs). The lists of an automation made from the car blueprint count without that: it reads
+the charger's status from the car's action sensor. They are added
 to the states CJP knows (the usual ones of Easee, Zaptec, Ohme, Wallbox, myenergi, Tesla and others, e.g. `charging`;
 `completed`, `complete`, `charge_complete`, `finished`), which always apply and are never moved to another meaning: a state that is also one of those (or that is `ready`, `connected`, `disconnected` …) is left out,
 and so is a state that is listed as both charging and done. *States that mean the charger is not ready* is not used, because
@@ -547,13 +548,17 @@ to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assi
   charger's steps and settings go to the charger automation, the car's steps and the preheating to the car automation, and
   the lists of states, the fail-safe and the like to both. The charger's automation is made for the car's **default**
   charger, which is the hardware its earlier steps commanded.
-- The status and power entities, the restart actions and the notification of an earlier automation with charger steps go to
-  the charger's automation only (an automation with car steps only keeps them in the car's), so nothing is restarted or notified twice and the car's automation reads the
-  charger it is on from its action sensor. Add the car's own entities and restart to the car's automation if it has some.
+- The status and power entities of an earlier automation with charger steps go to the charger's automation only (an
+  automation with car steps only keeps them in the car's), and the car's automation reads the charger it is on from its
+  action sensor. The restart actions and the notification go there too, so nothing is restarted or notified twice, when the
+  cars of the charger have the same (or only one has them). When they differ, the charger's automation has none and each
+  car keeps its own in its car's automation, with a note. Add the car's own entities and restart to the car's automation if
+  it has some.
 - A charger several cars use has its automation in the file of one of them only (the car with the lowest entry id among those
   that have an earlier automation for it; the other files say so), made from the earlier automations of the cars that have it as
   their default charger: one automation when their charger inputs agree
-  or differ only in what is empty in one of them, else each version with a note to choose one.
+  or differ only in what is empty in one of them (the restart actions and the notification are decided as above), else each
+  version with a note to choose one.
 - For each block: *Settings → Automations & scenes → Create automation → Create new automation → ⋮ → Edit in YAML*,
   paste ONE block (without the dashes) and save. Delete the earlier automation, or turn it off first to try the new ones.
 - Put the circuit current only on the master charger's automation.

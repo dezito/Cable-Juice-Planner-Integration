@@ -25,7 +25,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.engine.history.history import _CONVERSION_FACTORS
 from custom_components.cable_juice_planner.management import health_checks
-from custom_components.cable_juice_planner.management.automation_inputs import blueprint_automation_ids
+from custom_components.cable_juice_planner.management.automation_inputs import blueprint_automations
 from custom_components.cable_juice_planner.management.dependency_checks import remove_issues
 from custom_components.cable_juice_planner.management.health_checks import (
     FROZEN_AFTER,
@@ -963,6 +963,11 @@ async def test_a_sensor_unavailable_since_the_start_is_not_judged_so_the_repair_
 # ---------------------------------------------------------------------- #
 
 
+def _ids(path: str, *action_sensors: str) -> list[str] | None:
+    found = blueprint_automations(path, *action_sensors)
+    return None if found is None else [item[0] for item in found]
+
+
 def test_the_blueprint_automations_of_the_action_sensor_are_listed(tmp_path: Path) -> None:
     path = tmp_path / "automations.yaml"
     path.write_text(
@@ -973,25 +978,25 @@ def test_the_blueprint_automations_of_the_action_sensor_are_listed(tmp_path: Pat
         + "- id: '1700000000005'\n  alias: no blueprint\n  trigger: []\n",
         encoding="utf-8",
     )
-    assert blueprint_automation_ids(str(path), ACTION) == [AUTOMATION_ID]
-    assert blueprint_automation_ids(str(path), OTHER_ACTION) == [OTHER_ID]
+    assert _ids(str(path), ACTION) == [AUTOMATION_ID]
+    assert _ids(str(path), OTHER_ACTION) == [OTHER_ID]
 
 
 def test_a_missing_automations_file_lists_nothing(tmp_path: Path) -> None:
-    assert blueprint_automation_ids(str(tmp_path / "automations.yaml"), ACTION) == []
+    assert _ids(str(tmp_path / "automations.yaml"), ACTION) == []
 
 
 @pytest.mark.parametrize("content", ["- id: [unclosed\n", "id: 1\n", "", "just text\n"])
 def test_an_automations_file_that_cannot_be_read_is_not_known(tmp_path: Path, content: str) -> None:
     path = tmp_path / "automations.yaml"
     path.write_text(content, encoding="utf-8")
-    assert blueprint_automation_ids(str(path), ACTION) is None
+    assert _ids(str(path), ACTION) is None
 
 
 def test_an_empty_list_is_no_automation(tmp_path: Path) -> None:
     path = tmp_path / "automations.yaml"
     path.write_text("[]\n", encoding="utf-8")
-    assert blueprint_automation_ids(str(path), ACTION) == []
+    assert _ids(str(path), ACTION) == []
 
 
 async def test_a_blueprint_automation_that_was_never_on_is_no_repair(hass, entry, automations, watchers) -> None:

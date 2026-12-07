@@ -186,3 +186,35 @@ async def test_whether_the_automation_sets_the_current_is_read_with_the_states(h
     hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert (await coordinator._async_snapshot()).charger_amps_steps is None  # no automation found: not known
+
+
+def test_the_lists_of_a_car_automation_count_without_the_status_entity_in_it() -> None:
+    """The car blueprint reads the charger's status from the car's action sensor: it has no status entities to fill in."""
+    car = {"action_sensor": ACTION, "charging_states": ["Vehicle_Charging"], "completed_states": ["Finishing"]}
+    other = _inputs(charging_states=["Plugged_Busy"])
+    assert status_aliases([car], CHARGER_STATUS) == {}  # as a charger automation without the entity: not CJP's status
+    assert status_aliases([car], CHARGER_STATUS, [car]) == {"vehicle_charging": "charging", "finishing": "completed"}
+    # a charger automation next to it still needs the entity, a car one does not
+    assert status_aliases([car, other], CHARGER_STATUS, [car]) == {"vehicle_charging": "charging", "finishing": "completed", "plugged_busy": "charging"}
+    assert status_aliases([car, {**other, "charger_status": ["sensor.another"]}], CHARGER_STATUS, [car]) == {
+        "vehicle_charging": "charging",
+        "finishing": "completed",
+    }
+
+
+async def test_a_car_only_setup_reads_the_states_of_its_car_automation(hass: HomeAssistant) -> None:
+    content = yaml.safe_dump([{
+        "id": "car", "alias": "car",
+        "use_blueprint": {
+            "path": "cable_juice_planner/control_car.yaml",
+            "input": {"action_sensor": ACTION, "charging_states": ["Vehicle_Charging"], "completed_states": ["Finishing"]},
+        },
+    }])
+    Path(hass.config.path("automations.yaml")).write_text(content, encoding="utf-8")
+    set_source_states(hass, charger_status="Finishing")
+    entry = make_entry()
+    await async_setup(hass, entry)
+    try:
+        assert entry.runtime_data.status_aliases == {"vehicle_charging": "charging", "finishing": "completed"}
+    finally:
+        await async_unload_and_join(hass, entry)

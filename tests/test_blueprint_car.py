@@ -412,6 +412,33 @@ async def test_the_fail_safe_can_leave_the_car_alone(hass: HomeAssistant, calls:
     assert calls == []
 
 
+async def test_the_fail_safe_notifies_also_when_it_leaves_the_car_alone(hass: HomeAssistant, calls: list[str], freezer) -> None:
+    """The planner has been gone for the fail-safe minutes: the notification is sent, the car is not started."""
+    freezer.move_to(dt_util.now().replace(minute=1, second=0, microsecond=0))  # the notification comes in the first minutes of an hour
+    _set_action(hass, "stop", updated=dt_util.now() - datetime.timedelta(hours=1))
+    await _setup(hass, fail_safe_car=False, notify_actions=_service("notify"))
+    calls.clear()
+
+    await _watchdog(hass)
+    assert calls == ["notify"]
+
+
+@pytest.mark.parametrize(("car_active", "started"), [(True, True), (False, False)])
+async def test_the_fail_safe_message_says_the_car_is_started_only_when_it_is(
+    hass: HomeAssistant, calls: list[str], freezer, car_active: bool, started: bool
+) -> None:
+    freezer.move_to(dt_util.now().replace(minute=1, second=0, microsecond=0))
+    messages: list[str] = []
+    hass.services.async_register("test", "message", lambda call: messages.append(str(call.data["text"])))
+    _set_action(hass, "stop", updated=dt_util.now() - datetime.timedelta(hours=1), car_active=car_active)
+    await _setup(hass, notify_actions=[{"action": "test.message", "data": {"text": "{{ message }}"}}])
+    messages.clear()
+
+    await _watchdog(hass)
+    assert len(messages) == 1  # the car on another charger is told about it too
+    assert ("Starting the car with fail-safe" in messages[0]) is started
+
+
 async def test_the_fail_safe_does_not_start_a_car_that_charges(hass: HomeAssistant, calls: list[str]) -> None:
     hass.states.async_set(FIRST_POWER, "7200", {"unit_of_measurement": "W"})
     _set_action(hass, "stop", updated=dt_util.now() - datetime.timedelta(hours=1))

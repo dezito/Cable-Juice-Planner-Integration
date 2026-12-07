@@ -42,6 +42,12 @@ def automations_using_blueprint(path: str, *action_sensors: str) -> list[dict]:
     that of the car's.
 
     Blocking file I/O. [] when the file is missing or unreadable or holds no such automation."""
+    return [inputs for _, inputs in blueprint_inputs_of(path, *action_sensors)]
+
+
+def blueprint_inputs_of(path: str, *action_sensors: str) -> list[tuple[str, dict]]:
+    """The same as automations_using_blueprint, each with the path of its blueprint (CAR_BLUEPRINT_PATH ...). The inputs are
+    the ones of the file, nothing is added to them."""
     if not os.path.isfile(path):
         return []
     try:
@@ -49,21 +55,14 @@ def automations_using_blueprint(path: str, *action_sensors: str) -> list[dict]:
     except (HomeAssistantError, OSError, ValueError) as err:
         _LOGGER.debug("Could not read %s to see which actions the automation has steps for: %s", path, err)
         return []
-    found: list[dict] = []
+    found: list[tuple[str, dict]] = []
     for automation in automations if isinstance(automations, list) else []:
         blueprint = automation.get("use_blueprint") if isinstance(automation, dict) else None
         if not isinstance(blueprint, dict) or blueprint.get("path") not in BLUEPRINT_PATHS or not isinstance(blueprint.get("input"), dict):
             continue
         if blueprint["input"].get(ACTION_INPUT) in action_sensors:
-            found.append(blueprint["input"])
+            found.append((blueprint["path"], blueprint["input"]))
     return found
-
-
-def blueprint_automation_ids(path: str, *action_sensors: str) -> list[str] | None:
-    """The ids of the automations in the file at path that use a CJP blueprint for one of action_sensors (see
-    blueprint_automations)."""
-    found = blueprint_automations(path, *action_sensors)
-    return None if found is None else [item[0] for item in found]
 
 
 def blueprint_automations(path: str, *action_sensors: str) -> list[tuple[str, str, str]] | None:
@@ -98,11 +97,12 @@ def _listed(value) -> list[str]:
     return [normalize_state(item) for item in items if isinstance(item, str) and item.strip()]
 
 
-def status_aliases(inputs: list[dict], status_entity_id: str) -> dict[str, str]:
+def status_aliases(inputs: list[dict], status_entity_id: str, car_inputs: list[dict] | None = None) -> dict[str, str]:
     """The states the user gave the charger blueprint for CJP's status entity, as {state: built in state}.
 
     "States that mean charging" and "States that mean done" of an automation that has this entity among its status
-    entities are read as charging and completed. The built in states always apply and always win: a state that is built in
+    entities are read as charging and completed. The car blueprint reads the charger's status from the car's action sensor, so
+    the lists of its automations (car_inputs, also in inputs) count without the entity among their status entities. The built in states always apply and always win: a state that is built in
     (ready, plugged in ...) is never moved, and a state the automations name as both charging and done is left out (it is
     not known which they mean). "States that mean the charger is not ready" is not used: it also holds states CJP reads as
     plugged in (awaiting_start). An input that is not set is the blueprint's default, which the built in states cover.
@@ -110,7 +110,7 @@ def status_aliases(inputs: list[dict], status_entity_id: str) -> dict[str, str]:
     entity = normalize_state(status_entity_id) if status_entity_id else ""
     found: dict[str, set[str]] = {}
     for automation in inputs:
-        if not entity or entity not in _listed(automation.get(STATUS_INPUT)):
+        if not entity or (entity not in _listed(automation.get(STATUS_INPUT)) and not any(automation is car for car in car_inputs or ())):
             continue
         for key, built_in in STATE_INPUTS.items():
             for state in _listed(automation.get(key)):

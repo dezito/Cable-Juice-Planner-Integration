@@ -19,7 +19,7 @@ from custom_components.cable_juice_planner.management.automation_inputs import (
     START_INPUTS,
     STOP_INPUTS,
     automations_using_blueprint,
-    blueprint_automation_ids,
+    blueprint_automations,
     has_steps,
 )
 
@@ -43,6 +43,11 @@ def _file(tmp_path: Path, *automations: tuple[str, str, dict]) -> str:
     return str(path)
 
 
+def _ids(path: str, *action_sensors: str) -> list[str] | None:
+    found = blueprint_automations(path, *action_sensors)
+    return None if found is None else [item[0] for item in found]
+
+
 def test_the_blueprints_are_the_two_new_ones_and_the_earlier_one() -> None:
     assert BLUEPRINT_PATHS == {CHARGER_BLUEPRINT_PATH, CAR_BLUEPRINT_PATH, LEGACY_BLUEPRINT_PATH}
     assert LEGACY_BLUEPRINT_PATH == "cable_juice_planner/charger_control.yaml"
@@ -52,13 +57,13 @@ def test_the_blueprints_are_the_two_new_ones_and_the_earlier_one() -> None:
 def test_an_automation_of_any_of_the_blueprints_is_found(tmp_path: Path, blueprint: str) -> None:
     path = _file(tmp_path, ("a", blueprint, {"action_sensor": CAR_SENSOR, "car_start_actions": STEP}), ("b", blueprint, {"action_sensor": "sensor.other"}))
     assert automations_using_blueprint(path, CAR_SENSOR) == [{"action_sensor": CAR_SENSOR, "car_start_actions": STEP}]
-    assert blueprint_automation_ids(path, CAR_SENSOR) == ["a"]
+    assert _ids(path, CAR_SENSOR) == ["a"]
 
 
 def test_an_automation_of_another_blueprint_is_not_found(tmp_path: Path) -> None:
     path = _file(tmp_path, ("a", "other_domain/control_car.yaml", {"action_sensor": CAR_SENSOR}))
     assert automations_using_blueprint(path, CAR_SENSOR) == []
-    assert blueprint_automation_ids(path, CAR_SENSOR) == []
+    assert _ids(path, CAR_SENSOR) == []
 
 
 def test_the_steps_of_the_charger_and_of_the_car_are_added_together(tmp_path: Path) -> None:

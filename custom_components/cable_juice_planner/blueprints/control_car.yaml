@@ -118,10 +118,11 @@ blueprint:
         car_start_delay:
           name: Wait before starting the car
           description: >
-            Seconds before "Start charging in the car", so the charger (its own automation)
-            is ready before the car is told to charge. If the car got a command before, the
-            longer of this and "Wait between car commands" is used. 0 = no wait. Only used when
-            the car is started.
+            Seconds before "Start charging in the car", counted from the run of this automation
+            (after the wait for the charger to be ready), so the charger (its own automation,
+            which runs apart from this one) has had time to get its commands. If the car got a
+            command before, the longer of this and "Wait between car commands" is used. 0 = no
+            wait. Only used when the car is started.
           default: 0
           selector:
             number:
@@ -697,7 +698,7 @@ actions:
                   message: >
                     Cable Juice Planner has not updated {{ action_sensor }} for over
                     {{ fail_safe_minutes }} min (action: {{ action }}).
-                    {% if fail_safe_car %}Starting the car with fail-safe {{ fail_safe_amps }} A on
+                    {% if fail_safe_car and car_active %}Starting the car with fail-safe {{ fail_safe_amps }} A on
                     {{ fail_safe_phases }} phase(s).{% endif %}
               - if:
                   - condition: template
