@@ -333,7 +333,9 @@ Limits:
 - The charging history does not record which charger was used.
 - The circuit limit of a charger without a car on it is the shared circuit's sum, or for a charger of its own its
   maximum (0 A with *close the circuit on stop*).
-- A charger no car can use says nothing (`unknown`): remove its automation, or the blueprint's fail-safe starts it.
+- A charger no car can use shows a stop (without `updated`, so the blueprint's fail-safe does not start it): its automation sends
+  the stop, and a circuit limit of 0 A unless the charger has a maximum set. Remove the automation of a charger you use
+  without Cable Juice Planner.
 
 ### Shared circuit
 

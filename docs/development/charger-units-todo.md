@@ -160,8 +160,8 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   stopped, without a question, until the next unplug
 - [ ] Test gaps left from the review: unreadable meter on the new charger, a move during unload, restart while away,
   `_charger_group` of a moved car with a grid connection, the circuit of an empty charger in a shared circuit
-- [ ] Not solved: a charger no car can use publishes nothing (fail-safe); the master of a shared circuit without a car on
-  it is only updated when a car that can use it publishes
+- [x] A charger no car can use shows a stop without `updated` (not `unknown`): the blueprint's fail-safe does not start it
+- [ ] Not solved: the master of a shared circuit without a car on it is only updated when a car that can use it publishes
 - [ ] Not tried with two real chargers; how long the car takes to set up again on a large installation
 
 ## Stage 5: find the plugged-in car automatically
@@ -262,7 +262,8 @@ automation per car, is split in one for the charger and one for the car. The old
 - [x] `car_start_delay` is counted from the run of the car's automation (after the wait for the charger to be ready), not
   from after the charger's command chain: the charger's automation runs apart and its end can't be known. Closed as a
   design decision; the input's description says so
-- [ ] The charger blueprint's fail-safe also fires for a charger that no car can use (as the earlier blueprint's did)
+- [x] The charger blueprint's fail-safe no longer fires for a charger that no car can use: its sensor shows a stop without
+  `updated` (user decision); a charger whose cars have not started yet still shows nothing
 - [x] The car blueprint's fail-safe notification says the car is started only when `fail_safe_car` and `car_active`; the
   notification with `fail_safe_car: false` has a test
 - [x] Restart and notification are not part of the disagreement check of a shared charger's automations (decided the same in

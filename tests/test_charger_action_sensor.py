@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from custom_components.cable_juice_planner.charger_unit import charger_entries
-from custom_components.cable_juice_planner.const import SIGNAL_CHARGER_LINKS
+from custom_components.cable_juice_planner.charger_unit import candidate_cars, charger_action_state, charger_entries
+from custom_components.cable_juice_planner.const import CONF_CHARGER_LIMITS, SIGNAL_CHARGER_LINKS
 from custom_components.cable_juice_planner.management.automation_inputs import automations_using_blueprint
 
 from .conftest import async_setup, async_unload_and_join, make_entry, set_source_states
@@ -118,4 +119,35 @@ async def test_each_sensor_says_which_charger_or_car_it_is_connected_to(hass: Ho
     await _choose_car(hass, "none")
     await hass.async_block_till_done()
     assert hass.states.get(SENSOR).attributes["car"] is None
+    await _unload(hass, cars)
+
+
+async def test_a_charger_no_car_can_use_shows_a_stop_without_updated_not_unknown(hass: HomeAssistant) -> None:
+    """Unknown would make the blueprint's fail-safe start the charger after its minutes; a stop without "updated" does not."""
+    (car,) = await _cars(hass, "one")
+    (charger,) = charger_entries(hass)
+    _publish(hass, car, "charge", 16, 80)
+    await hass.async_block_till_done()
+    assert hass.states.get(SENSOR).state == "charge"
+
+    await hass.config_entries.async_set_disabled_by(car.entry_id, ConfigEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert candidate_cars(hass, charger.entry_id) == []
+    state, attributes = charger_action_state(hass, charger.entry_id, None)
+    assert state == "stop" and "updated" not in attributes and attributes["phase_1_amps"] == 0
+    shown = hass.states.get(SENSOR)
+    assert shown.state == "stop" and "updated" not in shown.attributes  # the car is unloaded with its disabling
+    # a charger of its own is left open at the maximum it has set, not closed to 0 A by there being no car
+    assert "circuit_phase_1_amps" not in attributes
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_LIMITS: {"charging_max_amp": 10}})
+    assert charger_action_state(hass, charger.entry_id, None)[1]["circuit_phase_1_amps"] == 10
+
+
+async def test_a_charger_whose_cars_have_not_started_shows_nothing_yet(hass: HomeAssistant) -> None:
+    """At a restart a stop would be sent to a charger that is charging: only a charger no car can use gets one."""
+    (car,) = cars = await _cars(hass, "one")
+    (charger,) = charger_entries(hass)
+    car.runtime_data.started = False
+    assert charger_action_state(hass, charger.entry_id, None) == (None, {})
+    car.runtime_data.started = True
     await _unload(hass, cars)

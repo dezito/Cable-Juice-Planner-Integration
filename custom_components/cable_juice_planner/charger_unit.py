@@ -1108,7 +1108,8 @@ def charger_action_state(
     """What the charger's own action sensor shows: the decision of the car on it, else a stop.
 
     last: the attributes it showed for a car's decision before. None as state: nothing to say yet (Home Assistant is
-    starting, a car alone on the charger has not started, as its own sensor, or no car can use the charger). kept: the
+    starting, a car alone on the charger has not started, as its own sensor, or the cars that can use it have not started;
+    a charger no car can use shows a stop). kept: the
     car, state and attributes of the decision it showed last, None when it showed something else since.
     """
     cars = sharing_cars(hass, charger_id)
@@ -1135,8 +1136,9 @@ def charger_action_state(
     fresh = next((item.attributes["charger_action"] for item in ready.values() if item.attributes.get("charger_action")), None)
     # a car on it that is not chosen or not ready: what it showed last, rather than nothing
     base = (last or fresh) if active is not None and cars else (fresh or last)
-    if base is None:
-        return None, {}
+    if base is None and candidates:
+        return None, {}  # a car can use it but has not started: nothing yet (a stop now could end a charge at a restart)
+    base = base or {}  # no car can use it: a stop, so its automation stays idle and the fail-safe does not charge it
     charger = hass.config_entries.async_get_entry(charger_id)
     unit = getattr(charger, "runtime_data", None)
     # no "updated": the blueprint must not read an old calculation as a planner that is gone and charge in fail-safe
@@ -1172,9 +1174,11 @@ def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) ->
             if all(key in theirs for key in keys) and group & charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS]):
                 return {key: theirs[key] for key in keys}
         return dict.fromkeys(keys, 0)
-    if shared_values(hass, charger_id).get("close_circuit_on_stop") is True or not ready:
+    if shared_values(hass, charger_id).get("close_circuit_on_stop") is True:
         return dict.fromkeys(keys, 0) if ready else {}
     limit = (charger.data.get(CONF_CHARGER_LIMITS) or {}).get("charging_max_amp") if charger is not None else None
+    if not limit and not ready:
+        return {}
     amps = int(float(limit or max(item.config["charger"]["charging_max_amp"] for item in ready)))
     return dict.fromkeys(keys, amps)
 
