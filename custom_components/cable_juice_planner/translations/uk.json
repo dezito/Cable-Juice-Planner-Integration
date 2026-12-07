@@ -1720,7 +1720,7 @@
         "name": "Виберіть тип прогнозу"
       },
       "what_if_day_selection": {
-        "name": "What-if дні з цінооптимізованим заряджанням",
+        "name": "What-if дні зі Smart",
         "state": {
           "all": "Усі дні",
           "work_plan": "Дні плану роботи",

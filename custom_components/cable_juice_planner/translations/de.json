@@ -1720,7 +1720,7 @@
         "name": "Prognose-Typ auswählen"
       },
       "what_if_day_selection": {
-        "name": "What-if Tage mit preisoptimiertem Laden",
+        "name": "What-if Tage mit Smart",
         "state": {
           "all": "Alle Tage",
           "work_plan": "Tage des Arbeitsplans",
