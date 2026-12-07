@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util import yaml as yaml_util
 
 from custom_components.cable_juice_planner.management.blueprint_install import SOURCE
 from custom_components.cable_juice_planner.const import DOMAIN
@@ -21,6 +22,8 @@ from custom_components.cable_juice_planner.sensor import charger_decision
 from .conftest import async_advance
 
 ACTION = "sensor.cjp_test_charger_action"
+# the blueprint the automation is made from (test_blueprint_preheat.py runs its tests on the car blueprint too)
+BLUEPRINT_FILE = "charger_control.yaml"
 
 # the watchdog time_pattern trigger keeps its timer until Home Assistant stops
 pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
@@ -75,6 +78,12 @@ def _set_action(
     hass.states.async_set(ACTION, state, attributes)
 
 
+def _defined_inputs() -> set[str]:
+    """The inputs the blueprint has: the car blueprint has no charger inputs, so those are left out."""
+    sections = yaml_util.parse_yaml((SOURCE / BLUEPRINT_FILE).read_text(encoding="utf-8"))["blueprint"]["input"]
+    return {name for section in sections.values() for name in section["input"]}
+
+
 async def _setup(hass: HomeAssistant, **inputs: Any) -> None:
     def service(name: str) -> list[dict[str, Any]]:
         return [{"action": f"test.{name}"}]
@@ -86,16 +95,20 @@ async def _setup(hass: HomeAssistant, **inputs: Any) -> None:
             AUTOMATION: {
                 "alias": "charger control",
                 "use_blueprint": {
-                    "path": f"{DOMAIN}/charger_control.yaml",
+                    "path": f"{DOMAIN}/{BLUEPRINT_FILE}",
                     "input": {
-                        "action_sensor": ACTION,
-                        "enable_actions": service("enable"),
-                        "amps_actions": service("fail_amps"),
-                        "start_actions": service("charger_start"),
-                        "stop_actions": service("fail_charger_stop"),
-                        "car_start_actions": service("car_start"),
-                        "car_stop_actions": service("car_stop"),
-                        **inputs,
+                        key: value
+                        for key, value in {
+                            "action_sensor": ACTION,
+                            "enable_actions": service("enable"),
+                            "amps_actions": service("fail_amps"),
+                            "start_actions": service("charger_start"),
+                            "stop_actions": service("fail_charger_stop"),
+                            "car_start_actions": service("car_start"),
+                            "car_stop_actions": service("car_stop"),
+                            **inputs,
+                        }.items()
+                        if key in _defined_inputs()
                     },
                 },
             }

@@ -1,5 +1,5 @@
-"""The charger control blueprint's preheating and wake-up: runs of their own on the preheat and wake_request attributes of
-the charger action, never part of the charging."""
+"""The preheating and wake-up of the blueprints (the earlier one and the car blueprint): runs of their own on the preheat and
+wake_request attributes of the action sensor, never part of the charging."""
 from __future__ import annotations
 
 import datetime
@@ -17,6 +17,7 @@ from custom_components.cable_juice_planner.management.blueprint_install import S
 from custom_components.cable_juice_planner.sensor import charger_decision
 
 from .conftest import async_advance
+from . import test_blueprint_control
 from .test_blueprint_control import ACTION, _run_loop, _service, _setup
 
 CLIMATE = "climate.test_car"
@@ -26,12 +27,13 @@ CHARGING = {"enable", "fail_amps", "charger_start", "fail_charger_stop", "car_st
 pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
 
 
-@pytest.fixture(autouse=True)
-def config_dir(hass: HomeAssistant, tmp_path: Path) -> None:
+@pytest.fixture(autouse=True, params=["charger_control.yaml", "control_car.yaml"])
+def config_dir(hass: HomeAssistant, tmp_path: Path, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     hass.config.config_dir = str(tmp_path)
     target = tmp_path / "blueprints" / "automation" / DOMAIN
     target.mkdir(parents=True)
-    shutil.copy(SOURCE / "charger_control.yaml", target)
+    shutil.copy(SOURCE / request.param, target)
+    monkeypatch.setattr(test_blueprint_control, "BLUEPRINT_FILE", request.param)
 
 
 @pytest.fixture

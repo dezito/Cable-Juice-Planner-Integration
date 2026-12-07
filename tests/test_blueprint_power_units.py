@@ -13,7 +13,7 @@ from homeassistant.util import yaml as yaml_util
 from custom_components.cable_juice_planner.management.blueprint_install import SOURCE
 from custom_components.cable_juice_planner.utils.power import POWER_UNITS, power_factor_to_w
 
-BLUEPRINTS = ("charger_control.yaml", "control_charger.yaml")
+BLUEPRINTS = ("charger_control.yaml", "control_charger.yaml", "control_car.yaml")
 ENTITY = "sensor.test_power"
 THRESHOLD = 300
 
