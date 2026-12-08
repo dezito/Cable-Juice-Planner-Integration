@@ -552,9 +552,10 @@ to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assi
   charger, which is the hardware its earlier steps commanded.
 - The status and power entities of an earlier automation with charger steps go to the charger's automation only (an
   automation with car steps only keeps them in the car's), and the car's automation reads the charger it is on from its
-  action sensor. The restart actions and the notification go there too, so nothing is restarted or notified twice, when the
-  cars of the charger have the same (or only one has them). When they differ, the charger's automation has none and each
-  car keeps its own in its car's automation, with a note (a car automation is made for it when the car has no car steps). When
+  action sensor. The restart actions and the notification go there too, so nothing is restarted or notified twice, when all the
+  cars of the charger that had an earlier automation have the same (or the charger has one car). When they differ, or only some
+  of the cars have them, the charger's automation has none and each car keeps its own in its car's automation (which runs the
+  restart only while that car is on the charger), with a note (a car automation is made for it when the car has no car steps). When
   one of them comes from an automation on the charger's own action sensor, which has no car automation to keep it in, the
   charger's automations are given as versions to choose from, each with its own. Add the car's own entities and restart to the car's automation if
   it has some.

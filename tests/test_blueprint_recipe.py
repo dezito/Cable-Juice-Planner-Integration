@@ -277,7 +277,7 @@ def test_cars_with_different_restart_and_notification_keep_their_own_in_their_ca
     assert "choose" not in recipe.text.lower() and recipe.chargers == 1  # one charger automation, not one per car
     assert not charger.get("restart_actions") and not charger.get("notify_actions")
     assert car["restart_actions"] == OTHER_STEP and car["notify_actions"] == OTHER_STEP
-    assert "have different restart actions or notifications" in recipe.text
+    assert "do not all have the same restart actions or notifications" in recipe.text
 
 
 def test_cars_with_the_same_restart_and_notification_have_them_once_in_the_charger_automation() -> None:
@@ -288,11 +288,26 @@ def test_cars_with_the_same_restart_and_notification_have_them_once_in_the_charg
     assert "restart_actions" not in car and "notify_actions" not in car
 
 
-def test_a_car_with_a_restart_that_another_car_of_the_charger_lacks_has_it_in_the_charger_automation() -> None:
+def test_a_restart_that_only_one_of_several_cars_has_stays_in_that_cars_automation() -> None:
+    """The charger's automation would run it for the other car too; the car's own runs it only while that car is on the charger."""
     first = _old(OTHER_CAR, start_actions=STEP)
     second = _old(CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=OTHER_STEP)
-    charger, car = _blocks(_recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER})))
+    recipe = _recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER}))
+    charger, car = _blocks(recipe)
+    assert "restart_actions" not in charger and car["restart_actions"] == OTHER_STEP
+    assert "do not all have the same" in recipe.text
+
+
+def test_a_restart_of_the_only_car_is_in_the_charger_automation() -> None:
+    charger, car = _blocks(_recipe(_old(CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=OTHER_STEP)))
     assert charger["restart_actions"] == OTHER_STEP and "restart_actions" not in car
+
+
+def test_a_restart_of_the_chargers_own_automation_is_in_the_charger_automation_whatever_the_cars_have() -> None:
+    charger_sensor_automation = _old(CHARGER, start_actions=STEP, restart_actions=STEP)
+    car = _old(CAR, start_actions=STEP, car_start_actions=STEP)
+    charger, car_block = _blocks(_recipe(charger_sensor_automation, car, owned=frozenset({CHARGER})))
+    assert charger["restart_actions"] == STEP and "restart_actions" not in car_block
 
 
 def test_the_file_of_a_car_that_does_not_own_the_charger_decides_restart_and_notification_as_the_owner_does() -> None:

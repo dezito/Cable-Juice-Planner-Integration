@@ -279,7 +279,10 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] "Mixed" restart (one from the charger's own sensor, one from a car, different) gives versions that differ only in the
   restart: choosing the wrong one loses the restart of the charger's sensor. Rare (an automation on a charger's sensor
   only exists for testers of this branch)
-- [ ] A restart that only one car of a shared charger has goes in the charger's automation and so runs for every car on it
+- [x] A restart or notification that only some of a shared charger's cars have stays in those cars' automations (the car
+  blueprint runs the restart only while the car is `car_active`), not in the charger's, which would run it for the other
+  cars too. Chosen as the way that reproduces each car's earlier setup; the user did not pick it. A single car, or one from
+  the charger's own sensor, still has it in the charger's automation
 - [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
   car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
 - [ ] The list of the lost-automation repair shows only the disabled ones: a deleted charger automation next to a disabled

@@ -145,7 +145,7 @@ def build_recipe(
         else:
             variants = [_variant(inputs, from_car, modes) for inputs, from_car in parts]
         if "cars" in modes.values():
-            notes.append(f"# {title}: its cars have different restart actions or notifications, so each stays in the car's own automation.")
+            notes.append(f"# {title}: its cars do not all have the same restart actions or notifications, so each stays in the car's own automation.")
         if owned is not None and sensor not in owned:
             notes.append(f"# {title} is used by more cars: its automation is in the file of {(owners or {}).get(sensor) or 'another car'}, make it once.")
             continue
@@ -197,8 +197,9 @@ def _entities(key: str, value: Any) -> Any:
 
 def _once_modes(parts: list[tuple[dict[str, Any], bool]]) -> dict[str, str]:
     """Where the restart actions and the notification of a charger's earlier automations go, per input that any has:
-    "charger": the same in all that have it, so once in the charger's automation; "cars": different, all from cars, so each stays in
-    its car's automation; "mixed": different and one is from the charger's own sensor (no car's automation to keep it in), so
+    "charger": the same in all that have it, so once in the charger's automation (not when only some of several cars have it: it
+    would then run for the cars that never had it); "cars": different, or not in all, and all from cars, so each stays in its
+    car's automation, which runs it only while that car is on the charger; "mixed": different and one is from the charger's own sensor (no car's automation to keep it in), so
     each charger automation keeps its own and the user chooses."""
     modes: dict[str, str] = {}
     for key in ONCE:
@@ -206,7 +207,8 @@ def _once_modes(parts: list[tuple[dict[str, Any], bool]]) -> dict[str, str]:
         if not present:
             continue
         if all(value == present[0][0] for value, _ in present):
-            modes[key] = "charger"
+            lacking = len(present) < len(parts)
+            modes[key] = "cars" if lacking and all(from_car for _, from_car in present) else "charger"
         elif all(from_car for _, from_car in present):
             modes[key] = "cars"
         else:
