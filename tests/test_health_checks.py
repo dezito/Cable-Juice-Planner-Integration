@@ -1055,7 +1055,7 @@ async def test_a_blueprint_automation_deleted_from_the_file_is_a_repair(hass, en
     hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)  # the reload checks at once
     await settle(hass)
     found = issue(hass, entry, ISSUE_BLUEPRINT)
-    assert found is not None and found.translation_placeholders["automations"] == "–"
+    assert found is not None and found.translation_placeholders["automations"] == f"- {ACTION} –"
 
     write_automations(automations, blueprint_item(AUTOMATION_ID))
     hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
@@ -1157,6 +1157,20 @@ async def test_a_disabled_car_automation_is_a_repair_while_the_charger_automatio
     await settle(hass)
     found = issue(hass, entry, ISSUE_BLUEPRINT)
     assert found is not None and found.translation_placeholders["automations"] == "- Car"
+
+
+async def test_a_deleted_charger_automation_is_listed_next_to_a_disabled_car_automation(hass, entry, automations, watchers) -> None:
+    watcher, entities = _split(hass, automations, watchers, entry)
+    await start(hass, watcher)
+    assert issue(hass, entry, ISSUE_BLUEPRINT) is None
+
+    write_automations(automations, blueprint_item(AUTOMATION_ID, ACTION, CAR_BLUEPRINT))  # the charger's is gone from the file
+    hass.states.async_set(entities["car"], "off", {"friendly_name": "Car"})
+    hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None
+    assert found.translation_placeholders["automations"] == f"- Car\n- {CHARGER_ACTION} –"
 
 
 async def test_the_earlier_automation_off_is_no_repair_when_the_new_ones_are_on(hass, entry, automations, watchers) -> None:

@@ -2314,7 +2314,7 @@
     },
     "blueprint_automation_lost": {
       "title": "Automatyzacja Cable Juice Planner ({prefix}) jest wyłączona albo zniknęła",
-      "description": "Automatyzacja utworzona z blueprintu Cable Juice Planner (ładowarka lub samochód) działała wcześniej, ale teraz jest wyłączona albo nie ma jej już w automations.yaml. Bez niej ładowarka lub samochód nie dostaje działań planu.\n\nWyłączone:\n{automations}\n\nJeśli lista pokazuje –, automatyzacja została usunięta.\n\nWłącz automatyzację ponownie w **Ustawienia → Automatyzacje i sceny** albo utwórz ją od nowa z blueprintu. Następnie uruchom test ładowarki: włącz **Przetestuj moją automatyzację ładowarki** w *Ustawieniach* na pulpicie. Naprawa znika sama, gdy automatyzacja znów działa."
+      "description": "Automatyzacja utworzona z blueprintu Cable Juice Planner (ładowarka lub samochód) działała wcześniej, ale teraz jest wyłączona albo nie ma jej już w automations.yaml. Bez niej ładowarka lub samochód nie dostaje działań planu.\n\nWyłączone:\n{automations}\n\nWiersz kończący się znakiem – to usunięta automatyzacja (podana z jej czujnikiem akcji).\n\nWłącz automatyzację ponownie w **Ustawienia → Automatyzacje i sceny** albo utwórz ją od nowa z blueprintu. Następnie uruchom test ładowarki: włącz **Przetestuj moją automatyzację ładowarki** w *Ustawieniach* na pulpicie. Naprawa znika sama, gdy automatyzacja znów działa."
     },
     "charger_status_unknown": {
       "title": "Stan ładowarki ma wartość, której Cable Juice Planner nie zna ({prefix})",

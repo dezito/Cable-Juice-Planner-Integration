@@ -2314,7 +2314,7 @@
     },
     "blueprint_automation_lost": {
       "title": "En Cable Juice Planner-automation ({prefix}) er deaktiveret eller væk",
-      "description": "Automatiseringen lavet ud fra et Cable Juice Planner-blueprint (lader eller bil) har kørt før, men nu er den deaktiveret eller ikke længere i automations.yaml. Uden den får laderen eller bilen ikke planens handlinger.\n\nDeaktiveret:\n{automations}\n\nNår listen viser –, er automatiseringen slettet.\n\nSlå automatiseringen til igen under **Indstillinger → Automatiseringer og scener**, eller lav den igen ud fra blueprintet. Kør derefter ladertesten: slå **Test min laderautomation** til under *Indstillinger* på dashboardet. Reparationen forsvinder af sig selv, når automatiseringen kører igen."
+      "description": "Automatiseringen lavet ud fra et Cable Juice Planner-blueprint (lader eller bil) har kørt før, men nu er den deaktiveret eller ikke længere i automations.yaml. Uden den får laderen eller bilen ikke planens handlinger.\n\nDeaktiveret:\n{automations}\n\nEn linje, der ender på –, er en automatisering, der er slettet (den er nævnt med sin handlingssensor).\n\nSlå automatiseringen til igen under **Indstillinger → Automatiseringer og scener**, eller lav den igen ud fra blueprintet. Kør derefter ladertesten: slå **Test min laderautomation** til under *Indstillinger* på dashboardet. Reparationen forsvinder af sig selv, når automatiseringen kører igen."
     },
     "charger_status_unknown": {
       "title": "Laderens status er en værdi, Cable Juice Planner ikke kender ({prefix})",

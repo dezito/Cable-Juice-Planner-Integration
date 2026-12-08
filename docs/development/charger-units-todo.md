@@ -117,13 +117,18 @@ A charger has at most one active car, a car is active on at most one charger.
 - [ ] Known limits (documented in `docs/charger-control.md`): car-only setups cannot stop an unknown car, energy before
   the choice is booked to nobody, an unseen unplug keeps the choice
 - [ ] Not atomic: the old car books and the new car takes its meter baseline in separate jobs; kWh charged between
-  them (normally seconds) can be counted twice or not at all
-- [ ] A shared circuit can publish the old circuit values on a car away for one automation run before the new ones
+  them (normally seconds) can be counted twice or not at all. Closed as accepted: storing the old booking's end meter for the
+  new car would not remove the risk when the new car's job runs first, and a handover in one job is a bigger change
+- [x] A shared circuit published the old circuit values on a car on the same charger before the new ones: the publishing car's
+  circuit values are now patched before the others are told (`site.update_from_result` returns whether they changed)
 - [ ] Not tested: a Home Assistant restart with a stored choice, on a running instance
-- [ ] Low findings of the last review: a car away while the history loads loses an open entry as *unfinished*
-  (`load.py`); a reopened entry left with an unreadable meter keeps only what was counted before the restart; booking
-  from the power without any price costs 0, and such a session has no monthly deviation; a wrong or stale choice with
-  unlike cars and no phase sensors counts the draw on the chosen car's phases only
+- [x] A car away from the charger at a start no longer loses an entry that was open (`load.py`): it ends with what the meter had
+  counted until the last save, or goes when nothing was counted
+- [x] Booking from the charger's power without any price (no price on the entry, none in the price list or history) books
+  nothing instead of a cost of 0 (`_book_from_power`); the session goes as one with no counted kWh does
+- [ ] Low findings of the last review: a reopened entry left with an unreadable meter keeps only what was counted before the
+  restart; a wrong or stale choice with unlike cars and no phase sensors counts the draw on the chosen car's phases only
+  (load balancing output: needs a decision on how an uncertain choice is counted)
 - [ ] Not tested: the stop count above the cars' own, `_book_from_power` without price or power
 - [ ] `AGENTS.md` (*Load balancing*) does not describe how a shared charger is counted
 
@@ -179,9 +184,10 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 - [x] A car the user chooses while it is not started: the charger shows a stop without `updated` while another car has
   published (tested). Only when no car at all has started (a start of Home Assistant) it shows nothing until one has: a stop
   there could end a charge that is running, and the fail-safe is minutes away
-- [ ] Low findings of the review (all end stopped or keep what was chosen): after a restart a found car whose cable
-  already shows out is not checked again; after a quick swap of cars, reports that came before the former car was
-  forgotten are not used
+- [ ] Low findings of the review (all end stopped or keep what was chosen): after a quick swap of cars, reports that came before the former car was
+  forgotten are not used (intended: they belong to the connection that ended; a fix needs the former car passed to
+  `charger_unplugged`). A found car whose cable already shows out after a restart is checked again (`_recheck_found_car`,
+  tested in `test_car_finding.py`)
 - [x] The user's choice stands; a found car is dropped on contradicting evidence, never swapped for another
 - [x] Stop at once, the question waits 5 minutes while a car may still report
 - [ ] Not tried with real car integrations: how late their cable sensors report decides how often it works
@@ -279,12 +285,14 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] The state lists of car blueprint automations apply to CJP's status entity of each car's coordinator: on a shared
   charger two cars can read the same status differently (and a state listed as charging in one and done in another is
   dropped for that car). (A car blueprint automation set on the charger's action sensor by mistake no longer counts)
+  Needs a decision: one map per status entity, from the car automations of all the charger's cars
 - [x] A car automation without charger steps has the restart/notification left out when the charger's automation has the
   same one (it would run twice); a different one stays in the car's block. A file of a car that does not own the charger has
   no "Use ONE of the automations below" note (it has no charger block)
 - [ ] "Mixed" restart (one from the charger's own sensor, one from a car, different) gives versions that differ only in the
   restart: choosing the wrong one loses the restart of the charger's sensor. Rare (an automation on a charger's sensor
   only exists for testers of this branch)
+  Left as it is (needs a decision: keeping the charger's own restart in the charger's automation and the car's in the car's)
 - [x] A restart that only some of a shared charger's cars have stays in those cars' automations (the car blueprint runs the
   restart only while the car is `car_active`), not in the charger's, which would run it for the other cars too. Chosen as the
   way that reproduces each car's earlier setup; the user did not pick it. A single car, or one from the charger's own sensor,
@@ -299,14 +307,18 @@ automation per car, is split in one for the charger and one for the car. The old
   engine's own default for a stop is the maximum): the user has not chosen this. Alternatives: always 0 A, or nothing
 - [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
   car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
-- [ ] The list of the lost-automation repair shows only the disabled ones: a deleted charger automation next to a disabled
-  car automation lists only the car's (the "–" means deleted only when nothing is disabled)
+  (needs a decision: only the owner of the charger's block would raise the charger's part, and the repair of a car that is not
+  the owner any more must go when the ownership moves)
+- [x] The list of the lost-automation repair names the disabled automations and, for a group whose automation was deleted
+  from the file, its action sensor with a dash after it (a deleted charger automation is not hidden by a disabled car one; the
+  group of the earlier blueprint is named by the car's own action sensor)
 - [x] While `blueprint_update_charger_control` is open, `_async_check_single_entity_inputs` skips the earlier blueprint: with
   the new name that is every user until the update is done. Correct as it is: the installed copy is treated as old, and the
   check starts after the one click update
 - [x] `blueprint_automation_ids` removed (the tests have a helper on `blueprint_automations`)
-- [ ] The file of a charger's owner is only written while the owner is loaded: an owner that fails to set up leaves the
-  charger's block in no file until it runs
+- [x] The owner of a charger's block (lowest entry id) is not a car that cannot set up (`CAR_CANNOT_START`): the next car writes
+  it. A car that is still loading owns it. Not done: the file of the car that had written the block before is not rewritten
+  until its next check, so for a while the block can be in two files
 - [ ] ha-dev (charger-units instance) restarted; the repair, the recipe file and the log (blocking calls) not read: needs
   `docker exec`
 - [ ] Not seen in ha-dev yet: whether a block of the recipe file is accepted in the automation editor's "Edit in YAML"

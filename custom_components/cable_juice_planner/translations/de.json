@@ -2314,7 +2314,7 @@
     },
     "blueprint_automation_lost": {
       "title": "Eine Automation von Cable Juice Planner ({prefix}) ist deaktiviert oder weg",
-      "description": "Die Automatisierung aus einem Blueprint von Cable Juice Planner (Lader oder Auto) lief schon, ist jetzt aber deaktiviert oder nicht mehr in automations.yaml. Ohne sie bekommt der Lader oder das Auto keine Aktionen des Plans.\n\nDeaktiviert:\n{automations}\n\nZeigt die Liste –, wurde die Automatisierung gelöscht.\n\nSchalte die Automatisierung wieder ein unter **Einstellungen → Automatisierungen & Szenen**, oder erstelle sie neu aus dem Blueprint. Führe dann den Ladertest aus: schalte **Meine Ladeautomation testen** unter *Einstellungen* auf dem Dashboard ein. Die Reparatur verschwindet von selbst, wenn die Automatisierung wieder läuft."
+      "description": "Die Automatisierung aus einem Blueprint von Cable Juice Planner (Lader oder Auto) lief schon, ist jetzt aber deaktiviert oder nicht mehr in automations.yaml. Ohne sie bekommt der Lader oder das Auto keine Aktionen des Plans.\n\nDeaktiviert:\n{automations}\n\nEine Zeile, die auf – endet, ist eine gelöschte Automatisierung (genannt mit ihrem Aktionssensor).\n\nSchalte die Automatisierung wieder ein unter **Einstellungen → Automatisierungen & Szenen**, oder erstelle sie neu aus dem Blueprint. Führe dann den Ladertest aus: schalte **Meine Ladeautomation testen** unter *Einstellungen* auf dem Dashboard ein. Die Reparatur verschwindet von selbst, wenn die Automatisierung wieder läuft."
     },
     "charger_status_unknown": {
       "title": "Der Ladestatus ist ein Wert, den Cable Juice Planner nicht kennt ({prefix})",

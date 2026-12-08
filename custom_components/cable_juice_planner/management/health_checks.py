@@ -1049,8 +1049,12 @@ class HealthWatcher:
                 lost.append((sensor, sensor not in unclear and None not in unclear))
         judged = [group for group, clear in lost if clear]
         if judged:
-            # every automation is off, or none is left in automations.yaml (then NOTHING is shown)
-            names = [name for group in judged for name in disabled.get(group, [])]
+            # the disabled ones by name; a group with none (deleted from automations.yaml) by its action sensor and a dash, so a
+            # deleted automation is not hidden by a disabled one of another group
+            names = [
+                name for group in judged
+                for name in (disabled.get(group) or [f"{group or self._action_sensor} {NOTHING}"])
+            ]
             self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(names)})
         elif dropped or (active and not lost):
             # a sensor that is not the car's or its chargers' any more is not judged: its repair goes with it (the repair of

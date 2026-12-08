@@ -2314,7 +2314,7 @@
     },
     "blueprint_automation_lost": {
       "title": "A Cable Juice Planner automation ({prefix}) is disabled or gone",
-      "description": "The automation made from a Cable Juice Planner blueprint (charger or car) was running before, but now it is disabled or no longer in automations.yaml. Without it the charger or the car does not get the actions of the plan.\n\nDisabled:\n{automations}\n\nWhen the list shows –, the automation was deleted.\n\nTurn the automation on again under **Settings → Automations & scenes**, or make it again from the blueprint. Then run the charger test: turn on **Test my charger automation** under *Settings* on the dashboard. This repair disappears by itself when the automation runs again."
+      "description": "The automation made from a Cable Juice Planner blueprint (charger or car) was running before, but now it is disabled or no longer in automations.yaml. Without it the charger or the car does not get the actions of the plan.\n\nDisabled:\n{automations}\n\nA line ending in – is an automation that was deleted (named by its action sensor).\n\nTurn the automation on again under **Settings → Automations & scenes**, or make it again from the blueprint. Then run the charger test: turn on **Test my charger automation** under *Settings* on the dashboard. This repair disappears by itself when the automation runs again."
     },
     "charger_status_unknown": {
       "title": "The charger status is a value Cable Juice Planner does not know ({prefix})",
