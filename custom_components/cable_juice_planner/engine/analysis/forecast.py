@@ -159,6 +159,24 @@ class AnalysisForecast:
             }
         return result
 
+    def _consumption_days(self, days: int) -> list[dict]:
+        """The closed days of the last days with a recorded house consumption forecast, oldest first: per type the error per
+        hour (kWh). A key that is no date is left out."""
+        today = self.now().date()
+        first = (today - datetime.timedelta(days=days)).isoformat()
+        result = []
+        for date, day in sorted(self.analysis_db["consumption_days"].items(), key=lambda item: str(item[0])):
+            if _weekday(date) is None or not first <= date < today.isoformat() or not isinstance(day, dict):
+                continue
+            hours = _num(day.get("hours"))
+            if hours > 0:
+                # a type without a recorded error is no point (None), never a perfect forecast
+                result.append({"date": date, **{
+                    kind: round(day[kind][0] / hours, 3) if isinstance(day.get(kind), list) and day[kind] and _is_num(day[kind][0]) else None
+                    for kind in FORECAST_TYPES
+                }})
+        return result
+
     def _drive_errors(self, count: int) -> dict | None:
         """Each type's error forecasting the km/kWh of the last count drives."""
         selected = [drive for drive in self.analysis_db["efficiency_drives"][-count:] if _is_num(drive.get("actual"))]
@@ -241,6 +259,8 @@ class AnalysisForecast:
                 "best": best(consumption_30),
                 "selected": self.consumption_forecast_type,
                 "auto_waiting": auto and self.forecast_type_auto["consumption"] is None,
+                # each closed day of the last 30 for the chart (31 days to the end of today): each type's error per hour (kWh)
+                "days": self._consumption_days(30),
                 # the same per weekday (Monday 0), the last 8 weeks: the forecast of an hour reads the same weekday
                 "weekday_days": FORECAST_WEEKDAY_DAYS,
                 "weekdays": [

@@ -1771,6 +1771,134 @@ views:
         {%- endif %}
       grid_options:
         columns: full
+    # the house consumption forecast's error per hour of each closed day (forecast.consumption.days)
+    - type: custom:cjp-chart-card
+      analysis: true
+      header:
+        show: true
+        title: '@@forecast_consumption_title@@'
+        show_states: false
+      graph_span: 31d
+      span:
+        end: day
+      now:
+        show: false
+      yaxis:
+      - min: 0
+        decimals: 2
+      all_series_config:
+        type: line
+        unit: ' kWh'
+        float_precision: 3
+        stroke_width: 2
+        show:
+          legend_value: false
+          in_header: false
+      apex_config:
+        chart:
+          height: 240px
+        markers:
+          size: 3
+      series:
+      - entity: sensor.cjp_analysis
+        name: EMA
+        color: '#2a78d6'
+        data_generator: |
+          return (((entity.attributes.forecast || {}).consumption || {}).days || []).map(d => [new Date(d.date + 'T12:00:00').getTime(), d.ema]);
+      - entity: sensor.cjp_analysis
+        name: Trend
+        color: '#1baf7a'
+        data_generator: |
+          return (((entity.attributes.forecast || {}).consumption || {}).days || []).map(d => [new Date(d.date + 'T12:00:00').getTime(), d.trend]);
+      - entity: sensor.cjp_analysis
+        name: '@@forecast_average@@'
+        color: '#eb6834'
+        data_generator: |
+          return (((entity.attributes.forecast || {}).consumption || {}).days || []).map(d => [new Date(d.date + 'T12:00:00').getTime(), d.average]);
+      grid_options:
+        columns: full
+    # the same per weekday (forecast.consumption.weekdays): the time axis only carries the 7 weekdays, Monday first, one per
+    # local midnight of the last 7 days (the labels are the weekday names, not those dates); 8 days, so a day longer or
+    # shorter by a clock change never moves a point out of the chart, and the labels count from the chart's own start
+    - type: custom:cjp-chart-card
+      analysis: true
+      header:
+        show: true
+        title: '@@forecast_weekday_title@@'
+        show_states: false
+      graph_span: 8d
+      span:
+        end: day
+      now:
+        show: false
+      yaxis:
+      - min: 0
+        decimals: 2
+      all_series_config:
+        type: column
+        unit: ' kWh'
+        float_precision: 3
+        show:
+          legend_value: false
+          in_header: false
+      apex_config:
+        chart:
+          height: 240px
+        tooltip:
+          x:
+            formatter: |
+              EVAL:function(value, opts) {
+                const names = ['@@mon@@', '@@tue@@', '@@wed@@', '@@thu@@', '@@fri@@', '@@sat@@', '@@sun@@'];
+                // the first weekday's midnight: the chart's second day (from its own start, so the labels stay on
+                // the points the data generators placed, also after midnight before the next update)
+                const start = opts && opts.w ? opts.w.globals.minX : null;
+                const first = start === null ? new Date() : new Date(start + 129600000);
+                first.setHours(0, 0, 0, 0);
+                if (start === null) first.setDate(first.getDate() - 6);
+                const timestamp = typeof value === 'number' ? value : new Date(value).getTime();
+                const index = Math.round((timestamp - first.getTime()) / 86400000);
+                return index >= 0 && index <= 6 ? names[index] : '';
+              }
+        xaxis:
+          tickAmount: 8
+          labels:
+            formatter: |
+              EVAL:function(value, timestamp, opts) {
+                const names = ['@@mon@@', '@@tue@@', '@@wed@@', '@@thu@@', '@@fri@@', '@@sat@@', '@@sun@@'];
+                const start = opts && opts.w ? opts.w.globals.minX : null;
+                const first = start === null ? new Date() : new Date(start + 129600000);
+                first.setHours(0, 0, 0, 0);
+                if (start === null) first.setDate(first.getDate() - 6);
+                const index = Math.round((timestamp - first.getTime()) / 86400000);
+                return index >= 0 && index <= 6 ? names[index] : '';
+              }
+      series:
+      - entity: sensor.cjp_analysis
+        name: EMA
+        color: '#2a78d6'
+        data_generator: |
+          return (((entity.attributes.forecast || {}).consumption || {}).weekdays || []).filter(d => d.ema).map(d => {
+            const day = new Date(end.getTime() - 1); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - 6 + d.weekday);
+            return [day.getTime(), d.ema.mae];
+          });
+      - entity: sensor.cjp_analysis
+        name: Trend
+        color: '#1baf7a'
+        data_generator: |
+          return (((entity.attributes.forecast || {}).consumption || {}).weekdays || []).filter(d => d.trend).map(d => {
+            const day = new Date(end.getTime() - 1); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - 6 + d.weekday);
+            return [day.getTime(), d.trend.mae];
+          });
+      - entity: sensor.cjp_analysis
+        name: '@@forecast_average@@'
+        color: '#eb6834'
+        data_generator: |
+          return (((entity.attributes.forecast || {}).consumption || {}).weekdays || []).filter(d => d.average).map(d => {
+            const day = new Date(end.getTime() - 1); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - 6 + d.weekday);
+            return [day.getTime(), d.average.mae];
+          });
+      grid_options:
+        columns: full
   # group: group_car_battery (a full-width heading; removed with the group when no section of it is left)
   - type: grid
     column_span: 4

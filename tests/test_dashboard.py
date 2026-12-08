@@ -1316,3 +1316,28 @@ async def test_forecast_accuracy_by_weekday_renders_in_every_language(hass: Home
         hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": consumption}})
         out = Template(content, hass).async_render(parse_result=False)
         assert texts["forecast_no_data"].split("{")[0] in out and texts["weekday"] not in out, language
+
+
+def test_forecast_accuracy_has_a_chart_per_day_and_one_per_weekday_monday_first() -> None:
+    """Like BattMind: the house consumption forecast's error per day (the last 30 days in a 31-day window) and per weekday, the weekday labels counted
+    from the chart's own start (where the generators put the points), a tick a day."""
+    existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
+    content = yaml.safe_load(render_dashboard(const.build_config({**OPTIONS, "language": "en"}), "tesla", "entry1", existing))
+    charts = {card.get("header", {}).get("title"): card for card in _cards(content) if card.get("type") == "custom:cjp-chart-card"}
+    daily = charts["House consumption: average error per hour and day"]
+    weekday = charts["House consumption: average error per hour by weekday"]
+    assert (daily["graph_span"], daily["span"], weekday["graph_span"], weekday["span"]) == ("31d", {"end": "day"}, "8d", {"end": "day"})
+    for chart in (daily, weekday):
+        assert chart["analysis"] is True and "effects_off" not in chart
+        assert [series["name"] for series in chart["series"]] == ["EMA", "Trend", "Average"]
+        assert all(series["entity"].startswith("sensor.cjp_tesla") for series in chart["series"])
+    for series, kind in zip(daily["series"], ("ema", "trend", "average")):
+        assert ".consumption || {}).days || [])" in series["data_generator"] and f"d.{kind}]" in series["data_generator"]
+    for series, kind in zip(weekday["series"], ("ema", "trend", "average")):
+        generator = series["data_generator"]
+        assert ".consumption || {}).weekdays || [])" in generator and f".filter(d => d.{kind}).map(d =>" in generator and f"d.{kind}.mae]" in generator
+        assert "day.setDate(day.getDate() - 6 + d.weekday)" in generator
+    names = "['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']"
+    for formatter in (weekday["apex_config"]["xaxis"]["labels"]["formatter"], weekday["apex_config"]["tooltip"]["x"]["formatter"]):
+        assert names in formatter and "opts.w.globals.minX" in formatter
+    assert weekday["apex_config"]["xaxis"]["tickAmount"] == 8 and weekday["all_series_config"]["type"] == "column"
