@@ -333,7 +333,7 @@ Limits:
 - The charging history does not record which charger was used.
 - The circuit limit of a charger without a car on it is the shared circuit's sum (0 A when no car on the circuit charges;
   nothing is shown while a car of the circuit has not started yet), or for a charger of its own its maximum when one is set
-  on the charger (0 A with *close the circuit on stop*, and without a maximum)).
+  on the charger (0 A with *close the circuit on stop*, and without a maximum).
 - A charger no car can use shows a stop (without `updated`, so the blueprint's fail-safe does not start it): its automation sends
   the stop, and a circuit limit as above. Remove the automation of a charger you use without Cable Juice Planner.
 
@@ -554,9 +554,9 @@ to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assi
   automation with car steps only keeps them in the car's), and the car's automation reads the charger it is on from its
   action sensor. The restart actions and the notification go there too, so nothing is restarted or notified twice, when all the
   cars of the charger that had an earlier automation with charger steps have the same (or the charger has one such car). When
-  they differ, or only some of them have them, the charger's automation has none and each car keeps its own in its car's
-  automation (which runs the restart only while that car is on the charger; the notification is not tied to that, so it is sent
-  by every car's automation that has it), with a note (a car automation is made for it when the car has no car steps). When
+  they differ the charger's automation has none and each car keeps its own in its car's automation, with a note; the same when
+  only some of them have a restart (the car's automation runs it only while that car is on the charger, the charger's would run it
+  for the others too). A notification that only some have is once in the charger's automation (a car automation is made for it when the car has no car steps). When
   one of them comes from an automation on the charger's own action sensor, which has no car automation to keep it in, the
   charger's automations are given as versions to choose from, each with its own. Add the car's own entities and restart to the car's automation if
   it has some.

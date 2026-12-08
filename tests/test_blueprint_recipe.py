@@ -298,6 +298,14 @@ def test_a_restart_that_only_one_of_several_cars_has_stays_in_that_cars_automati
     assert "do not all have the same" in recipe.text
 
 
+def test_a_notification_that_only_one_of_several_cars_has_is_once_in_the_charger_automation() -> None:
+    """The car blueprint sends it whether or not the car is on the charger: in a car's automation it would be sent per car."""
+    first = _old(OTHER_CAR, start_actions=STEP)
+    second = _old(CAR, start_actions=STEP, car_start_actions=STEP, notify_actions=OTHER_STEP)
+    charger, car = _blocks(_recipe(first, second, other_car_sensors=(OTHER_CAR,), owned=frozenset({CHARGER})))
+    assert charger["notify_actions"] == OTHER_STEP and "notify_actions" not in car
+
+
 def test_a_restart_of_the_only_car_is_in_the_charger_automation() -> None:
     charger, car = _blocks(_recipe(_old(CAR, start_actions=STEP, car_start_actions=STEP, restart_actions=OTHER_STEP)))
     assert charger["restart_actions"] == OTHER_STEP and "restart_actions" not in car

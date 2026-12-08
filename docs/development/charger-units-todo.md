@@ -285,15 +285,14 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] "Mixed" restart (one from the charger's own sensor, one from a car, different) gives versions that differ only in the
   restart: choosing the wrong one loses the restart of the charger's sensor. Rare (an automation on a charger's sensor
   only exists for testers of this branch)
-- [x] A restart or notification that only some of a shared charger's cars have stays in those cars' automations (the car
-  blueprint runs the restart only while the car is `car_active`), not in the charger's, which would run it for the other
-  cars too. Chosen as the way that reproduces each car's earlier setup; the user did not pick it. A single car, or one from
-  the charger's own sensor, still has it in the charger's automation
+- [x] A restart that only some of a shared charger's cars have stays in those cars' automations (the car blueprint runs the
+  restart only while the car is `car_active`), not in the charger's, which would run it for the other cars too. Chosen as the
+  way that reproduces each car's earlier setup; the user did not pick it. A single car, or one from the charger's own sensor,
+  still has it in the charger's automation. A notification is not tied to `car_active` (the car blueprint sends it from every
+  car's automation), so one that only some have stays once in the charger's
 - [ ] From the review of that: "some of the cars" counts only earlier automations with charger steps (a car with car steps only,
   or none, is not counted, so a restart of the one car with charger steps stays in the charger's automation and runs for the
-  other car too); the car blueprint's notification is not tied to `car_active` (fail-safe and error messages come from every
-  car's automation that has one, and the charger's has none in "cars" mode); a car whose setup fails has a part but gets no
-  file. The user has not decided how these should be
+  other car too); a car whose setup fails has a part but gets no file. The user has not decided how these should be
 - [ ] A "none" that is asked again after a start can only be ended by a car, *Guest car* or the unplug: the question has no
   "still none" button (the select shows none already)
 - [ ] A charger that no car can use: a maximum set on the charger leaves its circuit open at it, otherwise it gets 0 A (the

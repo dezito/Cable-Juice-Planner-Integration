@@ -5,6 +5,7 @@ import datetime
 
 import pytest
 from homeassistant.components import persistent_notification
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
@@ -144,6 +145,14 @@ async def test_a_charger_without_a_car_shows_nothing_while_a_car_of_its_circuit_
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.cjp_charger_2_charger_action").state == "unknown"
+
+    # a car that can never start does not hold it back for ever: the blueprint's fail-safe would charge the charger then
+    car.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.cjp_charger_2_charger_action")
+    assert state.state == "stop" and state.attributes["circuit_phase_1_amps"] == 0 and "updated" not in state.attributes
+    car.mock_state(hass, ConfigEntryState.LOADED)
 
     car.runtime_data.started = True
     _publish(hass, car, "charge", 16, 80, circuit_phase_1_amps=24)

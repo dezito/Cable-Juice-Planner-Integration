@@ -14,7 +14,7 @@ import secrets
 from typing import Any
 
 from homeassistant.components import persistent_notification
-from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry, ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
@@ -1163,6 +1163,10 @@ def charger_action_state(
     return "stop", attributes
 
 
+# a car entry in one of these states is not about to start: it must not hold the circuit's values back for ever
+CAR_CANNOT_START = (ConfigEntryState.SETUP_ERROR, ConfigEntryState.SETUP_RETRY, ConfigEntryState.MIGRATION_ERROR, ConfigEntryState.FAILED_UNLOAD)
+
+
 def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) -> dict[str, int] | None:
     """The circuit limit of a charger no car is on: the values of a car elsewhere are of another charger.
 
@@ -1179,7 +1183,7 @@ def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) ->
     if group:
         waiting = False
         for car in car_entries(hass):
-            if car.disabled_by or not group & charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS]):
+            if car.disabled_by or car.state in CAR_CANNOT_START or not group & charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS]):
                 continue
             coordinator = getattr(car, "runtime_data", None)
             theirs = (coordinator.attributes.get("charger_action") or {}) if getattr(coordinator, "started", False) else {}

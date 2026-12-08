@@ -197,9 +197,9 @@ def _entities(key: str, value: Any) -> Any:
 
 def _once_modes(parts: list[tuple[dict[str, Any], bool]]) -> dict[str, str]:
     """Where the restart actions and the notification of a charger's earlier automations go, per input that any has:
-    "charger": the same in all that have it, so once in the charger's automation (not when only some of several cars have it: it
-    would then run for the cars that never had it); "cars": different, or not in all, and all from cars, so each stays in its
-    car's automation, which runs it only while that car is on the charger; "mixed": different and one is from the charger's own sensor (no car's automation to keep it in), so
+    "charger": the same in all that have it, so once in the charger's automation (a restart not when only some of several cars have
+    it: it would then run for the cars that never had it); "cars": different (a restart: or not in all), and all from cars, so
+    each stays in its car's automation (a restart there runs only while that car is on the charger); "mixed": different and one is from the charger's own sensor (no car's automation to keep it in), so
     each charger automation keeps its own and the user chooses."""
     modes: dict[str, str] = {}
     for key in ONCE:
@@ -208,7 +208,8 @@ def _once_modes(parts: list[tuple[dict[str, Any], bool]]) -> dict[str, str]:
             continue
         if all(value == present[0][0] for value, _ in present):
             lacking = len(present) < len(parts)
-            modes[key] = "cars" if lacking and all(from_car for _, from_car in present) else "charger"
+            # only the restart is run for the car that is on the charger; a notification is not, so it stays once in the charger's
+            modes[key] = "cars" if key == "restart_actions" and lacking and all(from_car for _, from_car in present) else "charger"
         elif all(from_car for _, from_car in present):
             modes[key] = "cars"
         else:
