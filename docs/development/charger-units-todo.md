@@ -116,9 +116,10 @@ A charger has at most one active car, a car is active on at most one charger.
   repair `shared_charger`; the blueprint skips the car actions while `car_active` is false
 - [ ] Known limits (documented in `docs/charger-control.md`): car-only setups cannot stop an unknown car, energy before
   the choice is booked to nobody, an unseen unplug keeps the choice
-- [ ] Not atomic: the old car books and the new car takes its meter baseline in separate jobs; kWh charged between
+- [x] Closed, not fixed: Not atomic: the old car books and the new car takes its meter baseline in separate jobs; kWh charged between
   them (normally seconds) can be counted twice or not at all. Closed as accepted: storing the old booking's end meter for the
   new car would not remove the risk when the new car's job runs first, and a handover in one job is a bigger change
+  Reason: a full fix is one handover job for both cars, a bigger change; storing the old booking's end meter for the new car would not remove the risk when the new car's job runs first. The window is normally seconds.
 - [x] A shared circuit published the old circuit values on a car on the same charger before the new ones: the publishing car's
   circuit values are now patched before the others are told (`site.update_from_result` returns whether they changed)
 - [ ] Not tested: a Home Assistant restart with a stored choice, on a running instance
@@ -127,9 +128,10 @@ A charger has at most one active car, a car is active on at most one charger.
   restore itself), and a planned hour counts nothing before it ends (its end meter equals its start), so it goes
 - [x] Booking from the charger's power without any price (no price on the entry, none in the price list or history) books
   nothing instead of a cost of 0 (`_book_from_power`); the session goes as one with no counted kWh does
-- [ ] Low findings of the last review: a reopened entry left with an unreadable meter keeps only what was counted before the
+- [x] Closed, not fixed: Low findings of the last review: a reopened entry left with an unreadable meter keeps only what was counted before the
   restart; a wrong or stale choice with unlike cars and no phase sensors counts the draw on the chosen car's phases only
   (load balancing output: needs a decision on how an uncertain choice is counted)
+  Reason: a wrong or stale choice with unlike cars and no phase sensors counts only the chosen car's phases. Counting the whole charger for an uncertain choice changes the load balancing output, so it needs a decision of the user. A reopened entry with an unreadable meter keeps what was counted before the restart (the safe side).
 - [ ] Not tested: the stop count above the cars' own, `_book_from_power` without power (without a price, or with a unit of 0, it is tested)
 - [ ] `AGENTS.md` (*Load balancing*) does not describe how a shared charger is counted
 
@@ -185,10 +187,11 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 - [x] A car the user chooses while it is not started: the charger shows a stop without `updated` while another car has
   published (tested). Only when no car at all has started (a start of Home Assistant) it shows nothing until one has: a stop
   there could end a charge that is running, and the fail-safe is minutes away
-- [ ] Low findings of the review (all end stopped or keep what was chosen): after a quick swap of cars, reports that came before the former car was
+- [x] Closed, not fixed: Low findings of the review (all end stopped or keep what was chosen): after a quick swap of cars, reports that came before the former car was
   forgotten are not used (intended: they belong to the connection that ended; a fix needs the former car passed to
   `charger_unplugged`). A found car whose cable already shows out after a restart is checked again (`_recheck_found_car`,
   tested in `test_car_finding.py`)
+  Reason: after a quick swap, reports that came before the former car was forgotten are dropped: they belong to the connection that ended, and the result is a stop or the kept choice. A fix would pass the former car to `charger_unplugged` and change what the detection trusts.
 - [x] The user's choice stands; a found car is dropped on contradicting evidence, never swapped for another
 - [x] Stop at once, the question waits 5 minutes while a car may still report
 - [ ] Not tried with real car integrations: how late their cable sensors report decides how often it works
@@ -283,17 +286,19 @@ automation per car, is split in one for the charger and one for the car. The old
   every car's file, `_once_modes`): the same in all that have them -> once in the charger's automation; different, all from
   cars -> none there, each car keeps its own (a car automation is made for it when needed); different with one from the
   charger's own sensor -> the charger's automations as versions to choose from
-- [ ] The state lists of car blueprint automations apply to CJP's status entity of each car's coordinator: on a shared
+- [x] Closed, not fixed: The state lists of car blueprint automations apply to CJP's status entity of each car's coordinator: on a shared
   charger two cars can read the same status differently (and a state listed as charging in one and done in another is
   dropped for that car). (A car blueprint automation set on the charger's action sensor by mistake no longer counts)
   Needs a decision: one map per status entity, from the car automations of all the charger's cars
+  Reason: one map per status entity from the car automations of all the charger's cars is a change of what each car reads as charging or done, wider than the comment in `status_states.py` allows. Both cars of a charger normally share one blueprint setup, so it needs a real case to decide it.
 - [x] A car automation without charger steps has the restart/notification left out when the charger's automation has the
   same one (it would run twice); a different one stays in the car's block. A file of a car that does not own the charger has
   no "Use ONE of the automations below" note (it has no charger block)
-- [ ] "Mixed" restart (one from the charger's own sensor, one from a car, different) gives versions that differ only in the
+- [x] Closed, not fixed: "Mixed" restart (one from the charger's own sensor, one from a car, different) gives versions that differ only in the
   restart: choosing the wrong one loses the restart of the charger's sensor. Rare (an automation on a charger's sensor
   only exists for testers of this branch)
   Left as it is (needs a decision: keeping the charger's own restart in the charger's automation and the car's in the car's)
+  Reason: it only occurs for an automation on a charger's own sensor with a different restart on a car, which only testers of this branch have. Choosing the version is the documented way.
 - [x] A restart that only some of a shared charger's cars have stays in those cars' automations (the car blueprint runs the
   restart only while the car is `car_active`), not in the charger's, which would run it for the other cars too. Chosen as the
   way that reproduces each car's earlier setup; the user did not pick it. A single car, or one from the charger's own sensor,
@@ -302,18 +307,20 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] From the review of that: "some of the cars" counts only earlier automations with charger steps (a car with car steps only,
   or none, is not counted, so a restart of the one car with charger steps stays in the charger's automation and runs for the
   other car too); a car whose setup fails has a part but gets no file. The user has not decided how these should be
-- [ ] A car in `FAILED_UNLOAD` may still charge but does not count as one that can publish (`CAR_CANNOT_START`): with no other car on
+- [x] Closed, not fixed: A car in `FAILED_UNLOAD` may still charge but does not count as one that can publish (`CAR_CANNOT_START`): with no other car on
   the circuit an empty charger of it shows a circuit of 0 A. The charger's sensor is only worked out again when a car starts or the
   links change, not when an entry changes its state, so a single car failing after the first calculation leaves it `unknown`
   (the blueprint's fail-safe then starts the empty charger, as it does for any `unknown` sensor)
+  Reason: an unload that fails is rare and could not be tried; reading a started car's values before its state is not verified for every supported Home Assistant version. The blueprint's fail-safe is the safe end.
 - [ ] A "none" that is asked again after a start can only be ended by a car, *Guest car* or the unplug: the question has no
   "still none" button (the select shows none already)
 - [ ] A charger that no car can use: a maximum set on the charger leaves its circuit open at it, otherwise it gets 0 A (the
   engine's own default for a stop is the maximum): the user has not chosen this. Alternatives: always 0 A, or nothing
-- [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
+- [x] Closed, not fixed: `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
   car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
   (needs a decision: only the owner of the charger's block would raise the charger's part, and the repair of a car that is not
   the owner any more must go when the ownership moves)
+  Reason: letting only the owner of the charger's block raise it means deleting the other cars' repairs when the ownership moves (a stale repair if it is missed); the cost today is the same repair under each car's prefix, which ends when the automation is on again.
 - [x] The list of the lost-automation repair names the disabled automations and, for a group whose automation was deleted
   from the file, its action sensor with a dash after it (a deleted charger automation is not hidden by a disabled car one; the
   group of the earlier blueprint is named by the car's own action sensor)
