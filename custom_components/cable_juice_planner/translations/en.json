@@ -586,7 +586,7 @@
           "charging_history_db_data_to_save": "Charging history (months)"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Number of days of power values to retain",
+          "power_values_db_data_to_save": "Number of days of power values to retain. With at least 28 days the forecast can use the same weekday (default 56 days = 8 weeks).",
           "solar_available_db_data_to_save": "Amount stored per cloud cover category",
           "kwh_avg_prices_db_data_to_save": "Amount stored",
           "drive_efficiency_db_data_to_save": "Amount stored",
@@ -1330,7 +1330,7 @@
           "charging_history_db_data_to_save": "Charging history (months)"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Number of days of power values to retain",
+          "power_values_db_data_to_save": "Number of days of power values to retain. With at least 28 days the forecast can use the same weekday (default 56 days = 8 weeks).",
           "solar_available_db_data_to_save": "Amount stored per cloud cover category",
           "kwh_avg_prices_db_data_to_save": "Amount stored",
           "drive_efficiency_db_data_to_save": "Amount stored",

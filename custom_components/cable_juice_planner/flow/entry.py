@@ -10,8 +10,8 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, list_backups
-from ..const import CONF_ENTITY_PREFIX, CONF_SITE, SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language, upgrade_options
+from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
+from ..const import CONF_ENTITY_PREFIX, CONF_SITE, SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
@@ -31,7 +31,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
     """Handle the Cable Juice Planner config flow."""
 
     VERSION = 2
-    MINOR_VERSION = 7
+    MINOR_VERSION = 8
     _new_entry = True
 
     def __init__(self) -> None:
@@ -145,7 +145,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
             self._restore_backup = name
             self._car_name = self._car_name or (backup.get(CONF_CAR_NAME) or "").strip()
             language, icon = self._options["language"], self._options["dashboard_icon"]
-            self._options = {**default_options(), **upgrade_options(backup.get("options") or {}), "language": language, "dashboard_icon": icon}
+            self._options = {**default_options(), **backup_options(backup), "language": language, "dashboard_icon": icon}
             self._providers = providers_from_options(self._options)
             self._set_baseline()
             return await self._async_next()

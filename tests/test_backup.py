@@ -236,6 +236,45 @@ async def test_restoring_an_old_backup_without_a_country_puts_the_entry_in_denma
     assert loaded_entry.options["price_country"] == "DK"
 
 
+@pytest.mark.parametrize(("version", "expected"), [(None, 56), (7, 56), (8, 15), ("8", 56), (True, 56)], ids=["missing", "old", "current", "text", "bool"])
+async def test_restoring_a_backup_upgrades_the_old_default_consumption_history(hass: HomeAssistant, config_dir: Path, loaded_entry, version, expected) -> None:
+    """A backup written before 2.8 (no or no valid "options_version") with 15 days gets 56; from 2.8 its 15 is the user's."""
+    response = await hass.services.async_call(DOMAIN, "export_data", {}, blocking=True, return_response=True)
+    path = config_dir.parent / next(iter(response["files"].values()))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["options_version"] == 8
+    data["options"]["power_values_db_data_to_save"] = 15
+    if version is None:
+        data.pop("options_version")
+    else:
+        data["options_version"] = version
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    old_coordinator = loaded_entry.runtime_data
+    await backup.async_import(hass, loaded_entry, path.name, restore_configuration=True)
+    await _settle(hass)
+    await hass.async_add_executor_job(old_coordinator._executor.shutdown, True)
+    assert loaded_entry.options["power_values_db_data_to_save"] == expected
+
+
+async def test_the_backup_of_an_entry_not_migrated_yet_holds_its_options_in_the_new_form(hass: HomeAssistant, config_dir: Path) -> None:
+    """An entry of minor version 7 that was never loaded (disabled, then deleted) is exported with 56 days, as version 8."""
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "power_values_db_data_to_save": 15}, minor_version=7)
+    name = await backup.async_export(hass, entry, "deleted")
+    data = json.loads((config_dir / name).read_text(encoding="utf-8"))
+    assert data["options_version"] == 8
+    assert data["options"]["power_values_db_data_to_save"] == 56
+    assert entry.options["power_values_db_data_to_save"] == 15  # the entry itself is not changed
+
+
+def test_backup_options_of_a_backup_without_options() -> None:
+    assert backup.backup_options({"options_version": 8}) == {}
+    assert backup.backup_options({"options": [1]}) == {}
+    assert backup.backup_options({"options": {"power_values_db_data_to_save": 20}}) == {"power_values_db_data_to_save": 20}
+
+
 def _write_backup(folder: Path, name: str, **fields) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     content = {"integration": DOMAIN, "title": name, "created": "2026-11-01T10:00:00+01:00", "options": {}, "databases": {}, **fields}

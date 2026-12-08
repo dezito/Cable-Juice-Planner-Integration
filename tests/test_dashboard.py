@@ -1264,3 +1264,55 @@ def test_every_read_more_body_is_markdown(template: str) -> None:
     text = expand_includes((TEMPLATE_DIR / template).read_text(encoding="utf-8"))
     contents = [node["content"] for node in _cards(yaml.safe_load(text)) if isinstance(node.get("content"), str)]
     assert [content[:80] for content in contents if re.search(r"</summary>\n(?!\n)", content)] == []
+
+
+def _weekday_forecast() -> dict:
+    """A published consumption forecast: the last 7 and 30 days, and the 7 weekdays with Wednesday not recorded."""
+    def errors(ema: float) -> dict:
+        return {"days": 8, "hours": 192, "actual": 0.5, **{
+            kind: {"mae": mae, "bias": 0.01, "relative": 0.1, "forecast": 0.5}
+            for kind, mae in (("ema", ema), ("trend", 0.2), ("average", 0.3))
+        }}
+    weekdays = [{"weekday": 2, "days": 0} if day == 2 else {"weekday": day, **errors(0.1), "best": "ema"} for day in range(7)]
+    return {"selected": "ema", "best": "ema", "manual": "ema", "auto": False, "auto_waiting": False, "auto_min_days": 7,
+            "last_7": errors(0.1), "last_30": errors(0.1), "weekday_days": 56, "weekdays": weekdays}
+
+
+def _weekday_rows(out: str) -> list[str]:
+    """The 7 rows of the weekday table: after the intro that names its 56 days."""
+    lines = out.splitlines()
+    intro = next(number for number, line in enumerate(lines) if " 56 " in line)
+    start = next(number for number in range(intro, len(lines)) if lines[number].startswith("|:---|"))
+    return lines[start + 1:start + 8]
+
+
+async def test_forecast_accuracy_by_weekday_renders_in_every_language(hass: HomeAssistant) -> None:
+    """The weekday table under the house consumption renders in every language, Monday first, a weekday without a
+    measurement as dashes; it is shown also when the last 30 days have no measurement."""
+    from homeassistant.helpers.template import Template  # noqa: PLC0415
+
+    from custom_components.cable_juice_planner.utils.formatting import load_texts  # noqa: PLC0415
+
+    existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
+    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+        text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
+        content = next(card["content"] for card in _cards(yaml.safe_load(text)) if "c.weekdays" in str(card.get("content", "")))
+        sensor = re.search(r"states\.(sensor\.\w+)\.attributes\.forecast", content).group(1)
+        texts = {key.removeprefix("dashboard."): value for key, value in load_texts(language).items() if key.startswith("dashboard.")}
+        forecast = {"selected": "ema", "auto": False, "auto_min_days": 7, "auto_min_drives": 10, "drives": {"all": None}}
+        hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": _weekday_forecast()}})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert "@@" not in out, language
+        rows = _weekday_rows(out)
+        assert [row.split(" | ")[0] for row in rows] == ["| " + texts[day] for day in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")], language
+        assert rows[0] == f"| {texts['monday']} | 8 | 0.5 | ⭐ 0.1 | 0.2 | 0.3 |", language
+        assert rows[2] == f"| {texts['wednesday']} | 0 | – | – | – | – |", language
+        consumption = {**_weekday_forecast(), "last_7": None, "last_30": None}
+        hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": consumption}})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert len(_weekday_rows(out)) == 7 and texts["forecast_consumption_intro"] not in out, language
+        # nothing measured at all (every weekday 0 days, no drives): the info line, no empty weekday table
+        consumption = {**consumption, "weekdays": [{"weekday": day, "days": 0} for day in range(7)]}
+        hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": consumption}})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert texts["forecast_no_data"].split("{")[0] in out and texts["weekday"] not in out, language

@@ -1739,7 +1739,8 @@ views:
         {% endif %}
         {%- endmacro %}
         {% set c, d = f.consumption or {}, f.drives or {} %}
-        {% if c.last_30 or d.all -%}
+        {% set weekday_data = (c.weekdays or []) | selectattr('days') | list | count > 0 %}
+        {% if c.last_30 or d.all or weekday_data -%}
         {% if c.last_30 -%}
         **@@forecast_consumption_intro@@** ({{ c.last_30.hours }} @@hours@@)
         {% set msg %}@@forecast_better@@{% endset %}
@@ -1747,6 +1748,17 @@ views:
         {% set waiting_msg %}@@forecast_auto_waiting@@{% endset %}
         {{ table(c.last_7, c.last_30, c.best, c.selected or f.selected, c.auto_waiting, '@@forecast_avg_kwh@@', '7 @@days@@', '30 @@days@@', msg, auto_msg, waiting_msg | replace('{days}', f.auto_min_days | string)) }}
         {%- endif %}
+        {% if weekday_data %}
+        {% set names = ['@@monday@@', '@@tuesday@@', '@@wednesday@@', '@@thursday@@', '@@friday@@', '@@saturday@@', '@@sunday@@'] %}
+
+        {% set intro %}@@forecast_weekday_intro@@{% endset %}{{ intro | replace('{days}', c.weekday_days | string) }}
+
+        | @@weekday@@ | @@days@@ | 📏 @@forecast_actual@@ | EMA | Trend | @@forecast_average@@ |
+        |:---|---:|---:|---:|---:|---:|
+        {% for w in c.weekdays -%}
+        | {{ names[w.weekday] }} | {{ w.days }} | {{ n(w.get('actual')) }} |{% for kind in labels %} {{ '⭐ ' if w.get('best') == kind }}{{ n((w.get(kind) or {}).mae) }} |{% endfor %}
+        {% endfor %}
+        {% endif %}
         {% if d.all -%}
         **@@forecast_drives_intro@@** ({{ d.all.drives }} @@drives@@)
         {% set msg %}@@forecast_better_drives@@{% endset %}

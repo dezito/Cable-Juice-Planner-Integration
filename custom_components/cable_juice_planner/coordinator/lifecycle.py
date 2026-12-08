@@ -333,6 +333,9 @@ class CoordinatorLifecycle:
                     f"📟{t('ui.startup.calc_charging_plan')}",
                 ]
             self._register_triggers()
+            # the days missing in the consumption history, from the long-term statistics (after the databases are loaded);
+            # in the background, so a slow recorder never holds up the control (new hours plan again by themselves)
+            self._background(self._async_power_values_backfill(), "power_values_backfill")
             self.started = True
             # the first time the whole history, then every hour the last day
             backfill = not self.engine.charging_loss_backfilled() or not self.engine.soc_power_statistics_read()
