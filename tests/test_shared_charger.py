@@ -119,6 +119,22 @@ def test_a_planned_session_that_cannot_be_closed_is_booked_from_the_chargers_pow
     assert entry["kWh_from_grid"] == entry["kWh"] and entry["ended"] != ">"
 
 
+def test_a_session_booked_from_the_power_without_any_price_is_not_booked_at_a_cost_of_nothing(monkeypatch) -> None:
+    engine = _engine(monkeypatch, burst=None)
+    monkeypatch.setattr(engine, "_highest_buy_price", lambda start, now: None)
+    start = NOW - datetime.timedelta(minutes=10)
+    engine.charging_history_db[start] = {"ended": ">", "kWh": 11.0, "emoji": "", "start_charger_meter": LAST_END_METER, "end_charger_meter": LAST_END_METER}
+    engine.current_charging_session.update(start=start, charging_type="planned", start_charger_meter=LAST_END_METER)
+    snap = snapshot(NOW)
+    snap.states[METER], snap.charger_away = "unavailable", True
+    snap.buffers = {POWER: _rows((start, 11040.0))}
+    assert engine.run_job(snap, engine.book_unbooked_charging, True).error is None
+
+    # a cost of 0 would read as free charging: with no price (the entry has none, nor the price history) nothing is booked
+    assert start not in engine.charging_history_db
+    assert engine.current_charging_session["start"] is None
+
+
 def test_the_mark_against_reopening_survives_a_rebuild_of_the_history(monkeypatch) -> None:
     engine = _engine(monkeypatch, burst=None)
     start = NOW.replace(minute=0)
@@ -134,6 +150,20 @@ def test_a_restart_does_not_reopen_a_charge_the_car_left_the_charger_after(monke
     entry = _entry(ended="16:10", charging_session=session, **({"left_charger": True} if left else {}))
     _job(engine, engine.load_charging_history, {NOW.replace(minute=0): entry}, None, meter=LAST_END_METER)
     assert bool(engine.current_charging_session.get("start")) is reopened
+
+
+@pytest.mark.parametrize(("end_meter", "kept"), [(103.0, True), (98.0, False)])
+def test_a_charge_that_is_open_at_a_start_with_the_car_away_is_closed_with_what_was_counted(monkeypatch, end_meter: float, kept: bool) -> None:
+    """The car left the charger while Home Assistant was down: what the meter counted until then is this car's, the rest is not."""
+    engine = _engine(monkeypatch, burst=None)
+    key = NOW.replace(minute=0)
+    session = {"start": key, "charging_type": ["planned"], "start_charger_meter": 98.0, "emoji": "2️⃣", "data": {}}
+    entry = _entry(ended=">", charging_session=session, start_charger_meter=98.0, end_charger_meter=end_meter)
+    _job(engine, engine.load_charging_history, {key: entry}, None, meter=LAST_END_METER + 20.0, away=True)
+    assert not engine.current_charging_session.get("start")
+    assert (key in engine.charging_history_db) is kept
+    if kept:
+        assert engine.charging_history_db[key]["ended"] != ">" and engine.charging_history_db[key]["left_charger"] is True
 
 
 def test_a_car_away_asks_load_balancing_for_nothing(monkeypatch) -> None:

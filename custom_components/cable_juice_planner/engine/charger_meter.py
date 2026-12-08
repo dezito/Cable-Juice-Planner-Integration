@@ -176,8 +176,20 @@ class ChargerMeterSource:
             self.mark_dirty("charging_history")
         self.reset_current_charging_session()
 
+    def _close_open_entry_of_a_car_away(self, key: datetime.datetime, entry: dict) -> None:
+        """An entry still open at a start while the car is away from the charger (history/load.py): it ends with what the meter
+        counted until the last save, never with the meter now, which holds another car's charging. Nothing counted: it goes."""
+        begin, end = entry.get("start_charger_meter"), entry.get("end_charger_meter")
+        if _finite(begin) and _finite(end) and end - begin > 0.1:
+            entry["ended"] = self.now().strftime("%H:%M")
+            entry["left_charger"] = True
+        else:
+            del self.charging_history_db[key]
+        self.mark_dirty("charging_history")
+
     def _book_from_power(self, start: datetime.datetime, entry: dict) -> float:
-        """Write the session's kWh and cost from the charger's average power since it started; returns the kWh."""
+        """Write the session's kWh and cost from the charger's average power since it started; returns the kWh, 0 when it cannot
+        be priced."""
         try:
             now = self.now()
             power_id = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
@@ -185,7 +197,13 @@ class ChargerMeterSource:
             kwh = round(kw * max((now - start).total_seconds(), 0.0) / 3600, 3)
             if not _finite(kwh) or kwh <= 0.1:
                 return 0.0
-            price = entry.get("unit") or self._highest_buy_price(start, now) or 0.0
+            price = entry.get("unit")
+            if not _finite(price):
+                price = self._highest_buy_price(start, now)
+            if not _finite(price):
+                # no price at all: nothing is booked (not a cost of 0, which would look like free charging)
+                _LOGGER.warning("No price for the session of %s: its charging is not booked", start)
+                return 0.0
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not read the charger's power for the session of %s: %s %s", start, err, type(err))
             return 0.0
