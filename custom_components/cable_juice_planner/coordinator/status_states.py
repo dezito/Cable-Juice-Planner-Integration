@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, callback
 from homeassistant.helpers import issue_registry as ir
 
-from ..charger_unit import candidate_cars, car_automation_issue_id, duplicated_charger_sensor, old_blueprint_issue_id
+from ..charger_unit import CAR_CANNOT_START, candidate_cars, car_automation_issue_id, duplicated_charger_sensor, old_blueprint_issue_id
 from ..const import CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, CONF_ENTITY_PREFIX, DOMAIN, normalize_prefix, normalize_state, object_prefix
 from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CAR_BLUEPRINT_PATH, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, blueprint_inputs_of, has_steps, status_aliases
 from ..management.blueprint_recipe import build_recipe, legacy_automations, recipe_name, remove_recipe, write_recipe
@@ -150,9 +150,14 @@ class CoordinatorStatusStates:
             if sensor in used:
                 # every car that has the charger in its chargers has the automation of the charger's sensor in its file
                 eligible = [car for car in candidate_cars(self.hass, charger_id) if charger_id in (car.data.get(CONF_CHARGERS) or [])]
+                # a car that cannot set up writes no file: it does not own the charger's block (while it loads it still does)
+                eligible = [car for car in eligible if car.state not in CAR_CANNOT_START]
             elif default is not None and charger_id == default.entry_id:
                 own_sensor = f"sensor.{self.object_prefix}_charger_action"
-                eligible = [car for car, car_sensor in zip([self.entry, *others], [own_sensor, *other_sensors], strict=True) if car_sensor in used]
+                eligible = [
+                    car for car, car_sensor in zip([self.entry, *others], [own_sensor, *other_sensors], strict=True)
+                    if car_sensor in used and car.state not in CAR_CANNOT_START
+                ]
             else:
                 continue
             owner = min(eligible, key=lambda car: car.entry_id, default=None)

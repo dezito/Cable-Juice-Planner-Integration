@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -192,6 +193,29 @@ async def test_the_charger_of_a_shared_charger_is_in_a_file_whichever_car_has_th
 
     assert _paths(tmp_path, hass, last) == ["cable_juice_planner/control_charger.yaml", "cable_juice_planner/control_car.yaml"]
     assert _issue(hass, one if last is two else two) is None
+
+    await async_unload_and_join(hass, one)
+    await async_unload_and_join(hass, two)
+
+
+async def test_a_car_that_cannot_set_up_does_not_own_the_chargers_block(hass: HomeAssistant, tmp_path: Path) -> None:
+    # the charger's own sensor has the automation: the car with the lowest entry id has the charger's block in its file, unless it
+    # cannot set up (then no file is written for it and the block would be in none)
+    _write(tmp_path, _old("sensor.cjp_charger_1_charger_action", alias="Easee", start_actions=STEP, car_start_actions=STEP))
+    set_source_states(hass)
+    one, two = make_entry("one"), make_entry("two")
+    await async_setup(hass, one)
+    await async_setup(hass, two)
+    first, second = sorted((one, two), key=lambda car: car.entry_id)
+    await first.runtime_data._async_load_status_aliases()
+    await second.runtime_data._async_load_status_aliases()
+    assert "cable_juice_planner/control_charger.yaml" in _paths(tmp_path, hass, first)
+    assert "cable_juice_planner/control_charger.yaml" not in _paths(tmp_path, hass, second)
+
+    first.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    await second.runtime_data._async_load_status_aliases()
+    assert "cable_juice_planner/control_charger.yaml" in _paths(tmp_path, hass, second)
+    first.mock_state(hass, ConfigEntryState.LOADED)
 
     await async_unload_and_join(hass, one)
     await async_unload_and_join(hass, two)
