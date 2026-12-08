@@ -6,6 +6,7 @@ import logging
 
 from ...const import WEATHER_CONDITION_DICT
 from ...prices.intervals import hourly_price_averages
+from ...utils.consumption_history import weekday_rows
 from ...utils.solcast import SOLCAST_ENDINGS
 from ...utils.solar_sources import CONFIRMED_SOLAR_SOURCES, solar_days
 from ...utils.helpers import (
@@ -189,7 +190,10 @@ class EnergyForecast:
                     if date not in hour_prices or date in forecast:  # the repeated hour of the autumn: the first row, like the weather
                         continue
                     watt = round(data["pv_estimate"] * 1000.0, 0)
-                    consumption = self.get_forecast_value(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0]), self.consumption_forecast_type)
+                    # the same weekday's rows of the hour once there are enough (utils/consumption_history.py)
+                    rows = weekday_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0]), date)
+                    # a falling trend over few rows (4 of a weekday) can reach below 0: never more surplus than the sun gives
+                    consumption = max(self.get_forecast_value(rows, self.consumption_forecast_type), 0.0)
                     available_kwh = round(max(watt - consumption, 0.0) / 1000.0, 3)
                     # hour_prices are sell prices already (ev.py calculated the sell price of them a second time)
                     forecast[date] = (available_kwh, self.sell_value(hour_averages.get(date, hour_prices[date])))  # (a row off the hour: its own price)

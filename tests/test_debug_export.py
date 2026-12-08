@@ -178,3 +178,14 @@ async def test_replay_reproduces_the_plan(hass: HomeAssistant, config_dir: Path,
     result = await hass.async_add_executor_job(debug_replay.replay, export, None, engine)
     assert result.error is None
     assert engine.sensor_states["current_charging_rule"] == recorded
+
+
+def test_a_large_job_argument_is_not_kept_also_when_it_is_a_small_dict_of_long_lists() -> None:
+    """The statistics of the consumption history's start fill: a few sensors with an hour each for weeks."""
+    from custom_components.cable_juice_planner.management.debug_export import MAX_ARG_ITEMS, _arg_summary  # noqa: PLC0415
+
+    statistics = {"sensor.house": [(float(hour), 500.0) for hour in range(MAX_ARG_ITEMS)]}
+    assert _arg_summary(statistics) == f"<dict with {MAX_ARG_ITEMS + 1} items, not exported>"
+    assert _arg_summary({"sensor.house": [(1.0, 500.0)]}) == {"sensor.house": [(1.0, 500.0)]}
+    assert _arg_summary(list(range(MAX_ARG_ITEMS + 1))).startswith("<list with")
+    assert _arg_summary("sensor.house") == "sensor.house"

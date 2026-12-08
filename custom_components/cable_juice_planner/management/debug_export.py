@@ -174,8 +174,14 @@ def install_log_buffer() -> None:
 
 
 def _arg_summary(value: Any) -> Any:
-    if isinstance(value, (dict, list, tuple, set)) and len(value) > MAX_ARG_ITEMS:
-        return f"<{type(value).__name__} with {len(value)} items, not exported>"
+    """value, or a note when it is large: its items and those of the collections it holds one level down (the statistics of
+    a few sensors are a small dict of long lists)."""
+    collections = (dict, list, tuple, set)
+    if isinstance(value, collections):
+        items = value.values() if isinstance(value, dict) else value
+        size = len(value) + sum(len(item) for item in items if isinstance(item, collections))
+        if size > MAX_ARG_ITEMS:
+            return f"<{type(value).__name__} with {size} items, not exported>"
     return value
 
 

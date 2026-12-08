@@ -484,6 +484,25 @@ place and extend them to new code:
   charge/stop, phase amps, charging_limit, event entity for wake_up/preheat).
 - `power_values_to_db` / `load_power_values_db` only need a configured,
   available house consumption entity, not solar+Solcast (deliberate).
+- Consumption forecast by weekday (user decisions): the three forecast types stay; the rows of an hour are those of the
+  same weekday once at least `WEEKDAY_MIN_DAYS` (4) of them have a number, else every day's (`weekday_rows()` in
+  `utils/consumption_history.py`, byte-identical with BattMind, with `tests/test_consumption_history.py`). Every reader of
+  the consumption history for a forecast goes through it: the solar surplus (`get_solar_kwh_forecast()`) and the
+  forecast analysis (`power_values_to_db()` judges with the rows the forecast reads). The history default is 56 days;
+  `HISTORY_DAYS_VERSION` (entry minor version 8, `"options_version"` of a backup, `upgrade_history_days()` in
+  `const/config.py`) turns a stored 15 (the old default) into 56 for an entry, an older backup and the PyScript import;
+  a value set after that is never changed. It is not in `upgrade_options()`, which runs on every save. An export writes
+  the options in that form (`upgrade_history_days(entry.options, entry.minor_version)`), also for an entry not migrated
+  yet. The consumption forecast of an hour is never below 0 (a falling trend over 4 weekday rows can point there).
+- At every start (`coordinator/refresh.py` `_async_power_values_backfill()`, in the background after the triggers;
+  optional, a failure is only logged) the days the consumption history lacks are filled from the hourly means of the long-term statistics
+  (`power_values_backfill()` in `engine/energy/power.py`). The values are made by `derive_power_values()`, the same
+  function as the live `power_values()`; keep them together. An hour needs a mean of the house, every ignored consumer (a
+  charger left out automatically without any statistics is dropped), the battery flow and the solar production (when
+  set), this car's charger and the chargers of the cars ahead; a charger's most never stands in. Not filled: the hour
+  now, existing days, a day older than the `keep` newer ones, an hour whose house without ignored and EV is below 0, and
+  (house sensor with neither battery flag) an hour the battery flow's min < 0 < max, as its net mean understates the
+  discharging. New hours trigger a background `recalculate`.
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.

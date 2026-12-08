@@ -322,6 +322,10 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
     assert "testing_mode" not in options
     assert options["charger_power_entity_id"] == "sensor.ev_charger_power"
     assert "power_consumtion_entity_id" not in options
+    # the old default consumption history of the PyScript file (15 days) becomes 8 weeks, the other lengths stay
+    assert options["power_values_db_data_to_save"] == 56
+    assert options["kwh_avg_prices_db_data_to_save"] == 15
+    assert result["result"].minor_version == 8
 
 
 ENERGY_SOLAR = "sensor.energy_solar_power"

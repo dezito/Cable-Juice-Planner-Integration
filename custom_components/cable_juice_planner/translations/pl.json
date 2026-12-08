@@ -586,7 +586,7 @@
           "charging_history_db_data_to_save": "Historia ładowania (miesiące)"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Liczba dni przechowywania wartości mocy",
+          "power_values_db_data_to_save": "Liczba dni przechowywania wartości mocy. Przy co najmniej 28 dniach prognoza może korzystać z tego samego dnia tygodnia (domyślnie 56 dni = 8 tygodni).",
           "solar_available_db_data_to_save": "Przechowywana ilość na poziom zachmurzenia",
           "kwh_avg_prices_db_data_to_save": "Przechowywana ilość",
           "drive_efficiency_db_data_to_save": "Przechowywana ilość",
@@ -1330,7 +1330,7 @@
           "charging_history_db_data_to_save": "Historia ładowania (miesiące)"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Liczba dni przechowywania wartości mocy",
+          "power_values_db_data_to_save": "Liczba dni przechowywania wartości mocy. Przy co najmniej 28 dniach prognoza może korzystać z tego samego dnia tygodnia (domyślnie 56 dni = 8 tygodni).",
           "solar_available_db_data_to_save": "Przechowywana ilość na poziom zachmurzenia",
           "kwh_avg_prices_db_data_to_save": "Przechowywana ilość",
           "drive_efficiency_db_data_to_save": "Przechowywana ilość",

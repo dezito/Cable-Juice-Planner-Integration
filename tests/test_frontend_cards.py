@@ -270,3 +270,12 @@ async def test_two_loads_at_the_same_time_add_one_url_and_register_once(
     await asyncio.gather(cards.async_load_cards(hass, "car_a"), cards.async_load_cards(hass, "car_b"))
     assert len(urls["add"]) == 1
     assert len(registered) == 1
+
+
+def test_a_header_cell_follows_the_alignment_of_its_column() -> None:
+    """The header of a right-aligned (---:) or centred (:---:) markdown column stands above its values, not to the left."""
+    css = _js().split("const MARKDOWN_CSS = `", 1)[1].split("`;", 1)[0]
+    assert "th{text-align:left;" in css
+    assert 'th[align=right],th[style*="text-align: right"],th[style*="text-align:right"]{text-align:right}' in css
+    assert 'th[align=center],th[style*="text-align: center"],th[style*="text-align:center"]{text-align:center}' in css
+    assert css.index("th{text-align:left;") < css.index("th[align=right]")

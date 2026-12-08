@@ -39,11 +39,13 @@ from .const import (
     CHARGING_METHOD_WEEKLY,
     FILL_UP_REMOVED_ISSUE,
     FILL_UP_UNUSED_ISSUE,
+    HISTORY_DAYS_VERSION,
     MIGRATED_CHARGING_METHOD,
     MIGRATED_LAST_FULL_CHARGE,
     normalize_prefix,
     object_prefix,
     strip_removed_options,
+    upgrade_history_days,
     upgrade_options,
 )
 from .management.blueprint_install import async_install_blueprints
@@ -266,6 +268,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _async_migrate_removed_co2(hass, entry)
     if entry.version == 2 and entry.minor_version < 7:
         await _async_migrate_removed_fill_up(hass, entry)
+    if entry.version == 2 and entry.minor_version < HISTORY_DAYS_VERSION:
+        # 2.8: the old default of 15 days of consumption history becomes 56 (the forecast reads the same weekday)
+        hass.config_entries.async_update_entry(
+            entry, options=upgrade_history_days(entry.options, entry.minor_version), minor_version=HISTORY_DAYS_VERSION
+        )
     return True
 
 

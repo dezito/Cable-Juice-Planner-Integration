@@ -264,7 +264,13 @@ history:
 
 Just before a new measurement is added to the history (the house consumption at the end of every hour, the
 km/kWh when a drive is saved), CJP calculates what each type would have predicted from the same history
-and compares it with the measurement. ✅ marks the type in use, ⭐ the most accurate.
+and compares it with the measurement. ✅ marks the type in use, ⭐ the most accurate. The house consumption of an
+hour is predicted from the same weekday once the history has at least 4 measurements of that hour on that weekday,
+until then from every day, and it is judged with the same rows. Below the house consumption table the same error
+**by weekday**, the last 8 weeks: a row per weekday with the days with a measurement, the actual consumption per hour
+and each type's error, ⭐ the most accurate type on that weekday; shown also when the last 30 days have no
+measurement. Days recorded before the forecast read the same weekday were judged against the forecast from every day,
+so for up to 8 weeks after that update the figures mix both.
 
 | Column | Meaning |
 |---|---|

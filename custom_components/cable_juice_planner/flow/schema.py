@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant import data_entry_flow
 from homeassistant.helpers import selector
 
-from ..const import DASHBOARD_ICON_RE, DEFAULT_DASHBOARD_ICON, PHASE_ORDERS, SITE_DEFAULTS, SITE_FIELDS, CONFIG_KEYS_RENAMING, ENTITY_OPTION_KEYS, LANGUAGES, LIST_OPTION_KEYS, NUMBER_SETTINGS, OPTION_PATHS, currency_symbol, dashboard_icon, default_options, normalize_language
+from ..const import DASHBOARD_ICON_RE, DEFAULT_DASHBOARD_ICON, PHASE_ORDERS, SITE_DEFAULTS, SITE_FIELDS, CONFIG_KEYS_RENAMING, ENTITY_OPTION_KEYS, LANGUAGES, LIST_OPTION_KEYS, NUMBER_SETTINGS, OPTION_PATHS, currency_symbol, dashboard_icon, default_options, normalize_language, upgrade_history_days
 from ..utils.helpers import delete_dict_key_with_path, get_dict_value_with_path, set_dict_value_with_path
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..utils.solcast import SOLCAST_PLATFORM
@@ -474,6 +474,8 @@ def options_from_legacy(legacy: dict[str, Any]) -> tuple[dict[str, Any], dict[st
     options["language"] = normalize_language(options.get("language"), "da")
     if str(options.get("cron_interval")) not in CRON_INTERVALS:
         options["cron_interval"] = 5
+    # the PyScript configuration is older than every entry version: its 15 days of consumption history become 56
+    options = upgrade_history_days(options, 0)
     settings = {}
     for key, info in NUMBER_SETTINGS.items():
         if info.get("config") and isinstance(value := get_dict_value_with_path(legacy, info["config"]), (int, float)):
