@@ -131,6 +131,18 @@ def test_the_blueprint_commands_the_charger_only() -> None:
     assert not {name for name in inputs if name.startswith(("car_", "preheat", "wake", "defrost", "comfort"))}
 
 
+@pytest.mark.parametrize(("file", "model"), [("control_charger.yaml", "Charger"), ("control_car.yaml", "Cable Juice Planner")])
+def test_the_action_sensor_picker_offers_only_the_sensors_of_the_kind_the_blueprint_reads(file: str, model: str) -> None:
+    """The charger blueprint offers the chargers' sensors, the car blueprint the cars' (the device model of each), not all of them."""
+    from homeassistant.helpers import selector  # noqa: PLC0415
+
+    sections = yaml.load((SOURCE / file).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["blueprint"]["input"]
+    config = next(item["selector"] for section in sections.values() for name, item in section["input"].items() if name == "action_sensor")
+    [entry] = config["entity"]["filter"]
+    assert entry["device"] == {"integration": DOMAIN, "model": model}
+    selector.validate_selector(config)  # Home Assistant accepts the filter (also when the blueprint is installed)
+
+
 async def test_the_charger_is_started_after_a_failing_action(hass: HomeAssistant, calls: list[str]) -> None:
     _set_action(hass, "stop")
     await _setup(hass)

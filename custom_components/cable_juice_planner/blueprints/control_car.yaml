@@ -86,7 +86,8 @@ blueprint:
         action_sensor:
           name: Charger action
           description: >
-            The car's sensor.cjp_<prefix>_charger_action. The charging current per phase and
+            The car's sensor.cjp_<prefix>_charger_action (only the cars' sensors are offered,
+            not the chargers'; choose the one of this car). The charging current per phase and
             the charge limit are read from its attributes (phase_1_amps, phase_2_amps,
             phase_3_amps, charging_limit), the charger the car is on from charger,
             charger_status_entity and charger_power_entity. The automation runs when its
@@ -98,6 +99,9 @@ blueprint:
                 - integration: cable_juice_planner
                   domain: sensor
                   device_class: enum
+                  device:
+                    integration: cable_juice_planner
+                    model: Cable Juice Planner
     car:
       name: Car
       icon: mdi:car-electric

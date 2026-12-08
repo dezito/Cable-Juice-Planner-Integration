@@ -45,6 +45,10 @@ Two blueprints are installed with the integration. They are placed in
 | **Cable Juice Planner - charger** | `control_charger.yaml` | physical charger | the charger's `sensor.cjp_charger_<n>_charger_action` |
 | **Cable Juice Planner - car** | `control_car.yaml` | car | the car's `sensor.cjp_<prefix>_charger_action` |
 
+The picker of *Charger action* offers only the sensors of the kind the blueprint reads (by the device they belong to): the charger
+blueprint only the chargers' sensors, one per charger, the car blueprint only the cars' sensors (choose the one of the car the
+automation is for).
+
 The charger's automation commands the charger and never a car; the car's automation commands the car and never a
 charger. Use both when both are controlled, or only one of them (a charger that can't be controlled needs no
 charger automation, a car that can't be controlled needs no car automation).

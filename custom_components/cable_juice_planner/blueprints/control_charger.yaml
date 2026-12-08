@@ -72,7 +72,8 @@ blueprint:
         action_sensor:
           name: Charger action
           description: >
-            The charger's sensor.cjp_charger_<n>_charger_action. The charging current per
+            The charger's sensor.cjp_charger_<n>_charger_action (only the chargers' sensors are
+            offered, one per charger, so a car's sensor can't be chosen by mistake). The charging current per
             phase and the circuit limit are read from its attributes (phase_1_amps,
             phase_2_amps, phase_3_amps, circuit_phase_*_amps). The automation runs when its
             decision attribute changes: once per change, with everything that changed in that
@@ -83,6 +84,9 @@ blueprint:
                 - integration: cable_juice_planner
                   domain: sensor
                   device_class: enum
+                  device:
+                    integration: cable_juice_planner
+                    model: Charger
     charger:
       name: Charger
       icon: mdi:ev-plug-type2
