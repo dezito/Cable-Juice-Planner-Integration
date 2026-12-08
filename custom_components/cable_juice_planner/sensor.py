@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+from functools import partial
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -14,7 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, active_car_id, car_label, cars_of, charger_action_state, charger_link_attributes, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
+from .charger_unit import ChargerUnit, active_car_id, car_entries, car_label, cars_of, sharing_cars, charger_action_state, charger_link_attributes, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
 from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
@@ -344,15 +345,20 @@ class CJPChargerActionSensor(SensorEntity):
     def _follow(self) -> None:
         """The cars or the choice changed: follow the decisions of the cars on this charger now."""
         self._stop_following()
+        # every car: with no car on this charger its circuit values are those of a car on another charger of the circuit, which
+        # need not be one that can use this charger
         self._unsubs = [
-            async_dispatcher_connect(self.hass, SIGNAL_UPDATE.format(entry_id=car.entry_id), self._car_update)
-            for car in cars_of(self.hass, self.entry.entry_id)  # also one that is on another charger now
+            async_dispatcher_connect(self.hass, SIGNAL_UPDATE.format(entry_id=car.entry_id), partial(self._car_update, car.entry_id))
+            for car in car_entries(self.hass)
         ]
         self._refresh()
 
     @callback
-    def _car_update(self, key: Any) -> None:
-        if key == "charger_action":
+    def _car_update(self, car_id: str, key: Any) -> None:
+        if key != "charger_action":
+            return
+        # a car that cannot use this charger only matters while no car is on it (the circuit values of a charger without one)
+        if any(car.entry_id == car_id for car in cars_of(self.hass, self.entry.entry_id)) or not sharing_cars(self.hass, self.entry.entry_id):
             self._refresh()
 
     @callback

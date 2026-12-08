@@ -103,6 +103,31 @@ async def test_a_charger_without_a_car_on_it_says_stop(hass: HomeAssistant) -> N
     await async_unload_and_join(hass, car)
 
 
+async def test_a_charger_without_a_car_follows_the_circuit_of_a_car_on_another_charger_it_cannot_use(hass: HomeAssistant, monkeypatch) -> None:
+    """Its circuit values are those of a car elsewhere on the circuit: the master of the circuit must not keep the old ones."""
+    from custom_components.cable_juice_planner.const import CONF_CIRCUITS
+    from .conftest import make_site_entry
+
+    others = set(OTHER.values())
+    monkeypatch.setattr(
+        "custom_components.cable_juice_planner.charger_unit.charger_devices",
+        lambda _hass, ids: {"device_2"} if others & set(ids) else {"device_1"},
+    )
+    make_site_entry(**{CONF_CIRCUITS: [["device_1", "device_2"]]}).add_to_hass(hass)
+    car, mine, other = await _two_chargers(hass)
+    assert [entry.entry_id for entry in sharing_cars(hass, other)] == [] and car.data[CONF_CHARGERS] == [mine]
+    _publish(hass, car, "charge", 16, 80, circuit_phase_1_amps=24)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cjp_charger_2_charger_action").attributes["circuit_phase_1_amps"] == 24
+
+    _publish(hass, car, "charge", 16, 80, circuit_phase_1_amps=10)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.cjp_charger_2_charger_action")
+    assert state.state == "stop" and state.attributes["circuit_phase_1_amps"] == 10 and "updated" not in state.attributes
+
+    await async_unload_and_join(hass, car)
+
+
 async def _choose(hass: HomeAssistant, car, default: str, others: list[str] | None = None) -> None:
     result = await _car_charger_menu(hass, car.entry_id)
     answer = {"chosen_charger": default} if others is None else {"chosen_charger": default, "other_chargers": others}

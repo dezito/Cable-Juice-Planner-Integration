@@ -159,9 +159,10 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   decision until it has started. A stored "none" whose plug changed while Home Assistant was down holds the charger
   stopped, without a question, until the next unplug
 - [ ] Test gaps left from the review: unreadable meter on the new charger, a move during unload, restart while away,
-  `_charger_group` of a moved car with a grid connection, the circuit of an empty charger in a shared circuit
+  `_charger_group` of a moved car with a grid connection (the circuit of an empty charger in a shared circuit is tested)
 - [x] A charger no car can use shows a stop without `updated` (not `unknown`): the blueprint's fail-safe does not start it
-- [ ] Not solved: the master of a shared circuit without a car on it is only updated when a car that can use it publishes
+- [x] The master of a shared circuit without a car on it follows every car that publishes (its circuit values are those of a car
+  elsewhere on the circuit), not only a car that can use it (`CJPChargerActionSensor._follow`)
 - [ ] Not tried with two real chargers; how long the car takes to set up again on a large installation
 
 ## Stage 5: find the plugged-in car automatically
