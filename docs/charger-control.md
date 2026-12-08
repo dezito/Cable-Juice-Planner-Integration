@@ -171,7 +171,7 @@ car without a cable sensor or a location is never chosen, also when the others a
 does not count. Nothing is found for something that was already plugged in when Home Assistant started, and the charger
 needs a status sensor.
 
-What you choose yourself, also *none*, is not changed until the next unplug (after a restart of Home Assistant a *none* is asked once more, because the plug may have changed while it was down; the charger stays stopped until you answer). A car found automatically is dropped again
+What you choose yourself, also *none*, is not changed until the next unplug (after a restart of Home Assistant a *none* is asked once more, because the plug may have changed while it was down; the charger stays stopped, and the question is ended by choosing a car or *Guest car*, or by the unplug). A car found automatically is dropped again
 (charging stops, and you are asked) when a second car reports a plug-in too, or when the found car shows its cable out
 for 2 minutes while the charger is still plugged in. That is also checked after a restart of Home Assistant: a found car
 whose cable already shows out is dropped after the same 2 minutes.
@@ -331,11 +331,11 @@ Limits:
 - The charging loss is only measured on the default charger, and nothing is learned from the recorder's history for a
   car with several chargers.
 - The charging history does not record which charger was used.
-- The circuit limit of a charger without a car on it is the shared circuit's sum, or for a charger of its own its
-  maximum (0 A with *close the circuit on stop*).
+- The circuit limit of a charger without a car on it is the shared circuit's sum (0 A when no car on the circuit charges;
+  nothing is shown while a car of the circuit has not started yet), or for a charger of its own its maximum when one is set
+  on the charger (0 A with *close the circuit on stop*, and without a maximum)).
 - A charger no car can use shows a stop (without `updated`, so the blueprint's fail-safe does not start it): its automation sends
-  the stop, and a circuit limit of 0 A unless the charger has a maximum set. Remove the automation of a charger you use
-  without Cable Juice Planner.
+  the stop, and a circuit limit as above. Remove the automation of a charger you use without Cable Juice Planner.
 
 ### Shared circuit
 
@@ -553,9 +553,10 @@ to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assi
 - The status and power entities of an earlier automation with charger steps go to the charger's automation only (an
   automation with car steps only keeps them in the car's), and the car's automation reads the charger it is on from its
   action sensor. The restart actions and the notification go there too, so nothing is restarted or notified twice, when all the
-  cars of the charger that had an earlier automation have the same (or the charger has one car). When they differ, or only some
-  of the cars have them, the charger's automation has none and each car keeps its own in its car's automation (which runs the
-  restart only while that car is on the charger), with a note (a car automation is made for it when the car has no car steps). When
+  cars of the charger that had an earlier automation with charger steps have the same (or the charger has one such car). When
+  they differ, or only some of them have them, the charger's automation has none and each car keeps its own in its car's
+  automation (which runs the restart only while that car is on the charger; the notification is not tied to that, so it is sent
+  by every car's automation that has it), with a note (a car automation is made for it when the car has no car steps). When
   one of them comes from an automation on the charger's own action sensor, which has no car automation to keep it in, the
   charger's automations are given as versions to choose from, each with its own. Add the car's own entities and restart to the car's automation if
   it has some.

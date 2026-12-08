@@ -139,7 +139,7 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   The charger test, the health checks and the status aliases also find an automation that uses it
 - [x] Data model: `default_charger` is the user's choice, `current_charger` the one whose sensors and limits the car has
   now (`current_charger_id()`, stored only when it differs). A charger without a car on it publishes stop, with the
-  circuit values of a car that can use it
+  circuit values of a car on its circuit (nothing while such a car has not started)
 - [x] Slice 2: allowed chargers and default charger on the car's options page (only for an existing car)
 - [x] Slice 3: switching (`async_move_car`: book on the former charger, one write, the plug-in processed by the new
   start). A car is active on one charger; a charger sees every car that can use it; a car with several chargers that is
@@ -289,6 +289,15 @@ automation per car, is split in one for the charger and one for the car. The old
   blueprint runs the restart only while the car is `car_active`), not in the charger's, which would run it for the other
   cars too. Chosen as the way that reproduces each car's earlier setup; the user did not pick it. A single car, or one from
   the charger's own sensor, still has it in the charger's automation
+- [ ] From the review of that: "some of the cars" counts only earlier automations with charger steps (a car with car steps only,
+  or none, is not counted, so a restart of the one car with charger steps stays in the charger's automation and runs for the
+  other car too); the car blueprint's notification is not tied to `car_active` (fail-safe and error messages come from every
+  car's automation that has one, and the charger's has none in "cars" mode); a car whose setup fails has a part but gets no
+  file. The user has not decided how these should be
+- [ ] A "none" that is asked again after a start can only be ended by a car, *Guest car* or the unplug: the question has no
+  "still none" button (the select shows none already)
+- [ ] A charger that no car can use: a maximum set on the charger leaves its circuit open at it, otherwise it gets 0 A (the
+  engine's own default for a stop is the maximum): the user has not chosen this. Alternatives: always 0 A, or nothing
 - [ ] `blueprint_automation_lost` is raised once per car, so a charger shared by cars gives the same repair under each
   car's prefix; and an earlier-blueprint automation of one car is satisfied by another car's charger automation
 - [ ] The list of the lost-automation repair shows only the disabled ones: a deleted charger automation next to a disabled

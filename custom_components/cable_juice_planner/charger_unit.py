@@ -1153,18 +1153,22 @@ def charger_action_state(
         phase_1_amps=0, phase_2_amps=0, phase_3_amps=0,
     )
     if not cars:
-        attributes.update(_empty_charger_circuit(hass, charger_id, list(ready.values())))
+        circuit = _empty_charger_circuit(hass, charger_id, list(ready.values()))
+        if circuit is None:
+            return None, {}  # a car of the circuit has not started: its charge must not be cut to 0 A by a start
+        attributes.update(circuit)
     if unit is not None and (trial := unit.trial_amps()) is not None:
         attributes.update(car_active=False, **{f"phase_{phase}_amps": amps for phase, amps in trial.items()})
         return "charge", attributes  # the trial charge (charger_unit.py)
     return "stop", attributes
 
 
-def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) -> dict[str, int]:
+def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) -> dict[str, int] | None:
     """The circuit limit of a charger no car is on: the values of a car elsewhere are of another charger.
 
     In a shared circuit it is the circuit's sum, from a car on one of its chargers, else 0 (none of them charges). A
-    charger of its own is left open at its maximum, or closed when its cars had it closed on stop.
+    charger of its own is left open at its maximum, or closed when its cars had it closed on stop. None: a car of the shared
+    circuit has not started (not published yet), so the circuit's sum is not known (not 0 A: a charge on it would be cut).
     """
     charger = hass.config_entries.async_get_entry(charger_id)
     site = next((entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.data.get(CONF_SITE)), None)
@@ -1173,12 +1177,16 @@ def _empty_charger_circuit(hass: HomeAssistant, charger_id: str, ready: list) ->
     ) if site is not None and charger is not None else set()
     keys = [f"circuit_phase_{phase}_amps" for phase in (1, 2, 3)]
     if group:
+        waiting = False
         for car in car_entries(hass):
+            if car.disabled_by or not group & charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS]):
+                continue
             coordinator = getattr(car, "runtime_data", None)
             theirs = (coordinator.attributes.get("charger_action") or {}) if getattr(coordinator, "started", False) else {}
-            if all(key in theirs for key in keys) and group & charger_devices(hass, [car.options.get(field) for field in CIRCUIT_ENTITY_KEYS]):
+            if all(key in theirs for key in keys):
                 return {key: theirs[key] for key in keys}
-        return dict.fromkeys(keys, 0)
+            waiting = True
+        return None if waiting else dict.fromkeys(keys, 0)
     if shared_values(hass, charger_id).get("close_circuit_on_stop") is True:
         return dict.fromkeys(keys, 0) if ready else {}
     limit = (charger.data.get(CONF_CHARGER_LIMITS) or {}).get("charging_max_amp") if charger is not None else None

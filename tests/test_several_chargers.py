@@ -128,6 +128,55 @@ async def test_a_charger_without_a_car_follows_the_circuit_of_a_car_on_another_c
     await async_unload_and_join(hass, car)
 
 
+async def test_a_charger_without_a_car_shows_nothing_while_a_car_of_its_circuit_has_not_started(hass: HomeAssistant, monkeypatch) -> None:
+    """At a start the circuit's sum is not known: 0 A would cut the charge of the car that is on the circuit."""
+    from custom_components.cable_juice_planner.const import CONF_CIRCUITS
+    from .conftest import make_site_entry
+
+    others = set(OTHER.values())
+    monkeypatch.setattr(
+        "custom_components.cable_juice_planner.charger_unit.charger_devices",
+        lambda _hass, ids: {"device_2"} if others & set(ids) else {"device_1"},
+    )
+    make_site_entry(**{CONF_CIRCUITS: [["device_1", "device_2"]]}).add_to_hass(hass)
+    car, mine, other = await _two_chargers(hass)
+    car.runtime_data.started = False
+    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cjp_charger_2_charger_action").state == "unknown"
+
+    car.runtime_data.started = True
+    _publish(hass, car, "charge", 16, 80, circuit_phase_1_amps=24)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.cjp_charger_2_charger_action").attributes["circuit_phase_1_amps"] == 24
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_the_circuit_of_a_charger_without_a_car_is_not_left_open_where_it_is_shared_or_closed_on_stop(hass: HomeAssistant, monkeypatch) -> None:
+    """The charger's maximum opens the circuit of a charger of its own only."""
+    from custom_components.cable_juice_planner.charger_unit import _empty_charger_circuit
+    from custom_components.cable_juice_planner.const import CONF_CHARGER_LIMITS, CONF_CIRCUITS
+    from .conftest import make_site_entry
+
+    car, _mine, other = await _two_chargers(hass)
+    charger = hass.config_entries.async_get_entry(other)
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_LIMITS: {"charging_max_amp": 10}})
+    assert _empty_charger_circuit(hass, other, []) == {f"circuit_phase_{phase}_amps": 10 for phase in (1, 2, 3)}  # a charger of its own
+
+    hass.config_entries.async_update_entry(charger, data={**charger.data, CONF_CHARGER_SETTINGS: {"close_circuit_on_stop": True}})
+    assert not any(value == 10 for value in _empty_charger_circuit(hass, other, []).values())  # closed on stop: not open
+
+    hass.config_entries.async_update_entry(charger, data={key: value for key, value in charger.data.items() if key != CONF_CHARGER_SETTINGS})
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_devices", lambda _hass, ids: set())
+    site = make_site_entry(**{CONF_CIRCUITS: [["device_1", "device_2"]]})
+    site.add_to_hass(hass)
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.circuit_of", lambda _circuits, _own: ["device_1", "device_2"])
+    assert _empty_charger_circuit(hass, other, []) == {f"circuit_phase_{phase}_amps": 0 for phase in (1, 2, 3)}  # shared, no car on it: 0
+
+    await async_unload_and_join(hass, car)
+
+
 async def _choose(hass: HomeAssistant, car, default: str, others: list[str] | None = None) -> None:
     result = await _car_charger_menu(hass, car.entry_id)
     answer = {"chosen_charger": default} if others is None else {"chosen_charger": default, "other_chargers": others}
