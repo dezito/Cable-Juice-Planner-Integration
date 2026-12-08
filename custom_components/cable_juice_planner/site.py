@@ -779,8 +779,9 @@ class CJPSite:
         }
 
     @callback
-    def update_from_result(self, coordinator: CJPCoordinator, site_result: dict) -> None:
-        """A car published its plan/request; recalculate the cars behind if it changed."""
+    def update_from_result(self, coordinator: CJPCoordinator, site_result: dict) -> bool:
+        """A car published its plan/request; recalculate the cars behind if it changed. True when the circuit values of the car's
+        own charger action changed (the car then publishes the action)."""
         entry_id = coordinator.entry.entry_id
         reservation = {hour: self.to_grid(coordinator, amps) for hour, amps in (site_result.get("reservation") or {}).items()}
         request = self.to_grid(coordinator, site_result.get("request") or [0, 0, 0])
@@ -798,6 +799,8 @@ class CJPSite:
             # a car ahead that gets back the current a car behind took over: the car behind is limited at once, not first
             # when the car ahead's power shows it. Also for a car outside the phase meter: the sensors do not show it
             self._check_overload()
+        # this car first: a car on the same charger reads these values when it is told below
+        patched = self.circuit_patch(coordinator)
         # the other cars of the circuit publish the new sum at once (the master may be one of them)
         for other in self.circuit_members(entry_id):
             if other != entry_id and self.circuit_patch(self.members[other]):
@@ -810,6 +813,7 @@ class CJPSite:
             for other in self.behind(entry_id):
                 self._schedule_recalculate(other)
         async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)
+        return patched
 
     def recalculate_all(self) -> None:
         for entry_id in self.members:

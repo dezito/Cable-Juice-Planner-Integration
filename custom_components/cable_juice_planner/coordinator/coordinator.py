@@ -308,10 +308,9 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             if key in result.attributes:
                 self.attributes[key] = result.attributes[key]
         if self.site is not None:
-            if result.site is not None:
-                self.site.update_from_result(self, result.site)
+            patched = result.site is not None and self.site.update_from_result(self, result.site)
             # a shared circuit: its sum replaces the own circuit limit before the action is published
-            if self.site.circuit_patch(self):
+            if self.site.circuit_patch(self) or patched:
                 keys.add("charger_action")
         self.last_job = {
             "job": job_name,

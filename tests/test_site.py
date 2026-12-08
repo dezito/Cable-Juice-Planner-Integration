@@ -1029,12 +1029,29 @@ async def test_circuit_sum_reaches_every_car_of_it(hass: HomeAssistant, circuit_
     assert signals == ["charger_action"]
     assert [cars["a"].attributes["charger_action"][f"circuit_phase_{i}_amps"] for i in (1, 2, 3)] == [16, 22, 16]
     assert cars["a"].attributes["charger_action"]["circuit_chargers"] == ["a", "b"]
-    assert site.circuit_patch(cars["b"]) is True
+    assert site.circuit_patch(cars["b"]) is False  # b was patched by its own update
     assert cars["b"].attributes["charger_action"]["circuit_phase_2_amps"] == 22
     assert site.circuit_patch(cars["b"]) is False  # unchanged
     assert site.circuit_members("c") == []
     assert site.circuit_patch(cars["c"]) is False
     assert cars["c"].attributes == {}
+
+
+async def test_the_car_that_publishes_has_the_new_circuit_sum_when_the_other_cars_of_it_are_told(hass: HomeAssistant, circuit_site) -> None:
+    """A car on the same charger reads the publisher's circuit values: it must not be told before they are the new ones."""
+    site, cars = circuit_site
+    seen = []
+
+    @callback
+    def _signal(key) -> None:
+        seen.append(cars["a"].attributes["charger_action"]["circuit_phase_1_amps"])
+
+    async_dispatcher_connect(hass, cars["b"].signal, _signal)
+    site.update_from_result(cars["b"], _result([6, 0, 0]))
+    seen.clear()
+    assert site.update_from_result(cars["a"], _result([10, 0, 0])) is True
+    assert seen == [16]  # 10 of its own and 6 of b's, not the 6 of before
+    assert site.update_from_result(cars["a"], _result([10, 0, 0])) is False  # unchanged: the car's own sensor is not refreshed again
 
 
 async def test_circuit_is_zero_when_nobody_on_it_charges(circuit_site) -> None:
