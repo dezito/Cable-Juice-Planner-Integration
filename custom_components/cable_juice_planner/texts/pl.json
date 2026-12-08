@@ -16,7 +16,7 @@
       "pending": "jeszcze niepołączony (samochód potrzebuje wszystkich czujników ładowarki)",
       "no_backup": "brak (nie udało się jej wykonać, zobacz log)",
       "notification_title": "Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek",
-      "notification_message": "Aktualizacja zamieniła Twoją konfigurację automatycznie. Samochód z własną ładowarką nie wymaga od Ciebie niczego.\n\n**Co zostało zrobione**\n{cars}\n\nCo nowego i jak ponownie skonfigurować automatyzacje, opisuje naprawa *Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek* w **Ustawienia → System → Naprawy**."
+      "notification_message": "Aktualizacja zamieniła Twoją konfigurację automatycznie. Samochód z własną ładowarką nie wymaga od Ciebie niczego.\n\n**Co zostało zrobione**\n{cars}\n\nCo nowego i jak ponownie skonfigurować automatyzacje, opisuje wpis *Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek* w **Ustawienia → System → Problemy**."
     },
     "common": {
       "distance_type": "km",
