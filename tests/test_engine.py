@@ -3703,6 +3703,21 @@ def test_the_solar_trigger_is_the_lowest_power_of_the_car(options: dict, watt: f
     assert engine.solar_charging_trigger_on == watt
 
 
+@pytest.mark.parametrize(
+    ("options", "kw"),
+    [
+        ({}, 2.53),  # 1 phase 6 to 16 A: the middle, 11 A
+        ({"charging_phases": 1.0}, 2.53),
+        ({"charging_single_phase_max_amp": 0.0}, 3.45),  # no 1 phase charging: its first step, 5 A on 3 phases (was 0.69)
+        ({"charging_single_phase_max_amp": 0.0, "charging_phases": 1.0}, 1.15),
+        ({"charger_limit_phases": 1.0, "charging_single_phase_max_amp": 0.0}, 1.15),
+    ],
+)
+def test_the_typical_solar_charging_power_is_where_the_car_charges(options: dict, kw: float) -> None:
+    engine = CJPEngine(const.build_config({**SOLAR_OPTIONS, **options}), "cjp_test", TEXTS)
+    assert engine.solar_charging_kw() == pytest.approx(kw)
+
+
 @pytest.mark.parametrize(("surplus", "allowed"), [(275.0, 0.0), (276.0, -100.0)])
 def test_the_grid_allowance_starts_at_a_fifth_of_the_cars_lowest_power(monkeypatch: pytest.MonkeyPatch, surplus: float, allowed: float) -> None:
     engine = CJPEngine(const.build_config({**SOLAR_OPTIONS, "charging_phases": 1.0}), "cjp_test", TEXTS)

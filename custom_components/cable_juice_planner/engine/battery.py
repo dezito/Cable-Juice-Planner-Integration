@@ -153,8 +153,11 @@ class Battery:
         return kwh
 
     def solar_charging_kw(self) -> float:
-        """A typical solar charging power: the middle of the 1 phase solar charging range."""
+        """A typical solar charging power: the middle of the 1 phase solar charging range, and with no 1 phase solar charging
+        (max 0 A) the car's lowest solar step, where it really charges (not a 1 phase power it never uses)."""
         solar = self.config["solar"]
+        if float(solar["charging_single_phase_max_amp"]) <= 0.0:
+            return self.solar_min_watt() / 1000
         amps = (float(solar["charging_single_phase_min_amp"]) + float(solar["charging_single_phase_max_amp"])) / 2
         return amps * float(self.config["charger"]["power_voltage"]) / 1000
 

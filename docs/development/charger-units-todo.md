@@ -55,9 +55,9 @@ A charger has at most one active car, a car is active on at most one charger.
 - [x] User decision: the solar trigger is each car's own lowest step (volts x amps x phases, `solar_min_watt`). It was
   `charging_three_phase_min_amp * 3` for a 1-phase car, and the 1-phase minimum for a 3-phase car with 1-phase
   charging off. It sets the estimated kWh price and the threshold of the grid allowance
-- [ ] Related, not changed: `solar_charging_kw()` (`battery.py`) takes the middle of the 1-phase range, also for a
-  car with 1-phase solar charging off (0.69 kW, where it charges at 3.45 kW or more). Used for the charging loss of
-  the expected sun
+- [x] `solar_charging_kw()` (`battery.py`) took the middle of the 1-phase range, also for a car with 1-phase solar
+  charging off (0.69 kW, where it charges at 3.45 kW or more); with 1-phase off it is now the car's lowest solar step.
+  Used for the charging loss of the expected sun. Fixed on this branch only, still wrong on `develop`
 
 ## From the review of stage 1 (not blocking)
 
