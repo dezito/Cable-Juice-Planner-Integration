@@ -270,7 +270,9 @@ until then from every day, and it is judged with the same rows. Below the house 
 **by weekday**, the last 8 weeks: a row per weekday with the days with a measurement, the actual consumption per hour
 and each type's error, ⭐ the most accurate type on that weekday; shown also when the last 30 days have no
 measurement. Days recorded before the forecast read the same weekday were judged against the forecast from every day,
-so for up to 8 weeks after that update the figures mix both.
+so for up to 8 weeks after that update the figures mix both. Two charts follow: the house consumption's error per hour
+of each type for each of the last 30 days, and the same per weekday the last 8 weeks (a column per type and weekday,
+Monday first; its dashed average line is the average of the first type shown: EMA unless it is hidden).
 
 | Column | Meaning |
 |---|---|
