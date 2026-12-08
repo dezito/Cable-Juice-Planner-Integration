@@ -123,13 +123,14 @@ A charger has at most one active car, a car is active on at most one charger.
   circuit values are now patched before the others are told (`site.update_from_result` returns whether they changed)
 - [ ] Not tested: a Home Assistant restart with a stored choice, on a running instance
 - [x] A car away from the charger at a start no longer loses an entry that was open (`load.py`): it ends with what the meter had
-  counted until the last save, or goes when nothing was counted
+  counted until the last save, or goes when nothing was counted. Limits: only in the same clock hour as the entry (as the
+  restore itself), and a planned hour counts nothing before it ends (its end meter equals its start), so it goes
 - [x] Booking from the charger's power without any price (no price on the entry, none in the price list or history) books
   nothing instead of a cost of 0 (`_book_from_power`); the session goes as one with no counted kWh does
 - [ ] Low findings of the last review: a reopened entry left with an unreadable meter keeps only what was counted before the
   restart; a wrong or stale choice with unlike cars and no phase sensors counts the draw on the chosen car's phases only
   (load balancing output: needs a decision on how an uncertain choice is counted)
-- [ ] Not tested: the stop count above the cars' own, `_book_from_power` without price or power
+- [ ] Not tested: the stop count above the cars' own, `_book_from_power` without power (without a price, or with a unit of 0, it is tested)
 - [ ] `AGENTS.md` (*Load balancing*) does not describe how a shared charger is counted
 
 ## Stage 4: several chargers per car
@@ -301,6 +302,10 @@ automation per car, is split in one for the charger and one for the car. The old
 - [ ] From the review of that: "some of the cars" counts only earlier automations with charger steps (a car with car steps only,
   or none, is not counted, so a restart of the one car with charger steps stays in the charger's automation and runs for the
   other car too); a car whose setup fails has a part but gets no file. The user has not decided how these should be
+- [ ] A car in `FAILED_UNLOAD` may still charge but does not count as one that can publish (`CAR_CANNOT_START`): with no other car on
+  the circuit an empty charger of it shows a circuit of 0 A. The charger's sensor is only worked out again when a car starts or the
+  links change, not when an entry changes its state, so a single car failing after the first calculation leaves it `unknown`
+  (the blueprint's fail-safe then starts the empty charger, as it does for any `unknown` sensor)
 - [ ] A "none" that is asked again after a start can only be ended by a car, *Guest car* or the unplug: the question has no
   "still none" button (the select shows none already)
 - [ ] A charger that no car can use: a maximum set on the charger leaves its circuit open at it, otherwise it gets 0 A (the
@@ -318,7 +323,8 @@ automation per car, is split in one for the charger and one for the car. The old
 - [x] `blueprint_automation_ids` removed (the tests have a helper on `blueprint_automations`)
 - [x] The owner of a charger's block (lowest entry id) is not a car that cannot set up (`CAR_CANNOT_START`): the next car writes
   it. A car that is still loading owns it. Not done: the file of the car that had written the block before is not rewritten
-  until its next check, so for a while the block can be in two files
+  until its next check, and the repair and file of a car that stays in a failed setup stay as they were; the owner can also change
+  while cars are in `SETUP_IN_PROGRESS` and `SETUP_RETRY` in turn
 - [ ] ha-dev (charger-units instance) restarted; the repair, the recipe file and the log (blocking calls) not read: needs
   `docker exec`
 - [ ] Not seen in ha-dev yet: whether a block of the recipe file is accepted in the automation editor's "Edit in YAML"

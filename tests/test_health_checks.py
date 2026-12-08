@@ -1173,6 +1173,20 @@ async def test_a_deleted_charger_automation_is_listed_next_to_a_disabled_car_aut
     assert found.translation_placeholders["automations"] == f"- Car\n- {CHARGER_ACTION} –"
 
 
+async def test_the_earlier_blueprint_is_not_named_besides_the_new_automations_that_are_off(hass, entry, automations, watchers) -> None:
+    """The earlier automation was on once and is gone; the user moved to the new ones and turns them off: only those are named."""
+    watcher, entities = _split(hass, automations, watchers, entry, legacy="on")
+    await start(hass, watcher)
+    write_automations(automations, blueprint_item(AUTOMATION_ID, ACTION, CAR_BLUEPRINT), blueprint_item(CHARGER_ID, CHARGER_ACTION, CHARGER_BLUEPRINT))
+    hass.states.async_set(entities["car"], "off", {"friendly_name": "Car"})
+    hass.states.async_set(entities["charger"], "off", {"friendly_name": "Charger"})
+    hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+    await settle(hass)
+    found = issue(hass, entry, ISSUE_BLUEPRINT)
+    assert found is not None
+    assert found.translation_placeholders["automations"] == "- Car" + chr(10) + "- Charger"
+
+
 async def test_the_earlier_automation_off_is_no_repair_when_the_new_ones_are_on(hass, entry, automations, watchers) -> None:
     """The user tries the new automations first, or has moved on and turned the earlier one off."""
     watcher, entities = _split(hass, automations, watchers, entry, legacy="on")

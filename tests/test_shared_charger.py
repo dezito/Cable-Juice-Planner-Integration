@@ -135,6 +135,27 @@ def test_a_session_booked_from_the_power_without_any_price_is_not_booked_at_a_co
     assert engine.current_charging_session["start"] is None
 
 
+@pytest.mark.parametrize("priced", [False, True])
+def test_an_entry_with_a_unit_of_zero_is_priced_from_the_price_list_or_not_booked(monkeypatch, priced: bool) -> None:
+    """A unit of 0 on an open entry is how a failed or unpriced hour is written: it is no price."""
+    engine = _engine(monkeypatch, burst=None)
+    if not priced:
+        monkeypatch.setattr(engine, "_highest_buy_price", lambda start, now: None)
+    start = NOW - datetime.timedelta(minutes=10)
+    engine.charging_history_db[start] = {
+        "ended": ">", "kWh": 11.0, "emoji": "", "unit": 0.0, "start_charger_meter": LAST_END_METER, "end_charger_meter": LAST_END_METER,
+    }
+    engine.current_charging_session.update(start=start, charging_type="planned", start_charger_meter=LAST_END_METER)
+    snap = snapshot(NOW)
+    snap.states[METER], snap.charger_away = "unavailable", True
+    snap.buffers = {POWER: _rows((start, 11040.0))}
+    assert engine.run_job(snap, engine.book_unbooked_charging, True).error is None
+
+    assert (start in engine.charging_history_db) is priced
+    if priced:
+        assert engine.charging_history_db[start]["cost"] > 0 and engine.charging_history_db[start]["unit"] > 0
+
+
 def test_the_mark_against_reopening_survives_a_rebuild_of_the_history(monkeypatch) -> None:
     engine = _engine(monkeypatch, burst=None)
     start = NOW.replace(minute=0)

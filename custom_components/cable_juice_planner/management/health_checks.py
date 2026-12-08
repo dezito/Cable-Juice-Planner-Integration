@@ -1051,9 +1051,11 @@ class HealthWatcher:
         if judged:
             # the disabled ones by name; a group with none (deleted from automations.yaml) by its action sensor and a dash, so a
             # deleted automation is not hidden by a disabled one of another group
+            # the earlier blueprint's group (None) is only named when it is the only one lost: it is never forgotten, so after a
+            # move to the new automations it would be named besides them
             names = [
                 name for group in judged
-                for name in (disabled.get(group) or [f"{group or self._action_sensor} {NOTHING}"])
+                for name in (disabled.get(group) or ([] if group is None and len(judged) > 1 else [f"{group or self._action_sensor} {NOTHING}"]))
             ]
             self._set_issue(ISSUE_BLUEPRINT, True, {"automations": _lines(names)})
         elif dropped or (active and not lost):

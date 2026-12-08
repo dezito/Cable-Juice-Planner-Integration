@@ -198,7 +198,8 @@ class ChargerMeterSource:
             if not _finite(kwh) or kwh <= 0.1:
                 return 0.0
             price = entry.get("unit")
-            if not _finite(price):
+            if not _finite(price) or price == 0:
+                # an entry's unit of 0 is "no price known" (a failed or unpriced hour), not free charging
                 price = self._highest_buy_price(start, now)
             if not _finite(price):
                 # no price at all: nothing is booked (not a cost of 0, which would look like free charging)

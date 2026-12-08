@@ -556,7 +556,7 @@ to the file `cable_juice_planner_<prefix>_blueprint_setup.yaml` in the Home Assi
   cars of the charger that had an earlier automation with charger steps have the same (or the charger has one such car). When
   they differ the charger's automation has none and each car keeps its own in its car's automation, with a note; the same when
   only some of them have a restart (the car's automation runs it only while that car is on the charger, the charger's would run it
-  for the others too). A notification that only some have is once in the charger's automation (a car automation is made for it when the car has no car steps). When
+  for the others too). A notification that only some have is once in the charger's automation. A car automation is made for a restart that stays with the car, also when the car has no car steps. When
   one of them comes from an automation on the charger's own action sensor, which has no car automation to keep it in, the
   charger's automations are given as versions to choose from, each with its own. Add the car's own entities and restart to the car's automation if
   it has some.
