@@ -171,7 +171,7 @@ car without a cable sensor or a location is never chosen, also when the others a
 does not count. Nothing is found for something that was already plugged in when Home Assistant started, and the charger
 needs a status sensor.
 
-What you choose yourself, also *none*, is not changed until the next unplug. A car found automatically is dropped again
+What you choose yourself, also *none*, is not changed until the next unplug (after a restart of Home Assistant a *none* is asked once more, because the plug may have changed while it was down; the charger stays stopped until you answer). A car found automatically is dropped again
 (charging stops, and you are asked) when a second car reports a plug-in too, or when the found car shows its cable out
 for 2 minutes while the charger is still plugged in. That is also checked after a restart of Home Assistant: a found car
 whose cable already shows out is dropped after the same 2 minutes.

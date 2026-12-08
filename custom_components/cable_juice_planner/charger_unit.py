@@ -125,6 +125,9 @@ class ChargerUnit:
         self._plugged: bool | None = None  # the last status that surely said so: unavailable in between is no new plug-in
         # no more finding the car until the unplug: the user chose, or what the cars reported contradicted a choice
         self._no_auto = False
+        # a "none" that was stored before this start: the plug may have changed while Home Assistant was down, so the user is asked
+        # once more (the charger stays stopped meanwhile); the user's own answer or the unplug ends it
+        self._confirm_none = bool(entry.data.get(CONF_NO_CAR))
         self._detector = CarDetector(hass, self._evaluate_cars, self._chosen_car_unplugged)
         self.log = PlugLog(hass, entry.entry_id)
         self._detector.on_interval = self.log.set_interval
@@ -605,6 +608,7 @@ class ChargerUnit:
     @callback
     def _forget_no_car(self) -> None:
         """The user's "none" holds until the unplug."""
+        self._confirm_none = False
         if self.entry.data.get(CONF_NO_CAR):
             self.hass.config_entries.async_update_entry(
                 self.entry, data={key: value for key, value in self.entry.data.items() if key != CONF_NO_CAR}
@@ -615,6 +619,7 @@ class ChargerUnit:
     def user_chose(self) -> None:
         """The user's word stands until the unplug, also when it is "no car"."""
         self._provisional = False
+        self._confirm_none = False
         if self._plugged is not False:
             self._no_auto = True
 
@@ -637,7 +642,7 @@ class ChargerUnit:
             self._ask_later(None)
         if not self._held():
             self._forget_question()
-        elif self.entry.data.get(CONF_NO_CAR) and self._asked:
+        elif self.entry.data.get(CONF_NO_CAR) and self._asked and not self._confirm_none:
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
         elif not self._asked and not self._restoring and status in PLUGGED_STATUS and self._free_car() is None:
             self._ask_stop()
@@ -737,7 +742,7 @@ class ChargerUnit:
 
     @callback
     def _notify(self, coordinator) -> None:
-        if self.entry.data.get(CONF_NO_CAR):
+        if self.entry.data.get(CONF_NO_CAR) and not self._confirm_none:
             return  # the user has answered
         number = self.entry.data.get(CONF_CHARGER_NUMBER)
         title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)

@@ -154,10 +154,13 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 - [x] Second review of those fixes: "none" only on a further charger of the car, no question after it, a stored "none"
   also stops the car finding after a restart, a move that fails after booking leaves the car where it is, the guest's
   booking tested
-- [ ] Known edges (as when a single car's own sensor goes unavailable): a car whose setup fails for good leaves its last
-  decision on the charger's sensor, and the fail-safe then charges; an unplug while the car is set up again leaves that
-  decision until it has started. A stored "none" whose plug changed while Home Assistant was down holds the charger
-  stopped, without a question, until the next unplug
+- [x] A car whose setup fails for good leaves its last decision on the charger's sensor, and the fail-safe then charges.
+  Closed as a design decision: it is the same as a single car's own sensor going unavailable, and the decision with its old
+  `updated` is the only thing that still fires the fail-safe for that car (a stop there would remove it quietly)
+- [ ] An unplug while the car is set up again leaves its decision until it has started
+- [x] A stored "none" is asked again after a start (the plug may have changed while Home Assistant was down): the charger
+  stays stopped, the car is not chosen for the user, and the answer (or the unplug) ends it (`_confirm_none`). A reload of the
+  charger entry while it is plugged in and "none" is stored asks again too
 - [ ] Test gaps left from the review: unreadable meter on the new charger, a move during unload, restart while away,
   `_charger_group` of a moved car with a grid connection (the circuit of an empty charger in a shared circuit is tested)
 - [x] A charger no car can use shows a stop without `updated` (not `unknown`): the blueprint's fail-safe does not start it
@@ -173,7 +176,9 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 - [x] Seen in `ha-dev`: only a car that has started is found (chosen earlier, every car on the charger published no
   decision, which the blueprint's fail-safe ends in charging), and the charger forgets a choice at an unplug the chosen
   car cannot see because it is still starting
-- [ ] A car the user chooses while it is not started still leaves the charger's cars without a decision until it has
+- [x] A car the user chooses while it is not started: the charger shows a stop without `updated` while another car has
+  published (tested). Only when no car at all has started (a start of Home Assistant) it shows nothing until one has: a stop
+  there could end a charge that is running, and the fail-safe is minutes away
 - [ ] Low findings of the review (all end stopped or keep what was chosen): after a restart a found car whose cable
   already shows out is not checked again; after a quick swap of cars, reports that came before the former car was
   forgotten are not used

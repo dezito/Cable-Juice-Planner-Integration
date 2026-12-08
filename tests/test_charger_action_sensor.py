@@ -151,3 +151,17 @@ async def test_a_charger_whose_cars_have_not_started_shows_nothing_yet(hass: Hom
     assert charger_action_state(hass, charger.entry_id, None) == (None, {})
     car.runtime_data.started = True
     await _unload(hass, cars)
+
+
+async def test_a_car_chosen_before_it_has_started_shows_a_stop_while_another_car_has_published(hass: HomeAssistant) -> None:
+    """Not unknown: the blueprint's fail-safe would charge. (With no car started at all nothing is shown, as at a restart.)"""
+    first, second = cars = await _cars(hass, "one", "two")
+    _publish(hass, first, "charge", 16, 80)
+    second.runtime_data.started = False
+    await _choose_car(hass, "Cable Juice Planner (two)")
+    await hass.async_block_till_done()
+    state = hass.states.get(SENSOR)
+    assert state.state == "stop" and "updated" not in state.attributes and state.attributes["phase_1_amps"] == 0
+
+    second.runtime_data.started = True
+    await _unload(hass, cars)

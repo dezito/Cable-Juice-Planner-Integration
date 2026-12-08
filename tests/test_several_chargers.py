@@ -581,6 +581,38 @@ async def test_a_stored_no_car_choice_is_not_replaced_by_a_found_car_after_a_res
     await async_unload_and_join(hass, resident)
 
 
+async def test_a_stored_no_car_choice_is_asked_again_after_a_restart_and_the_answer_ends_it(hass: HomeAssistant) -> None:
+    """The plug may have changed while Home Assistant was down: stopped until the user says, but not without a question."""
+    set_source_states(hass)
+    _other_states(hass, "disconnected")
+    car = make_entry("one")
+    resident = make_entry("two", {**MOCK_OPTIONS, **OTHER})
+    await async_setup(hass, car)
+    await async_setup(hass, resident)
+    mine, other = car.data[CONF_DEFAULT_CHARGER], resident.data[CONF_DEFAULT_CHARGER]
+    await _give(hass, car, [mine, other])
+    _other_states(hass, "connected")
+    await _settle(hass)
+    charger = hass.config_entries.async_get_entry(other)
+    async_set_active_car(hass, charger, None)
+    await _settle(hass)
+    assert charger.data[CONF_NO_CAR] is True
+    persistent_notification.async_dismiss(hass, "cjp_charger_2_choose_car")
+    assert "cjp_charger_2_choose_car" not in persistent_notification._async_get_or_create_notifications(hass)
+
+    assert await hass.config_entries.async_reload(other)  # the restart
+    await _settle(hass)
+    assert "cjp_charger_2_choose_car" in persistent_notification._async_get_or_create_notifications(hass)
+    assert active_car_id(hass, other) is None and charger.data[CONF_NO_CAR] is True  # stopped, and not given to the only car
+
+    async_set_active_car(hass, charger, car.entry_id)
+    await _settle(hass)
+    assert active_car_id(hass, other) == car.entry_id and not charger.data.get(CONF_NO_CAR)
+
+    await async_unload_and_join(hass, car)
+    await async_unload_and_join(hass, resident)
+
+
 async def test_the_only_car_is_what_is_plugged_in_on_its_default_charger(hass: HomeAssistant) -> None:
     car, mine, other = await _two_chargers(hass)
     await _give(hass, car, [mine, other])
