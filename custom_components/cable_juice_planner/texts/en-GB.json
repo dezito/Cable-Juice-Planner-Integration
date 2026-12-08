@@ -14,7 +14,9 @@
     "charger_upgrade": {
       "car_line": "- **{car}** – charger: {charger}; backup: {backup}",
       "pending": "not linked yet (the car needs all its charger sensors)",
-      "no_backup": "none (it could not be made, see the log)"
+      "no_backup": "none (it could not be made, see the log)",
+      "notification_title": "Cable Juice Planner: your setup was converted to charger entries",
+      "notification_message": "The update has converted your setup automatically. A car with its own charger needs nothing from you.\n\n**What was done**\n{cars}\n\nWhat is new, and how to set up the automations again, is in the repair *Cable Juice Planner: your setup was converted to charger entries* under **Settings → System → Repairs**."
     },
     "common": {
       "distance_type": "km",

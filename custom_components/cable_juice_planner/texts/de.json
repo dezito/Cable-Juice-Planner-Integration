@@ -14,7 +14,9 @@
     "charger_upgrade": {
       "car_line": "- **{car}** – Ladestation: {charger}; Backup: {backup}",
       "pending": "noch nicht verknüpft (das Auto braucht alle seine Ladestations-Sensoren)",
-      "no_backup": "keines (es ließ sich nicht erstellen, siehe Protokoll)"
+      "no_backup": "keines (es ließ sich nicht erstellen, siehe Protokoll)",
+      "notification_title": "Cable Juice Planner: Deine Einrichtung wurde auf Ladestationen umgestellt",
+      "notification_message": "Das Update hat deine Einrichtung automatisch umgestellt. Ein Auto mit eigener Ladestation braucht nichts von dir.\n\n**Was gemacht wurde**\n{cars}\n\nWas neu ist und wie du die Automatisierungen neu einrichtest, steht in der Reparatur *Cable Juice Planner: Deine Einrichtung wurde auf Ladestationen umgestellt* unter **Einstellungen → System → Reparaturen**."
     },
     "common": {
       "distance_type": "km",

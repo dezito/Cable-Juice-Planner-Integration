@@ -14,7 +14,9 @@
     "charger_upgrade": {
       "car_line": "- **{car}** – lader: {charger}; backup: {backup}",
       "pending": "ikke koblet endnu (bilen skal have alle sine lader-sensorer)",
-      "no_backup": "ingen (den kunne ikke laves, se loggen)"
+      "no_backup": "ingen (den kunne ikke laves, se loggen)",
+      "notification_title": "Cable Juice Planner: din opsætning er lavet om til lader-enheder",
+      "notification_message": "Opdateringen har lavet din opsætning om automatisk. En bil med sin egen lader kræver intet af dig.\n\n**Hvad der er gjort**\n{cars}\n\nHvad der er nyt, og hvordan du laver automationerne igen, står i reparationen *Cable Juice Planner: din opsætning er lavet om til lader-enheder* under **Indstillinger → System → Reparationer**."
     },
     "common": {
       "distance_type": "km",

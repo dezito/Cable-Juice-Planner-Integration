@@ -785,6 +785,12 @@ async def test_an_upgraded_car_gets_a_notice_with_its_backup_and_its_charger(has
     assert notice is not None
     cars = notice.translation_placeholders["cars"]
     assert path.name in cars and charger.title in cars
+    # the same said in the notifications (the bell), with the cars and a pointer to the repair
+    from homeassistant.components.persistent_notification import _async_get_or_create_notifications  # noqa: PLC0415
+
+    notification = _async_get_or_create_notifications(hass)["cjp_upgrade_charger_units"]
+    assert notification["title"] == "Cable Juice Planner: your setup was converted to charger entries"
+    assert path.name in notification["message"] and charger.title in notification["message"] and "Repairs" in notification["message"]
     await async_unload_and_join(hass, mock_entry)
 
 

@@ -3,13 +3,16 @@
 It is only made for cars that are migrated from an older version, never for a new car. It says what was done and what is
 new, and is made again as each car is linked to its charger, so it ends up listing every car with its charger and backup.
 The repair is persistent: it stays over a restart of Home Assistant until the user ignores it. Its text is in the
-translations (issues.charger_upgrade); only the line of each car is made here, in the language of the car.
+translations (issues.charger_upgrade); only the line of each car is made here, in the language of the car. A short
+notification (the bell) with the same title and the cars says it too and points to the repair; it is made again with each car
+that is linked, and is gone after a restart or when it is dismissed.
 """
 from __future__ import annotations
 
 import logging
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -69,3 +72,4 @@ async def _async_show(hass: HomeAssistant) -> None:
         hass, DOMAIN, NOTICE_ID, is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.WARNING,
         translation_key=NOTICE_KEY, translation_placeholders={"cars": cars},
     )
+    persistent_notification.async_create(hass, t("notification_message", cars=cars), title=t("notification_title"), notification_id=NOTICE_ID)
