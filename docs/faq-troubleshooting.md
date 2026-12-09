@@ -108,33 +108,33 @@ uses those cards. The repair goes away when the copy is clean or the dashboard i
 
 ## Going back from version 2.0 to version 1.x
 
-Version 2.0 adds a *charger* entry for each charger. This version (and later 1.x versions) can be installed over a
-setup that was upgraded to 2.0, and it then does this:
+Version 2.0 adds a *charger* entry for each charger. A 1.x version that has this support (see the end of this section) can be
+installed over a setup that was upgraded to 2.0, and 1.x then does this:
 
 - Your cars keep working. Each car has the settings of its charger in its own options, including the charger's limits
-  (maximum amps and phases), which this version applies too.
+  (maximum amps and phases), which 1.x applies as well.
 - The charger entries stay in place but are not set up: they show *Failed to set up* with a text that says they were made by
   a newer version. Do not delete them if you plan to update again. Deleting one deletes nothing else.
 - A new car cannot be given a prefix like `charger_1`, as 2.0 uses these names for its chargers.
 
 Before you go back:
 
-- **Several cars on one charger:** this version does not know that a charger is shared. Each of these cars sees the charger's
+- **Several cars on one charger:** 1.x does not know that a charger is shared. Each of these cars sees the charger's
   plug status and energy meter as its own, plans for it, and counts the same energy twice. Turn off all but one of them
-  (disable the others) while you are on this version.
-- **Automations from the blueprint *Cable Juice Planner - charger* (2.0):** they read the action sensor of a charger, which this
-  version does not have. When a sensor is unavailable, the fail-safe starts charging after its delay, outside the plan and
-  without load balancing. Switch these automations back to the earlier blueprint *Cable Juice Planner - charger control*,
+  (disable the others) while you are on 1.x.
+- **Automations from the blueprint *Cable Juice Planner - charger* (2.0):** they read the action sensor of a charger, which 1.x
+  does not have. When a sensor is unavailable, the fail-safe starts charging after its delay, outside the plan and
+  without load balancing. Switch these automations back to the 1.x blueprint *Cable Juice Planner - charger control*,
   or turn them off, before you go back. The blueprint *car* of 2.0 reads the car's own action sensor and keeps working, but
   without a charger status or power sensor: it does not wait for the charger.
 - **After the downgrade** a repair *New version of the blueprint* may be raised for *charger control*, because the file of 2.0 is not
-  the one of this version. It is harmless and goes away when you update the blueprint.
+  the one of 1.x. It is harmless and goes away when you update the blueprint.
 
 **Back to the state before the upgrade (optional).** When 2.0 upgraded a car it saved its settings and databases in
-`/config/cable_juice_planner_backups/` (a file ending in `_before_migration.json`). As long as that file is there, this version
-shows the repair *<entry name> was upgraded by Cable Juice Planner 2.0* for the car. Select **Submit** in it to restore that file: the car
-has the settings and the history it had before 2.0, and what was recorded since, also by this version, is lost (the current state is saved first in a
-`before_import` file in the same folder). What 2.0 added to the car's options (the limits of its charger) is removed. The car's entry is put back to the version this one knows, so it is upgraded again
+`/config/cable_juice_planner_backups/` (a file ending in `_before_migration.json`). As long as that file is there, 1.x
+shows a repair for the car. Its title is the car's name followed by *was upgraded by Cable Juice Planner 2.0*. Select **Submit** in it to restore that file: the car
+has the settings and the history it had before 2.0, and what was recorded since, also by 1.x, is lost (the current state is saved first in a
+`before_import` file in the same folder). What 2.0 added to the car's options (the limits of its charger) is removed. The car's entry is put back to the version 1.x knows, so it is upgraded again
 if you update to 2.0, and it finds its charger entry again when the charger sensors are the same as before (otherwise 2.0 makes a new one). Nothing is restored unless you submit. Ignore the repair to keep the
 car as it is, which is the better choice when you only go back for a while. The charger entries made by 2.0 are never deleted
 by the repair.
