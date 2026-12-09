@@ -371,8 +371,13 @@ diagnostic sensors `*_chargers`, `cjp_charger_<n>_cars` and `cjp_site_chargers`.
 
 The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
 
-- **Test in Home Assistant with a beta.** Create a GitHub prerelease tagged
-  `v2.0.0-beta.<n>` that targets this branch. `release.yml` sets the manifest
+- **Test in Home Assistant with a beta.** Run the workflow *Draft release* (Actions) with
+  *Use workflow from* set to `feature/charger-units` and the tag `v2.0.0-beta.<n>` (or empty tag
+  and *beta* ticked): it takes the notes from this branch and the draft prerelease targets it.
+  Run from `main` it would describe `main` (nothing new) and fail with "Claude did not write
+  .release/notes.md". Merge `main` and `develop` into this branch first, so that the notes compare
+  with the latest release without showing its changes as removed. Then publish the draft.
+  `release.yml` sets the manifest
   version from the tag (the value in the file is overwritten, do not edit it),
   validates it with `.github/check_version.py` and attaches the zip. In HACS turn
   on "Show beta versions" for the integration. Users without that switch keep

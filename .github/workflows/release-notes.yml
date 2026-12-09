@@ -7,6 +7,9 @@ name: Draft release
 # and the workflow creates (or updates) a DRAFT release with them. Review the
 # draft and press Publish; release.yml then attaches the zip.
 # Needs the repository secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`).
+# The release is made from the branch chosen under "Use workflow from": the notes cover that
+# branch since the previous release, and the draft release targets it. Choose the default
+# branch for a normal release, or e.g. feature/charger-units for a 2.0 beta.
 
 on:
   workflow_dispatch:
@@ -45,12 +48,12 @@ jobs:
       RELEASE_TYPE: ${{ inputs.beta && 'beta' || 'stable' }}
       BUMP: ${{ inputs.bump }}
       PREVIOUS_INPUT: ${{ inputs.previous_tag }}
-      TARGET: ${{ github.event.repository.default_branch }}
+      TARGET: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Collect release context
