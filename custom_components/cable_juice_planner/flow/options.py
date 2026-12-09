@@ -104,6 +104,13 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         return self.async_create_entry(data=upgrade_options(self._options))
 
 
+class CJPChargerOptionsFlow(OptionsFlow):
+    """A charger entry of Cable Juice Planner 2.0 has nothing to change in this version."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_abort(reason="charger_needs_newer_version")
+
+
 class CJPSiteOptionsFlow(OptionsFlow):
     """Change the shared grid connection."""
 

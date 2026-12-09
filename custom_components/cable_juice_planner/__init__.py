@@ -12,7 +12,7 @@ from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -25,6 +25,8 @@ from .management.backup import BACKUP_DIR, async_export, async_get_stored_state,
 from .const import (
     CONF_ENTITY_PREFIX,
     CONF_SITE,
+    is_car_entry,
+    is_charger_entry,
     DOMAIN,
     PLATFORMS,
     SERVICE_ADD_PUBLIC_CHARGING,
@@ -52,6 +54,7 @@ from .management.blueprint_install import async_install_blueprints
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, dashboard_issue_id
 from .management.dependency_checks import remove_issues
 from .management.frontend import async_load_cards, async_unload_cards
+from .management.downgrade import CHARGER_UNITS_MINOR, async_check_downgrade, async_remove_downgrade_issue
 from .management.voltage_issue import async_check_voltage, async_remove_voltage_issue
 from .management.health_checks import async_remove_health_store
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
@@ -114,6 +117,11 @@ def _coordinators(hass: HomeAssistant, call: ServiceCall) -> list[CJPCoordinator
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the Cable Juice Planner services."""
+    from .flow.entry import CJPConfigFlow  # noqa: PLC0415 - (the version this one knows)
+
+    if CJPConfigFlow.MINOR_VERSION < CHARGER_UNITS_MINOR:
+        # the notice of 2.0 about the conversion to charger entries has no text in a version that does not know chargers
+        ir.async_delete_issue(hass, DOMAIN, "cjp_upgrade_charger_units")
 
     async def _debug_info(call: ServiceCall) -> ServiceResponse:
         output = {}
@@ -148,7 +156,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def _import_data(call: ServiceCall) -> None:
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
-        if entry is None or entry.domain != DOMAIN or entry.data.get(CONF_SITE):
+        if entry is None or entry.domain != DOMAIN or not is_car_entry(entry):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="not_an_instance",
@@ -217,6 +225,10 @@ async def _async_run_after_home_assistant_started(
 async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     if entry.data.get(CONF_SITE):
         return await _async_setup_site(hass, entry)
+    if is_charger_entry(entry):
+        # made by Cable Juice Planner 2.0 (a setup that went back to this version): not set up, not changed, not deleted. The car
+        # entries have their charger's settings in their own options and run as before; updating makes it work again
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="charger_needs_newer_version")
     coordinator = CJPCoordinator(hass, entry)
     entry.runtime_data = coordinator
     await coordinator.async_setup()
@@ -235,6 +247,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     # checked on every setup: a changed voltage reloads the entry (management/voltage_issue.py)
     async_check_voltage(hass, entry)
+    # an entry that a newer version (2.0) upgraded: the repair that offers the backup from before it
+    from .flow.entry import CJPConfigFlow  # noqa: PLC0415 - (the version this one knows)
+
+    await async_check_downgrade(hass, entry, CJPConfigFlow.MINOR_VERSION)
     if coordinator.config.get("dashboard"):
         await _async_run_after_home_assistant_started(
             hass,
@@ -395,6 +411,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool
             hass.data.get(DOMAIN, {}).pop("site", None)
             await entry.runtime_data.async_stop()
         return unloaded
+    if is_charger_entry(entry):
+        return True
     # a running test of the charger automation puts the plan back first: with the entities gone nothing can publish it
     if (coordinator := getattr(entry, "runtime_data", None)) is not None:
         await coordinator.async_unload_charger_test()
@@ -410,11 +428,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         ir.async_delete_issue(hass, DOMAIN, phase_units_issue_id(entry.entry_id))
         ir.async_delete_issue(hass, DOMAIN, fuse_issue_id(entry.entry_id))
         return
+    if is_charger_entry(entry):
+        return  # nothing of its own: no backup, no databases (the plug log of 2.0 is left for it)
     from .management.storage import CJPStorage  # noqa: PLC0415
 
     remove_issues(hass, entry.entry_id)
     ir.async_delete_issue(hass, DOMAIN, f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}")
     async_remove_voltage_issue(hass, entry.entry_id)
+    async_remove_downgrade_issue(hass, entry.entry_id)
     try:
         await async_remove_health_store(hass, entry.entry_id)
     except Exception:  # noqa: BLE001 - a health store that can't be deleted must not stop the backup below

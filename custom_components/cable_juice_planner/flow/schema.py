@@ -18,6 +18,7 @@ from ..utils.solcast import SOLCAST_PLATFORM
 
 PREFIX_RE = re.compile(r"^(?:[a-z][a-z0-9_]{0,40})?$")  # optional, entity ids are cjp_<prefix>_*
 RESERVED_PREFIXES = {"site"}  # sensor.cjp_site_* belong to the shared grid connection
+CHARGER_PREFIX_RE = re.compile(r"^charger_\d+$")  # sensor.cjp_charger_<n>_* belong to charger <n> (new cars only)
 IMPORT_NONE = "none"
 BACKUP_EXPORT = "export"
 CRON_INTERVALS = ["1", "2", "3", "4", "5", "6", "10", "12", "15", "20", "30"]

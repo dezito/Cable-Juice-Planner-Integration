@@ -1435,7 +1435,8 @@
     "abort": {
       "backup_exported": "Kopia zapasowa została zapisana jako **{file}**.",
       "backup_imported": "Zaimportowano **{file}**, integracja została ponownie załadowana.",
-      "backup_failed": "Import nie powiódł się: {error}"
+      "backup_failed": "Import nie powiódł się: {error}",
+      "charger_needs_newer_version": "Ten wpis ładowarki został utworzony przez nowszą wersję Cable Juice Planner (2.0). Ta wersja nie może go używać, ale Twoje samochody działają jak dotąd. Pozostaw wpis i zaktualizuj, aby znów go używać."
     }
   },
   "selector": {
@@ -2087,6 +2088,12 @@
     },
     "not_an_instance": {
       "message": "{entry_id} nie jest instancją Cable Juice Planner"
+    },
+    "charger_needs_newer_version": {
+      "message": "Ten wpis ładowarki został utworzony przez nowszą wersję Cable Juice Planner (2.0). Ta wersja nie może go używać, ale Twoje samochody działają jak dotąd. Pozostaw wpis i zaktualizuj, aby znów go używać."
+    },
+    "restore_not_possible": {
+      "message": "Samochodu nie można teraz przywrócić: musi być skonfigurowany i nadal być samochodem zaktualizowanym przez Cable Juice Planner 2.0."
     }
   },
   "issues": {
@@ -2191,6 +2198,20 @@
     "dashboard_custom_old_cards": {
       "title": "Zapisany panel używa starych kart",
       "description": "Zapisana kopia panelu Cable Juice Planner dla {name} nadal używa kart z wcześniejszych wersji (ApexCharts, Config Template lub Timer Bar). Karty integracji je zastępują, więc kopia może pokazywać błędy. Zresetuj panel przyciskiem Resetuj pulpit w integracji, aby uzyskać nowe karty, albo popraw kopię. Komunikat zniknie, gdy kopia będzie czysta lub panel zostanie zresetowany."
+    },
+    "downgraded_from_charger_units": {
+      "title": "{name} został zaktualizowany przez Cable Juice Planner 2.0",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Wróć do stanu {name} sprzed aktualizacji",
+            "description": "**{name}** został zaktualizowany przez Cable Juice Planner 2.0, a Ty używasz teraz wcześniejszej wersji. Samochód działa tak, jak jest. Przed aktualizacją jego ustawienia i historia zostały zapisane w `{file}` ({created}).\n\nWybierz **Zatwierdź**, aby przywrócić ten stan: ustawienia i historia samochodu wrócą do stanu sprzed aktualizacji, a wszystko, co zapisano od tego czasu, także w tej wersji, zostanie utracone (obecny stan jest wcześniej zapisywany w pliku `before_import`, więc możesz go znów zaimportować). Wpisy ładowarek utworzone przez 2.0 nie są usuwane, a samochód zostanie zaktualizowany ponownie, jeśli zaktualizujesz do 2.0.\n\nZignoruj tę naprawę, aby zostawić samochód bez zmian, na przykład jeśli planujesz ponowną aktualizację."
+          }
+        },
+        "abort": {
+          "restore_failed": "Przywracanie nie powiodło się: {error}"
+        }
+      }
     }
   }
 }
