@@ -67,3 +67,7 @@
       url: "/migration.html"
     - title: "FAQ and troubleshooting"
       url: "/faq-troubleshooting.html"
+- title: "About"
+  pages:
+    - title: "The story behind CJP"
+      url: "/history.html"

@@ -50,3 +50,9 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 | [Recipes](cookbook.md) | typical setups: no car integration, solar with a fixed sell price, together with BattMind … |
 | [Switching from the PyScript version](migration.md) | import of configuration and databases |
 | [FAQ and troubleshooting](faq-troubleshooting.md) | "why doesn't it charge now?", logs and debug info |
+
+## About
+
+| Page | Content |
+|---|---|
+| [The story behind CJP](history.md) | from a Jython script in openHAB through PyScript to the HACS integration |
