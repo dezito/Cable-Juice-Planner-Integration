@@ -365,6 +365,34 @@ $env:HA_DEV_INSTANCE = 'charger-units'
 
 Settings → Devices & services → Cable Juice Planner. The links show on the device pages and in the
 diagnostic sensors `*_chargers`, `cjp_charger_<n>_cars` and `cjp_site_chargers`.
+
+## Releasing this as 2.0 while `develop` carries on
+
+The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
+
+- **Test in Home Assistant with a beta.** Create a GitHub prerelease tagged
+  `v2.0.0-beta.<n>` that targets this branch. `release.yml` sets the manifest
+  version from the tag (the value in the file is overwritten, do not edit it),
+  validates it with `.github/check_version.py` and attaches the zip. In HACS turn
+  on "Show beta versions" for the integration. Users without that switch keep
+  getting the latest stable `1.x`. Pushing and creating the release is done by the
+  maintainer, not by an agent.
+- **Back up Home Assistant first.** The upgrade converts the entries to charger
+  entries (config entry version 2) and no 1.x build can read them again; see
+  "Going back to `develop`" under Known risks.
+- **Fixes for 1.x** go on `develop` and are released as `v1.3.x`. Merge `develop`
+  into this branch often so the conflicts stay small; `develop` was already 5
+  commits ahead when this note was written.
+- **Config entry minor version collision.** The migration here is guarded by
+  `entry.version == 2 and entry.minor_version < 8`, and `develop` has
+  `MINOR_VERSION = 7` committed. Uncommitted work on `develop` also uses 8. Whichever
+  side merges second must take the next free minor version, in `flow/entry.py`
+  and in the guard in `__init__.py`, or entries migrated by one side skip the
+  other side's migration. Decide the numbers before the first merge.
+- **Check before the first beta:** which branch the stable `v1.x` tags are cut
+  from (they are not on any local branch), so the 1.x and 2.0 releases cannot be
+  mixed up. `main` is far behind `develop`.
+
 ## Not yet decided or checked
 
 - A repair when two charger entries share only some sensors (today they are simply separate).
