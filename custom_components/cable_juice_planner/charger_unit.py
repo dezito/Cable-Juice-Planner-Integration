@@ -1590,6 +1590,20 @@ async def async_link_car(hass: HomeAssistant, car_id: str) -> None:
         car = hass.config_entries.async_get_entry(car_id)
         if car is None or not is_car_entry(car):
             return
+        # a charger entry that was deleted while this setup ran an older version (1.x, which does not tidy the links of 2.0): the
+        # same as when it is removed here, the car has no charger and none is made for it
+        known = {entry.entry_id for entry in charger_entries(hass)}
+        stale = {
+            entry_id
+            for entry_id in (*(car.data.get(CONF_CHARGERS) or []), car.data.get(CONF_DEFAULT_CHARGER), car.data.get(CONF_CURRENT_CHARGER))
+            if entry_id and entry_id not in known
+        }
+        for entry_id in sorted(stale):
+            async_unlink_charger(hass, entry_id)
+        if stale:
+            car = hass.config_entries.async_get_entry(car_id)
+            if car is None:
+                return
         key = charger_key(car.options)
         if key is None:
             # no complete charger sensors: a marked car stays marked until it has them

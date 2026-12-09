@@ -426,6 +426,26 @@ async def test_a_removed_charger_does_not_come_back(hass: HomeAssistant) -> None
     await _unload(hass, car)
 
 
+async def test_links_to_a_charger_deleted_in_an_older_version_are_removed_like_a_removal_here(hass: HomeAssistant) -> None:
+    """2.0 -> 1.x (which does not tidy these links) -> 2.0: the car has no charger and none is made, as after a removal here."""
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    (charger,) = charger_entries(hass)
+    other = car.data[CONF_CHARGERS]
+    assert other == [charger.entry_id]
+    await _unload(hass, car)
+    # the charger is deleted while the car is not set up by this version: its entry id is still in the car
+    hass.config_entries.async_update_entry(car, data={**car.data, CONF_CHARGERS: ["gone", *other], CONF_DEFAULT_CHARGER: "gone", "current_charger": "gone"})
+    await hass.config_entries.async_remove(charger.entry_id)
+    hass.config_entries.async_update_entry(car, data={**car.data, CONF_CHARGERS: ["gone", charger.entry_id], CONF_DEFAULT_CHARGER: "gone", "current_charger": "gone"})
+    await hass.config_entries.async_setup(car.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert car.data[CONF_CHARGERS] == [] and car.data[CONF_DEFAULT_CHARGER] is None and "current_charger" not in car.data
+    assert not charger_entries(hass)
+    await _unload(hass, car)
+
+
 async def test_chargers_are_connected_via_the_grid_connection(hass: HomeAssistant) -> None:
     set_source_states(hass)
     car = make_entry("one")
