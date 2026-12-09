@@ -386,12 +386,17 @@ The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
 - **Config entry minor version.** `develop` now uses minor version 8 for the consumption
   history (`HISTORY_DAYS_VERSION`), so the charger entry migration is minor version 9
   (`flow/entry.py` `MINOR_VERSION`, the guard `entry.minor_version < 9` in `__init__.py`).
-  The order in `async_migrate_entry` is history (8), then chargers (9). A dev entry that
-  was migrated by this branch before the merge sits at 8 and skips the history step; real
-  entries come from 7 or older and run both. The next change to either side takes 10.
+  The order in `async_migrate_entry` is history (8), then chargers (9). Release 1.3.2 already
+  contains the history step, so an entry from the released 1.x is at 2.8 and only runs the
+  charger step; entries older than that run both (`tests/test_init.py`, parametrised over
+  2.2, 2.7 and 2.8). A dev entry that this branch had migrated to 8 before the merge is migrated
+  again: the car is marked again, gets a new backup and a new notice, and `async_link_car` may
+  create a charger if none matches its sensors (a charger the user removed can come back once).
+  `ha-dev/devcontainer/old_setup.py` now makes a car at 2.8 for that reason. The next change to
+  either side takes 10.
 - **Check before the first beta:** which branch the stable `v1.x` tags are cut
   from (they are not on any local branch), so the 1.x and 2.0 releases cannot be
-  mixed up. `main` is far behind `develop`.
+  mixed up. `main` is far behind `develop`; `v1.3.2` is a merge of a pull request from `develop`.
 
 ## Not yet decided or checked
 
@@ -401,3 +406,9 @@ The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
 - Most seeded `ha-dev` cars share the simulator's charger sensors, so conversion
   puts them on one charger. Good for testing that case; the two priority cars have
   their own power sensors.
+- The backfill of the consumption history (`coordinator/refresh.py`, `_async_power_values_backfill()`) reads
+  only the charger the car has at start (`charger_power_entity_id`). A car that uses several chargers
+  has the power of another of its chargers counted as house consumption in a backfilled hour where it
+  charged there, while the live values (`derive_power_values()`) use the charger of that hour. The
+  error is on the careful side (less expected solar surplus) and only touches days that are missing.
+  Fix: take the power sensors of all the car's chargers (`chargers_of`) into the backfill.

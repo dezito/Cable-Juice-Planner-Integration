@@ -236,7 +236,7 @@ async def test_restoring_an_old_backup_without_a_country_puts_the_entry_in_denma
     assert loaded_entry.options["price_country"] == "DK"
 
 
-@pytest.mark.parametrize(("version", "expected"), [(None, 56), (7, 56), (8, 15), ("8", 56), (True, 56)], ids=["missing", "old", "current", "text", "bool"])
+@pytest.mark.parametrize(("version", "expected"), [(None, 56), (7, 56), (8, 15), (9, 15), ("8", 56), (True, 56)], ids=["missing", "old", "released", "current", "text", "bool"])
 async def test_restoring_a_backup_upgrades_the_old_default_consumption_history(hass: HomeAssistant, config_dir: Path, loaded_entry, version, expected) -> None:
     """A backup written before 2.8 (no or no valid "options_version") with 15 days gets 56; from 2.8 its 15 is the user's."""
     response = await hass.services.async_call(DOMAIN, "export_data", {}, blocking=True, return_response=True)

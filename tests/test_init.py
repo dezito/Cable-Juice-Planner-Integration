@@ -794,6 +794,35 @@ async def test_an_upgraded_car_gets_a_notice_with_its_backup_and_its_charger(has
     await async_unload_and_join(hass, mock_entry)
 
 
+@pytest.mark.parametrize("minor", [2, 7, 8], ids=["from_2.2", "from_2.7", "from_2.8_the_released_1x"])
+async def test_a_car_of_every_released_minor_version_ends_on_2_9_with_backup_notice_and_charger(
+    hass: HomeAssistant, mock_entry, real_migration_backup, real_upgrade_notice, minor
+) -> None:
+    """2.8 is what version 1.3.2 stores (the history migration is released): it only runs the charger step. Older entries run both."""
+    import json  # noqa: PLC0415
+
+    from custom_components.cable_juice_planner.charger_unit import charger_entries  # noqa: PLC0415
+    from custom_components.cable_juice_planner.const import CONF_NEEDS_CHARGER  # noqa: PLC0415
+
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_entry, options={**mock_entry.options, "power_values_db_data_to_save": 15}, minor_version=minor)
+    set_source_states(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert mock_entry.minor_version == 9
+    # the history is 56 days only for an entry that had not been through that step (2.8 keeps the user's 15)
+    assert mock_entry.options["power_values_db_data_to_save"] == (15 if minor == 8 else 56)
+    assert CONF_NEEDS_CHARGER not in mock_entry.data  # the mark is removed when the car has its charger
+    [charger] = charger_entries(hass)
+    [path] = _migration_backups(real_migration_backup)
+    backup = json.loads(path.read_text(encoding="utf-8"))
+    assert backup["options_version"] == 8  # a backup is never older than the history step
+    assert backup["options"]["power_values_db_data_to_save"] == (15 if minor == 8 else 56)
+    notice = _upgrade_notice(hass)
+    assert notice is not None and path.name in notice.translation_placeholders["cars"] and charger.title in notice.translation_placeholders["cars"]
+    await async_unload_and_join(hass, mock_entry)
+
+
 async def test_the_upgrade_notice_is_in_the_language_of_the_car(hass: HomeAssistant, mock_entry, real_upgrade_notice) -> None:
     mock_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(mock_entry, options={**mock_entry.options, "language": "da"})
