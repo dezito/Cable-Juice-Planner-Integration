@@ -6,6 +6,7 @@ from typing import Any
 
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow, RepairsFlowResult
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from .management.blueprint_install import async_update_blueprint
 from .management.downgrade import DOWNGRADE_ISSUE, async_restore_before_upgrade
@@ -41,7 +42,10 @@ class DowngradeRestoreFlow(ConfirmRepairFlow):
         if user_input is not None:
             from .flow.entry import CJPConfigFlow  # noqa: PLC0415 - (the version this one knows)
 
-            await async_restore_before_upgrade(self.hass, self._entry_id, self._name, CJPConfigFlow.MINOR_VERSION)
+            try:
+                await async_restore_before_upgrade(self.hass, self._entry_id, self._name, CJPConfigFlow.MINOR_VERSION)
+            except HomeAssistantError as err:
+                return self.async_abort(reason="restore_failed", description_placeholders={"error": str(err)})
         return await super().async_step_confirm(user_input)
 
 

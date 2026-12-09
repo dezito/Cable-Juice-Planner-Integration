@@ -54,7 +54,7 @@ from .management.blueprint_install import async_install_blueprints
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, dashboard_issue_id
 from .management.dependency_checks import remove_issues
 from .management.frontend import async_load_cards, async_unload_cards
-from .management.downgrade import async_check_downgrade, async_remove_downgrade_issue
+from .management.downgrade import CHARGER_UNITS_MINOR, async_check_downgrade, async_remove_downgrade_issue
 from .management.voltage_issue import async_check_voltage, async_remove_voltage_issue
 from .management.health_checks import async_remove_health_store
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
@@ -117,8 +117,11 @@ def _coordinators(hass: HomeAssistant, call: ServiceCall) -> list[CJPCoordinator
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the Cable Juice Planner services."""
-    # the notice of 2.0 about the conversion to charger entries has no text in this version
-    ir.async_delete_issue(hass, DOMAIN, "cjp_upgrade_charger_units")
+    from .flow.entry import CJPConfigFlow  # noqa: PLC0415 - (the version this one knows)
+
+    if CJPConfigFlow.MINOR_VERSION < CHARGER_UNITS_MINOR:
+        # the notice of 2.0 about the conversion to charger entries has no text in a version that does not know chargers
+        ir.async_delete_issue(hass, DOMAIN, "cjp_upgrade_charger_units")
 
     async def _debug_info(call: ServiceCall) -> ServiceResponse:
         output = {}

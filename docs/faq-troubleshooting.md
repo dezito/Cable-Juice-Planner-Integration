@@ -132,15 +132,15 @@ Before you go back:
 
 **Back to the state before the upgrade (optional).** When 2.0 upgraded a car it saved its settings and databases in
 `/config/cable_juice_planner_backups/` (a file ending in `_before_migration.json`). As long as that file is there, this version
-shows the repair *<car name> was upgraded by Cable Juice Planner 2.0* for the car. Select **Submit** in it to restore that file: the car
-has the settings and the history it had before 2.0, and what 2.0 recorded since is lost (the current state is saved first in a
-`before_import` file in the same folder). The car's entry is put back to the version this one knows, so it is upgraded again
-if you update to 2.0, and it finds its charger entry again. Nothing is restored unless you submit. Ignore the repair to keep the
+shows the repair *<entry name> was upgraded by Cable Juice Planner 2.0* for the car. Select **Submit** in it to restore that file: the car
+has the settings and the history it had before 2.0, and what was recorded since, also by this version, is lost (the current state is saved first in a
+`before_import` file in the same folder). What 2.0 added to the car's options (the limits of its charger) is removed. The car's entry is put back to the version this one knows, so it is upgraded again
+if you update to 2.0, and it finds its charger entry again when the charger sensors are the same as before (otherwise 2.0 makes a new one). Nothing is restored unless you submit. Ignore the repair to keep the
 car as it is, which is the better choice when you only go back for a while. The charger entries made by 2.0 are never deleted
 by the repair.
 
 Only 1.x versions that have this support can be installed over 2.0. Older ones load a charger entry as a car. To go back
-to one of those, delete the charger entries first, then restore the backup as described above.
+to one of those, delete the charger entries first, then import the backup file with the `import_data` service (restore configuration on), and install the older version.
 
 ## A database file was corrupt
 

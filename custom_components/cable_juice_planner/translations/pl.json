@@ -2091,6 +2091,9 @@
     },
     "charger_needs_newer_version": {
       "message": "Ten wpis ładowarki został utworzony przez nowszą wersję Cable Juice Planner (2.0). Ta wersja nie może go używać, ale Twoje samochody działają jak dotąd. Pozostaw wpis i zaktualizuj, aby znów go używać."
+    },
+    "restore_not_possible": {
+      "message": "Samochodu nie można teraz przywrócić: musi być skonfigurowany i nadal być samochodem zaktualizowanym przez Cable Juice Planner 2.0."
     }
   },
   "issues": {
@@ -2202,8 +2205,11 @@
         "step": {
           "confirm": {
             "title": "Wróć do stanu {name} sprzed aktualizacji",
-            "description": "**{name}** został zaktualizowany przez Cable Juice Planner 2.0, a Ty używasz teraz wcześniejszej wersji. Samochód działa tak, jak jest. Przed aktualizacją jego ustawienia i historia zostały zapisane w `{file}` ({created}).\n\nWybierz **Zatwierdź**, aby przywrócić ten stan: ustawienia i historia samochodu wrócą do stanu sprzed aktualizacji, a wszystko, co 2.0 zapisało od tego czasu, zostanie utracone (obecny stan jest wcześniej zapisywany w pliku `before_import`, więc możesz go znów zaimportować). Wpisy ładowarek utworzone przez 2.0 nie są usuwane, a samochód zostanie zaktualizowany ponownie, jeśli zaktualizujesz do 2.0.\n\nZignoruj tę naprawę, aby zostawić samochód bez zmian, na przykład jeśli planujesz ponowną aktualizację."
+            "description": "**{name}** został zaktualizowany przez Cable Juice Planner 2.0, a Ty używasz teraz wcześniejszej wersji. Samochód działa tak, jak jest. Przed aktualizacją jego ustawienia i historia zostały zapisane w `{file}` ({created}).\n\nWybierz **Zatwierdź**, aby przywrócić ten stan: ustawienia i historia samochodu wrócą do stanu sprzed aktualizacji, a wszystko, co zapisano od tego czasu, także w tej wersji, zostanie utracone (obecny stan jest wcześniej zapisywany w pliku `before_import`, więc możesz go znów zaimportować). Wpisy ładowarek utworzone przez 2.0 nie są usuwane, a samochód zostanie zaktualizowany ponownie, jeśli zaktualizujesz do 2.0.\n\nZignoruj tę naprawę, aby zostawić samochód bez zmian, na przykład jeśli planujesz ponowną aktualizację."
           }
+        },
+        "abort": {
+          "restore_failed": "Przywracanie nie powiodło się: {error}"
         }
       }
     }

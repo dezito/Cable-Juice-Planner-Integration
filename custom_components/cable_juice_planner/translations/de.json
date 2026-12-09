@@ -2091,6 +2091,9 @@
     },
     "charger_needs_newer_version": {
       "message": "Dieser Eintrag der Ladestation wurde von einer neueren Version von Cable Juice Planner (2.0) angelegt. Diese Version kann ihn nicht verwenden, aber Ihre Fahrzeuge funktionieren wie bisher. Lassen Sie den Eintrag bestehen und aktualisieren Sie, um ihn wieder zu verwenden."
+    },
+    "restore_not_possible": {
+      "message": "Das Auto kann jetzt nicht wiederhergestellt werden: Es muss eingerichtet sein und noch eines sein, das Cable Juice Planner 2.0 aktualisiert hat."
     }
   },
   "issues": {
@@ -2202,8 +2205,11 @@
         "step": {
           "confirm": {
             "title": "Zum Stand von {name} vor der Aktualisierung zurückkehren",
-            "description": "**{name}** wurde von Cable Juice Planner 2.0 aktualisiert, und du nutzt jetzt eine frühere Version. Das Auto funktioniert so, wie es ist. Vor der Aktualisierung wurden seine Einstellungen und der Verlauf in `{file}` ({created}) gesichert.\n\nWähle **Absenden**, um diesen Stand wiederherzustellen: Einstellungen und Verlauf des Autos sind dann wieder wie damals, und alles, was 2.0 seitdem aufgezeichnet hat, geht verloren (der aktuelle Stand wird vorher in einer `before_import`-Datei gesichert, du kannst ihn also wieder importieren). Die von 2.0 angelegten Ladestation-Einträge werden nicht gelöscht, und das Auto wird erneut aktualisiert, wenn du auf 2.0 aktualisierst.\n\nIgnoriere diese Reparatur, um das Auto so zu lassen, wie es ist, zum Beispiel wenn du erneut aktualisieren willst."
+            "description": "**{name}** wurde von Cable Juice Planner 2.0 aktualisiert, und du nutzt jetzt eine frühere Version. Das Auto funktioniert so, wie es ist. Vor der Aktualisierung wurden seine Einstellungen und der Verlauf in `{file}` ({created}) gesichert.\n\nWähle **Absenden**, um diesen Stand wiederherzustellen: Einstellungen und Verlauf des Autos sind dann wieder wie damals, und alles, was seitdem aufgezeichnet wurde, auch von dieser Version, geht verloren (der aktuelle Stand wird vorher in einer `before_import`-Datei gesichert, du kannst ihn also wieder importieren). Die von 2.0 angelegten Ladestation-Einträge werden nicht gelöscht, und das Auto wird erneut aktualisiert, wenn du auf 2.0 aktualisierst.\n\nIgnoriere diese Reparatur, um das Auto so zu lassen, wie es ist, zum Beispiel wenn du erneut aktualisieren willst."
           }
+        },
+        "abort": {
+          "restore_failed": "Die Wiederherstellung ist fehlgeschlagen: {error}"
         }
       }
     }

@@ -6,6 +6,7 @@ alone, never run one as a car, never delete what is theirs, and let the cars wor
 """
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -23,7 +24,7 @@ from custom_components.cable_juice_planner.const.config import build_config
 from custom_components.cable_juice_planner.diagnostics import async_get_config_entry_diagnostics
 from custom_components.cable_juice_planner.management import backup
 from custom_components.cable_juice_planner.management.backup import BACKUP_DIR, async_export
-from custom_components.cable_juice_planner.management.downgrade import downgrade_issue_id
+from custom_components.cable_juice_planner.management.downgrade import async_check_downgrade, async_restore_before_upgrade, downgrade_issue_id
 from custom_components.cable_juice_planner.repairs import async_create_fix_flow
 from custom_components.cable_juice_planner.utils.chargers import lower_priority_charger_power_entities, own_meter_chargers_ahead
 
@@ -212,7 +213,7 @@ async def _car_upgraded_by_2_0(hass: HomeAssistant, config_dir: Path, *, backup:
     charger = make_charger_entry()
     charger.add_to_hass(hass)
     links = {"chargers": [charger.entry_id], "default_charger": charger.entry_id, "needs_charger": False}
-    hass.config_entries.async_update_entry(car, data={**car.data, **links}, options={**car.options, "power_values_db_data_to_save": 20}, minor_version=9)
+    hass.config_entries.async_update_entry(car, data={**car.data, **links}, options={**car.options, "power_values_db_data_to_save": 20, **LIMITS}, minor_version=9)
     assert await hass.config_entries.async_setup(car.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     return car, charger, name
@@ -269,6 +270,8 @@ async def test_the_repair_restores_the_state_before_the_upgrade_and_puts_the_ent
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert car.options["power_values_db_data_to_save"] == 30  # from before the upgrade
+    assert not set(LIMITS) & set(car.options)  # what 2.0 added is gone: the car is not limited by the charger of 2.0 any more
+    assert car.runtime_data.config["charger"]["charging_max_amp"] == 16 and car.state is ConfigEntryState.LOADED
     assert car.minor_version == 8 and not {"chargers", "default_charger", "current_charger", "needs_charger"} & set(car.data)
     assert _downgrade_issue(hass, car) is None
     assert list(config_dir.glob("*_before_import.json"))  # what it was is kept, the import can be undone
@@ -281,3 +284,47 @@ async def test_removing_the_car_removes_the_repair(hass: HomeAssistant, config_d
     assert _downgrade_issue(hass, car) is not None
     await hass.config_entries.async_remove(car.entry_id)
     assert _downgrade_issue(hass, car) is None
+
+
+async def test_a_restore_that_cannot_be_done_aborts_and_leaves_the_car_as_it_is(hass: HomeAssistant, config_dir: Path) -> None:
+    car, _charger, name = await _car_upgraded_by_2_0(hass, config_dir)
+    issue = _downgrade_issue(hass, car)
+    (config_dir / name).unlink()  # the backup was deleted after the repair was raised
+    flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
+    flow.hass, flow.handler, flow.context, flow.flow_id = hass, DOMAIN, {"issue_id": issue.issue_id}, "test"
+    result = await flow.async_step_confirm({})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "restore_failed" and name in result["description_placeholders"]["error"]
+    assert car.minor_version == 9 and car.options["power_values_db_data_to_save"] == 20 and car.state is ConfigEntryState.LOADED
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_car_that_is_not_set_up_is_not_restored(hass: HomeAssistant, config_dir: Path) -> None:
+    from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
+
+    car, _charger, name = await _car_upgraded_by_2_0(hass, config_dir)
+    await async_unload_and_join(hass, car)  # (a disabled entry is the same: its databases would wait in memory for a restart)
+    with pytest.raises(HomeAssistantError) as err:
+        await async_restore_before_upgrade(hass, car.entry_id, name, 8)
+    assert err.value.translation_key == "restore_not_possible"
+    assert car.minor_version == 9 and car.options["power_values_db_data_to_save"] == 20
+
+
+async def test_the_newest_backup_of_the_car_is_the_one_offered(hass: HomeAssistant, config_dir: Path) -> None:
+    car, _charger, first = await _car_upgraded_by_2_0(hass, config_dir)
+    await asyncio.sleep(1.1)  # (the file name has the second)
+    newer = await async_export(hass, car, "before_migration")
+    assert newer != first
+    await hass.config_entries.async_reload(car.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _downgrade_issue(hass, car).data["file"] == newer
+    await async_unload_and_join(hass, car)
+
+
+async def test_the_issue_is_kept_and_not_raised_for_2_0_itself(hass: HomeAssistant, config_dir: Path) -> None:
+    """On a version that knows chargers (minor 9) there is nothing to offer; the entry here is at 9 and the version too."""
+    car, _charger, _name = await _car_upgraded_by_2_0(hass, config_dir)
+    await async_check_downgrade(hass, car, 9)
+    assert _downgrade_issue(hass, car) is None
+    await async_check_downgrade(hass, car, 8)
+    assert _downgrade_issue(hass, car) is not None
+    await async_unload_and_join(hass, car)

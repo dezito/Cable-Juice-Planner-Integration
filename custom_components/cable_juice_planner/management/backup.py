@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -182,14 +183,29 @@ async def async_restore_databases(storage: CJPStorage, backup: dict[str, Any]) -
     return sorted(restored)
 
 
-async def async_import(hass: HomeAssistant, entry: ConfigEntry, name: str, restore_configuration: bool = False) -> None:
-    """Replace the data of entry with the backup (the entry is reloaded)."""
+async def async_import(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    name: str,
+    restore_configuration: bool = False,
+    *,
+    entry_changes: Callable[[ConfigEntry, dict[str, Any]], dict[str, Any]] | None = None,
+) -> None:
+    """Replace the data of entry with the backup (the entry is reloaded).
+
+    entry_changes (the repair of management/downgrade.py): gets the entry and the changes it will get (options, when the
+    configuration is restored) and returns the changes to make (options, data, minor_version), while the entry is unloaded."""
     backup = await async_load_backup(hass, name)
     # the current data is kept as well, an import by mistake can be undone
     await async_export(hass, entry, "before_import")
     await hass.config_entries.async_unload(entry.entry_id)
     pending_restores(hass)[entry.entry_id] = name
+    changes: dict[str, Any] = {}
     if restore_configuration and isinstance(backup.get("options"), dict):
+        changes["options"] = upgrade_options({**upgrade_options(entry.options), "price_country": default_options()["price_country"], **backup_options(backup)})
+    if entry_changes is not None:
+        changes = entry_changes(entry, changes)
+    if changes:
         # while unloaded, so the update listener does not schedule another reload
-        hass.config_entries.async_update_entry(entry, options=upgrade_options({**upgrade_options(entry.options), "price_country": default_options()["price_country"], **backup_options(backup)}))
+        hass.config_entries.async_update_entry(entry, **changes)
     await hass.config_entries.async_setup(entry.entry_id)

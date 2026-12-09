@@ -2091,6 +2091,9 @@
     },
     "charger_needs_newer_version": {
       "message": "This charger entry was made by a newer version of Cable Juice Planner (2.0). This version cannot use it, but your cars work as before. Leave the entry in place and update to use it again."
+    },
+    "restore_not_possible": {
+      "message": "The car cannot be restored now: it must be set up, and still be one that Cable Juice Planner 2.0 upgraded."
     }
   },
   "issues": {
@@ -2202,8 +2205,11 @@
         "step": {
           "confirm": {
             "title": "Go back to the state of {name} before the upgrade",
-            "description": "**{name}** was upgraded by Cable Juice Planner 2.0, and you are now on an earlier version. The car works as it is. Before the upgrade its settings and history were saved in `{file}` ({created}).\n\nSelect **Submit** to restore that state: the settings and the history of the car return to what they were then, and everything 2.0 has recorded since is lost (the current state is saved first in a `before_import` file, so you can import it again). The charger entries made by 2.0 are not deleted, and the car is upgraded again if you update to 2.0.\n\nIgnore this repair to keep the car as it is, for example if you plan to update again."
+            "description": "**{name}** was upgraded by Cable Juice Planner 2.0, and you are now on an earlier version. The car works as it is. Before the upgrade its settings and history were saved in `{file}` ({created}).\n\nSelect **Submit** to restore that state: the settings and the history of the car return to what they were then, and everything recorded since then, also by this version, is lost (the current state is saved first in a `before_import` file, so you can import it again). The charger entries made by 2.0 are not deleted, and the car is upgraded again if you update to 2.0.\n\nIgnore this repair to keep the car as it is, for example if you plan to update again."
           }
+        },
+        "abort": {
+          "restore_failed": "The restore failed: {error}"
         }
       }
     }
