@@ -294,7 +294,7 @@ private agent memory). Update or remove a note when it stops being true.
   `next_version.py` and the release-notes prompt in sync with the BattMind
   copies. Do not bump `manifest.json` `version` by hand: the release workflow
   sets it in the zip from the tag.
-- What-if Scenario A (CJP against Smart and charging at once): the CJP column is
+- What-if Scenario A (CJP against Smart and Always charge): the CJP column is
   not replayed. It is what CJP booked in the charging history (kWh, battery
   percent and cost, with solar and the home battery at CJP's own value), without
   public charging, laid over the measured connections by overlap in time
@@ -321,10 +321,19 @@ private agent memory). Update or remove a note when it stops being true.
   own battery level at the start and at the end, read from the history; a level
   is never carried over a gap, and a stretch without a known start level
   calibrates on its first connection (modelled connections have none either).
-  Smart and charging at once are replayed over the same recorded drives and are
+  Smart and Always charge are replayed over the same recorded drives and are
   grid only. Their target is
   the What-if max recommended level (`what_if_max_recommended_battery_level`),
   shared with Scenario B.
+  The compared columns carry the names of the charging methods Smart and Always
+  charge, and the CJP column is named after the charging method chosen now (user
+  decision; `WHAT_IF_OWN_METHODS` in `management/dashboard_build.py`: the plain
+  name for Foresighted AI and Optimal weekly charging, "CJP (<method>)" for
+  Smart, Always charge and Do not charge, "CJP" when the method is unknown). It
+  always shows what CJP booked, also under methods chosen earlier. Smart there is
+  a simplified replay (every price known in advance, no departure buffer, grid
+  only, the real unplug when no departure is planned), not what Smart would have
+  done, and the texts must say so.
 - Dashboard texts (`texts/*.json`) that the dashboard inserts into single-quoted
   Jinja literals (`@@key@@` inside `'...'`, e.g. reasons, warnings, column names)
   must contain no ASCII apostrophe or quote character (`'`, `"`): use wording
@@ -508,6 +517,25 @@ place and extend them to new code:
   never made with a grid connection (load balancing cannot count it), without the automation's amps steps, after a
   restart or with finding off. The question has three buttons at most (Android shows three). Each car keeps its own
   automation; all publish the active car's charger decision.
+- Consumption forecast by weekday (user decisions): the three forecast types stay; the rows of an hour are those of the
+  same weekday once at least `WEEKDAY_MIN_DAYS` (4) of them have a number, else every day's (`weekday_rows()` in
+  `utils/consumption_history.py`, byte-identical with BattMind, with `tests/test_consumption_history.py`). Every reader of
+  the consumption history for a forecast goes through it: the solar surplus (`get_solar_kwh_forecast()`) and the
+  forecast analysis (`power_values_to_db()` judges with the rows the forecast reads). The history default is 56 days;
+  `HISTORY_DAYS_VERSION` (entry minor version 8, `"options_version"` of a backup, `upgrade_history_days()` in
+  `const/config.py`) turns a stored 15 (the old default) into 56 for an entry, an older backup and the PyScript import;
+  a value set after that is never changed. It is not in `upgrade_options()`, which runs on every save. An export writes
+  the options in that form (`upgrade_history_days(entry.options, entry.minor_version)`), also for an entry not migrated
+  yet. The consumption forecast of an hour is never below 0 (a falling trend over 4 weekday rows can point there).
+- At every start (`coordinator/refresh.py` `_async_power_values_backfill()`, in the background after the triggers;
+  optional, a failure is only logged) the days the consumption history lacks are filled from the hourly means of the long-term statistics
+  (`power_values_backfill()` in `engine/energy/power.py`). The values are made by `derive_power_values()`, the same
+  function as the live `power_values()`; keep them together. An hour needs a mean of the house, every ignored consumer (a
+  charger left out automatically without any statistics is dropped), the battery flow and the solar production (when
+  set), this car's charger and the chargers of the cars ahead; a charger's most never stands in. Not filled: the hour
+  now, existing days, a day older than the `keep` newer ones, an hour whose house without ignored and EV is below 0, and
+  (house sensor with neither battery flag) an hour the battery flow's min < 0 < max, as its net mean understates the
+  discharging. New hours trigger a background `recalculate`.
 - A fixed solar sell price (`production_price` != -1) is a settlement: a sold
   kWh is worth fixed price − the hour's raw sell price, can be negative. Use
   `sell_value()` (`engine/pricing.py`); keep price data and DBs raw.
@@ -1437,6 +1465,10 @@ automatic rewrites; follow the existing style.
 Versioned GitHub actions are pinned to a commit SHA with the version in a comment; Dependabot
 (`.github/dependabot.yml`, weekly, to `develop`) updates them. `hacs/action@main` and
 `home-assistant/actions/hassfest@master` deliberately follow the newest, and CI has no type checker (user decision).
+
+Coverage gate (user decision): the `pytest` job fails under `--cov-fail-under` (see `docs/development/testing.md`). Lower it
+only as a user decision, never to get a change through; raise it when coverage has grown. `.github/workflows/newest-ha.yml`
+tests `develop` weekly against the newest Home Assistant; it warns and does not block `develop`.
 
 ## Before finishing a change
 

@@ -47,6 +47,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
 │   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
 ├── utils/                               Shared utilities and datetime/time platform implementations
+│   ├── consumption_history.py           The rows of a consumption history the forecast reads: the same weekday once there are 4, else every day (the same file in both repositories)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
 │   └── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
@@ -62,6 +63,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 tests/                                   Pytest suite
 ├── conftest.py                          Shared fixtures and simulated HA entities
 ├── test_engine.py / test_economy.py     Engine and cost/economy behavior
+├── test_reference_scenarios.py          Charge plans of realistic days locked to their result (action, periods with kWh and price, limit): a planner change shows here and is taken over on purpose
 ├── test_shadow_plan.py                  The shadow plan: the same plan as a real run with those settings, and no trace on the engine, the job result or what the job publishes
 ├── test_charging_method.py              The charging method select: start from an older version with the removed fill_up switch (the repair), backup or PyScript helper, every method with the work plan, what the engine reads
 ├── test_charging_always_off.py          The methods Always charge and Do not charge: no planned hours or notifications, the control, manual charging
@@ -94,6 +96,9 @@ tests/                                   Pytest suite
 ├── test_frontend_shared.py              The shared regions, `tests/frontend/` and `dashboard-cards.md` equal the sibling repository's (when checked out)
 ├── frontend/                            JavaScript tests of the dashboard cards (the same folder in both repositories; `README.md` there)
 ├── test_solar_forecast.py               utils/solar_forecast.py (the same file as in BattMind)
+├── test_consumption_history.py          utils/consumption_history.py (the same file as in BattMind)
+├── test_consumption_backfill.py         The consumption history filled from the long-term statistics at start, and read by weekday by the solar surplus and the forecast analysis
+├── test_refresh_power_units.py          Power sensors in any unit read from the statistics and states: the charging loss, the What-if, the consumption history's start fill on the real recorder
 ├── test_solar_forecast_sources.py       The solar forecast of the snapshot: Solcast, Forecast.Solar, Helios Forecast, debug replay
 ├── test_weather_forecast_fetch.py       The weather forecast of the snapshot: also without solar with a weather entity, never without one
 ├── test_forecast_timezone.py            Times with an offset in local time: the weather forecast in UTC, the car's last update

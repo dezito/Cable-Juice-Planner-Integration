@@ -52,6 +52,19 @@ counts as no sun. The surplus the car can use is subtracted from what has to be 
 surplus the plan books only what the surplus leaves of the charger's power. See
 [Solar surplus charging](rules/solar.md#in-the-plan).
 
+The house's consumption per hour comes from CJP's own history of measured hours (the *power values*, 56 days = 8 weeks
+by default) with the selected forecast type. An hour is predicted from the same weekday (a Saturday from earlier
+Saturdays) once the history has at least 4 measurements of that hour on that weekday; until then from every day. At
+every start the days the history lacks are filled from Home Assistant's long-term statistics: the hourly mean of the
+house consumption, the ignored consumers, the home battery flow, the charger, the chargers of the cars ahead on their
+own meter and the solar production, read in W by the unit they were recorded in. An hour where one of them has no
+statistics is not filled (a charger of another car that CJP leaves out by itself is skipped when it has no statistics
+at all), a charger's most never stands in for a missing mean, and the hour now is never filled. So a new installation
+uses the house's own consumption at once. Not filled either: an hour where the house without the ignored consumers and
+the car comes out below 0 (the settings do not fit the sensors), and, when the house sensor includes neither the home
+battery's charging nor its discharging, an hour the battery both charged and discharged (its hourly mean is only the
+difference). The forecast of an hour is never below 0, also when a falling trend points there.
+
 Solcast gives the production per hour in the `detailedHourly` attribute of its day sensors. Forecast.Solar and Helios
 Forecast are read from the forecast they give the Energy dashboard (energy per period, keyed by time), turned into
 the same hourly rows:

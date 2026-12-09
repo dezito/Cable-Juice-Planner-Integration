@@ -262,6 +262,52 @@ def test_forecast_published_at_startup_without_a_car() -> None:
     assert forecast["drives"]["all"] is None
 
 
+def test_consumption_forecast_error_is_published_per_weekday_monday_first() -> None:
+    """The forecast table per weekday: always 7 entries, Monday first, from the closed days of the last
+    FORECAST_WEEKDAY_DAYS days; best is the type with the smallest error that weekday, a weekday without a recorded
+    forecast has days 0 only, and today's open day and older days do not count."""
+    from custom_components.cable_juice_planner.engine.analysis.helpers import FORECAST_WEEKDAY_DAYS
+
+    engine, snap = _engine()
+    days = engine.analysis_db["consumption_days"]
+    days.clear()
+    for back in range(1, FORECAST_WEEKDAY_DAYS + 1):
+        date = DAY - datetime.timedelta(days=back)
+        if date.weekday() == 2:
+            continue  # no Wednesday recorded
+        errors = {"ema": 0.3, "trend": 0.2, "average": 0.1} if date.weekday() >= 5 else {"ema": 0.1, "trend": 0.2, "average": 0.3}
+        days[date.isoformat()] = {"hours": 24, "use": 12.0, **{kind: [24 * error, 24 * error] for kind, error in errors.items()}}
+    # too old, and today's open day: neither counts
+    days[(DAY - datetime.timedelta(days=FORECAST_WEEKDAY_DAYS + 1)).isoformat()] = {"hours": 24, "use": 12.0, "ema": [99, 99], "trend": [99, 99], "average": [99, 99]}
+    days[DAY.isoformat()] = {"hours": 10, "use": 5.0, "ema": [99, 99], "trend": [99, 99], "average": [99, 99]}
+    # a key that is no date (an imported database) is left out of the weekdays, never the whole analysis
+    days[(DAY - datetime.timedelta(days=3)).isoformat() + "x"] = {"hours": 24, "use": 12.0, "ema": [99, 99], "trend": [99, 99], "average": [99, 99]}
+
+    result = engine.run_job(snap, engine.publish_analysis)
+    assert result.error is None, result.error
+    consumption = result.attributes["analysis"]["forecast"]["consumption"]
+    assert consumption["weekday_days"] == FORECAST_WEEKDAY_DAYS == 56
+    weekdays = consumption["weekdays"]
+    assert [entry["weekday"] for entry in weekdays] == list(range(7))
+    assert weekdays[2] == {"weekday": 2, "days": 0}
+    for entry in weekdays[:2] + weekdays[3:5]:
+        assert (entry["days"], entry["best"], entry["ema"]["mae"], entry["average"]["mae"]) == (8, "ema", 0.1, 0.3)
+    for entry in weekdays[5:]:
+        assert (entry["days"], entry["best"], entry["average"]["mae"], entry["actual"]) == (8, "average", 0.1, 0.5)
+    # the chart per day: the closed days of the last 30 with a forecast, oldest first (no Wednesday, no bad key, not today)
+    expected = [DAY - datetime.timedelta(days=back) for back in range(30, 0, -1) if (DAY - datetime.timedelta(days=back)).weekday() != 2]
+    assert [entry["date"] for entry in consumption["days"]] == [date.isoformat() for date in expected]
+    for entry in consumption["days"]:
+        weekend = datetime.date.fromisoformat(entry["date"]).weekday() >= 5
+        assert (entry["ema"], entry["trend"], entry["average"]) == ((0.3, 0.2, 0.1) if weekend else (0.1, 0.2, 0.3))
+    # a type without a recorded error is no point in the chart, never a perfect forecast
+    yesterday = (DAY - datetime.timedelta(days=1 if (DAY - datetime.timedelta(days=1)).weekday() != 2 else 2)).isoformat()
+    del days[yesterday]["trend"]
+    consumption = engine.run_job(snap, engine.publish_analysis).attributes["analysis"]["forecast"]["consumption"]
+    entry = next(entry for entry in consumption["days"] if entry["date"] == yesterday)
+    assert entry["trend"] is None and entry["ema"] in (0.1, 0.3)
+
+
 def test_forecast_type_is_chosen_automatically() -> None:
     """auto_forecast_type: the house consumption and the km/kWh each use the type that hit them best."""
     engine, snap = _engine()

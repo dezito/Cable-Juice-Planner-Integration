@@ -48,12 +48,14 @@ from .const import (
     CHARGING_METHOD_WEEKLY,
     FILL_UP_REMOVED_ISSUE,
     FILL_UP_UNUSED_ISSUE,
+    HISTORY_DAYS_VERSION,
     MANUFACTURER,
     MIGRATED_CHARGING_METHOD,
     MIGRATED_LAST_FULL_CHARGE,
     normalize_prefix,
     object_prefix,
     strip_removed_options,
+    upgrade_history_days,
     upgrade_options,
 )
 from .management.blueprint_install import async_install_blueprints
@@ -315,7 +317,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _async_migrate_removed_co2(hass, entry)
     if entry.version == 2 and entry.minor_version < 7:
         await _async_migrate_removed_fill_up(hass, entry)
-    if entry.version == 2 and entry.minor_version < 8:
+    if entry.version == 2 and entry.minor_version < HISTORY_DAYS_VERSION:
+        # 2.8: the old default of 15 days of consumption history becomes 56 (the forecast reads the same weekday)
+        hass.config_entries.async_update_entry(
+            entry, options=upgrade_history_days(entry.options, entry.minor_version), minor_version=HISTORY_DAYS_VERSION
+        )
+    if entry.version == 2 and entry.minor_version < 9:
         _async_migrate_charger_units(hass, entry)
     if upgrading:
         # once for the whole setup: what was done and what is new (upgrade_notice.py), never for a new car
@@ -336,12 +343,12 @@ async def _async_backup_before_migration(hass: HomeAssistant, car: ConfigEntry) 
 
 @callback
 def _async_migrate_charger_units(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Version 2.8: chargers are entries of their own. A car is marked and gets its charger when it is set up."""
+    """Version 2.9: chargers are entries of their own. A car is marked and gets its charger when it is set up."""
     data = dict(entry.data)
     if is_car_entry(entry):
         data[CONF_NEEDS_CHARGER] = True
-    hass.config_entries.async_update_entry(entry, data=data, minor_version=8)
-    _LOGGER.info("Migrated Cable Juice Planner entry %s to version 2.8 (charger entries)", entry.title)
+    hass.config_entries.async_update_entry(entry, data=data, minor_version=9)
+    _LOGGER.info("Migrated Cable Juice Planner entry %s to version 2.9 (charger entries)", entry.title)
 
 
 async def _async_migrate_removed_fill_up(hass: HomeAssistant, entry: ConfigEntry) -> None:

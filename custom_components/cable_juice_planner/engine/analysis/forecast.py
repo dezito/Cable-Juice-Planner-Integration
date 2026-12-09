@@ -4,9 +4,18 @@ from __future__ import annotations
 import datetime
 import logging
 from ...const import price_decimals, price_scale
-from .helpers import ANALYSIS_DAYS, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, FORECAST_AUTO_MIN_DRIVES, FORECAST_DRIVES, FORECAST_DRIVES_RECENT, FORECAST_TYPES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MAX, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, _is_num, _num, auto_forecast_choice
+from .helpers import ANALYSIS_DAYS, FORECAST_WEEKDAY_DAYS, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, FORECAST_AUTO_MIN_DRIVES, FORECAST_DRIVES, FORECAST_DRIVES_RECENT, FORECAST_TYPES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MAX, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, _is_num, _num, auto_forecast_choice
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _weekday(date: str) -> int | None:
+    """The weekday (Monday 0) of an ISO date key; None for a key that is no date (an old or imported database), so it is
+    left out rather than failing the whole analysis."""
+    try:
+        return datetime.date.fromisoformat(date).weekday()
+    except (TypeError, ValueError):
+        return None
 
 
 class AnalysisForecast:
@@ -102,7 +111,8 @@ class AnalysisForecast:
             day["hours"] += 1
             day["use"] = round(day["use"] + watt / 1000.0, 3)
             for kind in FORECAST_TYPES:
-                error = (self.get_forecast_value(history, kind) - watt) / 1000.0
+                # never below 0, like the forecast the solar surplus uses (engine/energy/forecast.py)
+                error = (max(self.get_forecast_value(history, kind), 0.0) - watt) / 1000.0
                 day[kind] = [round(day[kind][0] + abs(error), 3), round(day[kind][1] + error, 3)]
             for key in sorted(days)[:-ANALYSIS_DAYS]:
                 del days[key]
@@ -122,13 +132,15 @@ class AnalysisForecast:
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Recording the km/kWh forecast failed")
 
-    def _consumption_errors(self, days: int) -> dict | None:
-        """Each type's error forecasting the house consumption over the closed days of the last days."""
+    def _consumption_errors(self, days: int, weekday: int | None = None) -> dict | None:
+        """Each type's error forecasting the house consumption over the closed days of the last days (of one weekday,
+        Monday 0, when given)."""
         today = self.now().date()
         first = (today - datetime.timedelta(days=days)).isoformat()
         selected = [
             day for date, day in self.analysis_db["consumption_days"].items()
             if first <= date < today.isoformat() and isinstance(day, dict) and _num(day.get("hours"))
+            and (weekday is None or _weekday(date) == weekday)
         ]
         hours = sum(_num(day.get("hours")) for day in selected)
         use = sum(_num(day.get("use")) for day in selected)
@@ -145,6 +157,24 @@ class AnalysisForecast:
                 "relative": round(absolute / use, 3) if use > 0 else None,
                 "forecast": round((use + bias) / hours, 3),
             }
+        return result
+
+    def _consumption_days(self, days: int) -> list[dict]:
+        """The closed days of the last days with a recorded house consumption forecast, oldest first: per type the error per
+        hour (kWh). A key that is no date is left out."""
+        today = self.now().date()
+        first = (today - datetime.timedelta(days=days)).isoformat()
+        result = []
+        for date, day in sorted(self.analysis_db["consumption_days"].items(), key=lambda item: str(item[0])):
+            if _weekday(date) is None or not first <= date < today.isoformat() or not isinstance(day, dict):
+                continue
+            hours = _num(day.get("hours"))
+            if hours > 0:
+                # a type without a recorded error is no point (None), never a perfect forecast
+                result.append({"date": date, **{
+                    kind: round(day[kind][0] / hours, 3) if isinstance(day.get(kind), list) and day[kind] and _is_num(day[kind][0]) else None
+                    for kind in FORECAST_TYPES
+                }})
         return result
 
     def _drive_errors(self, count: int) -> dict | None:
@@ -229,6 +259,15 @@ class AnalysisForecast:
                 "best": best(consumption_30),
                 "selected": self.consumption_forecast_type,
                 "auto_waiting": auto and self.forecast_type_auto["consumption"] is None,
+                # each closed day of the last 30 for the chart (31 days to the end of today): each type's error per hour (kWh)
+                "days": self._consumption_days(30),
+                # the same per weekday (Monday 0), the last 8 weeks: the forecast of an hour reads the same weekday
+                "weekday_days": FORECAST_WEEKDAY_DAYS,
+                "weekdays": [
+                    {"weekday": weekday, **errors, "best": best(errors)} if errors else {"weekday": weekday, "days": 0}
+                    for weekday in range(7)
+                    for errors in (self._consumption_errors(FORECAST_WEEKDAY_DAYS, weekday),)
+                ],
             },
             "drives": {
                 "recent": self._drive_errors(FORECAST_DRIVES_RECENT),

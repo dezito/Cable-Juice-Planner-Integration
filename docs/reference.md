@@ -8,11 +8,11 @@ The settings from the dashboard are entities that are kept across restarts:
 
 | Type | Examples |
 |---|---|
-| `switch` | charging rules, driving on days off, workdays and preheating per day, the What-if price-optimized charging days, manual charging, forced charging, charge on cheap power, calculate charging loss, use measured charging loss, learn driving distance, learn departure and homecoming, adjust driving efficiency to temperature, correct the price forecast, choose the forecast type automatically |
-| `number` | km per workday, battery levels, charge level on cheap power, trip, full charge every X days, price of public charging (with location), virtual EV / simulated battery level, fixed monthly charging price and the What-if period, start level, alternative reserve and the maximum recommended level (also the level price-optimized charging and charging at once charge to) |
+| `switch` | charging rules, driving on days off, workdays and preheating per day, the What-if Smart days, manual charging, forced charging, charge on cheap power, calculate charging loss, use measured charging loss, learn driving distance, learn departure and homecoming, adjust driving efficiency to temperature, correct the price forecast, choose the forecast type automatically |
+| `number` | km per workday, battery levels, charge level on cheap power, trip, full charge every X days, price of public charging (with location), virtual EV / simulated battery level, fixed monthly charging price and the What-if period, start level, alternative reserve and the maximum recommended level (also the target level of Smart and Always charge in What-if) |
 | `time` | departure and arrival per workday |
 | `datetime` | the trip's departure and arrival |
-| `select` | forecast type, What-if price-optimized charging days |
+| `select` | forecast type, What-if Smart days |
 | `button` | force planning, reset trip, run what-if, run what-if settings, run what-if without solar, recalculate charging loss (with a car integration), reset charging curve (without one), export data, reset dashboard |
 | `binary_sensor` | public charging session done (waiting for the price; with location) |
 

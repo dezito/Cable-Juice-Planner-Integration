@@ -11,7 +11,8 @@ PyScript files but never changes them, and stores its own data in `.storage`.
 
 1. **Add the integration.** If PyScript files exist (`ev_config.yaml`, `ev2_config.yaml`, …), the setup
    asks which installation should be imported:
-   - the values from `<name>_config.yaml` are filled in on the pages
+   - the values from `<name>_config.yaml` are filled in on the pages; 15 days of power values (the PyScript
+     default) become 56, so the forecast can use the same weekday
    - `<name>_*_db.yaml` (charging history, power values, solar production, kWh prices, driving efficiency
      and km/kWh) are imported on first start
    - the values from `input_boolean/input_number/input_select/input_datetime.<name>_*` and the template

@@ -382,6 +382,121 @@ def test_home_assistant_converts_a_statistic_the_way_the_factor_assumes() -> Non
     assert (level(61.0) if level is not None else 61.0) == 61.0
 
 
+async def test_the_consumption_history_is_filled_from_the_statistics_in_watts_on_the_real_recorder(
+    recorder_mock, hass: HomeAssistant, loaded_entry
+) -> None:
+    """At start the hours missing in the consumption history come from the hourly means: a kW house sensor and a W charger
+    read in W; the hour now (not over) is not added, and a second start adds nothing."""
+    from homeassistant.components.recorder.models import StatisticMeanType  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import async_import_statistics  # noqa: PLC0415
+    from pytest_homeassistant.components.recorder.common import async_wait_recording_done  # noqa: PLC0415
+
+    from .conftest import CHARGER_POWER, CONSUMPTION  # noqa: PLC0415
+
+    now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = [now - timedelta(hours=offset) for offset in (3, 2, 0)]
+    for statistic_id, unit, value in ((CONSUMPTION, "kW", 2.0), (CHARGER_POWER, "W", 500.0)):
+        async_import_statistics(
+            hass,
+            {
+                "source": "recorder", "statistic_id": statistic_id, "name": None, "unit_of_measurement": unit,
+                "unit_class": "power", "mean_type": StatisticMeanType.ARITHMETIC, "has_sum": False,
+            },
+            [{"start": hour, "mean": value, "min": value, "max": value} for hour in hours],
+        )
+    await async_wait_recording_done(hass)
+
+    coordinator = loaded_entry.runtime_data
+    with patch.object(coordinator, "async_run_job", wraps=coordinator.async_run_job) as run_job:
+        await coordinator._async_power_values_backfill()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert [call.args[0] for call in run_job.call_args_list] == ["power_values_backfill", "recalculate"]
+    database = coordinator.engine.power_values_db
+    for hour in hours[:2]:
+        local = dt_util.as_local(hour).replace(tzinfo=None)
+        rows = database[local.hour]
+        assert [local.replace(minute=59), 2000.0] in rows["power_consumption"]
+        assert [local.replace(minute=59), 1500.0] in rows["power_consumption_without_all_exclusion"]
+    now_local = dt_util.as_local(hours[2]).replace(tzinfo=None, minute=59)
+    assert all(row[0] != now_local for row in database[now_local.hour].get("power_consumption", []))
+
+    with patch.object(coordinator, "async_run_job", wraps=coordinator.async_run_job) as run_job:
+        await coordinator._async_power_values_backfill()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert [call.args[0] for call in run_job.call_args_list] == ["power_values_backfill"]
+
+
+async def test_the_consumption_history_is_not_filled_from_statistics_that_are_not_a_power(hass: HomeAssistant, loaded_entry) -> None:
+    """Statistics of the house sensor in a unit that is no power give no hours, and a recorder that fails is only logged."""
+    from .conftest import CONSUMPTION  # noqa: PLC0415
+
+    coordinator = loaded_entry.runtime_data
+    hass.config.components.add("recorder")
+    stats = {CONSUMPTION: [{"start": dt_util.utcnow() - timedelta(hours=2), "mean": 61.0}]}
+    metadata = {CONSUMPTION: (1, {"unit_of_measurement": "%", "unit_class": None})}
+    with patch("homeassistant.components.recorder.get_instance", return_value=_FakeRecorder()), patch(
+        "homeassistant.components.recorder.statistics.get_metadata", return_value=metadata
+    ), patch("homeassistant.components.recorder.statistics.statistics_during_period", return_value=stats), patch.object(
+        coordinator, "async_run_job", AsyncMock()
+    ) as run_job:
+        await coordinator._async_power_values_backfill()
+    run_job.assert_not_called()
+
+    with patch("homeassistant.components.recorder.get_instance", side_effect=RuntimeError("no recorder")), patch.object(
+        coordinator, "async_run_job", AsyncMock()
+    ) as run_job:
+        await coordinator._async_power_values_backfill()
+    run_job.assert_not_called()
+
+
+async def test_a_failing_fill_of_the_consumption_history_never_stops_the_start(hass: HomeAssistant, loaded_entry) -> None:
+    """The fill is optional: a failure of the job is logged, so the triggers are registered after it."""
+    from .conftest import CONSUMPTION  # noqa: PLC0415
+
+    coordinator = loaded_entry.runtime_data
+    hass.config.components.add("recorder")
+    stats = {CONSUMPTION: [{"start": dt_util.utcnow() - timedelta(hours=2), "mean": 2.0}]}
+    metadata = {CONSUMPTION: (1, {"unit_of_measurement": "kW", "unit_class": "power"})}
+    with patch("homeassistant.components.recorder.get_instance", return_value=_FakeRecorder()), patch(
+        "homeassistant.components.recorder.statistics.get_metadata", return_value=metadata
+    ), patch("homeassistant.components.recorder.statistics.statistics_during_period", return_value=stats), patch.object(
+        coordinator, "async_run_job", AsyncMock(side_effect=RuntimeError("job failed"))
+    ) as run_job:
+        await coordinator._async_power_values_backfill()
+    run_job.assert_called_once()
+
+
+async def test_the_fill_asks_for_the_hours_the_home_battery_both_charged_and_discharged(hass: HomeAssistant, loaded_entry) -> None:
+    from .conftest import CONSUMPTION  # noqa: PLC0415
+
+    coordinator = loaded_entry.runtime_data
+    hass.config.components.add("recorder")
+    flow = "sensor.cjp_test_battery_flow"
+    hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+    stats = {
+        CONSUMPTION: [{"start": hour, "mean": 2.0}, {"start": hour + timedelta(hours=1), "mean": 2.0}],
+        flow: [{"start": hour, "mean": 100.0, "min": -900.0, "max": 1000.0}, {"start": hour + timedelta(hours=1), "mean": 100.0, "min": 0.0, "max": 300.0}],
+    }
+    metadata = {entity_id: (1, {"unit_of_measurement": "W", "unit_class": "power"}) for entity_id in stats}
+    with patch.dict(coordinator.config["home"]["entity_ids"], {"powerwall_watt_flow_entity_id": flow}), patch(
+        "homeassistant.components.recorder.get_instance", return_value=_FakeRecorder()
+    ), patch("homeassistant.components.recorder.statistics.get_metadata", return_value=metadata), patch(
+        "homeassistant.components.recorder.statistics.statistics_during_period", return_value=stats
+    ), patch.object(coordinator, "async_run_job", AsyncMock(return_value=SimpleNamespace(value=0))) as run_job:
+        await coordinator._async_power_values_backfill()
+    assert run_job.call_args.args[0] == "power_values_backfill"
+    assert run_job.call_args.args[3] == [hour.timestamp()]
+
+
+def test_the_nightly_economy_update_is_a_callback() -> None:
+    """It is given to async_track_time_change: without @callback Home Assistant runs it in a worker thread."""
+    from homeassistant.core import is_callback  # noqa: PLC0415
+
+    from custom_components.cable_juice_planner.coordinator.refresh import CoordinatorRefresh  # noqa: PLC0415
+
+    assert is_callback(CoordinatorRefresh._economy_daily)
+
+
 async def test_the_what_if_statistics_of_a_kwh_and_a_kw_charger_are_read_in_watts_on_the_real_recorder(
     recorder_mock, hass: HomeAssistant, loaded_entry
 ) -> None:

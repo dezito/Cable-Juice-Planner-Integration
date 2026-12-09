@@ -297,6 +297,66 @@ class CoordinatorRefresh:
         metadata = await instance.async_add_executor_job(partial(get_metadata, self.hass, statistic_ids=set(with_rows)))
         return {entity_id: statistic_factor(metadata, entity_id) for entity_id in with_rows}
 
+    async def _async_power_values_backfill(self) -> None:
+        """Every start: the hours missing in the consumption history from the hourly long-term statistics
+        (engine/energy/power.py power_values_backfill). Asked for with STATISTICS_POWER_UNITS and converted by the unit they
+        were recorded in (statistic_factor); a sensor whose statistics are not of a power gives no values, so its hours are
+        not filled. When hours were added, the plan is made again with them. Optional: a failure is logged and never stops
+        the start (the triggers are registered after it)."""
+        try:
+            await self._async_power_values_backfill_read()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Consumption history: not filled from the long-term statistics: %s", err)
+
+    async def _async_power_values_backfill_read(self) -> None:
+        home = self.config["home"]
+        ids = home["entity_ids"]
+        consumption_id = ids["power_consumption_entity_id"]
+        if not consumption_id or "recorder" not in self.hass.config.components:
+            return
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period  # noqa: PLC0415
+
+        entities = {
+            consumption_id, *ids["ignore_consumption_from_entity_ids"], ids["powerwall_watt_flow_entity_id"],
+            self.config["charger"]["entity_ids"]["charger_power_entity_id"], self.config["solar"]["entity_ids"]["production_entity_id"],
+            *(home.get("added_consumption") or {}),
+        } - {"", None}
+        days = int(self.config["database"]["power_values_db_data_to_save"])
+        end = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        try:
+            instance = get_instance(self.hass)
+            metadata = await instance.async_add_executor_job(partial(get_metadata, self.hass, statistic_ids=entities))
+            stats = await instance.async_add_executor_job(
+                statistics_during_period, self.hass, end - datetime.timedelta(days=days + 1), end, entities, "hour",
+                STATISTICS_POWER_UNITS, {"mean", "min", "max"},
+            )
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Consumption history: could not read the long-term statistics: %s", err)
+            return
+
+        def start(row) -> float:
+            return row["start"].timestamp() if isinstance(row["start"], datetime.datetime) else float(row["start"])
+
+        rows: dict[str, list[tuple[float, float]]] = {}
+        for entity_id, entity_rows in stats.items():
+            factor = statistic_factor(metadata, entity_id)
+            if factor is None:
+                continue
+            rows[entity_id] = [(start(row), float(row["mean"]) * factor) for row in entity_rows if isinstance(row.get("mean"), (int, float))]
+        if not rows.get(consumption_id):
+            _LOGGER.info("Consumption history: no long-term statistics of the consumption in a power unit, the history starts from now")
+            return
+        # the hours the home battery both charged and discharged: its net mean is not the whole of either (min < 0 < max)
+        flow_id = ids["powerwall_watt_flow_entity_id"]
+        mixed = [
+            start(row) for row in stats.get(flow_id, [])
+            if isinstance(row.get("min"), (int, float)) and isinstance(row.get("max"), (int, float)) and row["min"] < 0 < row["max"]
+        ] if flow_id else []
+        result = await self.async_run_job("power_values_backfill", rows, list(self.auto_ignored_entities), mixed)
+        if result.value:
+            self._background(self.async_run_job("recalculate", include_forecast=True), "recalculate")
+
     @callback
     def _economy_daily(self, _now) -> None:
         self._background(self._async_economy_refresh(), "economy")

@@ -595,7 +595,7 @@
           "charging_history_db_data_to_save": "Історія заряджання (місяці)"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Кількість днів для збереження значень потужності",
+          "power_values_db_data_to_save": "Кількість днів для збереження значень потужності. Від 28 днів прогноз може використовувати той самий день тижня (типово 56 днів = 8 тижнів).",
           "solar_available_db_data_to_save": "Збережений обсяг за рівнями хмарності",
           "kwh_avg_prices_db_data_to_save": "Збережений обсяг",
           "drive_efficiency_db_data_to_save": "Збережений обсяг",
@@ -1432,7 +1432,7 @@
           "charging_history_db_data_to_save": "Історія заряджання (місяці)"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Кількість днів для збереження значень потужності",
+          "power_values_db_data_to_save": "Кількість днів для збереження значень потужності. Від 28 днів прогноз може використовувати той самий день тижня (типово 56 днів = 8 тижнів).",
           "solar_available_db_data_to_save": "Збережений обсяг за рівнями хмарності",
           "kwh_avg_prices_db_data_to_save": "Збережений обсяг",
           "drive_efficiency_db_data_to_save": "Збережений обсяг",
@@ -1845,7 +1845,7 @@
         "name": "Виберіть тип прогнозу"
       },
       "what_if_day_selection": {
-        "name": "What-if дні з цінооптимізованим заряджанням",
+        "name": "What-if дні зі Smart",
         "state": {
           "all": "Усі дні",
           "work_plan": "Дні плану роботи",

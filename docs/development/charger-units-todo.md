@@ -383,12 +383,12 @@ The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
 - **Fixes for 1.x** go on `develop` and are released as `v1.3.x`. Merge `develop`
   into this branch often so the conflicts stay small; `develop` was already 5
   commits ahead when this note was written.
-- **Config entry minor version collision.** The migration here is guarded by
-  `entry.version == 2 and entry.minor_version < 8`, and `develop` has
-  `MINOR_VERSION = 7` committed. Uncommitted work on `develop` also uses 8. Whichever
-  side merges second must take the next free minor version, in `flow/entry.py`
-  and in the guard in `__init__.py`, or entries migrated by one side skip the
-  other side's migration. Decide the numbers before the first merge.
+- **Config entry minor version.** `develop` now uses minor version 8 for the consumption
+  history (`HISTORY_DAYS_VERSION`), so the charger entry migration is minor version 9
+  (`flow/entry.py` `MINOR_VERSION`, the guard `entry.minor_version < 9` in `__init__.py`).
+  The order in `async_migrate_entry` is history (8), then chargers (9). A dev entry that
+  was migrated by this branch before the merge sits at 8 and skips the history step; real
+  entries come from 7 or older and run both. The next change to either side takes 10.
 - **Check before the first beta:** which branch the stable `v1.x` tags are cut
   from (they are not on any local branch), so the 1.x and 2.0 releases cannot be
   mixed up. `main` is far behind `develop`.

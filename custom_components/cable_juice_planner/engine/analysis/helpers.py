@@ -10,6 +10,7 @@ ANALYSIS_DRIVES = 400  # drives kept
 
 
 ANALYSIS_DAYS = 62  # departures and planned days kept
+FORECAST_WEEKDAY_DAYS = 56  # days the house consumption forecast's error per weekday is shown for (8 of each; <= ANALYSIS_DAYS)
 
 
 ANALYSIS_TEMPERATURE_BIN = 5.0  # °C

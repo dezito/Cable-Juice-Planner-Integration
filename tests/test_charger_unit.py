@@ -94,7 +94,7 @@ async def test_cars_with_the_same_sensors_share_one_charger(hass: HomeAssistant)
         assert CONF_NEEDS_CHARGER not in car.data
     # only the structure is new: the car keeps its options and writing the link did not reload it
     assert dict(first.options) == options and first.runtime_data is coordinator
-    assert first.minor_version == 8
+    assert first.minor_version == 9
     assert charger.options == {} and charger.supports_options
     assert hass.states.get("sensor.cjp_charger_1_cars").state == "Cable Juice Planner (one), Cable Juice Planner (two)"
     assert hass.states.get("sensor.cjp_one_chargers").state == charger.title

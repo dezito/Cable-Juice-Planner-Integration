@@ -1,4 +1,4 @@
-"""A repair, once, for a setup that has been converted to charger entries (config version 2.8).
+"""A repair, once, for a setup that has been converted to charger entries (config version 2.9).
 
 It is only made for cars that are migrated from an older version, never for a new car. It says what was done and what is
 new, and is made again as each car is linked to its charger, so it ends up listing every car with its charger and backup.

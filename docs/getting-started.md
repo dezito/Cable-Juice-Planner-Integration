@@ -140,7 +140,7 @@ sensor or value, or clear the field. The battery sign is still checked against t
   setting assumes the charger is behind the same grid connection as the solar (not a separate connection), and that
   every car sharing one charger has the same setting. Hours stored
   while the setting was wrong stay in the forecast until they are replaced (as many days as the power values are kept,
-  15 by default). If unsure, leave it on: the repair *The house consumption does not seem to include the charger*
+  56 by default). If unsure, leave it on: the repair *The house consumption does not seem to include the charger*
   appears when the stored hours show a house consumption under half of what the charger alone drew (see
   [Repairs](faq-troubleshooting.md)).
 - **Ignore chargers of cars with lower priority** (on by default): with several cars in Cable Juice Planner, the car
@@ -455,7 +455,9 @@ for it at startup and notify you.
 ### Databases
 
 How much history is stored: days of power values, solar production per cloud cover category, price history,
-drive efficiency, km/kWh and months of charging history. The defaults suit most.
+drive efficiency, km/kWh and months of charging history. The defaults suit most. The power values are the house
+consumption per hour (56 days = 8 weeks by default). With at least 28 days the forecast can use the same weekday, and at every start the days missing are
+filled from Home Assistant's long-term statistics (see [Solar surplus](how-it-works.md#solar-surplus)).
 
 Everything can be changed later under **Configure** on the integration.
 

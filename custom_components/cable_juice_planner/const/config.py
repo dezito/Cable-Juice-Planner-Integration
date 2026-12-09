@@ -43,7 +43,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "dashboard": True,
     "dashboard_icon": DEFAULT_DASHBOARD_ICON,
     "database": {
-        "power_values_db_data_to_save": 15,
+        # 8 weeks: the consumption forecast reads the same weekday's rows of an hour once there are enough (utils/consumption_history.py)
+        "power_values_db_data_to_save": 56,
         "solar_available_db_data_to_save": 10,
         "kwh_avg_prices_db_data_to_save": 15,
         "drive_efficiency_db_data_to_save": 15,
@@ -483,6 +484,23 @@ def upgrade_options(options: dict[str, Any]) -> dict[str, Any]:
             if upgraded.get(new) in (None, ""):
                 upgraded[new] = value
     return upgraded
+
+
+# The entry minor version (and "options_version" of a backup) from which a stored consumption history length is the user's:
+# before it, 15 was the default and becomes 56 (the forecast reads the same weekday; user decision: a 15 chosen on purpose
+# cannot be told from it). Not in upgrade_options(), which runs on every save: a 15 set after the upgrade is never changed.
+HISTORY_DAYS_VERSION = 8
+OLD_POWER_VALUES_DAYS = 15
+
+
+def upgrade_history_days(options: dict[str, Any], version: int) -> dict[str, Any]:
+    """Options stored before HISTORY_DAYS_VERSION (version: the minor version they were stored with) with the old default
+    consumption history of 15 days: 56 days."""
+    options = dict(options)
+    key = "power_values_db_data_to_save"
+    if version < HISTORY_DAYS_VERSION and options.get(key) == OLD_POWER_VALUES_DAYS:
+        options[key] = DEFAULT_CONFIG["database"][key]
+    return options
 
 
 def build_config(options: dict[str, Any]) -> dict[str, Any]:

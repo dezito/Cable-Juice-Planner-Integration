@@ -66,5 +66,8 @@ same prices, battery level and forecasts: kWh and price for both, and the differ
 [Foresighted AI charging](foresighted-ai.md#the-comparison-under-the-departure-plan).
 
 > [!NOTE]
-> *Smart* in the What-if analysis (*CJP against Smart and charging at once*) is a calculated charger used for the
-> comparison. It is not this charging method: CJP is what the charging method in use actually charged.
+> *Smart* in the What-if analysis (*CJP against Smart and Always charge*) is a simplified replay of this charging method over
+> the recorded connections, not what Smart would have done: it knows every price of a connection in advance (hindsight),
+> keeps no time in reserve before the departure (*Charging done before departure*), uses the grid only and, where no planned
+> departure is known, uses the real unplug. All of these make it look cheaper than the method itself. The CJP column is what
+> CJP actually charged.

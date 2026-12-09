@@ -334,6 +334,9 @@ class CoordinatorLifecycle:
                     f"📟{t('ui.startup.calc_charging_plan')}",
                 ]
             self._register_triggers()
+            # the days missing in the consumption history, from the long-term statistics (after the databases are loaded);
+            # in the background, so a slow recorder never holds up the control (new hours plan again by themselves)
+            self._background(self._async_power_values_backfill(), "power_values_backfill")
             self.started = True
             # its charger may be waiting for this car (charger_unit.py)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)

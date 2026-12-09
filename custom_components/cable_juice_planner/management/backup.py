@@ -23,13 +23,26 @@ from homeassistant.helpers.restore_state import StoredState, async_get as async_
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import load_json
 
-from ..const import CONF_CAR_NAME, CONF_ENTITY_PREFIX, DB_NAMES, DOMAIN, default_options, object_prefix, upgrade_options
+from ..const import CONF_CAR_NAME, CONF_ENTITY_PREFIX, DB_NAMES, DOMAIN, HISTORY_DAYS_VERSION, default_options, object_prefix, upgrade_history_days, upgrade_options
 from .storage import CJPStorage
 
 _LOGGER = logging.getLogger(__name__)
 
 BACKUP_DIR = f"{DOMAIN}_backups"
 BACKUP_FORMAT = 1
+
+
+def backup_options(backup: dict) -> dict:
+    """The options of a backup in the current form. "options_version" is the entry minor version the options were written with;
+    a backup without it was written before it existed (older than HISTORY_DAYS_VERSION)."""
+    options = backup.get("options")
+    if not isinstance(options, dict):
+        return {}
+    version = backup.get("options_version")
+    version = version if type(version) is int else HISTORY_DAYS_VERSION - 1  # (type: True is an int for isinstance)
+    return upgrade_options(upgrade_history_days(options, version))
+
+
 # entities whose state is part of the backup (the settings, the rest is in the runtime database)
 SETTINGS_PLATFORMS = ("number", "switch", "select", "time", "datetime")
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.json$")
@@ -85,7 +98,9 @@ async def async_export(hass: HomeAssistant, entry: ConfigEntry, reason: str = "e
         "title": entry.title,
         CONF_ENTITY_PREFIX: prefix,
         CONF_CAR_NAME: entry.data.get(CONF_CAR_NAME, ""),
-        "options": dict(entry.options),
+        # in the form of HISTORY_DAYS_VERSION also for an entry not migrated yet (one that is not loaded, deleted, ...)
+        "options": upgrade_history_days(entry.options, entry.minor_version),
+        "options_version": max(entry.minor_version, HISTORY_DAYS_VERSION),  # (a newer minor version: a downgrade)
         "settings": _collect_settings(hass, entry.entry_id),
         "databases": await storage.async_load_raw(),
     }
@@ -176,5 +191,5 @@ async def async_import(hass: HomeAssistant, entry: ConfigEntry, name: str, resto
     pending_restores(hass)[entry.entry_id] = name
     if restore_configuration and isinstance(backup.get("options"), dict):
         # while unloaded, so the update listener does not schedule another reload
-        hass.config_entries.async_update_entry(entry, options=upgrade_options({**upgrade_options(entry.options), "price_country": default_options()["price_country"], **upgrade_options(backup["options"])}))
+        hass.config_entries.async_update_entry(entry, options=upgrade_options({**upgrade_options(entry.options), "price_country": default_options()["price_country"], **backup_options(backup)}))
     await hass.config_entries.async_setup(entry.entry_id)

@@ -211,7 +211,7 @@ Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner`
 - **Overview:** battery level forecast, prices with solar and the charging plan, status, forced charging, plan overview, charging history, trip, manual charging
 - **Settings:** charging rules; car, learning and forecasts; and test, checks and help, each section with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
-- **What-if:** simulated comparisons that never change the plan, e.g. against a price-optimized charger and charging at once ([details](docs/dashboard-analysis.md#what-if))
+- **What-if:** simulated comparisons that never change the plan, e.g. against the charging methods Smart and Always charge ([details](docs/dashboard-analysis.md#what-if))
 
 Every view is explained in [Dashboard and analysis](docs/dashboard-analysis.md). Once you save your own
 changes to the dashboard, your version is kept. Press **Reset dashboard** (on the integration's device,
