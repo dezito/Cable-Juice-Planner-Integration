@@ -16,7 +16,7 @@ Cable Juice Planner (CJP) plans the charging from electricity prices, solar surp
 car's measured consumption.
 
 <p align="center">
-  <a href="https://sloth.nu/cable-juice-planner.mp4" target="_blank"><img src="docs/images/dashboard-demo.gif" alt="The Cable Juice Planner dashboard in use: battery and charging plan, electricity prices, settings and analysis" width="100%"></a>
+  <a href="https://sloth.nu/cjp_video_en_retro.mp4" target="_blank"><img src="docs/images/dashboard-demo.gif" alt="The Cable Juice Planner dashboard in use: battery and charging plan, electricity prices, settings and analysis" width="100%"></a>
 </p>
 
 - **Cheapest hours across the week, not just tonight.** CJP can wait for cheaper hours later in the week and avoid buying energy before it is needed.
