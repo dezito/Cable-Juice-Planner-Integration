@@ -37,7 +37,7 @@ gitGraph
 | Install and update | Self-update from GitHub | Shell scripts and an `update_repo` service | HACS |
 | Configuration | In the script | `ev_config.yaml` and `input_*` helpers | Config flow in the UI |
 | Commits | Code no longer exists | 1,194 | 482 (by 9 December 2026) |
-| Size | Not known | `ev.py` grew from 5,286 to 13,710 lines | About 39,000 lines of Python and 121 test files |
+| Size | Not known | From 6,913 to 17,404 lines (`ev.py` and its modules) | About 39,000 lines of Python and 121 test files |
 
 ## Chapter 1: openHAB and Jython (2022–2024)
 
@@ -53,28 +53,7 @@ Work on moving CJP to Home Assistant started around July 2024, about a month bef
 
 The PyScript version lives in [Cable-Juice-Planner-PyScript](https://github.com/dezito/Cable-Juice-Planner-PyScript), originally named Cable-Juice-Planner. It was CJP's home for 26 months, from the first commit on 11 August 2024 to v1.5.1 on 7 October 2026.
 
-The first commit was not a skeleton. It was the planner carried over from openHAB, with the same features the openHAB version had at that point: a 5,286-line `ev.py` and a set of helper modules (`benchmark`, `entity_updated`, `filesystem`, `hass_manager`, `history`, `mynotify`, `mytime`, `power_convert`, `utils` and `weather`), 6,913 lines in total.
-
-### The helper modules
-
-`ev.py` held the planner, but much of the groundwork sat in `pyscript/modules`. These helpers came over from openHAB with the first commit and grew alongside the planner, from about 1,600 lines at the start to about 3,700 lines by v1.5.1:
-
-| Module | What it does | Added |
-| --- | --- | --- |
-| `mytime` | Time without the boilerplate: `getTime()`, `getTimePlusDays()`, `getTimeMinusHours()` and so on, `daysBetween()`/`hoursBetween()`/`minutesBetween()`, start and end of day, day of week, `reset_time_to_hour()`, `is_day()`, `add_months()` and `hourIn()` | First commit |
-| `history` | Reads Home Assistant's recorder and long-term statistics, corrects timestamps, interpolates between readings (also for non-numeric states), and returns min, max, average, delta, last and previous values, with a cache | First commit |
-| `hass_manager` | Cached `get_state`/`set_state` and attribute access, manufacturer, identifiers and integration of an entity, sunrise and sunset, and reloading an integration | First commit |
-| `filesystem` | The config folder, atomic writes with file locks, JSON and YAML load and save, YAML saved with comments injected, `secrets.yaml` lookup and file modification times | First commit |
-| `utils` | `calculate_ema()`, `calculate_trend()`, `average()`, `round_up()`, `get_closest_key()`, nested dict tools (path get/set/delete, rename keys, recursive merge with `update_dict_with_new_keys()`, flatten), `limit_dict_size()`, `check_next_24_hours_diff()` and time-window weights (linear, parabolic, Gaussian) for spreading energy within an hour | First commit |
-| `mynotify` | Persistent and push notifications, and cleanup of old notification history | First commit |
-| `power_convert` | Reads a power sensor in whatever unit it reports and converts it, so the planner always works in the same unit | First commit |
-| `entity_updated` | Watches entities for updates, and reloads the integration behind one that looks stuck, with a notification | First commit |
-| `benchmark` | Timing of functions with a decorator, used to find slow parts of the planning run | First commit |
-| `weather` | Weather lookups; removed on 11 September 2024 | First commit |
-| `i18n` | A translation catalogue loaded from YAML, so CJP could speak more than Danish | 31 August 2025 |
-| `dual_logger` | Non-blocking logging to a rotating file as well as Home Assistant's log, for diagnostics | 2 February 2026 |
-
-The EMA and trend functions in `utils` are the same building blocks that the integration later uses for its forecast types (EMA, trend and average). In the integration, the helpers live on as the `utils` package (`datetime`, `time`, `power`, `formatting`, `helpers` and more).
+The first commit was not a skeleton. It was the planner carried over from openHAB, with the same features the openHAB version had at that point: a 5,286-line `ev.py` and its helper modules in `pyscript/modules`, 6,913 lines in total. The modules grew alongside the planner, and from April 2025 the PyScript version of [BattMind](https://github.com/dezito/BattMind-PyScript), the home battery planner, used them too: it required CJP to be installed.
 
 ### Settling in (August–September 2024)
 
@@ -128,7 +107,7 @@ July and August 2025 were the busiest months of the PyScript era, with 249 commi
 - August 2026: actionable notifications.
 - September 2026 (v1.5): support for Strømligning, a price cache, prices in intervals shorter than an hour, and a combined price provider.
 
-By the last release, `ev.py` had grown to 13,710 lines.
+By the last release, `ev.py` had grown to 13,710 lines, and the PyScript code with its modules to 17,404 lines.
 
 ### Why it had to change
 
