@@ -11,13 +11,13 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
-from ..const import CONF_ENTITY_PREFIX, CONF_SITE, SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
+from ..const import CONF_ENTITY_PREFIX, CONF_SITE, is_car_entry, is_charger_entry, SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
 from .pages import CJPFlowPages
-from .options import CJPOptionsFlow, CJPSiteOptionsFlow
-from .schema import CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
+from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
+from .schema import CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
 ENERGY_OPTION_KEYS = {
@@ -53,6 +53,8 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         if config_entry.data.get(CONF_SITE):
             return CJPSiteOptionsFlow()
+        if is_charger_entry(config_entry):
+            return CJPChargerOptionsFlow()
         return CJPOptionsFlow()
 
     def _placeholders(self) -> dict[str, str]:
@@ -86,11 +88,11 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             prefix = normalize_prefix(user_input.get(CONF_ENTITY_PREFIX))
-            used = {normalize_prefix(entry.data.get(CONF_ENTITY_PREFIX)) for entry in self._async_current_entries() if not entry.data.get(CONF_SITE)}
+            used = {normalize_prefix(entry.data.get(CONF_ENTITY_PREFIX)) for entry in self._async_current_entries() if is_car_entry(entry)}
             icon = normalize_input(["dashboard_icon"], user_input)
             if errors := validate_step("instance", icon):
                 pass
-            elif not PREFIX_RE.match(prefix) or prefix in RESERVED_PREFIXES:
+            elif not PREFIX_RE.match(prefix) or prefix in RESERVED_PREFIXES or CHARGER_PREFIX_RE.match(prefix):
                 errors[CONF_ENTITY_PREFIX] = "invalid_prefix"
             elif prefix in used:
                 errors[CONF_ENTITY_PREFIX] = "prefix_in_use"

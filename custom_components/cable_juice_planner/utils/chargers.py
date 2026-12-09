@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 
-from ..const import CONF_SITE, DEFAULT_CONFIG, DOMAIN
+from ..const import DEFAULT_CONFIG, DOMAIN, is_car_entry
 
 # The option with the power sensor of a car's charger. The old name (misspelled) is still read for entries that have
 # not been migrated yet. It must never be power_consumption_entity_id: that option is the HOUSE consumption sensor.
@@ -53,7 +53,7 @@ def lower_priority_charger_power_entities(
     """
     found: set[str] = set()
     for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.entry_id == own_entry_id or entry.data.get(CONF_SITE) or entry.disabled_by:
+        if entry.entry_id == own_entry_id or not is_car_entry(entry) or entry.disabled_by:
             continue
         if site_priority(entry.options) <= own_priority:
             continue
@@ -88,7 +88,7 @@ def own_meter_chargers_ahead(hass: HomeAssistant, own_entry_id: str | None, own_
     """
     found: dict[str, float] = {}
     for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.entry_id == own_entry_id or entry.data.get(CONF_SITE) or entry.disabled_by:
+        if entry.entry_id == own_entry_id or not is_car_entry(entry) or entry.disabled_by:
             continue
         if site_priority(entry.options) > own_priority or charger_in_house_meter(entry.options):
             continue

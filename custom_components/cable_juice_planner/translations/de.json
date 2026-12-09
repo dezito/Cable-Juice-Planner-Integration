@@ -1435,7 +1435,8 @@
     "abort": {
       "backup_exported": "Das Backup wurde als **{file}** gespeichert.",
       "backup_imported": "**{file}** wurde importiert, die Integration wurde neu geladen.",
-      "backup_failed": "Der Import ist fehlgeschlagen: {error}"
+      "backup_failed": "Der Import ist fehlgeschlagen: {error}",
+      "charger_needs_newer_version": "Dieser Eintrag der Ladestation wurde von einer neueren Version von Cable Juice Planner (2.0) angelegt. Diese Version kann ihn nicht verwenden, aber Ihre Fahrzeuge funktionieren wie bisher. Lassen Sie den Eintrag bestehen und aktualisieren Sie, um ihn wieder zu verwenden."
     }
   },
   "selector": {
@@ -2087,6 +2088,9 @@
     },
     "not_an_instance": {
       "message": "{entry_id} ist keine Cable-Juice-Planner-Instanz"
+    },
+    "charger_needs_newer_version": {
+      "message": "Dieser Eintrag der Ladestation wurde von einer neueren Version von Cable Juice Planner (2.0) angelegt. Diese Version kann ihn nicht verwenden, aber Ihre Fahrzeuge funktionieren wie bisher. Lassen Sie den Eintrag bestehen und aktualisieren Sie, um ihn wieder zu verwenden."
     }
   },
   "issues": {
@@ -2191,6 +2195,17 @@
     "dashboard_custom_old_cards": {
       "title": "Gespeichertes Dashboard nutzt alte Karten",
       "description": "Die gespeicherte Kopie des Cable Juice Planner Dashboards für {name} nutzt noch Karten früherer Versionen (ApexCharts, Config Template oder Timer Bar). Die eigenen Karten der Integration ersetzen sie, daher kann die Kopie Fehler anzeigen. Setze das Dashboard mit dem Button Dashboard zurücksetzen der Integration zurück, um die neuen Karten zu erhalten, oder bearbeite die Kopie. Die Meldung verschwindet, wenn die Kopie sauber ist oder das Dashboard zurückgesetzt wird."
+    },
+    "downgraded_from_charger_units": {
+      "title": "{name} wurde von Cable Juice Planner 2.0 aktualisiert",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Zum Stand von {name} vor der Aktualisierung zurückkehren",
+            "description": "**{name}** wurde von Cable Juice Planner 2.0 aktualisiert, und du nutzt jetzt eine frühere Version. Das Auto funktioniert so, wie es ist. Vor der Aktualisierung wurden seine Einstellungen und der Verlauf in `{file}` ({created}) gesichert.\n\nWähle **Absenden**, um diesen Stand wiederherzustellen: Einstellungen und Verlauf des Autos sind dann wieder wie damals, und alles, was 2.0 seitdem aufgezeichnet hat, geht verloren (der aktuelle Stand wird vorher in einer `before_import`-Datei gesichert, du kannst ihn also wieder importieren). Die von 2.0 angelegten Ladestation-Einträge werden nicht gelöscht, und das Auto wird erneut aktualisiert, wenn du auf 2.0 aktualisierst.\n\nIgnoriere diese Reparatur, um das Auto so zu lassen, wie es ist, zum Beispiel wenn du erneut aktualisieren willst."
+          }
+        }
+      }
     }
   }
 }

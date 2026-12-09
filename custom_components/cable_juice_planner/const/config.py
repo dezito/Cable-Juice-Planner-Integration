@@ -505,7 +505,24 @@ def build_config(options: dict[str, Any]) -> dict[str, Any]:
     for key, path in OPTION_PATHS.items():
         if key in options and options[key] is not None:
             set_dict_value_with_path(config, path, deepcopy(options[key]))
+    # the car's own values, never above the limits of its charger: the one place the two meet, every reader of
+    # CONFIG["charger"] gets the result
+    for key, limit_key in CHARGER_LIMIT_KEYS.items():
+        config["charger"][key] = limited_by_charger(config["charger"][key], options.get(limit_key))
     return config
+
+
+# car option -> the copy of its default charger's limit (charger_unit.py writes it, absent: the charger sets no limit)
+CHARGER_LIMIT_KEYS = {"charging_phases": "charger_limit_phases", "charging_max_amp": "charger_limit_max_amp"}
+
+
+def limited_by_charger(value, limit):
+    """value, lowered to the charger's limit when it has one. A missing or unusable limit changes nothing."""
+    try:
+        number = float(limit)
+        return min(value, type(value)(number)) if number > 0 else value
+    except (TypeError, ValueError, OverflowError):
+        return value
 
 
 def is_charger_configured(config: dict) -> bool:

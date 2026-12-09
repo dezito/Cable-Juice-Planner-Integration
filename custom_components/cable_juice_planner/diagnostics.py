@@ -12,11 +12,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .const import is_charger_entry
 from .coordinator import CJPCoordinator
 from .management.debug_export import Redactor, async_debug_data, jsonable
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    if is_charger_entry(entry):
+        # a charger of Cable Juice Planner 2.0: not set up in this version, nothing to show
+        return {"charger_unit": True, "state": entry.state.value}
     runtime = entry.runtime_data
     if isinstance(runtime, CJPCoordinator):
         data, redactor = await async_debug_data(hass, runtime, dt_util.now(), databases=False)

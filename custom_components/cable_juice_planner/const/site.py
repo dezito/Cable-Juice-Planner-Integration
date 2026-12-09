@@ -41,3 +41,19 @@ CIRCUIT_ENTITY_KEYS = (
 SITE_HOURS_AHEAD = 24 * 8
 SITE_SENSORS = ("site_available_l1", "site_available_l2", "site_available_l3", "site_house_l1", "site_house_l2", "site_house_l3")
 SIGNAL_SITE_UPDATE = "cable_juice_planner_site_update"
+
+
+# --------------------------------------------------------------------------- #
+# Charger entries (Cable Juice Planner 2.0). This version does not set them up; it only has to tell them apart, so that a
+# setup that went back from 2.0 keeps working: its car entries run as before and the charger entries are left untouched
+# --------------------------------------------------------------------------- #
+CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger (2.0)
+
+
+def is_charger_entry(entry) -> bool:
+    return bool(entry.data.get(CONF_CHARGER_UNIT))
+
+
+def is_car_entry(entry) -> bool:
+    """Neither the grid connection nor a charger."""
+    return not entry.data.get(CONF_SITE) and not entry.data.get(CONF_CHARGER_UNIT)
