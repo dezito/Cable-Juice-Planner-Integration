@@ -106,6 +106,42 @@ Timer Bar), the repair *Saved dashboard uses old cards* lists it. Reset the dash
 **Reset dashboard** button of the integration to get the new cards, or edit the saved copy so that it no longer
 uses those cards. The repair goes away when the copy is clean or the dashboard is reset.
 
+## Going back from version 2.0 to version 1.x
+
+Version 2.0 adds a *charger* entry for each charger. This version (and later 1.x versions) can be installed over a
+setup that was upgraded to 2.0, and it then does this:
+
+- Your cars keep working. Each car has the settings of its charger in its own options, including the charger's limits
+  (maximum amps and phases), which this version applies too.
+- The charger entries stay in place but are not set up: they show *Failed to set up* with a text that says they were made by
+  a newer version. Do not delete them if you plan to update again. Deleting one deletes nothing else.
+- A new car cannot be given a prefix like `charger_1`, as 2.0 uses these names for its chargers.
+
+Before you go back:
+
+- **Several cars on one charger:** this version does not know that a charger is shared. Each of these cars sees the charger's
+  plug status and energy meter as its own, plans for it, and counts the same energy twice. Turn off all but one of them
+  (disable the others) while you are on this version.
+- **Automations from the blueprint *Cable Juice Planner - charger* (2.0):** they read the action sensor of a charger, which this
+  version does not have. When a sensor is unavailable, the fail-safe starts charging after its delay, outside the plan and
+  without load balancing. Switch these automations back to the earlier blueprint *Cable Juice Planner - charger control*,
+  or turn them off, before you go back. The blueprint *car* of 2.0 reads the car's own action sensor and keeps working, but
+  without a charger status or power sensor: it does not wait for the charger.
+- **After the downgrade** a repair *New version of the blueprint* may be raised for *charger control*, because the file of 2.0 is not
+  the one of this version. It is harmless and goes away when you update the blueprint.
+
+**Back to the state before the upgrade (optional).** When 2.0 upgraded a car it saved its settings and databases in
+`/config/cable_juice_planner_backups/` (a file ending in `_before_migration.json`). As long as that file is there, this version
+shows the repair *<entry name> was upgraded by Cable Juice Planner 2.0* for the car. Select **Submit** in it to restore that file: the car
+has the settings and the history it had before 2.0, and what was recorded since, also by this version, is lost (the current state is saved first in a
+`before_import` file in the same folder). What 2.0 added to the car's options (the limits of its charger) is removed. The car's entry is put back to the version this one knows, so it is upgraded again
+if you update to 2.0, and it finds its charger entry again when the charger sensors are the same as before (otherwise 2.0 makes a new one). Nothing is restored unless you submit. Ignore the repair to keep the
+car as it is, which is the better choice when you only go back for a while. The charger entries made by 2.0 are never deleted
+by the repair.
+
+Only 1.x versions that have this support can be installed over 2.0. Older ones load a charger entry as a car. To go back
+to one of those, delete the charger entries first, then import the backup file with the `import_data` service (restore configuration on), and install the older version.
+
 ## A database file was corrupt
 
 Before Cable Juice Planner saves a database, it checks the current file in `/config/.storage/` and copies it

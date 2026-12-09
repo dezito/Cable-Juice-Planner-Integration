@@ -48,7 +48,8 @@ A charger has at most one active car, a car is active on at most one charger.
   with a test. Needs a change in the BattMind repository. User decision: do not change BattMind yet.
   This is only that filter, not a restructuring of BattMind (no separate battery or inverter entries).
   It affects every installation with both integrations, also with a single charger and home battery.
-- [ ] Going back to an older version: it loads a charger entry as a car. Guard or release step needed.
+- [x] Going back to an older version: done on `develop` (commits `dfe87b8`, `2ddd704`) and merged into this branch. Only a 1.x
+  release that has it can be installed over 2.0; it must be released before 2.0 is stable. See "Going back to 1.x" below.
 
 ## Fixed on this branch, still wrong on `develop`
 
@@ -348,9 +349,9 @@ automation per car, is split in one for the charger and one for the car. The old
 - `other_ev_connected` reads an option nothing sets any more: replace it, do not
   build on it.
 - `_house()` in `site.py` subtracts a power sensor shared by two cars twice.
-- **Going back to `develop`:** older code accepts entries with a higher minor
-  version, but would load a charger entry as a car. Charger entries must be
-  removed first; in `ha-dev` use `dev.ps1 reset`.
+- **Going back to `develop`:** a `develop` with commits `dfe87b8` and `2ddd704` copes with it (see "Going back to 1.x" below). Older
+  code accepts entries with a higher minor version, but loads a charger entry as a car: charger entries must be removed first
+  and the backup from before the upgrade imported; in `ha-dev` use `dev.ps1 reset`.
 
 ## Seeing it in ha-dev
 
@@ -397,6 +398,43 @@ The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
 - **Check before the first beta:** which branch the stable `v1.x` tags are cut
   from (they are not on any local branch), so the 1.x and 2.0 releases cannot be
   mixed up. `main` is far behind `develop`; `v1.3.2` is a merge of a pull request from `develop`.
+
+## Going back to 1.x (done on `develop`, merged into this branch)
+
+What `develop` does with a setup that 2.0 upgraded: a charger entry (`charger_unit`) is never set up (`ConfigEntryError`, translated),
+never changed, and deleting it deletes nothing else. Every car keeps the sensors and settings of the charger it is on in its own
+options, and `build_config` applies the charger limits (`CHARGER_LIMIT_KEYS`, the same code as here). A car at minor 9 with the
+backup `<prefix>_<time>_before_migration.json` still there gets the repair `downgraded_from_charger_units` (`management/downgrade.py`);
+**Submit** restores the backup (`async_import`, the current state is saved as `before_import` first), removes the options and
+link keys that 2.0 added and sets the entry back to the minor version `develop` knows, so 2.0 migrates it again. Ignore keeps the car.
+
+- **The merge of `develop` into this branch (done):** `is_car_entry`/`is_charger_entry`/`CHARGER_PREFIX_RE` and the `build_config` limits
+  exist in both with the same text; `async_import` has the new `entry_changes` argument; `repairs.py`, `__init__.py`, `strings.json` and
+  the translations have the new repair. The conflicts were resolved towards this branch (`__init__.py`, `const/site.py`,
+  `diagnostics.py`, `flow/entry.py`, `flow/options.py`, `flow/pages.py`): `develop` does not set up a charger entry and has a stub for
+  its options and diagnostics, this branch has the real ones. The repair is only raised when the known minor version is below 9
+  (`CHARGER_UNITS_MINOR`), and the deletion of the issue `cjp_upgrade_charger_units` in `async_setup` only below 9: both must
+  stay as they are, or 2.0 deletes its own notice (`test_2_0_keeps_its_upgrade_notice_over_a_restart_and_offers_no_restore`).
+  Next minor version after 9 is 10, on both sides. In 2.0 the code of the repair is inert and its strings
+  (`charger_needs_newer_version`, `downgraded_from_charger_units`) are not used; they stay so that later merges from `develop` have
+  no conflicts. `tests/test_downgrade.py` is the file of `develop`, with `only_1x`/`only_2x` marks: the tests that simulate the 1.x
+  runtime are skipped here and run on `develop`.
+- **Seen in `ha-dev`** (develop snapshot instance `develop`, port 8125, copy of the migrated instance `charger-units`, 8124):
+  3 charger entries `setup_error`, 14 cars and the grid connection loaded, one repair per car, the only errors in the log are the
+  three charger entries (one line each per start). **Submit** on one car: loaded, minor 8, no link keys, none of the 2.0 options,
+  `before_import` file written, the other 13 cars unchanged. Back in 2.0 (state copied to 8124): that car migrated to 2.9 again, got a
+  new backup, found its existing charger by the sensors and linked to it; still 3 charger entries, no duplicate.
+- **Test setup:** a copy made before the merge has the cars at minor 8 and shows no repair; restart the 2.0 instance first so that it
+  migrates to 9, then copy it (`HA_DEV_INSTANCE=develop HA_DEV_CLONE_FROM=charger-units dev.ps1 clone-main`). The folder
+  `Claude/Cable-Juice-Planner-Integration-develop` is a `git archive` of `develop` (refresh it after every change of `develop`).
+- **Known limits:** a car that had several chargers gets only the one it is linked to again (the others are not relinked). A charger
+  deleted while on 1.x: the stale ids are removed when the car is set up here (`async_link_car`), the car then has no charger and none
+  is made, as after a removal here. An automation of the blueprint *charger* (2.0) reads a charger action sensor that 1.x does not
+  have: its fail-safe starts charging after the delay. Only the FAQ warns about it (no repair in 1.x; open, needs texts in six
+  languages and a read of `automations.yaml`). The blueprint *car* keeps working on the car's own sensor, without the charger status.
+  BattMind (skips charger entries, reads the chargers' own power sensors) is changed in its own repository, not committed with this.
+- Not checked: the repair in the UI language by language, a disabled car, a backup that was deleted after the repair was raised (both are
+  unit tests), the old 1.x versions without this support.
 
 ## Not yet decided or checked
 

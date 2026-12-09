@@ -1538,7 +1538,8 @@
     "abort": {
       "backup_exported": "Backuppen blev gemt som **{file}**.",
       "backup_imported": "**{file}** blev importeret, og integrationen er genindlæst.",
-      "backup_failed": "Importen mislykkedes: {error}"
+      "backup_failed": "Importen mislykkedes: {error}",
+      "charger_needs_newer_version": "Denne lader-enhed er oprettet af en nyere version af Cable Juice Planner (2.0). Denne version kan ikke bruge den, men dine biler virker som før. Lad den stå og opdater for at bruge den igen."
     }
   },
   "selector": {
@@ -2231,6 +2232,12 @@
     },
     "not_an_instance": {
       "message": "{entry_id} er ikke en Cable Juice Planner-instans"
+    },
+    "charger_needs_newer_version": {
+      "message": "Denne lader-enhed er oprettet af en nyere version af Cable Juice Planner (2.0). Denne version kan ikke bruge den, men dine biler virker som før. Lad den stå og opdater for at bruge den igen."
+    },
+    "restore_not_possible": {
+      "message": "Bilen kan ikke gendannes nu: den skal være sat op og stadig være en, som Cable Juice Planner 2.0 har opgraderet."
     }
   },
   "issues": {
@@ -2355,6 +2362,20 @@
     "dashboard_custom_old_cards": {
       "title": "Gemt dashboard bruger gamle kort",
       "description": "Den gemte kopi af Cable Juice Planner-dashboardet for {name} bruger stadig kort fra tidligere versioner (ApexCharts, Config Template eller Timer Bar). Integrationens egne kort erstatter dem, så kopien kan vise fejl. Nulstil dashboardet med knappen Nulstil dashboard i integrationen for at få de nye kort, eller ret kopien. Meddelelsen forsvinder, når kopien er ren, eller dashboardet nulstilles."
+    },
+    "downgraded_from_charger_units": {
+      "title": "{name} er opgraderet af Cable Juice Planner 2.0",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Gå tilbage til tilstanden før opgraderingen af {name}",
+            "description": "**{name}** blev opgraderet af Cable Juice Planner 2.0, og du bruger nu en tidligere version. Bilen virker, som den er. Før opgraderingen blev dens indstillinger og historik gemt i `{file}` ({created}).\n\nVælg **Send** for at gendanne den tilstand: bilens indstillinger og historik bliver, som de var dengang, og alt, der er registreret siden, også af denne version, går tabt (den nuværende tilstand gemmes først i en `before_import`-fil, så du kan importere den igen). Lader-enhederne, 2.0 har lavet, slettes ikke, og bilen opgraderes igen, hvis du opdaterer til 2.0.\n\nIgnorer denne reparation for at beholde bilen, som den er, for eksempel hvis du vil opdatere igen."
+          }
+        },
+        "abort": {
+          "restore_failed": "Gendannelsen mislykkedes: {error}"
+        }
+      }
     }
   }
 }
