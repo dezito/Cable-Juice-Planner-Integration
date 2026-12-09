@@ -285,7 +285,8 @@ private agent memory). Update or remove a note when it stops being true.
   about removed/renamed entities between development versions. Detailed docs
   live in `docs/` (English); the README is a short landing page that links into
   it. Anchor links to emoji headings need a leading hyphen. `docs/development/`
-  is for contributors and coding agents, not for users.
+  is for contributors and coding agents, not for users. `docs/history.md` (the story behind CJP, with its versions) is an
+  intentional exception to the no-release-notes rule (user decision); keep it.
 - Releases (`hacs.json` `zip_release`, `.github/workflows/release.yml` and
   `release-notes.yml`, `.github/next_version.py`, `.github/check_version.py`):
   read `docs/development/releases.md` before changing them. Keep
