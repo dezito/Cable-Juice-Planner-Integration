@@ -38,6 +38,10 @@ Want to see how CJP compares with EV Smart Charging, ha-evcc and provider soluti
 CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automation
 applies it. The [blueprint](docs/charger-control.md#the-blueprints) with a fail-safe does that for you.
 
+<p align="center">
+  <img src="docs/images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, charger and car, and the safety nets" width="100%">
+</p>
+
 > [!NOTE]
 > Coming from the [PyScript version](https://github.com/dezito/Cable-Juice-Planner)? Keep it running while the integration is added, so its helpers and sensors can be copied. See [Switching from the PyScript version](docs/migration.md).
 

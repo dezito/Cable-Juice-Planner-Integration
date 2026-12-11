@@ -15,6 +15,14 @@ Every few minutes (the **interval**, default 5 min) CJP:
 The plan is shown on the dashboard, with a reason for every charge hour and the expected battery level at
 each departure.
 
+<p align="center">
+  <img src="images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, charger and car, and the safety nets" width="100%">
+</p>
+
+CJP never controls the charger itself: the included [blueprint](charger-control.md#the-blueprint), or your own
+automation, does what the [action entities](charger-control.md#the-action-entities) say. The order in which the
+action for right now is chosen is under [From plan to action](#from-plan-to-action).
+
 ## What goes into the plan
 
 ### The car's need
