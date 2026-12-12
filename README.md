@@ -34,12 +34,13 @@ Want to see how CJP compares with EV Smart Charging, ha-evcc and provider soluti
 
 <!-- ha-marketplace:exclude-end -->
 
-**How it works:** prices, solar and car → **plan** → [charger action entities](#how-to-control-the-charger-and-the-car) → the included **blueprint** → your charger and car.
-CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automation
-applies it. The [blueprint](docs/charger-control.md#the-blueprints) with a fail-safe does that for you.
+**How it works:** prices, solar and car → **plan** → [charger action entities](#how-to-control-the-charger-and-the-car) → the included **blueprints** → your charger and car.
+CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automations
+apply it. The [blueprints](docs/charger-control.md#the-blueprints) – one for the charger, one for the car, each with a
+fail-safe – do that for you.
 
 <p align="center">
-  <img src="docs/images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, charger and car, and the safety nets" width="100%">
+  <img src="docs/images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprints, charger and car, and the safety nets" width="100%">
 </p>
 
 > [!NOTE]

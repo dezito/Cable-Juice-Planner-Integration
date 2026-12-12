@@ -16,12 +16,12 @@ The plan is shown on the dashboard, with a reason for every charge hour and the 
 each departure.
 
 <p align="center">
-  <img src="images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, charger and car, and the safety nets" width="100%">
+  <img src="images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprints, charger and car, and the safety nets" width="100%">
 </p>
 
-CJP never controls the charger itself: the included [blueprint](charger-control.md#the-blueprint), or your own
-automation, does what the [action entities](charger-control.md#the-action-entities) say. The order in which the
-action for right now is chosen is under [From plan to action](#from-plan-to-action).
+CJP never controls the charger itself: the included [blueprints](charger-control.md#the-blueprints) (one for the
+charger, one for the car), or your own automations, do what the [action entities](charger-control.md#the-action-entities)
+say. The order in which the action for right now is chosen is under [From plan to action](#from-plan-to-action).
 
 ## What goes into the plan
 
@@ -369,4 +369,7 @@ daily minimum, or the max. recommended limit.
   toggled off and on), up to 3 times, with notifications along the way. Then, as a fail-safe, the action is
   `charge` at max. current in every hour until it charges, is done or the cable is unplugged, unless every
   charging rule is off ([details](charger-control.md)).
-- **The integration stops or hangs:** covered by the [blueprint's fail-safe](charger-control.md#fail-safe).
+- **It is not known which car is plugged in** (only when several cars use one charger): the charger stays stopped,
+  but for a short trial charge, until the car is found or you choose it
+  ([details](charger-control.md#several-cars-on-one-charger)).
+- **The integration stops or hangs:** covered by the [blueprints' fail-safe](charger-control.md#fail-safe).
