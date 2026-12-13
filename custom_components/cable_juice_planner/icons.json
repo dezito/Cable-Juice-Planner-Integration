@@ -425,6 +425,9 @@
       "site_allocated": {
         "default": "mdi:ev-station"
       },
+      "site_batteries_allocated": {
+        "default": "mdi:home-battery-outline"
+      },
       "last_full_charge": {
         "default": "mdi:battery-check"
       },

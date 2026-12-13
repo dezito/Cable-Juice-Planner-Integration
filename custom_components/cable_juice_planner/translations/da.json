@@ -1995,6 +1995,9 @@
       "site_allocated": {
         "name": "Effekt givet til bilerne"
       },
+      "site_batteries_allocated": {
+        "name": "Tilladt effekt fra nettet"
+      },
       "last_full_charge": {
         "name": "Sidste fulde opladning"
       },
