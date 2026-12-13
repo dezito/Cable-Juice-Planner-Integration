@@ -68,7 +68,10 @@ SITE_STATUS_KEY = "site_status"
 SITE_LOAD_KEY = "site_load"
 SITE_MEMBERS_KEY = "site_members"
 SITE_ALLOCATED_KEY = "site_allocated"
-SITE_INFO_SENSORS = (SITE_STATUS_KEY, SITE_LOAD_KEY, SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY)
+# W BattMind's batteries that charge from the grid may take now (BattMind's own site_allocated, read from its main fuse; unavailable
+# without it, or while one of them has no limit yet)
+SITE_BATTERIES_ALLOCATED_KEY = "site_batteries_allocated"
+SITE_INFO_SENSORS = (SITE_STATUS_KEY, SITE_LOAD_KEY, SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY, SITE_BATTERIES_ALLOCATED_KEY)
 SITE_ISLANDED_KEY = "site_islanded"
 # active: the phase sensors measure (the overload check protects the fuse); no_sensors: the site has no phase sensors (the chargers'
 # power sensors are the measurement); no_measurement: it has, and one has no fresh number in a unit that is a current, a power or an

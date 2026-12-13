@@ -2136,6 +2136,9 @@
       "site_allocated": {
         "name": "Den Fahrzeugen zugeteilte Leistung"
       },
+      "site_batteries_allocated": {
+        "name": "Erlaubte Netzladeleistung"
+      },
       "last_full_charge": {
         "name": "Letzte Vollladung"
       },

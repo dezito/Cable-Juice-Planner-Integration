@@ -904,9 +904,10 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 - The site's entities (`sensor.py` `CJPSiteSensor`, `binary_sensor.py` `CJPSiteIslanded`, one device): `site_available_l1..3`
   and `site_house_l1..3` (ids and unique ids are stored: never rename), `site_grid_l1..3` (`grid_now()`: the phase sensors as they are, house and cars
   together, unavailable without a fresh reading), and `site_status`, `site_load`, `site_members`,
-  `site_allocated`, `site_islanded`, the same keys as BattMind's main fuse but not always the same meaning (`site_house`
-  here is without the cars and BattMind has none; it has `off` and no `islanded` status; its
-  `site_allocated` is the batteries' grid charge limits; `docs/load-balancing.md` lists the differences). The status and the load need a fresh phase reading (`_measured()`): no
+  `site_allocated`, `site_batteries_allocated` (BattMind's `site_allocated`, read by `batteries_allocated_watt()`), `site_islanded`: the
+  same keys as BattMind's main fuse but not always the same meaning (`site_house` here keeps a home battery in it, BattMind's takes
+  it off; BattMind has `off`; `site_allocated` there is the batteries' grid charge limits; `docs/load-balancing.md` lists the
+  differences). BattMind reads `house_current()` and `allocated_watt()` of this site (`utils/cjp.py` there): keep their names. The status and the load need a fresh phase reading (`_measured()`): no
   reading, no phase sensors or islanded gives `unavailable` for the load, never 0 or the fuse. The site updates them on every
   phase event and on a timer (`_tick`, a silent sensor sends no event). While the site uses BattMind's main fuse its device is
   linked via BattMind's device (`link_battmind_device()`, `_device_by_identifier()` for both Home Assistant lookups).

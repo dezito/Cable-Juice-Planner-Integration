@@ -31,6 +31,7 @@ from .const import (
     SIGNAL_UPDATE,
     SITE_ALLOCATED_KEY,
     SITE_GRID_SENSORS,
+    SITE_BATTERIES_ALLOCATED_KEY,
     SITE_INFO_SENSORS,
     SITE_LOAD_KEY,
     SITE_MEMBERS_KEY,
@@ -469,7 +470,7 @@ class CJPSiteSensor(SensorEntity):
                 self._attr_native_unit_of_measurement = PERCENTAGE
                 self._attr_state_class = SensorStateClass.MEASUREMENT
                 self._attr_suggested_display_precision = 1
-            elif key == SITE_ALLOCATED_KEY:
+            elif key in (SITE_ALLOCATED_KEY, SITE_BATTERIES_ALLOCATED_KEY):
                 self._attr_device_class = SensorDeviceClass.POWER
                 self._attr_native_unit_of_measurement = UnitOfPower.WATT
                 self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -497,6 +498,8 @@ class CJPSiteSensor(SensorEntity):
         # sensors keep what they always showed
         if self._key in SITE_GRID_SENSORS:
             return self.site.grid_now() is not None
+        if self._key == SITE_BATTERIES_ALLOCATED_KEY:
+            return self.site.batteries_allocated_watt() is not None
         return self._key != SITE_LOAD_KEY or self.site.load() is not None
 
     @property
@@ -509,6 +512,8 @@ class CJPSiteSensor(SensorEntity):
             return len(self.site.members)
         if self._key == SITE_ALLOCATED_KEY:
             return self.site.allocated_watt()
+        if self._key == SITE_BATTERIES_ALLOCATED_KEY:
+            return self.site.batteries_allocated_watt()
         if self._key in SITE_GRID_SENSORS:
             grid = self.site.grid_now()
             return None if grid is None else round(grid[self._phase], 1)

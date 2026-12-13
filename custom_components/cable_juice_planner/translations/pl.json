@@ -2136,6 +2136,9 @@
       "site_allocated": {
         "name": "Moc przydzielona samochodom"
       },
+      "site_batteries_allocated": {
+        "name": "Dozwolona moc ładowania z sieci"
+      },
       "last_full_charge": {
         "name": "Ostatnie pełne ładowanie"
       },

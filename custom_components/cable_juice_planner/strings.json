@@ -2136,6 +2136,9 @@
       "site_allocated": {
         "name": "Power given to the cars"
       },
+      "site_batteries_allocated": {
+        "name": "Power allowed for grid charging"
+      },
       "last_full_charge": {
         "name": "Last full charge"
       },

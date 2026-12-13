@@ -635,6 +635,12 @@ class CJPSite:
             if forecast is None and not self._house_measured:
                 return list(self.fuse())
             return [max(last, hour) for last, hour in zip(self._last_house, forecast or [0.0, 0.0, 0.0])]
+        self._last_house = self._meter_less_cars(measured)
+        self._house_measured = True
+        return list(self._last_house)
+
+    def _meter_less_cars(self, measured: list[float]) -> list[float]:
+        """The phase sensors less what the cars behind the meter draw, per grid phase (a pure calculation)."""
         cars = [0.0, 0.0, 0.0]
         outside_sensors = {self._power_entity(coordinator) for coordinator in self._outside_members()} - {""}
         for coordinator in self._counted_members():
@@ -646,9 +652,7 @@ class CJPSite:
                 continue  # one power sensor for a car inside and one outside: its reading holds the outside car too, so
                 # nothing is taken off the meter for it (the house counts higher, never lower)
             cars = [a + b for a, b in zip(cars, self._car_draw(coordinator))]
-        self._last_house = [max(m - c, 0.0) for m, c in zip(measured, cars)]
-        self._house_measured = True
-        return list(self._last_house)
+        return [max(m - c, 0.0) for m, c in zip(measured, cars)]
 
     # Without phase sensors the chargers' power sensors are the measurement
 
@@ -899,6 +903,21 @@ class CJPSite:
         """The current at the main meter per phase (A): the phase sensors as they are, the house and the cars together. None
         without phase sensors, without a fresh reading on every phase and while islanded: never 0 and never the fuse."""
         return self._measured() if self.has_phase_sensors else None
+
+    def batteries_allocated_watt(self) -> int | None:
+        """What BattMind's batteries that charge from the grid may take now (W), read from BattMind's main fuse (its
+        site_allocated); None without it, with an older BattMind or while one of them has no limit yet."""
+        entry = battmind_site_entry(self.hass)
+        values = getattr(getattr(entry, "runtime_data", None), "values", None) if entry is not None else None
+        allocated = getattr(values, "allocated", None)
+        return allocated if isinstance(allocated, int) and not isinstance(allocated, bool) else None
+
+    def house_current(self) -> list[float] | None:
+        """The house's current per grid phase (A): what the phase sensors show less what the cars draw (a home battery is still
+        in it). None while the phase sensors don't measure (never the forecast or the last number). BattMind's main fuse shows
+        its own house current from this; the site's own site_house sensors are the same with a forecast as a fallback."""
+        measured = self._measured() if self.has_phase_sensors else None
+        return None if measured is None else self._meter_less_cars(measured)
 
     def allocated_watt(self) -> int:
         """What the cars are given now (W): their requests (A on every grid phase) on the voltage."""

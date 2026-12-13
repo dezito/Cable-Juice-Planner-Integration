@@ -314,13 +314,15 @@ its automation's fail-safe current.
 | `sensor.cjp_site_load` | how much of the main fuse the busiest phase uses (%), above 100 when it is over. **Unavailable** without a fresh reading on every phase, without phase sensors when a phase's main fuse is 0 and during island operation: never 0 and never the whole fuse |
 | `sensor.cjp_site_members` | how many cars are behind the main fuse, their prefixes in order as the `cars` attribute |
 | `sensor.cjp_site_allocated` | what the cars are given now together (W): their requests on every phase at the voltage |
+| `sensor.cjp_site_batteries_allocated` | what BattMind's batteries that charge from the grid may take together now (W), read from BattMind's main fuse (its *Allocated*). **Unavailable** without BattMind's main fuse, or while one of the batteries has no limit yet |
 | `binary_sensor.cjp_site_islanded` | on while the grid is gone and an [island limit](#island-operation) is set; off otherwise, also without a grid-available sensor |
 
-BattMind's [main fuse](https://github.com/dezito/BattMind-Integration/blob/main/docs/main-fuse.md#the-main-fuses-own-sensors) has a
-similar set of sensors (`sensor.battmind_site_…`) with the same keys, but not the same meaning in every detail:
-- Its `site_grid_l1` … `l3` is the current at the main meter (the house, the cars and the batteries together), the same here (the phase sensors as they are); `site_house_l1` … `l3` is only here: the house without the cars.
-- Its statuses are `active`, `off`, `no_sensors`, `no_measurement` and `overloaded`: it has no *Island operation* status and no island sensor, and the *fuse* attribute is always the main fuse.
-- Its `site_allocated` is what the batteries that charge from the grid may take; here it is what the cars have been given.
+BattMind's [main fuse](https://github.com/dezito/BattMind-Integration/blob/main/docs/main-fuse.md#the-main-fuses-own-sensors) has the
+same keys (`sensor.battmind_site_…`, `binary_sensor.battmind_site_islanded`), but not the same meaning in every detail:
+- Its `site_grid_l1` … `l3` is the same as here: the current at the main meter, the house, the cars and the batteries together.
+- Its `site_house_l1` … `l3` is the house's own current: the meter less the cars (from this site) **and less the batteries** (their power sensors), unavailable without a fresh number for all of them. It is net of solar and only right while every phase imports (a phase sensor has no sign: an export reads like an import). While BattMind's protection is off this site uses its own phase sensors, so the numbers can differ. Here `site_house_…` is the house without the cars, a home battery that charges from the grid is still in it, with a forecast as a fallback when the meter has no number.
+- Its statuses are `active`, `off`, `no_sensors`, `no_measurement`, `overloaded` and `islanded`: it has `off` (the protection is off) where this site has no such status; both say *Island operation* when the grid is gone and an island limit is set (BattMind only while its *Protect the main fuse* is on, and after a reload it starts from *not islanded*; this site keeps the state through a reload).
+- Its `site_allocated` is what the batteries that charge from the grid may take; here it is what the cars have been given. Each shows the other's power too: `site_cars_allocated` there, `site_batteries_allocated` here.
 - Its `site_available_l1` … `l3` is the fuse less the margin and what is measured; here it is the fuse (the island limit during island operation) less the margin, the house without the cars and what the cars have been given.
 - Its `site_available_…` is **unavailable** without a fresh reading; here `site_available_…` and `site_house_…` keep showing the last measurement or the forecast, so an automation made for BattMind's sensors must not read them as free room without checking `site_status`.
 
