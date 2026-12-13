@@ -108,7 +108,7 @@ uses those cards. The repair goes away when the copy is clean or the dashboard i
 
 ## Going back from version 2.0 to version 1.x
 
-Version 2.0 adds a *charger* entry for each charger. A 1.x version that has this support (see the end of this section) can be
+Version 2.0 adds a *charger* entry for each charger. A 1.x version that has this support (1.3.4 or newer, see the end of this section) can be
 installed over a setup that was upgraded to 2.0, and 1.x then does this:
 
 - Your cars keep working. Each car has the settings of its charger in its own options, including the charger's limits
@@ -139,7 +139,7 @@ if you update to 2.0, and it finds its charger entry again when the charger sens
 car as it is, which is the better choice when you only go back for a while. The charger entries made by 2.0 are never deleted
 by the repair.
 
-Only 1.x versions that have this support can be installed over 2.0. Older ones load a charger entry as a car. To go back
+Only 1.x versions that have this support (1.3.4 or newer) can be installed over 2.0. Older ones load a charger entry as a car. To go back
 to one of those, delete the charger entries first, then import the backup file with the `import_data` service (restore configuration on), and install the older version.
 
 ## A database file was corrupt

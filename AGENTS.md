@@ -287,6 +287,9 @@ private agent memory). Update or remove a note when it stops being true.
   every change to the code, check that the prompt is still right: its steps, setup fields, defaults, pitfalls, links,
   the blueprint paths and the lists of blueprint inputs. `tests/test_ai_setup.py` checks the input lists, the linked
   files, the blueprint paths and names and the variables it names; the rest is checked by hand.
+  `docs/ai-upgrade.md` is the same for an upgrade from 1.x to 2.x: with every change to the upgrade, the repairs
+  and their titles, the blueprint migration or the downgrade support, check that it is still right.
+  `tests/test_ai_upgrade.py` checks its links, blueprint names, repair titles and versions.
 - README/docs audience: first-time installs, possibly migrating from PyScript. The HACS integration is new, so no release notes or "changed since" text
   about removed/renamed entities between development versions. Detailed docs
   live in `docs/` (English); the README is a short landing page that links into

@@ -8,6 +8,7 @@ chat, and write under it what you need, e.g. *CJP is installed, I need the autom
 prompt works for a new installation, for an installation that only misses the automations, and for an
 automation that does not work, also one made from the earlier blueprint.
 
+- Running CJP 1.x and upgrading to 2.x? Use [Upgrade from 1.x to 2.x with an AI assistant](ai-upgrade.md) instead.
 - The assistant reads this documentation and the blueprint from GitHub. One that cannot open links asks you to paste
   the page it needs.
 - An assistant connected to your Home Assistant (e.g. through an MCP server) looks up your entities and automations

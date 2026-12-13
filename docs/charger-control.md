@@ -541,6 +541,8 @@ an automation of your own (see below), leave this section empty, or the car gets
 
 ### Moving from the earlier blueprint
 
+An AI assistant can guide you through this and the rest of the upgrade: [Upgrade from 1.x to 2.x with an AI assistant](ai-upgrade.md).
+
 The earlier blueprint **Cable Juice Planner - charger control (no longer used)** has one automation per car that commands the
 charger and the car. It keeps working, but it is no longer developed, and its name says so. Because the bundled file
 changed (its name and description), the repair that offers to update the installed copy shows up for it too: updating
