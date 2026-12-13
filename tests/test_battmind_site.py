@@ -50,7 +50,12 @@ async def _changed(hass: HomeAssistant) -> None:
 async def test_battminds_values_are_used_only_while_it_protects_the_main_fuse(hass: HomeAssistant) -> None:
     assert battmind_site(hass) is None  # no BattMind
     entry = _battmind(hass)
-    assert battmind_site(hass) == {key: value for key, value in BATTMIND_OPTIONS.items() if key not in ("fuse_protection", "home_battery_priority")}
+    assert battmind_site(hass) == {
+        **{key: value for key, value in BATTMIND_OPTIONS.items() if key not in ("fuse_protection", "home_battery_priority")},
+    }  # no island keys: an older BattMind main fuse leaves the site's own island settings
+    hass.config_entries.async_update_entry(entry, options={**BATTMIND_OPTIONS, "grid_available_entity_id": "", "offgrid_limit": 0.0})
+    assert battmind_site(hass)["grid_available_entity_id"] == "" and battmind_site(hass)["offgrid_limit"] == 0.0  # set, but none
+    hass.config_entries.async_update_entry(entry, options=BATTMIND_OPTIONS)
     for options, reason in (
         ({"fuse_protection": False}, "protection off"),
         ({"phase_l2_entity_id": ""}, "a phase sensor missing"),
@@ -72,6 +77,48 @@ async def test_battminds_values_are_used_only_while_it_protects_the_main_fuse(ha
     assert battmind_site(hass) is not None
     await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
     assert battmind_site(hass) is None  # disabled
+
+
+async def test_battminds_island_fields_are_read_as_they_are_saved_and_never_drop_the_protection(hass: HomeAssistant) -> None:
+    entry = _battmind(hass, grid_available_entity_id=" binary_sensor.grid ", offgrid_limit=12)
+    assert battmind_site(hass)["grid_available_entity_id"] == "binary_sensor.grid"
+    assert battmind_site(hass)["offgrid_limit"] == 12.0
+    for value in ("x", None, -3, float("nan"), float("inf"), 0):  # set but unreadable: none, the protection stays
+        hass.config_entries.async_update_entry(entry, options={**BATTMIND_OPTIONS, "grid_available_entity_id": 5, "offgrid_limit": value})
+        site = battmind_site(hass)
+        assert site is not None and site["offgrid_limit"] == 0.0 and site["grid_available_entity_id"] == "", value
+
+
+async def test_a_main_fuse_saved_before_the_island_fields_leaves_the_sites_own_island_settings(hass: HomeAssistant) -> None:
+    _battmind(hass)
+    set_source_states(hass)
+    hass.states.async_set("binary_sensor.own_grid", "off")
+    entry = make_site_entry(grid_available_entity_id="binary_sensor.own_grid", offgrid_limit=20.0)
+    await async_setup(hass, entry)
+    site = entry.runtime_data
+    assert site.battmind is not None and site.islanded() and site.fuse() == [18.0, 18.0, 18.0]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_site_uses_battminds_island_fields_while_it_protects_and_its_own_otherwise(hass: HomeAssistant) -> None:
+    battmind = _battmind(hass, grid_available_entity_id="binary_sensor.battmind_grid", offgrid_limit=10)
+    set_source_states(hass)
+    hass.states.async_set("binary_sensor.battmind_grid", "off")
+    hass.states.async_set("binary_sensor.own_grid", "on")
+    entry = make_site_entry(grid_available_entity_id="binary_sensor.own_grid", offgrid_limit=20.0)
+    await async_setup(hass, entry)
+    site = entry.runtime_data
+    assert site.islanded() and site.offgrid_limit == 10.0 and site.fuse() == [8.0, 8.0, 8.0]  # BattMind's sensor and limit
+    # BattMind's limit changes: the site follows
+    hass.config_entries.async_update_entry(battmind, options={**battmind.options, "offgrid_limit": 15})
+    await _changed(hass)
+    assert entry.runtime_data.fuse() == [13.0, 13.0, 13.0]
+    # BattMind no longer protects: the site's own sensor (on) and limit
+    hass.config_entries.async_update_entry(battmind, options={**battmind.options, "fuse_protection": False})
+    await _changed(hass)
+    site = entry.runtime_data
+    assert not site.islanded() and site.offgrid_limit == 20.0 and site.config["grid_available_entity_id"] == "binary_sensor.own_grid"
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_the_site_uses_battminds_main_fuse_and_follows_its_changes(hass: HomeAssistant, monkeypatch) -> None:
@@ -150,7 +197,10 @@ async def test_a_deleted_battmind_main_fuse_gives_the_site_its_own_values_back(h
 
 async def test_the_sites_page_leaves_out_what_battmind_sets_and_keeps_its_own_values(hass: HomeAssistant) -> None:
     _battmind(hass)
-    entry = make_site_entry(fuse_l2=20.0, phase_l1_entity_id="sensor.own_l1", **{CONF_CIRCUITS: [["a", "b"]]})
+    entry = make_site_entry(
+        fuse_l2=20.0, phase_l1_entity_id="sensor.own_l1", grid_available_entity_id="binary_sensor.own_grid", offgrid_limit=9.0,
+        **{CONF_CIRCUITS: [["a", "b"]]},
+    )
     entry.add_to_hass(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "site_battmind"
@@ -159,6 +209,8 @@ async def test_the_sites_page_leaves_out_what_battmind_sets_and_keeps_its_own_va
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["urgent_trip_hours"] == 6
     assert entry.options["fuse_l2"] == 20.0 and entry.options["phase_l1_entity_id"] == "sensor.own_l1"
+    # BattMind's main fuse sets the island fields too: the site's own stay as they were, for when it no longer protects
+    assert entry.options["grid_available_entity_id"] == "binary_sensor.own_grid" and entry.options["offgrid_limit"] == 9.0
     assert entry.options[CONF_CIRCUITS] == [["a", "b"]]
     assert "home_battery_priority" not in entry.options
 

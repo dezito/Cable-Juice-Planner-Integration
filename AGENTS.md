@@ -379,6 +379,14 @@ private agent memory). Update or remove a note when it stops being true.
 - Load balancing: a reload hands what the cars had to the new site; the release without a site waits
   SITE_RELEASE_SECONDS. Planned hours follow the live house rule, never an empty house for lack of data; while the
   house is unknown only the beyond-full departure notice is sent.
+- Island operation (`grid_available_entity_id`, a binary sensor, and `offgrid_limit`, A per phase, 0 = off; BattMind's main fuse
+  sets both while it protects, `utils/battmind.py`, an unreadable value is none and never drops the fuse protection, a missing key leaves the site's own):
+  only an explicit `off` replaces the fuse for the live limit (`CJPSite.fuse()`, `raw_fuses()`); `unavailable`/`unknown` keep
+  the last explicit state (handed over for a reload, `SITE_GRID_OFF`), and without one there is no limit. The limit is what the
+  cars may draw: while islanded `_measured()` is None and `_house()` is 0 A (the phase sensors sit on the grid side and read a
+  valid 0 A, the last measurement and the forecast are net import a battery hides), and the overload check uses the chargers'
+  power. The plan's hours never use it (`plan_fuse()`, `hour_capacity` is the same). CJP never commands the inverter; a car
+  below its minimum is stopped through the charger action like in any load balancing.
 - BattMind's main fuse (a `battmind` entry with `data.site`) is master while its `fuse_protection` is on: `utils/battmind.py`
   reads its `fuse_l1..3`, `margin`, `voltage` and `phase_l1..3_entity_id` by key, and `CJPSite.__init__` puts them into
   `self.config` (the only place). A missing or invalid value means CJP's own. A change of BattMind's entries
@@ -631,6 +639,29 @@ place and extend them to new code:
 - The `slow` departure notice of a virtual EV is only sent below both the learned curve and the car's usual ends, and
   not before the 90–100 % level has 3 charges, because the entered level may be wrong. The power never changes the
   virtual level.
+- Live notification of the charging (`engine/control/live_status.py`, option `notify_live_status`, **on by default: user decision**,
+  only in the config flow): one iPhone Live Activity / Android Live Update with the charging rule, the level and the target. It is
+  never sent through `my_notify` (its 1-hour dedupe, and the `send_message` fallback drops `data`): `JobResult.live_updates` goes to
+  `notify.mobile_app_*` services only (`CJPCoordinator.live_update_services`), never to a group or another service that would show
+  "clear_notification" as text. Updates only for a new kind of rule (the text without its numbers), a new target or 5 points of
+  level; removed (`clear_notification` with the tag, no title) when done, unplugged or the option is turned off. Done = the
+  charger says completed, or the level is at the max recommended level with nothing charging and no plan day that charges above it
+  (trip); a level over the target while it charges keeps it on (bar ends at the level). Not shown for another car on the charger
+  (`is_ev_home`) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
+  also seen by `track_charger_plugged`); an unknown plug status changes nothing; no level or target means no progress bar, never 0. The only
+  state kept over a restart is whether one is on the phone (`live_status`), so it can still be removed. Not tried on a real phone.
+- Level that does not move (`notices.py` `_notice_level_stuck`, option `notify_level_stuck`, on by default like the other notices): the
+  car's own level has not changed although the charger's kWh meter counted `LEVEL_STUCK_PERCENT` of the battery (with the loss) over
+  `LEVEL_STUCK_MINUTES` of charging (both in `const/base.py`). It is a notice only: nothing in the plan reads it and the level the
+  plan uses is the same with or without it (tested). The anchor (car level, meter, since) is `level_watch`, in memory and apart from
+  `battery_simulation` (that one rises with the meter by design and only exists with its option); the level is read with
+  `try_history=False`, never the remembered one. A new level, another or lower meter, an unplug, a guest car, a car within 1 % of
+  its charge limit, a car that reported itself within `LEVEL_STUCK_ALIVE_MINUTES`, a charger that does not charge, a preheating,
+  an unknown level or meter, and a restart drop or hold the anchor: it can only send from an anchor it made itself. The time is the
+  minutes the charger charged (at most two cron intervals per look; split windows with a sleeping car in between never add up to a
+  false positive), and a meter jump beyond `LEVEL_STUCK_MAX_KW` since the last look (a lifetime meter that dipped and came back) is
+  no charging. The text differs with the simulation on (the plan then follows the meter), and the action opens the car's level
+  sensor. Once per time (`level_stuck`, 24 hours); a new level forgets it (not across a restart: the sent notice outlives the anchor).
 - More notifications (`engine/control/notices.py`): charger offline before a departure, cheap power while unplugged,
   manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from
   `_apply_site_limit`, never during a charger-test hold), battery full, charging loss rise. Each is sent once per event
@@ -662,6 +693,19 @@ place and extend them to new code:
   when unplugged, under another rule, for manual solar-only, when load balancing gives nothing, or when the blueprint
   automation has no steps that set the current (`charger_amps_steps` False; None, not known, keeps the wait); the
   start wait stays; in memory only.
+- Solar curtailment test (`engine/control/curtailment.py`, setup option `solar_export_limited` = `solar.export_limited`, **off by default, only in the config flow, no switch entity: user decision**, a fixed setup): for
+  a system that limits its export the surplus reads 0 although the sun has room, so the lowest step is tried as a test and
+  then one step up at a time (`docs/rules/solar.md`). Rules: the cost of failed tests is capped at 0.5 kWh a day (**user
+  decision**, a hard limit until midnight, estimated, a step up that could pass it does not run); a missing, stale (over
+  `CURTAILMENT_MAX_REPORT_SECONDS`) or estimated reading is a failure at the worst-case cost, never a success; a test starts only
+  with a known, not expensive price, a forecast with room, a pinned sun and, with a home battery, a full one; a failed test stops
+  the car at once without `solar_stop_hold` (`curtail_stopped`). BattMind's option `solar_export_limited` is read by key
+  (`utils/battmind.py`, `battmind_export_limited()`; **user decision**: BattMind is the master as the house part): True runs the test, False blocks it, no BattMind means CJP's own option decides. The option is left out of the solar page of the flow while a BattMind battery entry exists (its stored value is kept); a change takes effect at the next reload (a setup option: user decision, no live reload).
+  Do not rename it without changing BattMind. Every ride window judges only the time since the last judgement and its cost
+  counts only when it failed (**user decision**: the day's limit is for failed tests); a ride never changes the number of phases, ends at the cap or in an
+  expensive hour, and stops the car without a number to judge by. Only the day's cost and failures are kept over a restart
+  (`curtailment_runtime()`), the rest is in memory. Cost, units and any change to the gates need tests in
+  `tests/test_solar_curtailment.py`.
 - Without solar panels in the setup, the solar switches and the sensors `solar_over_production_current_hour` and
   `solar_charged_percentage` are removed from the registry (judged from the setup alone). `kwh_charged_by_solar` is
   kept on purpose (**user decision**: removing the counter could lose what it has counted).

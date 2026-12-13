@@ -14,6 +14,10 @@
     (a switch, on by default).
   - [Limits solar starts and stops](rules/solar.md#limiting-starts-and-stops): waits before a stop (which can
     buy a little grid power) and before the start after it (a switch, on by default).
+  - [Looks for solar power the inverter holds back](rules/solar.md#looking-for-solar-power-the-inverter-holds-back):
+    for a system that limits its export (zero export or a cap). It lets the car charge at the lowest step to see
+    whether the production follows, and then tries one step higher at a time. A failed test buys a little power, at
+    most 0.5 kWh a day (a setup option, off by default; with BattMind installed its option decides).
 - **[🏢 Work Plan charging](rules/workplan.md)**
   - Set the number of kilometres, departure, arrival and preheating per workday. The integration finds the
     cheapest times to charge and preheats the car for departure, if selected.
@@ -61,7 +65,8 @@
 - **Home battery (optional):** charge the home battery to a certain level first, and charge the car from
   the home battery above a minimum
 - **Multiple cars on the same main fuse:** [load balancing](load-balancing.md) with priority and phase order,
-  and chargers sharing one circuit limit (e.g. an Easee master)
+  and chargers sharing one circuit limit (e.g. an Easee master); an optional lower limit while the grid is gone
+  ([island operation](load-balancing.md#island-operation))
 - **House consumption** is estimated from own history (excluding car, home battery and ignored consumers)
 - **Price providers** (one or more):
   - **Current prices and forecast:**
@@ -94,8 +99,8 @@
 - **More push notifications**, each with its own switch under *Notifications*: the charger does not respond before a
   departure, cheap power while the car is home and not plugged in, manual charging in one of the day's most
   expensive hours, a monthly summary (kWh, cost, the saving compared with daily charging and the charges that were not the usual ones: trip, manual, without a rule ...), load balancing that
-  stopped or lowered the charging, a battery that has stood full for long, and a charging loss that rose against 3–6
-  months back (and against the same months a year earlier, when they have enough measurements). Each is sent once per event, also across a restart
+  stopped or lowered the charging, a battery that has stood full for long, a car level that does not move while the charger gives energy, one live notification of the charging that is removed when it is done or the cable is unplugged (iPhone Live Activity, Android Live Update), and a charging loss that rose against 3–6
+  months back (and against the same months a year earlier, when they have enough measurements). Each is sent once per event, also across a restart (the live notification of the charging is updated in place and sent again after a restart)
 - **[Charging loss](charging-loss.md)**
   - **measured continuously** from the charger's kWh meter and the car's battery level, also back in Home
     Assistant's history – no full charge needed

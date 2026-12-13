@@ -138,7 +138,9 @@ and *States*:
 If neither the charger nor the car can set the current, the blueprint only starts and stops charging –
 solar surplus charging and load balancing then can't regulate the current.
 
-For ready-made actions for KEBA, Wallbox, Easee, myenergi and Ohme, see [Ready-made charger actions](chargers.md).
+For ready-made actions for KEBA, Wallbox, Easee, myenergi and Ohme, see [Ready-made charger actions](chargers.md). A charger that
+cannot lower the current while it charges needs a stop, the lower current and a start: see
+[the recipe](chargers.md#a-charger-that-cannot-lower-the-current-while-charging).
 
 ### Several cars on one charger
 

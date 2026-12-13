@@ -347,6 +347,8 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             persistent_notification.async_create(self.hass, message, title=title, notification_id=notification_id)
         for notification in result.mobile_notifications:
             await self._async_notify(notification)
+        for update in result.live_updates:
+            await self._async_live_update(update)
 
         for name, encoded in result.db_saves.items():
             try:
@@ -381,6 +383,23 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
                 else:
                     _LOGGER.warning("Notify service notify.%s not found. Notification not sent", name)
             except HomeAssistantError as err:
+                _LOGGER.error("Error in service call notify.%s: %s", name, err)
+
+    def live_update_services(self) -> list[str]:
+        """The Companion App services the live notification goes to: the ``mobile_app_*`` ones of the notify list (all the
+        registered ones when the list is empty). Never another service: a Telegram or a group would show "clear_notification" as
+        text and every update as a message of its own."""
+        registered = self.hass.services.async_services().get("notify", {})
+        listed = [target.split(".", 1)[1] if "." in target else target for target in self.config.get("notify_list") or []]
+        names = listed if listed else list(registered)
+        return sorted({name for name in names if name.startswith("mobile_app_") and name in registered})
+
+    async def _async_live_update(self, update: dict) -> None:
+        """Start, update or clear the live notification (engine/control/live_status.py) on the phones."""
+        for name in self.live_update_services():
+            try:
+                await self.hass.services.async_call("notify", name, update, blocking=False)
+            except Exception as err:  # noqa: BLE001 - a phone that fails must not skip the saving after it
                 _LOGGER.error("Error in service call notify.%s: %s", name, err)
 
     # ------------------------------------------------------------------ #

@@ -123,7 +123,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "notify_monthly_summary": True,
         "notify_site_limit": True,
         "notify_battery_full": True,
+        # the car's own level does not change although the charger counted a good part of the battery (a notice only; user decision: on)
+        "notify_level_stuck": True,
         "notify_charging_loss": True,
+        # one live notification (iPhone Live Activity / Android Live Update) for the charging; on by default (user decision), like the
+        # other notifications. Only sent to the Companion App services, so a setup without one sends nothing
+        "notify_live_status": True,
     },
     "notify_list": [],
     "prices": {
@@ -185,6 +190,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "powerwall_charging_power_limit": 5000.0,
         "powerwall_discharging_power": 5000.0,
         "enable_selling_during_expensive_hours": True,
+        # the system limits its export (zero export or a cap): the sun can be cut to the load, the car is tested on it (control/curtailment.py).
+        # BattMind's option of the same name is the master when it is installed (user decision: a fixed setup, so only here, off by default)
+        "export_limited": False,
     },
     # load balancing with the other cars of the site (only used when a site entry exists)
     "site": {
@@ -288,6 +296,7 @@ OPTION_PATHS: dict[str, str] = {
     "forecast_entity_id": "solar.entity_ids.forecast_entity_id",
     "inverter_discharging_power_limit": "solar.inverter_discharging_power_limit",
     "enable_selling_during_expensive_hours": "solar.enable_selling_during_expensive_hours",
+    "solar_export_limited": "solar.export_limited",
     "solar_sell_fixed_price": "solar.production_price",
     "solarpower_use_before_minutes": "solar.solarpower_use_before_minutes",
     "max_to_current_hour": "solar.max_to_current_hour",
@@ -310,7 +319,9 @@ OPTION_PATHS: dict[str, str] = {
     "notify_monthly_summary": "notification.notify_monthly_summary",
     "notify_site_limit": "notification.notify_site_limit",
     "notify_battery_full": "notification.notify_battery_full",
+    "notify_level_stuck": "notification.notify_level_stuck",
     "notify_charging_loss": "notification.notify_charging_loss",
+    "notify_live_status": "notification.notify_live_status",
     # advanced / database
     "cron_interval": "cron_interval",
     "dashboard": "dashboard",
@@ -398,7 +409,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "stromligning_sell_surcharge",
     ],
     "price_fees": ["refund", "sell_fee"],
-    "solar": ["production_entity_id", "forecast_entity_id", "inverter_discharging_power_limit", "enable_selling_during_expensive_hours", "solar_sell_fixed_price"],
+    "solar": ["production_entity_id", "forecast_entity_id", "inverter_discharging_power_limit", "enable_selling_during_expensive_hours", "solar_export_limited", "solar_sell_fixed_price"],
     "solar_charging": [
         "solarpower_use_before_minutes",
         "max_to_current_hour",
@@ -410,7 +421,7 @@ FLOW_STEPS: dict[str, list[str]] = {
     "weather": ["hourly_service_entity_id", "daily_service_entity_id", "outdoor_temp_entity_id"],
     "notifications": [
         "notify_list", "efficiency_on_cable_plug_in", "preheating", "departure_readiness", "notify_charger_offline", "notify_cheap_power",
-        "notify_manual_expensive", "notify_monthly_summary", "notify_site_limit", "notify_battery_full", "notify_charging_loss",
+        "notify_manual_expensive", "notify_monthly_summary", "notify_site_limit", "notify_battery_full", "notify_level_stuck", "notify_charging_loss", "notify_live_status",
     ],
     "advanced": ["cron_interval", "dashboard", "enable_diagnostic_file_log"],
     "database": [

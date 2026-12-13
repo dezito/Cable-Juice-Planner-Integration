@@ -15,6 +15,8 @@ from __future__ import annotations
 from .actions import ControlActions
 from .charger_test import ChargerTest
 from .charging_loss import ControlChargingLoss
+from .curtailment import ControlCurtailment
+from .live_status import ControlLiveStatus
 from .events import ControlEvents
 from .preheat import ControlPreheat
 from .notices import ControlNotices
@@ -22,5 +24,5 @@ from .readiness import ControlReadiness
 from .schedule import ControlSchedule
 
 
-class Control(ControlActions, ControlSchedule, ControlPreheat, ControlChargingLoss, ControlEvents, ChargerTest, ControlReadiness, ControlNotices):
+class Control(ControlActions, ControlCurtailment, ControlSchedule, ControlPreheat, ControlChargingLoss, ControlEvents, ChargerTest, ControlReadiness, ControlNotices, ControlLiveStatus):
     """charge_if_needed and the event handlers of ev.py."""

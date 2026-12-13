@@ -424,12 +424,14 @@
           "production_entity_id": "Produkcja słoneczna",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
           "production_entity_id": "Produkcja solarna (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -441,6 +443,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -448,6 +451,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -459,6 +463,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -466,6 +471,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -477,6 +483,7 @@
           "forecast_entity_id": "Czujnik Forecast.Solar",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -484,6 +491,7 @@
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -495,6 +503,7 @@
           "forecast_entity_id": "Czujnik Helios Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -502,6 +511,7 @@
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -553,7 +563,9 @@
           "notify_monthly_summary": "Podsumowanie miesiąca",
           "notify_site_limit": "Rozdział mocy ograniczył ładowanie",
           "notify_battery_full": "Akumulator długo pełny",
-          "notify_charging_loss": "Straty ładowania wzrosły"
+          "notify_level_stuck": "Poziom się nie zmienia",
+          "notify_charging_loss": "Straty ładowania wzrosły",
+          "notify_live_status": "Status ładowania na żywo"
         },
         "data_description": {
           "notify_list": "Usługi notify otrzymujące powiadomienia CJP (np. notify.mobile_app_telefon). Puste = notify.notify.",
@@ -566,7 +578,9 @@
           "notify_monthly_summary": "Powiadamia raz w miesiącu o naładowanych kWh, koszcie, średniej cenie i oszczędności w porównaniu z codziennym ładowaniem w poprzednim miesiącu. Nie dla miesiąca, którego CJP nie widział od początku, ani bez znanego kosztu.",
           "notify_site_limit": "Powiadamia, gdy rozdział mocy (bezpiecznik główny lub limit instalacji) przez dwa interwały kontroli i co najmniej 10 minut zatrzymywał lub obniżał ładowanie podłączonego samochodu, każde najwyżej raz dziennie. Nie podczas testu ładowarki.",
           "notify_battery_full": "Powiadamia, gdy własny poziom akumulatora samochodu wynosi 99 % lub więcej przez 12 godzin (24 godziny, gdy ustawiono pełne ładowanie co X dni lub nie jest to znane), raz na każde pełne naładowanie. Ponownie po 30 dniach, jeśli nadal jest pełny. Wymaga integracji samochodu.",
-          "notify_charging_loss": "Powiadamia najwyżej raz w miesiącu, gdy kWh na 1 % przy 4 kW lub więcej w ostatnich 30 dniach jest co najmniej o 15 % wyższe niż 3–6 miesięcy temu, przy wystarczającej liczbie pomiarów w obu okresach, a także wyższe niż w tych samych miesiącach rok wcześniej, jeśli jest tam wystarczająco pomiarów. Zimno też je zwiększa."
+          "notify_level_stuck": "Powiadom, gdy własny poziom baterii samochodu nie zmienił się, mimo że licznik kWh ładowarki naliczył co najmniej 10 % baterii (ze stratą ładowania) w ciągu co najmniej 2 godzin ładowania, raz na zdarzenie. Integracja samochodu prawdopodobnie nie aktualizuje poziomu. Tylko powiadomienie: plan się przez nie nie zmienia. Wymaga integracji samochodu i licznika kWh ładowarki.",
+          "notify_charging_loss": "Powiadamia najwyżej raz w miesiącu, gdy kWh na 1 % przy 4 kW lub więcej w ostatnich 30 dniach jest co najmniej o 15 % wyższe niż 3–6 miesięcy temu, przy wystarczającej liczbie pomiarów w obu okresach, a także wyższe niż w tych samych miesiącach rok wcześniej, jeśli jest tam wystarczająco pomiarów. Zimno też je zwiększa.",
+          "notify_live_status": "Jedno powiadomienie na żywo (Live Activity na iPhonie lub Live Update na Androidzie), gdy samochód jest podłączony i nie jest naładowany: reguła ładowania, poziom baterii i cel. Jest aktualizowane, gdy zmieni się reguła, cel lub poziom (o 5 punktów), i usuwane, gdy ładowanie się zakończy, kabel zostanie odłączony lub opcja zostanie wyłączona. Wysyłane tylko do usług aplikacji Companion (notify.mobile_app_…). Wymaga aplikacji Companion z aktualizacjami na żywo (iOS 17.2 lub nowszy, Android 16 lub nowszy dla pełnego wyświetlania)."
         }
       },
       "advanced": {
@@ -670,7 +684,9 @@
           "phase_l1_entity_id": "Prąd/moc L1",
           "phase_l2_entity_id": "Prąd/moc L2",
           "phase_l3_entity_id": "Prąd/moc L3",
-          "urgent_trip_hours": "Podróż wkrótce"
+          "urgent_trip_hours": "Podróż wkrótce",
+          "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
+          "offgrid_limit": "Limit pracy wyspowej"
         },
         "data_description": {
           "fuse_l1": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
@@ -681,7 +697,9 @@
           "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
-          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo."
+          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
+          "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
+          "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
         }
       },
       "site_battmind": {
@@ -1271,12 +1289,14 @@
           "production_entity_id": "Produkcja słoneczna",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
           "production_entity_id": "Produkcja solarna (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1288,6 +1308,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1295,6 +1316,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1306,6 +1328,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1313,6 +1336,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1324,6 +1348,7 @@
           "forecast_entity_id": "Czujnik Forecast.Solar",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1331,6 +1356,7 @@
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1342,6 +1368,7 @@
           "forecast_entity_id": "Czujnik Helios Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1349,6 +1376,7 @@
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1400,7 +1428,9 @@
           "notify_monthly_summary": "Podsumowanie miesiąca",
           "notify_site_limit": "Rozdział mocy ograniczył ładowanie",
           "notify_battery_full": "Akumulator długo pełny",
-          "notify_charging_loss": "Straty ładowania wzrosły"
+          "notify_level_stuck": "Poziom się nie zmienia",
+          "notify_charging_loss": "Straty ładowania wzrosły",
+          "notify_live_status": "Status ładowania na żywo"
         },
         "data_description": {
           "notify_list": "Usługi notify otrzymujące powiadomienia CJP (np. notify.mobile_app_telefon). Puste = notify.notify.",
@@ -1413,7 +1443,9 @@
           "notify_monthly_summary": "Powiadamia raz w miesiącu o naładowanych kWh, koszcie, średniej cenie i oszczędności w porównaniu z codziennym ładowaniem w poprzednim miesiącu. Nie dla miesiąca, którego CJP nie widział od początku, ani bez znanego kosztu.",
           "notify_site_limit": "Powiadamia, gdy rozdział mocy (bezpiecznik główny lub limit instalacji) przez dwa interwały kontroli i co najmniej 10 minut zatrzymywał lub obniżał ładowanie podłączonego samochodu, każde najwyżej raz dziennie. Nie podczas testu ładowarki.",
           "notify_battery_full": "Powiadamia, gdy własny poziom akumulatora samochodu wynosi 99 % lub więcej przez 12 godzin (24 godziny, gdy ustawiono pełne ładowanie co X dni lub nie jest to znane), raz na każde pełne naładowanie. Ponownie po 30 dniach, jeśli nadal jest pełny. Wymaga integracji samochodu.",
-          "notify_charging_loss": "Powiadamia najwyżej raz w miesiącu, gdy kWh na 1 % przy 4 kW lub więcej w ostatnich 30 dniach jest co najmniej o 15 % wyższe niż 3–6 miesięcy temu, przy wystarczającej liczbie pomiarów w obu okresach, a także wyższe niż w tych samych miesiącach rok wcześniej, jeśli jest tam wystarczająco pomiarów. Zimno też je zwiększa."
+          "notify_level_stuck": "Powiadom, gdy własny poziom baterii samochodu nie zmienił się, mimo że licznik kWh ładowarki naliczył co najmniej 10 % baterii (ze stratą ładowania) w ciągu co najmniej 2 godzin ładowania, raz na zdarzenie. Integracja samochodu prawdopodobnie nie aktualizuje poziomu. Tylko powiadomienie: plan się przez nie nie zmienia. Wymaga integracji samochodu i licznika kWh ładowarki.",
+          "notify_charging_loss": "Powiadamia najwyżej raz w miesiącu, gdy kWh na 1 % przy 4 kW lub więcej w ostatnich 30 dniach jest co najmniej o 15 % wyższe niż 3–6 miesięcy temu, przy wystarczającej liczbie pomiarów w obu okresach, a także wyższe niż w tych samych miesiącach rok wcześniej, jeśli jest tam wystarczająco pomiarów. Zimno też je zwiększa.",
+          "notify_live_status": "Jedno powiadomienie na żywo (Live Activity na iPhonie lub Live Update na Androidzie), gdy samochód jest podłączony i nie jest naładowany: reguła ładowania, poziom baterii i cel. Jest aktualizowane, gdy zmieni się reguła, cel lub poziom (o 5 punktów), i usuwane, gdy ładowanie się zakończy, kabel zostanie odłączony lub opcja zostanie wyłączona. Wysyłane tylko do usług aplikacji Companion (notify.mobile_app_…). Wymaga aplikacji Companion z aktualizacjami na żywo (iOS 17.2 lub nowszy, Android 16 lub nowszy dla pełnego wyświetlania)."
         }
       },
       "advanced": {
@@ -1482,7 +1514,9 @@
           "phase_l1_entity_id": "Prąd/moc L1",
           "phase_l2_entity_id": "Prąd/moc L2",
           "phase_l3_entity_id": "Prąd/moc L3",
-          "urgent_trip_hours": "Podróż wkrótce"
+          "urgent_trip_hours": "Podróż wkrótce",
+          "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
+          "offgrid_limit": "Limit pracy wyspowej"
         },
         "data_description": {
           "fuse_l1": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
@@ -1493,7 +1527,9 @@
           "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
-          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo."
+          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
+          "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
+          "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
         }
       },
       "site_battmind": {

@@ -221,6 +221,68 @@ and `paused`, among others.
 Stopping doesn't put the mode back to the one you used before. Whether `paused` only pauses or ends the
 session is not verified. Check the real entity id, as it can depend on your language.
 
+## A charger that cannot lower the current while charging
+
+Some chargers ignore, or fail on, a lower current while they are charging (a charger behind a cloud service or a
+Tuya-based one, for example), but accept it when it is not charging. Then the blueprint's *Set charging current* has to
+stop the charger, set the lower current and start it again, **only when the current goes down**. A rise, a stop and the
+start of a charge are set directly.
+
+The blueprint does not start the charger after a change of the current alone (only after a new decision to charge), so the
+whole sequence belongs in *Set charging current*. Replace the entities with your charger's; this is the same action as in the
+examples above, wrapped in a check:
+
+```yaml
+- if:
+    - condition: template
+      value_template: >
+        {{ already_charging
+           and max_phase | float(0) > 0
+           and max_phase | float(0) < states('number.charger_max_current') | float(0) }}
+  then:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.charger_charging
+    - delay: 5
+    - action: number.set_value
+      target:
+        entity_id: number.charger_max_current
+      data:
+        value: "{{ max_phase }}"
+    - delay: 2
+    - action: switch.turn_on
+      target:
+        entity_id: switch.charger_charging
+  else:
+    - action: number.set_value
+      target:
+        entity_id: number.charger_max_current
+      data:
+        value: "{{ max_phase }}"
+```
+
+How it works, and what to know:
+
+- `already_charging` is the blueprint's own answer to "does it charge now" and needs
+  [Charging state](charger-control.md#charging-state) to be filled in; without it the check is never true and the current is
+  set directly, as without the recipe. `max_phase` is the new current (0 when the plan stops).
+- The current is compared with what the charger holds now: the number entity that *Set charging current* writes
+  (`number.charger_max_current` above). If it has no number (it is unavailable or a service sets the current), the check is
+  never true and the current is set directly. Use the charger's own current limit entity, not a power sensor.
+- The delays give the charger time to stop and to take the value. Choose them from how your charger behaves: look at
+  its status in *Developer tools → States* after a manual stop. The blueprint's *Wait between charger commands* is not used
+  inside this action.
+- A stop and start ends the charge for a few seconds, and some cars start a new session. The plan changes the current at most
+  once per calculation, so it happens a few times a day at most, but watch it the first days, and use it only for a charger
+  that needs it: one that lowers the current while it charges should keep the plain action.
+- The blueprint carries out one decision at a time, so a new decision waits until the sequence is done. If the charger has
+  been stopped and a later action fails (for example the cloud does not answer), the charger can be left stopped: the plan
+  sends nothing new while the current is unchanged. Turn on [Restart when not charging](charger-control.md#restart-when-not-charging)
+  so a charger that does not charge although the plan asks for it is started again, and look at the blueprint's traces
+  (*Settings → Automations → Traces*) the first days.
+- This is a starting point, not tested on a real charger. Try it by hand first (*Developer tools → Actions*), and test the
+  whole setup with the [charger test](charger-control.md#test-your-charger-automation).
+
 ## Other chargers
 
 For chargers that are not on this page, see the typical actions in

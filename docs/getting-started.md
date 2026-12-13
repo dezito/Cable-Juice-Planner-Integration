@@ -411,7 +411,8 @@ for it at startup and notify you.
   level, status or power that is not known gives no notification.
 - **More push notifications** (each default on, each with its own switch). Each event is sent once, also across a
   restart, and missing, unknown or stale data never sends one (except load balancing: it reports what it did, also
-  when missing measurements made it limit the charging):
+  when missing measurements made it limit the charging; and the live status below: it is updated while the car
+  charges and sent again after a restart):
   - **Charger not responding before a departure:** the charger's status has been unavailable or unknown for 30
     minutes while charging for a departure within 24 hours is planned and not over. Once per departure.
   - **Cheap power, car not plugged in:** charging at the planner's very cheap price levels, or at a price below 0
@@ -439,11 +440,30 @@ for it at startup and notify you.
     the charging of the plugged-in car for two check intervals and at least 10 minutes, each by itself (a kettle, or
     a short stop during a longer reduction, is no notice), with
     the time it began and the power before and after. At most once a day each. Not during the charger test.
+  - **Live status of the charging** (also default on): one live notification (iPhone Live Activity, Android Live
+    Update) while the car is plugged in and not done, with the charging rule, the car's level and its target (the max
+    recommended level; the bar ends at the level when it charges above it, for a trip for instance). Not shown with
+    another car on the charger, and a car without its integration has no level before one is entered. It is
+    updated in place when the kind of rule, the target or the level (5 points) changes, never for a change of power,
+    and removed when the charging is done, the cable is unplugged or the option is turned off. After done, no new one
+    starts before the next plug-in; a plug status that is not known changes nothing. It is only sent to the Companion
+    App services (`notify.mobile_app_*`, all of them when the notify list is empty), never to another service. It needs
+    the Companion App with live updates (iOS 17.2 or later, Android 16 or later for the full display); on iOS an activity
+    ends by itself after about 8 hours. Not tried on a real phone.
   - **Battery full for a long time:** with a car integration, the car's own level has stood at 99 % or more for 12
     hours, or 24 hours when *Full charge every X days* is set or not known (a full charge on purpose, often an LFP
     battery that stands it well). Once per time it is full, and again after 30 days if it is still full. Not when the
     car's *Last update* entity is more than 24 hours old, or when its level is not known (an asleep car keeps its last
     level for a day).
+  - **The car's level does not move:** with a car integration and the charger's kWh meter, while the charger charges (and the
+    car is home, plugged in and not preheating from the charger), the car's own level has not changed although the meter
+    counted at least 10 % of the battery (with the charging loss) over at least 2 hours of charging (only the minutes the
+    charger charged count, so split charging windows with a sleeping car in between are no stuck level). The car integration
+    probably does not update the level, and the plan then charges from a level that is too low; check the integration, or turn
+    on *Simulate battery level while charging* (with it on, the plan already follows the meter, and the text says so). Once per time (24 hours); a new level starts again. Never when the car reported
+    itself within 30 minutes, when the car is near its charge limit, or when the level or the meter has no number now (a
+    remembered one counts for nothing). A restart or a new meter starts the count again, so it delays the notice and never
+    sends a false one. Without a location entity for the car, a guest car on the charger cannot be told apart from your own. It only tells: the plan and the level it uses are the same with or without it.
   - **Charging loss has risen:** the kWh from the charger per 1 % at 4 kW or more over the last 30 days (at least 3
     measurements and 20 %) is at least 15 % above the months 3 to 6 back (at least 5 measurements and 40 %). Cold
     weather raises it too. When the same months a year earlier (12 and 13 months back) have as many measurements, the

@@ -424,12 +424,14 @@
           "production_entity_id": "Solarproduktion",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
           "production_entity_id": "Solarproduktion (Watt)",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -441,6 +443,7 @@
           "forecast_entity_id": "Solcast PV Forecast-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -448,6 +451,7 @@
           "forecast_entity_id": "Z. B. sensor.solcast_pv_forecast_forecast_today; die folgenden Tage werden automatisch gefunden. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -459,6 +463,7 @@
           "forecast_entity_id": "Solcast PV Forecast-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -466,6 +471,7 @@
           "forecast_entity_id": "Z. B. sensor.solcast_pv_forecast_forecast_today; die folgenden Tage werden automatisch gefunden. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -477,6 +483,7 @@
           "forecast_entity_id": "Forecast.Solar-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -484,6 +491,7 @@
           "forecast_entity_id": "Ein beliebiger seiner Sensoren; die Dachflächen derselben Solarquelle im Energie-Dashboard werden addiert. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -495,6 +503,7 @@
           "forecast_entity_id": "Helios Forecast-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -502,6 +511,7 @@
           "forecast_entity_id": "Z. B. sensor.helios_forecast_power_now. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -553,7 +563,9 @@
           "notify_monthly_summary": "Monatsübersicht",
           "notify_site_limit": "Lastverteilung hat das Laden begrenzt",
           "notify_battery_full": "Akku seit Langem voll",
-          "notify_charging_loss": "Ladeverlust ist gestiegen"
+          "notify_level_stuck": "Stand bewegt sich nicht",
+          "notify_charging_loss": "Ladeverlust ist gestiegen",
+          "notify_live_status": "Live-Status der Ladung"
         },
         "data_description": {
           "notify_list": "notify-Dienste, die die CJP-Benachrichtigungen erhalten (z. B. notify.mobile_app_telefon). Leer = notify.notify.",
@@ -566,7 +578,9 @@
           "notify_monthly_summary": "Benachrichtigt einmal im Monat mit den geladenen kWh, den Kosten, dem Durchschnittspreis und der Ersparnis im Vergleich zum täglichen Laden des letzten Monats. Nicht für einen Monat, den CJP nicht von Anfang an gesehen hat, oder ohne bekannte Kosten.",
           "notify_site_limit": "Benachrichtigt, wenn die Lastverteilung (die Hauptsicherung oder das Limit der Anlage) das Laden des angeschlossenen Autos zwei Prüfintervalle und mindestens 10 Minuten lang gestoppt oder gesenkt hat, jeweils höchstens einmal am Tag. Nicht während des Tests des Ladegeräts.",
           "notify_battery_full": "Benachrichtigt, wenn der eigene Akkustand des Autos 12 Stunden lang bei 99 % oder mehr stand (24 Stunden, wenn eine Vollladung alle X Tage eingestellt oder unbekannt ist), einmal pro Vollstand. Erneut nach 30 Tagen, wenn er noch voll ist. Braucht die Integration des Autos.",
-          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch."
+          "notify_level_stuck": "Benachrichtigen, wenn sich der eigene Batteriestand des Autos nicht geändert hat, obwohl der kWh-Zähler der Ladestation mindestens 10 % der Batterie (mit Ladeverlust) über mindestens 2 Stunden Ladezeit gezählt hat, einmal pro Vorfall. Die Fahrzeugintegration aktualisiert den Stand wahrscheinlich nicht. Nur ein Hinweis: der Plan wird dadurch nicht geändert. Benötigt die Fahrzeugintegration und den kWh-Zähler der Ladestation.",
+          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch.",
+          "notify_live_status": "Eine Live-Benachrichtigung (iPhone Live Activity oder Android Live Update), solange das Auto angesteckt und nicht fertig ist: Laderegel, Batteriestand und Ziel. Sie wird aktualisiert, wenn sich Regel, Ziel oder Stand (5 Punkte) ändern, und entfernt, wenn das Laden fertig ist, das Kabel abgesteckt wird oder dies ausgeschaltet wird. Wird nur an Companion-App-Dienste (notify.mobile_app_…) gesendet. Benötigt die Companion App mit Live-Updates (iOS 17.2 oder neuer, Android 16 oder neuer für die volle Anzeige)."
         }
       },
       "advanced": {
@@ -670,7 +684,9 @@
           "phase_l1_entity_id": "Strom/Leistung L1",
           "phase_l2_entity_id": "Strom/Leistung L2",
           "phase_l3_entity_id": "Strom/Leistung L3",
-          "urgent_trip_hours": "Fahrt bald"
+          "urgent_trip_hours": "Fahrt bald",
+          "grid_available_entity_id": "Netz vorhanden (Inselbetrieb)",
+          "offgrid_limit": "Grenze im Inselbetrieb"
         },
         "data_description": {
           "fuse_l1": "Die Hauptsicherung (oder das gemeinsame Limit der Autos) pro Phase.",
@@ -681,7 +697,9 @@
           "phase_l1_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l2_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l3_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
-          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang."
+          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
+          "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus gilt als Inselbetrieb: nicht verfügbar oder unbekannt ändert nichts.",
+          "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor für Netz vorhanden aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt, abzüglich der Reserve. Das Haus wird dann nicht gemessen (die Phasensensoren sitzen auf der Netzseite) und deshalb nicht noch einmal abgezogen. 0 = keine Grenze im Inselbetrieb. Der Plan für die kommenden Stunden ändert sich nicht, nur was die Autos jetzt ziehen. Gilt für den ganzen Netzanschluss."
         }
       },
       "site_battmind": {
@@ -1271,12 +1289,14 @@
           "production_entity_id": "Solarproduktion",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
           "production_entity_id": "Solarproduktion (Watt)",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -1288,6 +1308,7 @@
           "forecast_entity_id": "Solcast PV Forecast-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -1295,6 +1316,7 @@
           "forecast_entity_id": "Z. B. sensor.solcast_pv_forecast_forecast_today; die folgenden Tage werden automatisch gefunden. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -1306,6 +1328,7 @@
           "forecast_entity_id": "Solcast PV Forecast-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -1313,6 +1336,7 @@
           "forecast_entity_id": "Z. B. sensor.solcast_pv_forecast_forecast_today; die folgenden Tage werden automatisch gefunden. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -1324,6 +1348,7 @@
           "forecast_entity_id": "Forecast.Solar-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -1331,6 +1356,7 @@
           "forecast_entity_id": "Ein beliebiger seiner Sensoren; die Dachflächen derselben Solarquelle im Energie-Dashboard werden addiert. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -1342,6 +1368,7 @@
           "forecast_entity_id": "Helios Forecast-Sensor",
           "inverter_discharging_power_limit": "Max. Leistung des Wechselrichters",
           "enable_selling_during_expensive_hours": "Solar in teuren Stunden verkaufen",
+          "solar_export_limited": "Die Anlage begrenzt die Einspeisung",
           "solar_sell_fixed_price": "Solar-Festverkaufspreis"
         },
         "data_description": {
@@ -1349,6 +1376,7 @@
           "forecast_entity_id": "Z. B. sensor.helios_forecast_power_now. Lass das Feld leer, um die Solarprognose erneut zu wählen.",
           "inverter_discharging_power_limit": "WR-Entladeleistungsgrenze (Watt)",
           "enable_selling_during_expensive_hours": "Verkauf in teuren Stunden aktivieren; deaktiviert = Solar für EV. “Solar-Festverkaufspreis” muss −1,0 sein, um Spotpreis zu nutzen",
+          "solar_export_limited": "Einschalten, wenn der Wechselrichter Nulleinspeisung oder eine Einspeisegrenze hat und deshalb die Sonne drosseln kann, wenn der Hausakku voll ist. Dann darf das Auto einige Minuten auf der niedrigsten Solarstufe laden, um zu sehen, ob der Wechselrichter mehr Sonne durchlässt, und danach jeweils eine Stufe höher. Ein fehlgeschlagener Test kauft etwas Strom (höchstens 0,5 kWh pro Tag). Wird nicht angezeigt, wenn BattMind installiert ist: Dann entscheidet dessen Option „Die Anlage begrenzt die Einspeisung“.",
           "solar_sell_fixed_price": "Festpreis für Solarverkauf; −1,0 = Spotpreis nutzen"
         }
       },
@@ -1400,7 +1428,9 @@
           "notify_monthly_summary": "Monatsübersicht",
           "notify_site_limit": "Lastverteilung hat das Laden begrenzt",
           "notify_battery_full": "Akku seit Langem voll",
-          "notify_charging_loss": "Ladeverlust ist gestiegen"
+          "notify_level_stuck": "Stand bewegt sich nicht",
+          "notify_charging_loss": "Ladeverlust ist gestiegen",
+          "notify_live_status": "Live-Status der Ladung"
         },
         "data_description": {
           "notify_list": "notify-Dienste, die die CJP-Benachrichtigungen erhalten (z. B. notify.mobile_app_telefon). Leer = notify.notify.",
@@ -1413,7 +1443,9 @@
           "notify_monthly_summary": "Benachrichtigt einmal im Monat mit den geladenen kWh, den Kosten, dem Durchschnittspreis und der Ersparnis im Vergleich zum täglichen Laden des letzten Monats. Nicht für einen Monat, den CJP nicht von Anfang an gesehen hat, oder ohne bekannte Kosten.",
           "notify_site_limit": "Benachrichtigt, wenn die Lastverteilung (die Hauptsicherung oder das Limit der Anlage) das Laden des angeschlossenen Autos zwei Prüfintervalle und mindestens 10 Minuten lang gestoppt oder gesenkt hat, jeweils höchstens einmal am Tag. Nicht während des Tests des Ladegeräts.",
           "notify_battery_full": "Benachrichtigt, wenn der eigene Akkustand des Autos 12 Stunden lang bei 99 % oder mehr stand (24 Stunden, wenn eine Vollladung alle X Tage eingestellt oder unbekannt ist), einmal pro Vollstand. Erneut nach 30 Tagen, wenn er noch voll ist. Braucht die Integration des Autos.",
-          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch."
+          "notify_level_stuck": "Benachrichtigen, wenn sich der eigene Batteriestand des Autos nicht geändert hat, obwohl der kWh-Zähler der Ladestation mindestens 10 % der Batterie (mit Ladeverlust) über mindestens 2 Stunden Ladezeit gezählt hat, einmal pro Vorfall. Die Fahrzeugintegration aktualisiert den Stand wahrscheinlich nicht. Nur ein Hinweis: der Plan wird dadurch nicht geändert. Benötigt die Fahrzeugintegration und den kWh-Zähler der Ladestation.",
+          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch.",
+          "notify_live_status": "Eine Live-Benachrichtigung (iPhone Live Activity oder Android Live Update), solange das Auto angesteckt und nicht fertig ist: Laderegel, Batteriestand und Ziel. Sie wird aktualisiert, wenn sich Regel, Ziel oder Stand (5 Punkte) ändern, und entfernt, wenn das Laden fertig ist, das Kabel abgesteckt wird oder dies ausgeschaltet wird. Wird nur an Companion-App-Dienste (notify.mobile_app_…) gesendet. Benötigt die Companion App mit Live-Updates (iOS 17.2 oder neuer, Android 16 oder neuer für die volle Anzeige)."
         }
       },
       "advanced": {
@@ -1482,7 +1514,9 @@
           "phase_l1_entity_id": "Strom/Leistung L1",
           "phase_l2_entity_id": "Strom/Leistung L2",
           "phase_l3_entity_id": "Strom/Leistung L3",
-          "urgent_trip_hours": "Fahrt bald"
+          "urgent_trip_hours": "Fahrt bald",
+          "grid_available_entity_id": "Netz vorhanden (Inselbetrieb)",
+          "offgrid_limit": "Grenze im Inselbetrieb"
         },
         "data_description": {
           "fuse_l1": "Die Hauptsicherung (oder das gemeinsame Limit der Autos) pro Phase.",
@@ -1493,7 +1527,9 @@
           "phase_l1_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l2_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l3_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
-          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang."
+          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
+          "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus gilt als Inselbetrieb: nicht verfügbar oder unbekannt ändert nichts.",
+          "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor für Netz vorhanden aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt, abzüglich der Reserve. Das Haus wird dann nicht gemessen (die Phasensensoren sitzen auf der Netzseite) und deshalb nicht noch einmal abgezogen. 0 = keine Grenze im Inselbetrieb. Der Plan für die kommenden Stunden ändert sich nicht, nur was die Autos jetzt ziehen. Gilt für den ganzen Netzanschluss."
         }
       },
       "site_battmind": {

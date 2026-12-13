@@ -114,10 +114,11 @@ class Site:
     def site_text(self, requested: list, limited: list) -> str:
         if not self.site_active() or [int(a) for a in requested] == [int(a) for a in limited]:
             return ""
+        island = "island_" if self._site().get("islanded") else ""
         if sum(limited) <= 0:
-            return self.t("ui.site.waiting")
+            return self.t(f"ui.site.{island}waiting")
         phases = sum(1 for value in limited if value > 0)
-        return self.t("ui.site.limited", amps=int(max(limited)), phases=phases)
+        return self.t(f"ui.site.{island}limited", amps=int(max(limited)), phases=phases)
 
     # ------------------------------------------------------------------ #
     # What the site needs from this car

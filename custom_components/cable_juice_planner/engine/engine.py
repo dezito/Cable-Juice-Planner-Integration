@@ -187,6 +187,30 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.solar_start_since: datetime.datetime | None = None
         self.solar_start_checked_at: datetime.datetime | None = None
         self.solar_stop_state_used = False
+        # the curtailment test of the solar charging (control/curtailment.py), in memory only: idle / probing / riding /
+        # cooldown, since when the car is on its step and which step (W), the cooldown's end, the day's failed tests and
+        # their estimated cost (Wh), the steps that bought power (step W -> blocked until), and what this plan did with it
+        self.curtail_state = "idle"
+        self.curtail_since: datetime.datetime | None = None
+        self.curtail_judged: datetime.datetime | None = None  # the end of the last window judged on this step
+        self.curtail_good_w: float | None = None  # the highest step of this test that was judged to work
+        self.curtail_step_w: float | None = None
+        self.curtail_until: datetime.datetime | None = None
+        self.curtail_day: datetime.date | None = None
+        self.curtail_failures = 0
+        self.curtail_no_load = 0  # cars that did not start in a row, for the length of the wait
+        self.curtail_wh = 0.0
+        self.curtail_blocked: dict[float, datetime.datetime] = {}
+        self.curtail_reason: str | None = None
+        self.curtail_text = ""
+        self.curtail_used = False
+        self.curtail_stopped = False
+        # the live notification of the charging (control/live_status.py): on the phone, done (none before the next plug-in), and what was sent
+        self.live_active = False
+        self.live_done = False
+        self.live_kind: str | None = None
+        self.live_target: float | None = None
+        self.live_level: float | None = None
         # amps asked for before the site limit (site_limit re-applies them)
         self.requested_charger_amps = [0, 0, 0]
         self.requested_circuit_amps = [0, 0, 0]
@@ -203,6 +227,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.trip_away: dict | None = None
         self.departure_notices: dict[str, str] = {}  # "<kind> <departure>" -> departure ISO of the sent notices (control/readiness.py)
         self.sent_notices: dict[str, str] = {}  # "<notice> <event>" -> ISO time it is forgotten (control/notices.py)
+        self.level_watch: dict | None = None  # the anchor of the notice "the level does not move" (control/notices.py), in memory
         self._notice_seen: dict[str, tuple] = {}  # load balancing limit -> (state, first seen), in memory (control/notices.py)
         self._readiness_seen: dict[str, tuple] = {}  # charging check -> (state, first seen) while the plan charges (control/readiness.py)
         self._plug_in_seen: dict[str, tuple] = {}  # the same for the car's limit at plug-in (control/readiness.py)
@@ -345,6 +370,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
             "charger_was_away": self.charger_was_away,
+            "curtailment": self.curtailment_runtime(),
+            "live_status": self.live_status_runtime(),
             "preheat": dict(self.preheat_info) if self.preheat_info else None,
             "charging_loss_measurement": {
                 "car_begin_battery_level": self.charging_loss_car_begin_battery_level,

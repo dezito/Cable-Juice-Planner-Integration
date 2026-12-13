@@ -92,6 +92,13 @@ days). After that CJP saves the prices every hour itself.
 The page is organised in groups, each with its own heading: **Results and plan**, **Driving and learning**,
 **Forecasts** and **Car battery**, and last the [history graphs](#history), without a heading of their own.
 
+**Click a column.** On the analysis charts with columns, click a column to see its numbers: the other columns fade and a panel
+above the chart shows the value of every series for that column (a series you have hidden in the legend is left out), the
+change from the column before it and, in a stacked chart, the total (the net sum). A month or day that is still running says so
+instead of a change, and the weekday chart, whose columns stand for weekdays and not dates, shows no change. Click the same
+column again to see them all. A chart's card configuration can turn this off with `detail: false`, or on for a chart that is not
+an analysis chart with `detail: true`.
+
 Without a car integration, *Driving and temperature*, *Ready at departure*, *Learned driving distance*,
 *Battery capacity* and *Charging loss per power* are left out (the **Car battery** group keeps only *Charging power by
 battery level*, learned [from finished charges](how-it-works.md#without-a-car-integration)), and *Forecast accuracy*
@@ -897,3 +904,28 @@ You can edit the dashboard like any other (**Edit**, or **⋮ → Raw configurat
 you save your changes, your version is kept, and dashboard changes in later updates of the integration no
 longer show up. Press **Reset dashboard** (on the integration's device, administrators only) to throw your changes
 away and go back to the generated dashboard.
+
+## Using the cards on your own dashboard
+
+The cards of the generated dashboard can be added to any dashboard of your own. The chart card and the status card are in the card
+picker (**Edit → Add card**, search for "Cable Juice Planner"); the others are added with their type (`custom:cjp-heading-card` and so on). Every card has a
+visual editor, so no YAML is needed.
+
+- **Chart card** (`custom:cjp-chart-card`): choose the chart under **Chart**. It finds the integration's sensor by itself; with
+  several cars choose the sensor of the one you want. **Title**, **Period** (for example `24h`, `7d`, `400d`), **Height**,
+  **Numbers on a click on a column**, **Zoom buttons** and **Effects** are optional. A chart that is the same as on the generated
+  dashboard differs in a few things: the texts follow the language of Home Assistant, the plan charts reach as far as the plan does,
+  and the price unit is Home Assistant's currency until you give one. Some charts take extra settings, each only for the charts that use it:
+  **Price sensor** (the buy price of your price integration; the price chart cannot be drawn without it), **Price unit** (for
+  example `kr`; empty uses Home Assistant's currency),
+  **Solar forecast** (Solcast's sensor for today; empty uses Solcast's default names, if they exist), **Battery level** (a sensor, or the simulated or virtual battery level number), **Charger power** and **Outdoor temperature** (the "you are here"
+  markers; empty leaves the marker out) and **With refund** (turn it on when the integration has a refund: the chart then says the buy prices are less the refund; the card cannot see it itself).
+  A chart that cannot be drawn says in the card what is missing.
+  Some charts also come in parts for a page that needs one: **Electricity prices only**, **Solar forecast** and **Prices and charging plan** (the price chart without the solar forecast), and the battery chart as **Battery level and charging** and **Driving per day**.
+- **status card**, **heading card**, **markdown card** and **progress card** have visual editors too.
+- In YAML a chart card is `type: custom:cjp-chart-card` with `preset: <name>` and, if you want, `entity:` and the options above. Open
+  **Show code editor** after choosing a chart in the visual editor to see its name. A chart card with `series` of its own (the
+  ApexCharts-style config) still works and is edited in YAML.
+
+Your own dashboard and a saved copy of the generated dashboard are not changed by this: the generated dashboard keeps using its own
+full chart configs.

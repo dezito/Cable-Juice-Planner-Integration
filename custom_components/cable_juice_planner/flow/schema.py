@@ -223,6 +223,7 @@ SELECTORS: dict[str, Any] = {
     "forecast_entity_id": _entity("sensor", integration=(SOLCAST_PLATFORM, *KEY_SEMANTICS)),
     "inverter_discharging_power_limit": _number(100, 100000, 100, "W"),
     "enable_selling_during_expensive_hours": BOOLEAN,
+    "solar_export_limited": BOOLEAN,
     # -1 = use the hourly sell price
     "solar_sell_fixed_price": _number(-1, 10, 0.01, "{valuta_kwh}"),
     "solarpower_use_before_minutes": _number(0, 180, 1, "min"),
@@ -244,7 +245,9 @@ SELECTORS: dict[str, Any] = {
     "notify_monthly_summary": BOOLEAN,
     "notify_site_limit": BOOLEAN,
     "notify_battery_full": BOOLEAN,
+    "notify_level_stuck": BOOLEAN,
     "notify_charging_loss": BOOLEAN,
+    "notify_live_status": BOOLEAN,
     # advanced / database
     "cron_interval": selector.SelectSelector(selector.SelectSelectorConfig(options=CRON_INTERVALS, mode=selector.SelectSelectorMode.DROPDOWN)),
     "dashboard": BOOLEAN,
@@ -496,6 +499,8 @@ SITE_SELECTORS: dict[str, Any] = {
     "phase_l2_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "phase_l3_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "urgent_trip_hours": _number(0, 72, 1, "h"),
+    "grid_available_entity_id": _entity("binary_sensor"),
+    "offgrid_limit": _number(0, 400, 1, "A"),
 }
 
 
@@ -522,7 +527,7 @@ def site_options(user_input: dict[str, Any], kept: dict[str, Any] | None = None)
     for key in SITE_FIELDS:
         value = kept.get(key) if key in SITE_BATTMIND_FIELDS and key in kept else user_input.get(key)
         if key.endswith("_entity_id"):
-            options[key] = value or ""
+            options[key] = str(value or "").strip()
         elif key == "urgent_trip_hours":
             options[key] = int(float(value if value is not None else SITE_DEFAULTS[key]))
         else:

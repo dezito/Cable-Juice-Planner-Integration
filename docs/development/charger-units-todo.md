@@ -445,6 +445,28 @@ link keys that 2.0 added and sets the entry back to the minor version `develop` 
 - Not checked: the repair in the UI language by language, a disabled car, a backup that was deleted after the repair was raised (both are
   unit tests), the old 1.x versions without this support.
 
+## From the review of the merge of `develop` with the island, live status and curtailment work
+
+The merge had two conflicts (`engine/engine.py`: both sides kept; `site.py` `snapshot_for`: `plan_fuse` of `develop` with the
+reservation per charger of this branch). Fixed on this branch: live status and the "level does not move" notice did not know the
+explicit guest of 2.0 (`charger_guest()`), only `is_ev_home()`; both now treat a guest like another car on the charger
+(`tests/test_live_status.py`, `tests/test_notices.py`). Still open:
+
+- [ ] A test of island operation with a shared charger (`tests/test_site_island.py` has nothing with `charger_unit`, a guest or two
+  cars on one charger): the charger counted once in `_cars_draw()`/`_check_overload()` and in the `live` capacity (without a phase
+  meter `_ahead_draw` with `_group_members` is used), `_grid_changed` limits only cars with a request above 0 (the idle car of a
+  shared charger has none), and the capacity per hour is `plan_fuse` minus the largest reservation of every *other* charger group.
+- [ ] Docs: "the blueprint" in `docs/chargers.md` (the section "A charger that cannot lower the current while charging") and
+  `docs/charger-control.md` (about line 141) must name the blueprint *charger* (`control_charger.yaml`): *Set charging current* and
+  *Wait between charger commands* exist only there, the blueprint *car* only has *Set charging current in the car*.
+- [ ] Docs: `docs/getting-started.md` (end of "The car's level does not move": "a guest car on the charger cannot be told apart from
+  your own") and the live status text "Not shown with another car on the charger" are written for 1.x. In 2.0 a guest is chosen on
+  the charger and then no notice or live status is made for the own car. Texts in `texts/` and `translations/` need all languages.
+- [ ] `AGENTS.md`: the live status note says "(`is_ev_home`)" and the notice note says a guest car drops or holds the anchor; add
+  `charger_guest()` there (tell the user the wording before editing `AGENTS.md`).
+- [ ] Not checked: that curtailment reads `charger_amps_steps` from the right automation (charger or car blueprint) in 2.0, the
+  seeded `ha-dev` data for island, curtailment and live status, and the "Read more" text `solar_charging` in full.
+
 ## Not yet decided or checked
 
 - A repair when two charger entries share only some sensors (today they are simply separate).

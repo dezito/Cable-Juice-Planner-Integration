@@ -125,6 +125,35 @@ POWERWALL_DISCHARGING_TRIGGER = 500.0
 SOLAR_PHASE_UP_MIN_MINUTES = 10
 SOLAR_PHASE_UP_EARLY_SECONDS = 30
 
+# Solar curtailment probing (engine/control/curtailment.py): a system that limits its export cuts the sun to what the house
+# uses, so the live surplus is 0 although the sun has room. The car charges at the lowest step to find out, then one step
+# at a time. What the sun does not cover is bought or taken from the home battery, so every limit below bounds that.
+CURTAILMENT_DAILY_WH = 500.0  # energy the failed tests may cost per day (estimated; user decision: 0.5 kWh)
+CURTAILMENT_COVERED_W = 150.0  # the sun covers the load when what it does not cover is within this ...
+CURTAILMENT_COVERED_SHARE = 0.15  # ... or this share of the car's draw, whichever is more ...
+CURTAILMENT_COVERED_MAX_W = 200.0  # ... but never more than this (under one amp's step on 1 phase: a step bought whole is no success)
+CURTAILMENT_RAMP_GRACE_SECONDS = 120  # the inverter's time to ramp up after a load: nothing is judged before it
+# the notice "the car's level does not move" (engine/control/notices.py): the charger's kWh meter has counted this share of the battery
+# (with the charging loss) and this long has passed with a charger that charges, and the car's own level has not changed. A car
+# that reports only every 30-60 minutes (simulate_battery_level_while_charging exists for it) must never trigger it
+LEVEL_STUCK_PERCENT = 10.0
+LEVEL_STUCK_MINUTES = 120
+# a car that reported itself this recently is alive, whatever its level shows
+LEVEL_STUCK_ALIVE_MINUTES = 30
+LEVEL_STUCK_REMEMBER_HOURS = 24
+# the meter can not give more than this power: a jump of the meter beyond it (a lifetime meter that dipped and came back) is no charging
+LEVEL_STUCK_MAX_KW = 25.0
+CURTAILMENT_MIN_WINDOW_SECONDS = 60  # the least measured time a judgement needs after the grace
+CURTAILMENT_MIN_DRAW_SHARE = 0.1  # a car that draws less than this share of its step has not started: nothing to judge
+CURTAILMENT_MAX_PLAN_GAP_MINUTES = 15  # the plan runs at least this often (an event, or the cron interval): the longest between two judgements
+CURTAILMENT_BATTERY_MAX_REPORT_SECONDS = 7200  # the home battery's level may sit unchanged at full for a while, but not for longer than this
+CURTAILMENT_MAX_REPORT_SECONDS = 600  # a sensor that has not reported for this long is stale: no number, no test
+CURTAILMENT_BATTERY_FULL_LEVEL = 95.0  # the home battery must be at least this full (the sun is cut when it can't take it)
+CURTAILMENT_FORECAST_MARGIN = 1.2  # the forecast surplus of the hour must be this many times the lowest step
+CURTAILMENT_COOLDOWN_MINUTES = (10, 20, 40, 60)  # after the 1st, 2nd, 3rd and later failed test of the day
+CURTAILMENT_STEP_BLOCK_MINUTES = 15  # a step that bought power is not tried again for this long
+CURTAILMENT_STEP_UP_MINUTES = 10  # the car runs this long on a step that works before the next one is tried
+
 # Charging loss measurement: battery level that must be charged for a precise result
 # (1% is ~0.75 kWh), the largest loss accepted, and how long to wait for a slow kWh meter
 CHARGING_LOSS_MIN_BATTERY_LEVEL = 30.0

@@ -162,6 +162,77 @@ the switch off and on):
 
 *Bought kWh* is what the car drew above the surplus of the moment, also what borrowing makes up for.
 
+### Looking for solar power the inverter holds back
+
+**Setup option:** *The system limits export* (`solar_export_limited`), **off by default**, on the solar page of the setup (*Configure → Solar*), only with solar panels. It is a fixed property of the system, set once, so there is no switch.
+
+With BattMind installed, the option is not shown here: BattMind's option of the same name is the master. A change takes effect when CJP is reloaded.
+
+For a system that limits its export (zero export or an export cap). When the home battery is full and the house uses
+less than the sun gives, the inverter cuts the sun to what the house uses. The surplus then reads 0 although the sun has
+room, and the car never starts. The only way to find out is to put a load on the system and see whether the production
+follows. With the option on, CJP does that, carefully:
+
+**A test starts when all of these hold:**
+
+- The test is wanted. BattMind is the master when it is installed (it is the house part): its setup option *The system
+  limits export* decides, on runs the test and off blocks it, and the option here is not shown. Without BattMind
+  the option here decides.
+- A plugged-in car is below its max recommended level, *Solar surplus charging* is on, and no other rule charges it
+  (no planned hour, no manual charging, no charging loss measurement, not *Always charge*).
+- The surplus is under the lowest step, the production is above 500 W and is no less than the house consumption minus
+  150 W over the last planning interval (the sun is cut to the load, or to the load plus an export cap), and the solar
+  forecast gives the hour at least 1.2 times the lowest step. Without a forecast row for the hour nothing is tested.
+- With a home battery: its level is at least 95 % and was reported lately, and it is not charging by 500 W or more.
+- The prices are known and the hour is not one of the day's most expensive (the same guard as the wait before a
+  stop), the charger automation has steps that set the current, and the load balancing gives the car the lowest step.
+- No cooldown is running and the day's limit has room.
+
+**The test** charges the car at the lowest step. After 2 minutes (the inverter's time to ramp up) the next planning run
+judges the time since: what the sun does not cover (house consumption plus home battery charging minus production, from
+the raw readings of the window, not the hourly statistics) must be within 150 W or 15 % of what the car draws, whichever
+is more but never over 200 W (less than one amp's step on 1 phase). Then it worked. If it is more, it failed: power was
+bought or taken from the home battery. A house or production sensor that has no number, no report time, or has not reported
+for 10 minutes (the home battery's flow and the charger's power sensor may stay quiet) fails the test as well: nothing that
+is missing counts as a success. A car that draws less than a tenth of its step has not started: nothing is judged, there
+is no failure, and the next test waits 10 minutes (then 20, 40 and 60 if it keeps not starting). A car that draws something
+but less than its step is judged by what it draws.
+
+**A test that worked** goes on as a ride. The car stays at its step (with the car running the surplus is only the car's
+own draw, and the normal rules would stop it at the lowest step), and after 10 minutes on a step it tries the next one,
+as long as the load balancing leaves room for it, the day's limit does too, and the step has the same number of phases
+(the switch between 1 and 3 phases is left to the [damping](#limiting-the-switching-between-1-and-3-phases)). Every
+planning run judges only the time since the last one, so a cloud at the end of a long ride is seen at once. A step that
+bought power goes down to the highest step the sun covers (the band allowed), or else back to the step that was judged
+to work, and is not tried again for 15 minutes. A ride also ends, without a failure, when the day's limit is reached or an
+expensive hour begins, and a ride with no number to judge by stops the car like a failed test. When the surplus alone
+gives more than the car runs on, the normal solar rules take over.
+
+**A test that failed** stops the car at once, without the wait before a stop, and the next test waits 10 minutes, then
+20, 40 and 60 for every further failure that day. A car that does not start at all (its own limit or schedule is lower
+than the step) is no failure and costs nothing, but its wait grows the same way (10, 20, 40, 60 minutes) until a test
+works or the day ends.
+
+**What it costs:** a failed test buys what the sun did not cover, at the price of the hour, and for as long as a
+planning interval, because it is judged at the next run; the ramp-up time of a failed window counts too. What a step that
+works leaves uncovered (up to the band above) is not counted. One test at the lowest step on 1 phase (6 A, 1380 W) costs up
+to about 185 Wh (the worst case: the interval of 5 minutes, and the 3 minutes of the ramp-up and the first window that a
+test starting between two runs may need), on 3 phases (5 A) about 460 Wh, and more with a longer interval (the plan runs
+at least every 15 minutes, so that is what counts at most).
+The cost of failed tests is summed (estimated from what the car drew, and at the worst case when a number is missing) and
+may be **at most 0.5 kWh a day**; a test that could take it above that does not start, a step up whose worst case (the whole step
+bought for a planning interval) could does not run, and a ride that reaches it stops the car. The day starts over at
+midnight. The charging is booked like other solar charging, so what was bought costs its price. The day's cost and the
+failures are kept over a restart of Home Assistant; the rest of the state (a running test, a cooldown, the blocked steps)
+is in memory and starts from the beginning.
+
+**Limits:** there is no grid sensor, so what the sun does not cover is bought *or* taken from the home battery, and CJP
+cannot tell which (a home battery that feeds the car counts as not covered). The judgement is once per planning
+interval, not every minute. When the lowest step times the planning interval is more than 0.5 kWh (for example 3 phases
+with a 10 minute interval), no test can ever start and the rule text says the day's limit is reached all day: a shorter
+planning interval or a lower step fixes it. A pinned sun on a cloudy day is told from a cut one by the forecast alone. With two cars on
+the same site and the option on for both, each one's draw looks like a deficit to the other.
+
 ## In the plan
 
 The expected surplus of the week (the solar forecast integration – Solcast, Forecast.Solar or Helios Forecast –
