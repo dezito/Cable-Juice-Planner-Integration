@@ -21,6 +21,7 @@ from ..engine import Snapshot
 from ..engine.energy.forecast import SOLCAST_ENDINGS, strip_forecast_suffix
 from ..engine.history.history import merge_rows
 from ..prices import PRICE_SNAPSHOT_SECONDS
+from ..utils.battmind import battmind_export_limited
 from ..utils.solar_forecast import KEY_SEMANTICS, async_solar_forecast_rows
 from .constants import FORECAST_TIMEOUT, STATISTICS_REFRESH_SECONDS
 
@@ -78,6 +79,7 @@ class CoordinatorData:
             circuit_linked=self._circuit_linked(),
             car_limit_steps=getattr(self, "car_limit_steps", None),
             charger_amps_steps=getattr(self, "charger_amps_steps", None),
+            export_limited=battmind_export_limited(self.hass),
             charger_meter_registry_id=self._charger_meter_registry_id(),
         )
         # like the shared price cache of the PyScript version: refreshed at most once an hour

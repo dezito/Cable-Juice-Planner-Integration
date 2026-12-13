@@ -252,6 +252,46 @@ async def test_solar_charging_min_above_max(hass: HomeAssistant) -> None:
     assert result["errors"] == {"charging_single_phase_min_amp": "min_above_max"}
 
 
+async def _to_the_solar_page(hass: HomeAssistant):
+    result = await _start_instance(hass)
+    result = await _submit_defaults_until(hass, await _configure(hass, result, "charger", CHARGER_ENTITIES), "ev")
+    result = await _configure(hass, result, "ev", {})
+    result = await _submit_defaults_until(hass, result, "price_provider")
+    result = await _configure(hass, result, "price_provider", providers_input("energidataservice"))
+    result = await _configure(hass, result, "prices_energidataservice", {"energidataservice_buy_entity_id": PRICE})
+    result = await _configure(hass, result, "price_fees", form_defaults(result))
+    return await _past_forecast_source(hass, result, "none") if result.get("step_id") == "solar_forecast_source" else result
+
+
+def _fields(result) -> set[str]:
+    return {str(key) for key in result["data_schema"].schema}
+
+
+async def test_the_solar_page_asks_whether_the_system_limits_export_and_it_is_off_by_default(hass: HomeAssistant) -> None:
+    """A fixed setup (zero export or an export cap), asked once in the setup: no switch entity (user decision)."""
+    result = await _to_the_solar_page(hass)
+    assert "solar_export_limited" in _fields(result)
+    assert form_defaults(result)["solar_export_limited"] is False
+    result = await _configure(hass, result, "solar", {**form_defaults(result), "production_entity_id": "sensor.solar_production", "solar_export_limited": True})
+    result = await _submit_defaults_until(hass, result, None)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["solar_export_limited"] is True
+
+
+async def test_the_solar_page_leaves_the_option_out_when_battmind_is_installed(hass: HomeAssistant) -> None:
+    """BattMind is the master of it (the house part): its option of the same name decides, so this one is not asked."""
+    from pytest_homeassistant.common import MockConfigEntry  # noqa: PLC0415
+
+    MockConfigEntry(domain="battmind", title="Main fuse", data={"site": True}, options={}).add_to_hass(hass)
+    result = await _to_the_solar_page(hass)
+    assert "solar_export_limited" in _fields(result)  # a main fuse entry is no battery
+
+    MockConfigEntry(domain="battmind", title="Battery", data={}, options={"solar_export_limited": True}).add_to_hass(hass)
+    result = await _to_the_solar_page(hass)
+    assert "solar_export_limited" not in _fields(result)
+    assert "production_entity_id" in _fields(result)
+
+
 async def test_reserved_and_duplicate_prefix(hass: HomeAssistant) -> None:
     result = await _start_instance(hass, prefix="site")
     assert result["errors"] == {CONF_ENTITY_PREFIX: "invalid_prefix"}

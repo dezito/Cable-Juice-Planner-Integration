@@ -17,6 +17,8 @@ BATTMIND_PROTECTION = "fuse_protection"
 BATTMIND_NUMBERS = ("fuse_l1", "fuse_l2", "fuse_l3", "margin", "voltage")
 BATTMIND_SENSORS = ("phase_l1_entity_id", "phase_l2_entity_id", "phase_l3_entity_id")
 BATTMIND_KEYS = (*BATTMIND_NUMBERS, *BATTMIND_SENSORS)
+# BattMind's option "the system limits export" (zero export or an export cap; the key of its setup page)
+BATTMIND_EXPORT_LIMITED = "solar_export_limited"
 
 
 def battmind_site_entry(hass: HomeAssistant) -> ConfigEntry | None:
@@ -25,6 +27,20 @@ def battmind_site_entry(hass: HomeAssistant) -> ConfigEntry | None:
         if entry.data.get(BATTMIND_SITE_FLAG) and entry.disabled_by is None:
             return entry
     return None
+
+
+def battmind_export_limited(hass: HomeAssistant) -> bool | None:
+    """BattMind's setup option "the system limits export" (``solar_export_limited``; off by default there): None without a
+    BattMind battery entry (its main fuse entry has no solar options), True when one says the system limits its export,
+    else False. BattMind is the master of CJP's curtailment test of the solar charging (user decision: it is the house part):
+    True runs the test and False blocks it; without BattMind the same option of CJP's own setup (``solar_export_limited``,
+    hidden in the flow when BattMind is installed) decides. A value that is no bool counts as BattMind's default (False)."""
+    flags = [
+        entry.options.get(BATTMIND_EXPORT_LIMITED) is True
+        for entry in hass.config_entries.async_entries(BATTMIND_DOMAIN)
+        if not entry.data.get(BATTMIND_SITE_FLAG) and entry.disabled_by is None
+    ]
+    return any(flags) if flags else None
 
 
 def battmind_site(hass: HomeAssistant) -> dict[str, Any] | None:

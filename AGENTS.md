@@ -617,6 +617,19 @@ place and extend them to new code:
   when unplugged, under another rule, for manual solar-only, when load balancing gives nothing, or when the blueprint
   automation has no steps that set the current (`charger_amps_steps` False; None, not known, keeps the wait); the
   start wait stays; in memory only.
+- Solar curtailment test (`engine/control/curtailment.py`, setup option `solar_export_limited` = `solar.export_limited`, **off by default, only in the config flow, no switch entity: user decision**, a fixed setup): for
+  a system that limits its export the surplus reads 0 although the sun has room, so the lowest step is tried as a test and
+  then one step up at a time (`docs/rules/solar.md`). Rules: the cost of failed tests is capped at 0.5 kWh a day (**user
+  decision**, a hard limit until midnight, estimated, a step up that could pass it does not run); a missing, stale (over
+  `CURTAILMENT_MAX_REPORT_SECONDS`) or estimated reading is a failure at the worst-case cost, never a success; a test starts only
+  with a known, not expensive price, a forecast with room, a pinned sun and, with a home battery, a full one; a failed test stops
+  the car at once without `solar_stop_hold` (`curtail_stopped`). BattMind's option `solar_export_limited` is read by key
+  (`utils/battmind.py`, `battmind_export_limited()`; **user decision**: BattMind is the master as the house part): True runs the test, False blocks it, no BattMind means CJP's own option decides. The option is left out of the solar page of the flow while a BattMind battery entry exists (its stored value is kept); a change takes effect at the next reload (a setup option: user decision, no live reload).
+  Do not rename it without changing BattMind. Every ride window judges only the time since the last judgement and its cost
+  counts only when it failed (**user decision**: the day's limit is for failed tests); a ride never changes the number of phases, ends at the cap or in an
+  expensive hour, and stops the car without a number to judge by. Only the day's cost and failures are kept over a restart
+  (`curtailment_runtime()`), the rest is in memory. Cost, units and any change to the gates need tests in
+  `tests/test_solar_curtailment.py`.
 - Without solar panels in the setup, the solar switches and the sensors `solar_over_production_current_hour` and
   `solar_charged_percentage` are removed from the registry (judged from the setup alone). `kwh_charged_by_solar` is
   kept on purpose (**user decision**: removing the counter could lose what it has counted).

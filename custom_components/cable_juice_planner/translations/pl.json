@@ -415,12 +415,14 @@
           "production_entity_id": "Produkcja słoneczna",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
           "production_entity_id": "Produkcja solarna (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -432,6 +434,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -439,6 +442,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -450,6 +454,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -457,6 +462,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -468,6 +474,7 @@
           "forecast_entity_id": "Czujnik Forecast.Solar",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -475,6 +482,7 @@
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -486,6 +494,7 @@
           "forecast_entity_id": "Czujnik Helios Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -493,6 +502,7 @@
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1169,12 +1179,14 @@
           "production_entity_id": "Produkcja słoneczna",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
           "production_entity_id": "Produkcja solarna (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1186,6 +1198,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1193,6 +1206,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1204,6 +1218,7 @@
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1211,6 +1226,7 @@
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1222,6 +1238,7 @@
           "forecast_entity_id": "Czujnik Forecast.Solar",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1229,6 +1246,7 @@
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },
@@ -1240,6 +1258,7 @@
           "forecast_entity_id": "Czujnik Helios Forecast",
           "inverter_discharging_power_limit": "Maks. moc falownika",
           "enable_selling_during_expensive_hours": "Sprzedawaj energię słoneczną w drogich godzinach",
+          "solar_export_limited": "Instalacja ogranicza eksport",
           "solar_sell_fixed_price": "Stała cena sprzedaży solara"
         },
         "data_description": {
@@ -1247,6 +1266,7 @@
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną.",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "enable_selling_during_expensive_hours": "Włącz sprzedaż w drogich godzinach; jeśli wyłączone, solar idzie do EV. “Stała cena sprzedaży solara” musi być -1,0 aby użyć ceny spot",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję, gdy akumulator domowy jest pełny. Wtedy samochód może przez kilka minut ładować się na najniższym stopniu solarnym, aby sprawdzić, czy falownik przepuszcza więcej energii słonecznej, a potem o jeden stopień wyżej. Nieudany test kupuje trochę energii (najwyżej 0,5 kWh dziennie). Opcja nie jest wyświetlana, gdy BattMind jest zainstalowany: wtedy decyduje jego opcja „Instalacja ogranicza eksport”.",
           "solar_sell_fixed_price": "Stała cena sprzedaży energii słonecznej, używana do obliczeń nadwyżki. Ustaw -1.0 aby używać ceny godzinowej."
         }
       },

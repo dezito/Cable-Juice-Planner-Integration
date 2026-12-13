@@ -221,6 +221,7 @@ SELECTORS: dict[str, Any] = {
     "forecast_entity_id": _entity("sensor", integration=(SOLCAST_PLATFORM, *KEY_SEMANTICS)),
     "inverter_discharging_power_limit": _number(100, 100000, 100, "W"),
     "enable_selling_during_expensive_hours": BOOLEAN,
+    "solar_export_limited": BOOLEAN,
     # -1 = use the hourly sell price
     "solar_sell_fixed_price": _number(-1, 10, 0.01, "{valuta_kwh}"),
     "solarpower_use_before_minutes": _number(0, 180, 1, "min"),

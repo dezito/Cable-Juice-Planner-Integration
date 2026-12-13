@@ -37,6 +37,9 @@ class Snapshot:
     car_limit_steps: bool | None = None
     # whether it has steps that set the charging current (None: not known)
     charger_amps_steps: bool | None = None
+    # BattMind's option "the system limits export" (read from its entry by the coordinator): None without BattMind. The
+    # curtailment test of the solar charging (control/curtailment.py) does not run when BattMind says it does not
+    export_limited: bool | None = None
     # the entity registry id of the configured charger kWh meter (None: not known); a rename of the same sensor keeps its count
     charger_meter_registry_id: str | None = None
 

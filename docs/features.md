@@ -14,6 +14,10 @@
     (a switch, on by default).
   - [Limits solar starts and stops](rules/solar.md#limiting-starts-and-stops): waits before a stop (which can
     buy a little grid power) and before the start after it (a switch, on by default).
+  - [Looks for solar power the inverter holds back](rules/solar.md#looking-for-solar-power-the-inverter-holds-back):
+    for a system that limits its export (zero export or a cap). It lets the car charge at the lowest step to see
+    whether the production follows, and then tries one step higher at a time. A failed test buys a little power, at
+    most 0.5 kWh a day (a setup option, off by default; with BattMind installed its option decides).
 - **[🏢 Work Plan charging](rules/workplan.md)**
   - Set the number of kilometres, departure, arrival and preheating per workday. The integration finds the
     cheapest times to charge and preheats the car for departure, if selected.

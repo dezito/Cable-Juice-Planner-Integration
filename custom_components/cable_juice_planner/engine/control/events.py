@@ -139,6 +139,7 @@ class ControlEvents:
         self.restore_trip_away(runtime.get("trip_away"))
         self.restore_departure_notices(runtime.get("departure_notices"))
         self.restore_sent_notices(runtime.get("sent_notices"))
+        self.curtailment_restore(runtime.get("curtailment"))  # the day's cost and failures: a restart does not give the day's limit back
         # a preheating that runs is only stopped, never started again (control/preheat.py); published also when there is none
         self.restore_preheat(runtime.get("preheat"))
         plugged = runtime.get("charger_plugged")

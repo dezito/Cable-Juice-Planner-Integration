@@ -555,6 +555,9 @@ class ControlSchedule:
         self.charger_mode = "normal"
         self.solar_phases_decided = False
         self.solar_stop_state_used = False
+        self.curtail_used = False
+        self.curtail_stopped = False
+        self.curtail_text = ""
         try:
             self.is_battery_fully_charged()
             return self._charge_if_needed(force_recalculate)
@@ -563,6 +566,7 @@ class ControlSchedule:
                 self.end_solar_phase_wait()
             if not self.solar_stop_state_used or self.charger_mode == "error":
                 self.end_solar_start_stop()
+            self.curtailment_finish()
             self.publish_site()
             self.set_attr("charger_action", "mode", self.charger_mode)
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
@@ -594,6 +598,13 @@ class ControlSchedule:
             self.cheap_grid_charge_hours(force_recalculate)
 
             inverter_amps = self.calc_charging_amps(inverter_watt, max_allowed=config["solar"]["inverter_discharging_power_limit"])[:-1]
+            # a system that limits its export can cut the sun to the load: the surplus is 0 although the sun has room. With the
+            # switch on, the car is let charge at the lowest step to find out (control/curtailment.py)
+            try:
+                inverter_amps = self.curtailment_amps(inverter_amps)
+            except Exception:  # noqa: BLE001 - a test that breaks must not take the plan with it: the plain surplus decides
+                _LOGGER.exception("Solar curtailment test failed, using the surplus as it is")
+                self.curtailment_reset()
 
             powerwall_discharge_watt = 0.0
             if self.is_powerwall_configured():
@@ -797,6 +808,10 @@ class ControlSchedule:
                             local_energy_string = " &".join([solar_string, powerwall_string]) if solar and powerwall else solar_string or powerwall_string
                             charger_amps = circuit_amps = self.damp_solar_phases(inverter_amps)
                             charging_rule = t("ui.charge_if_needed.local_energy_charging", local_energy=local_energy_string, watt=int(sum(charger_amps) * config["charger"]["power_voltage"]))
+                            if self.curtail_state in ("probing", "riding"):
+                                # the amps are the curtailment test's: this rule uses them (else the test is over)
+                                self.curtailment_used()
+                                charging_rule = f"{emoji_parse({'solar': True})}{self.curtail_text}"
                             _LOGGER.debug("EV solar/powerwall charging at max %s%s", charger_amps, also_cheap_power)
                     else:
                         charging_rule = f"{emoji_parse({'solar': True})}{t('ui.charge_if_needed.local_energy_charging_not_needed', percentage=self.get_max_recommended_charge_limit_battery_level())}"
@@ -807,7 +822,8 @@ class ControlSchedule:
                         self.solar_charging_enabled() and sum(inverter_amps) == 0.0
                         and self.battery_level() < self.get_max_recommended_charge_limit_battery_level()
                     )
-                    held = self.solar_stop_hold() if surplus_gone else None
+                    # not after a failed curtailment test: waiting at the lowest step would buy the power it just failed on
+                    held = self.solar_stop_hold() if surplus_gone and not self.curtail_stopped else None
                     if held is not None:
                         charging_limit = self.get_max_recommended_charge_limit_battery_level()
                         circuit_amps = charger_amps = held
@@ -817,12 +833,12 @@ class ControlSchedule:
                         charging_rule = f"{emoji_parse({'solar': True})}{t('ui.charge_if_needed.solar_holding', minutes=minutes)}"
                         _LOGGER.debug("Too little solar surplus, waiting before the stop: %s", charger_amps)
                     else:
-                        if surplus_gone:
-                            self.solar_surplus_stop()
+                        if surplus_gone and not self.curtail_stopped:
+                            self.solar_surplus_stop()  # (a failed test is no stop for too little surplus: no start wait follows)
                         if not self.charging_without_rule() and not fail_safe:
                             self.stop_current_charging_session()
                             _LOGGER.debug("No rules for charging")
-                            charging_rule = t("ui.charge_if_needed.not_charging")
+                            charging_rule = self.curtail_text or t("ui.charge_if_needed.not_charging")
             else:
                 # a solar surplus in a planned hour has set the amps to max above: whatever makes it not ready, nothing is
                 # charged (the fail-safe below sets its own)
