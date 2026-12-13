@@ -921,6 +921,7 @@ visual editor, so no YAML is needed.
   **Solar forecast** (Solcast's sensor for today; empty uses Solcast's default names, if they exist), **Battery level** (a sensor, or the simulated or virtual battery level number), **Charger power** and **Outdoor temperature** (the "you are here"
   markers; empty leaves the marker out) and **With refund** (turn it on when the integration has a refund: the chart then says the buy prices are less the refund; the card cannot see it itself).
   A chart that cannot be drawn says in the card what is missing.
+  Some charts also come in parts for a page that needs one: **Electricity prices only**, **Solar forecast** and **Prices and charging plan** (the price chart without the solar forecast), and the battery chart as **Battery level and charging** and **Driving per day**.
 - **status card**, **heading card**, **markdown card** and **progress card** have visual editors too.
 - In YAML a chart card is `type: custom:cjp-chart-card` with `preset: <name>` and, if you want, `entity:` and the options above. Open
   **Show code editor** after choosing a chart in the visual editor to see its name. A chart card with `series` of its own (the
