@@ -231,4 +231,4 @@ class CJPSiteSensor(SensorEntity):
                 "reserved_hours": len(self.site.reservations.get(entry_id, {})),
                 "circuit": [self.site.members[other].prefix for other in self.site.circuit_members(entry_id)],
             })
-        return {"cars": cars, "fuse": self.site.fuse(), "phase_sensors": self.site.has_phase_sensors}
+        return {"cars": cars, "fuse": self.site.fuse(), "phase_sensors": self.site.has_phase_sensors, "islanded": self.site.islanded()}

@@ -429,7 +429,9 @@
     },
     "site": {
       "limited": "Rozdział mocy: {amps} A na {phases} fazach",
-      "waiting": "Rozdział mocy: czeka na wolny prąd"
+      "waiting": "Rozdział mocy: czeka na wolny prąd",
+      "island_limited": "Praca wyspowa: {amps} A na {phases} fazach",
+      "island_waiting": "Praca wyspowa: czeka na wolny prąd"
     },
     "backup": {
       "exported": "Kopia zapasowa zapisana jako {file}",

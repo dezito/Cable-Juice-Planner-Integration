@@ -429,7 +429,9 @@
     },
     "site": {
       "limited": "Lastverteilung: {amps} A auf {phases} Phase(n)",
-      "waiting": "Lastverteilung: wartet auf freien Strom"
+      "waiting": "Lastverteilung: wartet auf freien Strom",
+      "island_limited": "Inselbetrieb: {amps} A auf {phases} Phase(n)",
+      "island_waiting": "Inselbetrieb: wartet auf freien Strom"
     },
     "backup": {
       "exported": "Backup gespeichert als {file}",

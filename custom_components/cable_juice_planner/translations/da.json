@@ -674,7 +674,9 @@
           "phase_l1_entity_id": "Strøm/effekt L1",
           "phase_l2_entity_id": "Strøm/effekt L2",
           "phase_l3_entity_id": "Strøm/effekt L3",
-          "urgent_trip_hours": "Tur snart"
+          "urgent_trip_hours": "Tur snart",
+          "grid_available_entity_id": "Net til stede (ødrift)",
+          "offgrid_limit": "Grænse ved ødrift"
         },
         "data_description": {
           "fuse_l1": "Hovedsikringen (eller den grænse bilerne tilsammen må bruge) pr. fase.",
@@ -685,7 +687,9 @@
           "phase_l1_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsyneladende effekt (VA, kVA eller mVA) pr. fase for hele huset (f.eks. HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) kan ikke bruges: den viser ikke strømmen lige nu. Med alle tre trækkes husets forbrug fra. Uden bruges sikringen som fast budget til bilerne, og hver bils ladeeffekt-sensor viser, hvad den reelt trækker. I begge tilfælde begrænser en overbelastet fase straks den sidste bil.",
           "phase_l2_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsyneladende effekt (VA, kVA eller mVA) pr. fase for hele huset (f.eks. HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) kan ikke bruges: den viser ikke strømmen lige nu. Med alle tre trækkes husets forbrug fra. Uden bruges sikringen som fast budget til bilerne, og hver bils ladeeffekt-sensor viser, hvad den reelt trækker. I begge tilfælde begrænser en overbelastet fase straks den sidste bil.",
           "phase_l3_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsyneladende effekt (VA, kVA eller mVA) pr. fase for hele huset (f.eks. HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) kan ikke bruges: den viser ikke strømmen lige nu. Med alle tre trækkes husets forbrug fra. Uden bruges sikringen som fast budget til bilerne, og hver bils ladeeffekt-sensor viser, hvad den reelt trækker. I begge tilfælde begrænser en overbelastet fase straks den sidste bil.",
-          "urgent_trip_hours": "En planlagt tur inden for så mange timer giver bilen forrang."
+          "urgent_trip_hours": "En planlagt tur inden for så mange timer giver bilen forrang.",
+          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller som ødrift: utilgængelig eller ukendt ændrer intet.",
+          "offgrid_limit": "Den største strøm pr. fase (A), bilerne må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren for net til stede er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen, minus marginen. Huset måles ikke da (fasesensorerne sidder på netsiden), så det trækkes ikke fra en gang til. 0 = ingen grænse ved ødrift. Planen for de kommende timer ændres ikke, kun det bilerne trækker nu. Gælder hele el-tilslutningen."
         }
       },
       "site_battmind": {
@@ -1408,7 +1412,9 @@
           "phase_l1_entity_id": "Strøm/effekt L1",
           "phase_l2_entity_id": "Strøm/effekt L2",
           "phase_l3_entity_id": "Strøm/effekt L3",
-          "urgent_trip_hours": "Tur snart"
+          "urgent_trip_hours": "Tur snart",
+          "grid_available_entity_id": "Net til stede (ødrift)",
+          "offgrid_limit": "Grænse ved ødrift"
         },
         "data_description": {
           "fuse_l1": "Hovedsikringen (eller den grænse bilerne tilsammen må bruge) pr. fase.",
@@ -1419,7 +1425,9 @@
           "phase_l1_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsyneladende effekt (VA, kVA eller mVA) pr. fase for hele huset (f.eks. HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) kan ikke bruges: den viser ikke strømmen lige nu. Med alle tre trækkes husets forbrug fra. Uden bruges sikringen som fast budget til bilerne, og hver bils ladeeffekt-sensor viser, hvad den reelt trækker. I begge tilfælde begrænser en overbelastet fase straks den sidste bil.",
           "phase_l2_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsyneladende effekt (VA, kVA eller mVA) pr. fase for hele huset (f.eks. HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) kan ikke bruges: den viser ikke strømmen lige nu. Med alle tre trækkes husets forbrug fra. Uden bruges sikringen som fast budget til bilerne, og hver bils ladeeffekt-sensor viser, hvad den reelt trækker. I begge tilfælde begrænser en overbelastet fase straks den sidste bil.",
           "phase_l3_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsyneladende effekt (VA, kVA eller mVA) pr. fase for hele huset (f.eks. HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) kan ikke bruges: den viser ikke strømmen lige nu. Med alle tre trækkes husets forbrug fra. Uden bruges sikringen som fast budget til bilerne, og hver bils ladeeffekt-sensor viser, hvad den reelt trækker. I begge tilfælde begrænser en overbelastet fase straks den sidste bil.",
-          "urgent_trip_hours": "En planlagt tur inden for så mange timer giver bilen forrang."
+          "urgent_trip_hours": "En planlagt tur inden for så mange timer giver bilen forrang.",
+          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller som ødrift: utilgængelig eller ukendt ændrer intet.",
+          "offgrid_limit": "Den største strøm pr. fase (A), bilerne må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren for net til stede er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen, minus marginen. Huset måles ikke da (fasesensorerne sidder på netsiden), så det trækkes ikke fra en gang til. 0 = ingen grænse ved ødrift. Planen for de kommende timer ændres ikke, kun det bilerne trækker nu. Gælder hele el-tilslutningen."
         }
       },
       "site_battmind": {

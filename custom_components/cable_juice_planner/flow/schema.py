@@ -497,6 +497,8 @@ SITE_SELECTORS: dict[str, Any] = {
     "phase_l2_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "phase_l3_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "urgent_trip_hours": _number(0, 72, 1, "h"),
+    "grid_available_entity_id": _entity("binary_sensor"),
+    "offgrid_limit": _number(0, 400, 1, "A"),
 }
 
 
@@ -523,7 +525,7 @@ def site_options(user_input: dict[str, Any], kept: dict[str, Any] | None = None)
     for key in SITE_FIELDS:
         value = kept.get(key) if key in SITE_BATTMIND_FIELDS and key in kept else user_input.get(key)
         if key.endswith("_entity_id"):
-            options[key] = value or ""
+            options[key] = str(value or "").strip()
         elif key == "urgent_trip_hours":
             options[key] = int(float(value if value is not None else SITE_DEFAULTS[key]))
         else:
