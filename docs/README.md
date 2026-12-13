@@ -8,6 +8,7 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 | Page | Read it when |
 |---|---|
 | [Getting started](getting-started.md) | you install CJP for the first time |
+| [Set up with an AI assistant](ai-setup.md) | you want an AI chat to guide you through the setup or the charger automation, with your own entities |
 | [Tested integrations](tested-integrations.md) | which price integrations and solar forecasts are tested, by country |
 | [How CJP plans](how-it-works.md) | you want to understand why the car charges when it does |
 | [Charger and car control](charger-control.md) | you build the automation that controls the charger and the car, or [test it](charger-control.md#test-your-charger-automation) |
