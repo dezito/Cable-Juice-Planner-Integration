@@ -179,10 +179,15 @@ may use. **Home battery priority** on BattMind's main fuse decides that:
 | Cars first | gets only what the house and the cars leave, and keeps free what a car's plan asks for but does not draw yet (it was limited or stopped for lack of room, or is starting) |
 
 A car counts with what its own *Charging power* sensor shows, and only with a reading from the last 5 minutes. Without one,
-or with a sensor two cars share (it shows both), a car behind the battery gives it nothing, and a car ahead of it keeps all
+or with a sensor the cars of two chargers share (it shows both), a car behind the battery gives it nothing, and a car ahead of it keeps all
 it asks for free. A car gives at most what it was given: what it draws above that (e.g. charging without a rule) gives
 nothing, the overload check can't take it back. A car outside the phase sensors (*Phase sensors include this car's charger* off) is not in what BattMind
 measures: ahead of the battery all it asks for or draws is kept free, behind it what it draws above what it was given is.
+A shared charger counts once: only the car on it asks for current, the others ask for nothing and keep nothing free (while
+none is known, none does). Its *Charging power* sensor shows the car on it, so that car counts with it as above, but
+only where its phases are sure: a charger that cars charging on different numbers of phases can use (the car chosen may
+not be the one plugged in, also when one of them is on another charger now), a guest's car (on any charger), or cars of one charger that don't agree whether the phase sensors include it,
+give the battery nothing. Outside the phase sensors what the charger draws is counted once.
 While the phase sensors measure nothing, BattMind does not charge from the grid.
 
 With *Home battery first* (and for the cars that are not urgent with *Urgent cars first*), the battery takes the cars'

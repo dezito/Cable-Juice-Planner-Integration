@@ -1625,6 +1625,140 @@ async def test_the_wishes_survive_a_reload_of_the_site(hass: HomeAssistant) -> N
     hass.data.get(DOMAIN, {}).pop("site_handover", None)
 
 
+@pytest.mark.parametrize(
+    ("in_meter", "mixed", "battery_first", "cars_first"),
+    [
+        # the charger's sensor shows the car on it: behind the battery a gives the 8 A it was given of its 16 A, ahead of it
+        # a draws more than it wishes for, so nothing more is kept free
+        (True, False, [8.0, 8.0, 8.0], [0.0, 0.0, 0.0]),
+        # its cars charge on different phases: the car chosen may not be the one plugged in (a 1-phase car's 16 A spread
+        # over a's 3 phases is room on two phases nobody frees), so nothing given, all a wants kept free
+        (True, True, [0.0, 0.0, 0.0], [-8.0, -8.0, -8.0]),
+        # outside the meter the charger's draw is taken off once (48 A less 10 % of the 24 A given over 3 phases is 15.2 A):
+        # behind what it draws above the 8 A a was given, ahead all of it
+        (False, False, [-7.2, -7.2, -7.2], [-15.2, -15.2, -15.2]),
+    ],
+)
+async def test_the_cars_of_a_shared_charger_count_once_for_the_home_battery(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, in_meter: bool, mixed: bool, battery_first: list, cars_first: list
+) -> None:
+    """a is on the charger, b is away from it (it asks for nothing and wishes for nothing): the charger counts once."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_A)  # one charger: one power sensor
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"]])
+    monkeypatch.setattr(site, "_mixed_phases", lambda car: mixed)
+    for car in cars.values():
+        car.site_in_phase_meter = in_meter
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([0, 0, 0], [0, 0, 0]))
+    _ramped(site, "a")
+    hass.states.async_set(STATUS_A, "charging")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx(battery_first)
+    assert site.home_battery_share("cars_first") == pytest.approx(cars_first)
+    await site.async_stop()
+
+
+async def test_only_the_car_on_a_shared_charger_gives_its_draw_to_the_home_battery(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Right after the car on the charger changed, the other may still have what it was given: the charger's draw is
+    given once, by the car that stands for it."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_A)
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"]])
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))  # not calculated since a came on the charger
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx([8.0, 8.0, 8.0])
+    await site.async_stop()
+
+
+@pytest.mark.parametrize(
+    ("phases", "mixed"),
+    [
+        ([3, 3], False),
+        ([3, None], False),  # not set: the default 3 phases
+        ([3, 1], True),  # e.g. a 1-phase car that can use the charger and is on another one now
+        ([3, "x"], True),  # can't be read: not sure
+    ],
+)
+async def test_the_cars_that_can_use_a_charger_tell_whether_its_phases_are_sure(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, phases: list, mixed: bool
+) -> None:
+    site, cars = await _battery_site(hass)
+    candidates = [SimpleNamespace(options={} if value is None else {"charging_phases": value}) for value in phases]
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.current_charger_id", lambda entry: "charger_x")
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.candidate_cars", lambda _hass, charger_id: candidates)
+    cars["a"].entry.data = {}
+    assert site._candidates_mixed(cars["a"]) is mixed
+    # a car without a charger: nothing to compare
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.current_charger_id", lambda entry: None)
+    assert site._candidates_mixed(cars["a"]) is False
+    await site.async_stop()
+
+
+@pytest.mark.parametrize("case", ["guest", "meter_disagrees", "other_charger", "candidate_elsewhere"])
+async def test_a_charger_whose_phases_are_not_sure_gives_the_home_battery_nothing(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """a gets 8 A and its charger's sensor shows 16 A a phase: where it may be another car or another phase, nothing."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_A)
+    if case == "other_charger":
+        # b is on another charger that has the same sensor (it shows both); a's charger is shared with a car not here
+        monkeypatch.setattr(site, "_charger_group", lambda car: "shared" if car is cars["a"] else "other")
+        monkeypatch.setattr(site, "_group_members", lambda car: [car])
+        monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"], cars["b"]])
+    else:
+        monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+        monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"]])
+    if case == "guest":
+        # a guest's car charges as a, on phases nobody knows
+        cars["a"].entry.data = {}
+        monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_guest", lambda _hass, entry: entry.entry_id == "a")
+    if case == "meter_disagrees":
+        cars["b"].site_in_phase_meter = False  # the cars of the charger do not agree whether the phase sensors measure it
+    if case == "candidate_elsewhere":
+        # a car with other phases that can use the charger is on another one now: it may be the one plugged in here
+        monkeypatch.setattr(site, "_candidates_mixed", lambda car: True)
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([0, 0, 0], [0, 0, 0]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == [0.0, 0.0, 0.0]
+    await site.async_stop()
+
+
+@pytest.mark.parametrize(
+    ("charger_data", "car_data", "share"),
+    [
+        # a guest's car is plugged in on a's own charger (not shared) and charges as a: its phases are not known
+        ({const.CONF_GUEST: True, const.CONF_ACTIVE_CAR: "a"}, None, [0.0, 0.0, 0.0]),
+        # no guest: a counts with what its charger's sensor shows, at most the 8 A it was given
+        ({}, None, [8.0, 8.0, 8.0]),
+        # the guest charges as another car: a is on its charger itself
+        ({const.CONF_GUEST: True, const.CONF_ACTIVE_CAR: "other"}, None, [8.0, 8.0, 8.0]),
+        # a car without a charger: nothing to ask, no error
+        ({const.CONF_GUEST: True, const.CONF_ACTIVE_CAR: "a"}, {}, [8.0, 8.0, 8.0]),
+    ],
+)
+async def test_a_guest_on_a_cars_own_charger_gives_the_home_battery_nothing(
+    hass: HomeAssistant, charger_data: dict, car_data: dict | None, share: list
+) -> None:
+    """With Home Assistant's real config entries: the charger entry says a guest's car is plugged in."""
+    site, cars = await _battery_site(hass)
+    charger = MockConfigEntry(domain=DOMAIN, data=charger_data, entry_id="charger_a")
+    charger.add_to_hass(hass)
+    # the car's entry is not added: no other car can use its charger, which is not shared
+    cars["a"].entry = MockConfigEntry(
+        domain=DOMAIN, entry_id="a", data={CONF_DEFAULT_CHARGER: "charger_a"} if car_data is None else car_data
+    )
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx(share)
+    await site.async_stop()
+
+
 async def test_the_home_battery_share_follows_the_charger_phase_order(hass: HomeAssistant) -> None:
     site, cars = await _battery_site(hass)
     cars["a"].site_phase_order = "L2-L3-L1"

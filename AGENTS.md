@@ -384,6 +384,15 @@ private agent memory). Update or remove a note when it stops being true.
     outside the meter: ahead −max(wish, careful draw); behind −max(draw − request, 0).
   - `wish` is the engine's pre-clamp `requested_charger_amps`, published regardless of `charger_action`, and carried in the
     site handover.
+  - A shared charger counts once. A car away from it (`charger_away`, also while no car is known) publishes request and
+    wish 0. The fresh draw of the charger's shared power sensor counts only for the car that stands for it
+    (`_counted_members()`); its other cars get 0, so a stale request of the car that was on it before gives nothing. It
+    is 0 where the phases are not sure (a positive share on a phase nobody frees is an overload): a guest's car
+    (`charger_guest`, any charger), a charger whose cars charge on different phases (`_mixed_phases`, also with a car
+    chosen: it may not be the one plugged in; `_candidates_mixed` also counts a car that can use it and is on another
+    charger now, by its options), or whose cars disagree on `charger_in_phase_meter`. A sensor shared with a
+    car of another charger shows both: 0. Outside the meter only the counted car is taken off (its `_cars_draw` holds the
+    charger's whole draw).
   - CJP's own planning and overload check do not use it. Do not rename the method or keys without changing BattMind.
 - Forecasts from other integrations are fetched before the job lock.
 
