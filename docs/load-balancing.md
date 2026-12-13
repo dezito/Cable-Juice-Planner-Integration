@@ -15,12 +15,14 @@ it (a car ahead that starts after all, the house), the last car is limited at on
 | Current/power L1/L2/L3 (optional) | the house's measured current (A, mA), power (W, kW, mW, MW, GW) or apparent power (VA, kVA, mVA) per phase, e.g. from a HAN/P1 meter; not an energy (Wh, kWh) or a reactive power (var, kvar). An apparent power is the current itself; a power counts the phase at a power factor of 1, so with large motor or heat pump loads a current or apparent power sensor is the safer choice. Any other unit is read as amps |
 | Grid voltage | converts W and VA to A |
 | Trip soon | a trip within this many hours gives the car precedence (default 12) |
+| Grid available (island operation) (optional) | a binary sensor that is on while the grid is there and off when it is gone: see [Island operation](#island-operation) |
+| Island limit | the most current per phase (A) the cars may draw while the grid is gone, 0 = none (default): see [Island operation](#island-operation) |
 
 While [BattMind's main fuse](#home-battery-battmind) protects the main fuse, the page has only *Trip soon*: the main fuse,
-the margin, the voltage and the phase sensors are BattMind's (change them on BattMind's main fuse), and a repair says
+the margin, the voltage, the phase sensors and the two island fields are BattMind's (change them on BattMind's main fuse), and a repair says
 so. The site keeps values of its own for them, also while they are hidden, and uses them again when BattMind's main
 fuse is turned off, disabled or deleted. A site added while BattMind protects the main fuse takes BattMind's values of
-that moment as its own.
+that moment as its own. A BattMind main fuse saved before it had the island fields leaves the site's own island sensor and limit as they are.
 
 Then, for each car (under **Configure → Charger**, the *Load balancing* page):
 
@@ -131,6 +133,34 @@ overloaded phase limits the last car at once.
 **Example:** a 25 A fuse with 1 A margin, two cars with 3 × 16 A. Car 1 (priority 1) charges at 16 A. The
 house uses 5 A on L1. Car 2 gets 25 − 1 − 5 − 16 = 3 A on L1 – too little, so it is planned in other hours
 (or with fewer amps once car 1 is done).
+
+## Island operation
+
+For an inverter that keeps the house running when the grid is gone, the main fuse is no longer the limit: the inverter's
+backup output is, and it can be far lower. Set **Grid available** to a binary sensor that is *on* while the grid is there, and
+**Island limit** to the most current per phase (A) the cars may draw without it: what the backup output can give, **less what
+the house itself needs**. While the sensor is *off*, that is the limit for the cars when it is lower than the main fuse (less the margin). A sensor that reports a fault or "off-grid" instead can be turned around with a template binary sensor.
+
+- **Only an explicit *off* counts.** *Unavailable* and *unknown* change nothing: the last explicit state stays (an inverter's
+  integration often goes unavailable during the very outage this is for), also over a reload of load balancing (an option saved,
+  BattMind's main fuse changed). A sensor that has not said *on* or *off* since the start gives no limit, and so does an island
+  limit of 0 or one that is not a number.
+- **The house is not counted while islanded.** The phase sensors sit on the grid side and show a valid 0 A without the grid,
+  and the house's last measurement and forecast are net grid import, which a home battery or solar hides. So the island limit is
+  what the cars may draw, and the house is already taken off it by you: set it too high and the inverter's output is overloaded.
+  The cars are counted from the chargers' *Charging power* sensors (as without phase sensors), and a charging car above the
+  limit is limited at once, the last charging car first.
+- **Only what the cars draw now is limited.** The plan for the coming hours is the same with and without it, since an outage
+  has no known length; the charging rule shows *Island operation: … A on … phase(s)* (or *waiting for available current*) while
+  the island limit is below the main fuse and a car is limited. The sensor *Available L1* and its *fuse* attribute show the
+  island limit while islanded, and *islanded* says so; the house sensors show 0 A then, and the house forecast learns the hours
+  without the grid as hours with a low house (the live limit does not use it).
+- **A limit, not a command.** CJP never commands the inverter. A car that can't have its minimum current within the island
+  limit is stopped through the charger action like in any load balancing, and it starts again when the grid is back.
+- **One value for every phase.** A backup output on one phase only is not told apart: the limit applies to each phase.
+- **BattMind:** while [BattMind's main fuse](#home-battery-battmind) protects the main fuse, the sensor and the limit are set
+  there (BattMind itself changes nothing because of them); otherwise on this page. A charger that is not on the inverter's backup
+  output has nothing to limit.
 
 ## A charger outside the phase sensors
 

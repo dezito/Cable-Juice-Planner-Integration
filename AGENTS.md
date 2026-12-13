@@ -373,6 +373,14 @@ private agent memory). Update or remove a note when it stops being true.
 - Load balancing: a reload hands what the cars had to the new site; the release without a site waits
   SITE_RELEASE_SECONDS. Planned hours follow the live house rule, never an empty house for lack of data; while the
   house is unknown only the beyond-full departure notice is sent.
+- Island operation (`grid_available_entity_id`, a binary sensor, and `offgrid_limit`, A per phase, 0 = off; BattMind's main fuse
+  sets both while it protects, `utils/battmind.py`, an unreadable value is none and never drops the fuse protection, a missing key leaves the site's own):
+  only an explicit `off` replaces the fuse for the live limit (`CJPSite.fuse()`, `raw_fuses()`); `unavailable`/`unknown` keep
+  the last explicit state (handed over for a reload, `SITE_GRID_OFF`), and without one there is no limit. The limit is what the
+  cars may draw: while islanded `_measured()` is None and `_house()` is 0 A (the phase sensors sit on the grid side and read a
+  valid 0 A, the last measurement and the forecast are net import a battery hides), and the overload check uses the chargers'
+  power. The plan's hours never use it (`plan_fuse()`, `hour_capacity` is the same). CJP never commands the inverter; a car
+  below its minimum is stopped through the charger action like in any load balancing.
 - BattMind's main fuse (a `battmind` entry with `data.site`) is master while its `fuse_protection` is on: `utils/battmind.py`
   reads its `fuse_l1..3`, `margin`, `voltage` and `phase_l1..3_entity_id` by key, and `CJPSite.__init__` puts them into
   `self.config` (the only place). A missing or invalid value means CJP's own. A change of BattMind's entries

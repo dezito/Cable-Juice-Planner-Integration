@@ -429,7 +429,9 @@
     },
     "site": {
       "limited": "Lastfordeling: {amps} A på {phases} fase(r)",
-      "waiting": "Lastfordeling: venter på ledig strøm"
+      "waiting": "Lastfordeling: venter på ledig strøm",
+      "island_limited": "Ødrift: {amps} A på {phases} fase(r)",
+      "island_waiting": "Ødrift: venter på ledig strøm"
     },
     "backup": {
       "exported": "Backup gemt som {file}",

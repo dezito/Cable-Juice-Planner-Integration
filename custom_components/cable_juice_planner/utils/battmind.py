@@ -16,7 +16,11 @@ BATTMIND_PROTECTION = "fuse_protection"
 # what the site takes from BattMind's main fuse; the rest of its options stay its own
 BATTMIND_NUMBERS = ("fuse_l1", "fuse_l2", "fuse_l3", "margin", "voltage")
 BATTMIND_SENSORS = ("phase_l1_entity_id", "phase_l2_entity_id", "phase_l3_entity_id")
-BATTMIND_KEYS = (*BATTMIND_NUMBERS, *BATTMIND_SENSORS)
+# island operation (optional; BattMind acts on neither, the site does): a binary sensor, and the current per phase the cars may draw
+# without the grid (0 = none). Unreadable or negative is none, a missing key (either of the two) leaves the site's own: an optional setting never drops the fuse protection
+BATTMIND_ISLAND_SENSOR = "grid_available_entity_id"
+BATTMIND_ISLAND_LIMIT = "offgrid_limit"
+BATTMIND_KEYS = (*BATTMIND_NUMBERS, *BATTMIND_SENSORS, BATTMIND_ISLAND_SENSOR, BATTMIND_ISLAND_LIMIT)
 # BattMind's option "the system limits export" (zero export or an export cap; the key of its setup page)
 BATTMIND_EXPORT_LIMITED = "solar_export_limited"
 
@@ -44,7 +48,7 @@ def battmind_export_limited(hass: HomeAssistant) -> bool | None:
 
 
 def battmind_site(hass: HomeAssistant) -> dict[str, Any] | None:
-    """The fuses, margin, voltage and phase sensors of BattMind's main fuse while it protects it, else None (the site uses
+    """The fuses, margin, voltage, phase sensors and island fields of BattMind's main fuse while it protects it, else None (the site uses
     its own). A value BattMind's page would not have saved (a missing or unreadable number, a missing sensor: the protection
     needs all three) is no reason to guess one: None, the site keeps its own. The switch reads as BattMind reads it: on
     unless it is off (its default is on)."""
@@ -64,6 +68,16 @@ def battmind_site(hass: HomeAssistant) -> dict[str, Any] | None:
         if not isinstance(sensor, str) or not sensor:
             return None
         values[key] = sensor
+    # a main fuse saved before BattMind had these fields (or with only one of them) has no such keys: the site's own island
+    # settings then stay as they are, never half BattMind's and half its own
+    if BATTMIND_ISLAND_SENSOR in entry.options and BATTMIND_ISLAND_LIMIT in entry.options:
+        sensor = entry.options[BATTMIND_ISLAND_SENSOR]
+        values[BATTMIND_ISLAND_SENSOR] = sensor.strip() if isinstance(sensor, str) else ""
+        try:
+            limit = float(entry.options[BATTMIND_ISLAND_LIMIT] or 0.0)
+        except (TypeError, ValueError):
+            limit = 0.0
+        values[BATTMIND_ISLAND_LIMIT] = limit if math.isfinite(limit) and limit > 0 else 0.0
     if min(values["fuse_l1"], values["fuse_l2"], values["fuse_l3"]) <= 0 or values["margin"] < 0 or values["voltage"] <= 0:
         return None
     return values

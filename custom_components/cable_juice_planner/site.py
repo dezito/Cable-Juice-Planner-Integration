@@ -34,6 +34,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -75,6 +76,7 @@ RECALCULATE_DELAY = 15  # s, the cars behind a changed plan are recalculated aft
 # A reload (a changed site option) unloads the site and sets it up again at once. What the cars were given is handed over to the
 # new site, and they are only calculated without a site (full current) when none has come back after SITE_RELEASE_SECONDS.
 SITE_RELEASE_SECONDS = 30
+SITE_GRID_OFF = "site_grid_off"  # hass.data[DOMAIN]: (grid sensor, it said off, monotonic time) for the site after a reload
 SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at, wish)
 OVERLOAD_THROTTLE = 20  # s between two overload reactions for the same car
 RAMP_UP = 120  # s after a car ahead got more current, before only its measured draw counts (no phase sensors)
@@ -258,6 +260,15 @@ class CJPSite:
         self._fuse_verdict: tuple[str, ...] | None = None
         self._forecast_energy_warned: set[str] = set()  # phase statistics in an unreadable unit already warned about
         self._handover: dict = hass.data.get(DOMAIN, {}).pop(SITE_HANDOVER, None) or {}  # from the site before a reload
+        # the grid-available sensor said off (explicitly) the last time it said on or off. Unknown and unavailable change nothing
+        # (an inverter integration often goes unavailable during the very outage the limit is for); no explicit state yet: False.
+        # A reload keeps it (the sensor may be unavailable just then): handed over for SITE_RELEASE_SECONDS, for the same sensor
+        grid_entity = self.config.get("grid_available_entity_id") or ""
+        given = hass.data.get(DOMAIN, {}).pop(SITE_GRID_OFF, None)
+        self._grid_off = bool(
+            given and grid_entity and self.offgrid_limit > 0 and given[0] == grid_entity and given[1]
+            and time.monotonic() - given[2] <= SITE_RELEASE_SECONDS
+        )
 
     # ------------------------------------------------------------------ #
     # Setup
@@ -271,12 +282,57 @@ class CJPSite:
     def has_phase_sensors(self) -> bool:
         return all(self.phase_entities)
 
-    def fuse(self) -> list[float]:
+    @property
+    def offgrid_limit(self) -> float:
+        """The current per phase the system can give without the grid (A), 0 when none is set."""
+        try:
+            value = float(self.config.get("offgrid_limit") or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+        return value if math.isfinite(value) and value > 0 else 0.0
+
+    def islanded(self) -> bool:
+        """The grid-available sensor says off (explicitly) and an island limit is set: what the cars draw now is limited by it."""
+        return self._grid_off and self.offgrid_limit > 0
+
+    def island_binds(self) -> bool:
+        """Islanded with a limit that is below the main fuse of a phase (a limit at or above it changes nothing)."""
+        return self.islanded() and any(self.offgrid_limit < float(self.config.get(f"fuse_l{i}") or 0.0) for i in (1, 2, 3))
+
+    def _limit(self, raw: float) -> float:
+        """A phase's limit now: the main fuse, or the island limit when that is lower."""
+        return min(raw, self.offgrid_limit) if self.islanded() else raw
+
+    def raw_fuses(self) -> list[float]:
+        """The limit per phase without the margin (the main fuse; the island limit while islanded)."""
+        return [self._limit(float(self.config.get(f"fuse_l{i}") or 0.0)) for i in (1, 2, 3)]
+
+    def plan_fuse(self) -> list[float]:
+        """The main fuse less the margin, for the plan: never the island limit (an outage has no known length, so the plan
+        stays as it is and only what is drawn now is limited)."""
         margin = float(self.config.get("margin") or 0.0)
         return [max(float(self.config.get(f"fuse_l{i}") or 0.0) - margin, 0.0) for i in (1, 2, 3)]
 
+    def fuse(self) -> list[float]:
+        """The limit now less the margin: the main fuse, or the island limit while islanded (what the cars may draw now)."""
+        margin = float(self.config.get("margin") or 0.0)
+        return [max(limit - margin, 0.0) for limit in self.raw_fuses()]
+
+    def _read_grid(self) -> None:
+        entity_id = self.config.get("grid_available_entity_id") or ""
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is None:
+            return
+        if state.state == STATE_OFF:
+            self._grid_off = True
+        elif state.state == STATE_ON:
+            self._grid_off = False
+
     async def async_start(self) -> None:
         try:
+            if self.config.get("grid_available_entity_id") and self.offgrid_limit > 0:
+                self._read_grid()
+                self._unsubs.append(async_track_state_change_event(self.hass, [self.config["grid_available_entity_id"]], self._grid_changed))
             if self.has_phase_sensors:
                 self._unsubs.append(async_track_state_change_event(self.hass, self.phase_entities, self._phase_changed))
                 self._unsubs.append(async_track_time_change(self.hass, self._refresh_forecast, minute=7, second=0))
@@ -309,6 +365,8 @@ class CJPSite:
         if self._overload_recheck is not None:
             self._overload_recheck()
             self._overload_recheck = None
+        if self._grid_off:
+            self.hass.data.setdefault(DOMAIN, {})[SITE_GRID_OFF] = (self.config.get("grid_available_entity_id") or "", True, time.monotonic())
         members = list(self.members.values())
         handover = {
             entry_id: (
@@ -328,6 +386,7 @@ class CJPSite:
             if domain.get("site") is not None:
                 return  # reloaded: the new site has them
             domain.pop(SITE_HANDOVER, None)
+            domain.pop(SITE_GRID_OFF, None)
             for coordinator in members:
                 coordinator.async_site_recalculate()
 
@@ -475,7 +534,13 @@ class CJPSite:
 
     def _measured(self) -> list[float] | None:
         """The phase sensors now; None when one has no number or has not reported within STALE_SECONDS (a meter that hangs
-        at a low value would free current, and hide an overload)."""
+        at a low value would free current, and hide an overload).
+
+        None while islanded: the phase sensors are on the grid side, they show nothing of what the house and the cars draw from
+        the system without the grid (a valid 0 A would hide the cars' draw). The chargers' power sensors are then the measurement,
+        as without phase sensors (the house counts 0 A: the island limit is what the cars may draw, see _house)."""
+        if self.islanded():
+            return None
         voltage = float(self.config.get("voltage") or 230.0)
         values = []
         for entity_id in self.phase_entities:
@@ -528,17 +593,20 @@ class CJPSite:
             return forecast
         if not self.has_phase_sensors:
             return [0.0, 0.0, 0.0]
-        return list(self._last_house) if self._house_measured else list(self.fuse())
+        return list(self._last_house) if self._house_measured else list(self.plan_fuse())
 
     def _house(self) -> list[float]:
         """House current per grid phase now, without the cars.
 
-        Without phase sensors 0 A (the fuse is the cars' budget). With phase sensors that measure nothing now (no number,
+        Without phase sensors, or while islanded, 0 A (the fuse, or the island limit, is the cars' budget: the island limit is
+        what the cars may draw, the house already taken off it; the phase sensors are on the grid side and show nothing of the
+        house then, and the last measurement and the forecast are net grid import, which a home battery or solar hides).
+        With phase sensors that measure nothing now (no number,
         not reported within STALE_SECONDS) the house is not 0 A but the higher of its last measured value and the hour's
         forecast (the highest hour of the forecast when this hour has none), per phase: a missing measurement must not
         free the house's current. Without any of them (after a start, before the meter reported) the house counts as the
         whole budget: no current for the cars until the meter reports (user choice)."""
-        if not self.has_phase_sensors:
+        if not self.has_phase_sensors or self.islanded():
             return [0.0, 0.0, 0.0]
         measured = self._measured()
         if measured is None:
@@ -770,6 +838,7 @@ class CJPSite:
     def snapshot_for(self, coordinator: CJPCoordinator, now: datetime.datetime) -> dict:
         entry_id = coordinator.entry.entry_id
         fuse = self.fuse()
+        plan_fuse = self.plan_fuse()
         ahead = [self.members[e] for e in self.ahead(entry_id) if e in self.members]
         self.house_now = house = self._house()
         metered = self._metered()
@@ -789,7 +858,7 @@ class CJPSite:
         start = now.replace(minute=0, second=0, microsecond=0)
         for offset in range(SITE_HOURS_AHEAD):
             hour = start + datetime.timedelta(hours=offset)
-            capacity = [a - h for a, h in zip(fuse, self._planned_house(hour.hour))]
+            capacity = [a - h for a, h in zip(plan_fuse, self._planned_house(hour.hour))]
             for other in ahead:
                 reserved = self.reservations.get(other.entry.entry_id, {}).get(hour)
                 if reserved:
@@ -803,6 +872,8 @@ class CJPSite:
             "house_unknown": self.has_phase_sensors and not self.house_forecast and not self._house_measured,
             "urgent_hours": float(self.config.get("urgent_trip_hours") or 12),
             "circuit_phases": self.circuit_phases(entry_id),
+            # the live limit is the island limit (the plan's hours are not)
+            "islanded": self.island_binds(),
         }
 
     @callback
@@ -871,6 +942,26 @@ class CJPSite:
         self._check_overload()
         # after the overload check: the repair is only information and must never hold the protection up
         self._check_phase_units()
+
+    @callback
+    def _grid_changed(self, _event: Event) -> None:
+        """The grid-available sensor changed: only an explicit on or off counts (_read_grid). Going into or out of island
+        operation changes the cars' limit at once (the last charging car above the island limit is limited now, the cars are
+        recalculated)."""
+        before = self.islanded()
+        self._read_grid()
+        if self.islanded() == before:
+            return
+        _LOGGER.warning("Site: the grid is %s, the cars' limit is %s A per phase", "gone" if self.islanded() else "back", self.raw_fuses())
+        if self.islanded():
+            # every charging car, not only the last one (the overload check limits one car at a time): each one's job reads the
+            # island limit less what the cars ahead of it draw
+            for entry_id in self.order():
+                if sum(self.requests.get(entry_id) or [0]) > 0:
+                    self._last_overload[entry_id] = time.monotonic()
+                    self.members[entry_id].async_site_limit()
+        self.recalculate_all()
+        async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)
 
     @callback
     def _check_phase_units(self) -> None:
@@ -1026,7 +1117,7 @@ class CJPSite:
         """A phase above the fuse limits the last charging car at once."""
         if measured is None:
             return
-        fuses = [float(self.config.get(f"fuse_l{i}") or 0.0) for i in (1, 2, 3)]
+        fuses = self.raw_fuses()
         if not any(m > f for m, f in zip(measured, fuses)):
             return
         # still above the fuse after the reaction (or throttled): check again, while there is a car to limit (the house

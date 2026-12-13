@@ -429,7 +429,9 @@
     },
     "site": {
       "limited": "Load balancing: {amps} A on {phases} phase(s)",
-      "waiting": "Load balancing: waiting for available current"
+      "waiting": "Load balancing: waiting for available current",
+      "island_limited": "Island operation: {amps} A on {phases} phase(s)",
+      "island_waiting": "Island operation: waiting for available current"
     },
     "backup": {
       "exported": "Backup saved as {file}",

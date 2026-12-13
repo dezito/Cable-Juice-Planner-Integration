@@ -65,7 +65,8 @@
 - **Home battery (optional):** charge the home battery to a certain level first, and charge the car from
   the home battery above a minimum
 - **Multiple cars on the same main fuse:** [load balancing](load-balancing.md) with priority and phase order,
-  and chargers sharing one circuit limit (e.g. an Easee master)
+  and chargers sharing one circuit limit (e.g. an Easee master); an optional lower limit while the grid is gone
+  ([island operation](load-balancing.md#island-operation))
 - **House consumption** is estimated from own history (excluding car, home battery and ignored consumers)
 - **Price providers** (one or more):
   - **Current prices and forecast:**
