@@ -122,6 +122,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "notify_site_limit": True,
         "notify_battery_full": True,
         "notify_charging_loss": True,
+        # one live notification (iPhone Live Activity / Android Live Update) for the charging; on by default (user decision), like the
+        # other notifications. Only sent to the Companion App services, so a setup without one sends nothing
+        "notify_live_status": True,
     },
     "notify_list": [],
     "prices": {
@@ -312,6 +315,7 @@ OPTION_PATHS: dict[str, str] = {
     "notify_site_limit": "notification.notify_site_limit",
     "notify_battery_full": "notification.notify_battery_full",
     "notify_charging_loss": "notification.notify_charging_loss",
+    "notify_live_status": "notification.notify_live_status",
     # advanced / database
     "cron_interval": "cron_interval",
     "dashboard": "dashboard",
@@ -410,7 +414,7 @@ FLOW_STEPS: dict[str, list[str]] = {
     "weather": ["hourly_service_entity_id", "daily_service_entity_id", "outdoor_temp_entity_id"],
     "notifications": [
         "notify_list", "efficiency_on_cable_plug_in", "preheating", "departure_readiness", "notify_charger_offline", "notify_cheap_power",
-        "notify_manual_expensive", "notify_monthly_summary", "notify_site_limit", "notify_battery_full", "notify_charging_loss",
+        "notify_manual_expensive", "notify_monthly_summary", "notify_site_limit", "notify_battery_full", "notify_charging_loss", "notify_live_status",
     ],
     "advanced": ["cron_interval", "dashboard", "enable_diagnostic_file_log"],
     "database": [

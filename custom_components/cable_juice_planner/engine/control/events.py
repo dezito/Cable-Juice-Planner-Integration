@@ -139,6 +139,7 @@ class ControlEvents:
         self.restore_trip_away(runtime.get("trip_away"))
         self.restore_departure_notices(runtime.get("departure_notices"))
         self.restore_sent_notices(runtime.get("sent_notices"))
+        self.live_status_restore(runtime.get("live_status"))
         self.curtailment_restore(runtime.get("curtailment"))  # the day's cost and failures: a restart does not give the day's limit back
         # a preheating that runs is only stopped, never started again (control/preheat.py); published also when there is none
         self.restore_preheat(runtime.get("preheat"))
@@ -278,6 +279,10 @@ class ControlEvents:
         # from the stored plan, also when the plan hash skipped the calculation
         self.notify_departure_readiness()
         self.notify_notices()
+        try:
+            self.notify_live_status()
+        except Exception:  # noqa: BLE001 - a notification that breaks must not stop the rest of the cron
+            _LOGGER.exception("Live status notification failed")
         if self.is_ev_configured():
             self.analysis_check_departure()
         self.set_estimated_range()
@@ -398,6 +403,8 @@ class ControlEvents:
             self.set_setting("allow_manual_charging_now", False)
             self.set_setting("allow_manual_charging_solar", False)
         self.charger_plugged = plugged
+        if not plugged:
+            self._live_set(done=False)  # the next plug-in may start the live notification again, also when it comes between two plans
         self.mark_dirty("runtime")
         return unplugged
 

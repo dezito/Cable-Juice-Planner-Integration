@@ -17,6 +17,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── control/                         Current charger actions, schedule, triggers, preheat, and charging-loss measurement
 │   │   ├── readiness.py                 Departure notifications: not ready (the shortfall scheduled_planner records; while charging the car's limit, a car that stops, slow charging; the car's limit at plug-in when the automation has no limit step: `car_limit_steps` from `coordinator/status_states.py`), plug in; sent once per departure (runtime state)
 │   │   ├── curtailment.py               The test for solar power the inverter holds back (zero export or an export cap): the lowest step as a test, then one step up at a time; state machine in memory, judged by what the sun does not cover, 0.5 kWh a day at most; rules in `docs/rules/solar.md`
+│   │   ├── live_status.py               The live notification of the charging (`notify_live_status`): started, updated in place for a new kind of rule, target or 5 points of level, removed when done or unplugged; sent to the `mobile_app_*` services only (`coordinator.py`)
 │   │   ├── notices.py                   More notifications: charger offline before a departure, cheap power unplugged, manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from `_apply_site_limit`), battery full, charging loss rise; sent once per event (`sent_notices`, runtime state)
 │   │   └── charger_test.py              Test of the user's charger automation: steps, held current, markdown result
 │   │                                    (the runner is `coordinator/charger_test.py`; the seams are in `actions.py`, `schedule.py`, `events.py`)
@@ -107,6 +108,7 @@ tests/                                   Pytest suite
 ├── test_departure_readiness.py          Departure notifications: the planner's shortfall, once per departure and across a restart, plug in, the checks while charging and at plug-in, the virtual EV's level from the charger meter
 ├── test_trip_away.py                    A trip remembered after its reset: nothing booked while away, forgotten when the car is home again, by the reset button or a new departure, across a restart
 ├── test_night_shift.py                  Night shifts: away from the departure to the next morning, yesterday’s shift only while the car is away, a virtual car plugged in is home
+├── test_live_status.py                  The live notification of the charging: start, update, removal, restart, the services it goes to
 ├── test_notices.py                      More notifications: each fires once, not after a restart, not from missing or stale data, not with its switch off
 ├── test_blueprint_control.py / test_blueprint_install.py  Charger actions and installation
 ├── test_preheat.py                      Preheating: one start per departure, kept over a restart, forgotten the next day, ended by an unplug, published on the charger action; the wake-up counter

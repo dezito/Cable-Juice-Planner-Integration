@@ -554,7 +554,8 @@
           "notify_monthly_summary": "Monatsübersicht",
           "notify_site_limit": "Lastverteilung hat das Laden begrenzt",
           "notify_battery_full": "Akku seit Langem voll",
-          "notify_charging_loss": "Ladeverlust ist gestiegen"
+          "notify_charging_loss": "Ladeverlust ist gestiegen",
+          "notify_live_status": "Live-Status der Ladung"
         },
         "data_description": {
           "notify_list": "notify-Dienste, die die CJP-Benachrichtigungen erhalten (z. B. notify.mobile_app_telefon). Leer = notify.notify.",
@@ -567,7 +568,8 @@
           "notify_monthly_summary": "Benachrichtigt einmal im Monat mit den geladenen kWh, den Kosten, dem Durchschnittspreis und der Ersparnis im Vergleich zum täglichen Laden des letzten Monats. Nicht für einen Monat, den CJP nicht von Anfang an gesehen hat, oder ohne bekannte Kosten.",
           "notify_site_limit": "Benachrichtigt, wenn die Lastverteilung (die Hauptsicherung oder das Limit der Anlage) das Laden des angeschlossenen Autos zwei Prüfintervalle und mindestens 10 Minuten lang gestoppt oder gesenkt hat, jeweils höchstens einmal am Tag. Nicht während des Tests des Ladegeräts.",
           "notify_battery_full": "Benachrichtigt, wenn der eigene Akkustand des Autos 12 Stunden lang bei 99 % oder mehr stand (24 Stunden, wenn eine Vollladung alle X Tage eingestellt oder unbekannt ist), einmal pro Vollstand. Erneut nach 30 Tagen, wenn er noch voll ist. Braucht die Integration des Autos.",
-          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch."
+          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch.",
+          "notify_live_status": "Eine Live-Benachrichtigung (iPhone Live Activity oder Android Live Update), solange das Auto angesteckt und nicht fertig ist: Laderegel, Batteriestand und Ziel. Sie wird aktualisiert, wenn sich Regel, Ziel oder Stand (5 Punkte) ändern, und entfernt, wenn das Laden fertig ist, das Kabel abgesteckt wird oder dies ausgeschaltet wird. Wird nur an Companion-App-Dienste (notify.mobile_app_…) gesendet. Benötigt die Companion App mit Live-Updates (iOS 17.2 oder neuer, Android 16 oder neuer für die volle Anzeige)."
         }
       },
       "advanced": {
@@ -1318,7 +1320,8 @@
           "notify_monthly_summary": "Monatsübersicht",
           "notify_site_limit": "Lastverteilung hat das Laden begrenzt",
           "notify_battery_full": "Akku seit Langem voll",
-          "notify_charging_loss": "Ladeverlust ist gestiegen"
+          "notify_charging_loss": "Ladeverlust ist gestiegen",
+          "notify_live_status": "Live-Status der Ladung"
         },
         "data_description": {
           "notify_list": "notify-Dienste, die die CJP-Benachrichtigungen erhalten (z. B. notify.mobile_app_telefon). Leer = notify.notify.",
@@ -1331,7 +1334,8 @@
           "notify_monthly_summary": "Benachrichtigt einmal im Monat mit den geladenen kWh, den Kosten, dem Durchschnittspreis und der Ersparnis im Vergleich zum täglichen Laden des letzten Monats. Nicht für einen Monat, den CJP nicht von Anfang an gesehen hat, oder ohne bekannte Kosten.",
           "notify_site_limit": "Benachrichtigt, wenn die Lastverteilung (die Hauptsicherung oder das Limit der Anlage) das Laden des angeschlossenen Autos zwei Prüfintervalle und mindestens 10 Minuten lang gestoppt oder gesenkt hat, jeweils höchstens einmal am Tag. Nicht während des Tests des Ladegeräts.",
           "notify_battery_full": "Benachrichtigt, wenn der eigene Akkustand des Autos 12 Stunden lang bei 99 % oder mehr stand (24 Stunden, wenn eine Vollladung alle X Tage eingestellt oder unbekannt ist), einmal pro Vollstand. Erneut nach 30 Tagen, wenn er noch voll ist. Braucht die Integration des Autos.",
-          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch."
+          "notify_charging_loss": "Benachrichtigt höchstens einmal im Monat, wenn die kWh pro 1 % bei 4 kW oder mehr in den letzten 30 Tagen mindestens 15 % über denen vor 3–6 Monaten liegen, mit genug Messungen in beiden, und auch über denselben Monaten im Vorjahr, wenn es dort genug Messungen gibt. Kälte erhöht ihn auch.",
+          "notify_live_status": "Eine Live-Benachrichtigung (iPhone Live Activity oder Android Live Update), solange das Auto angesteckt und nicht fertig ist: Laderegel, Batteriestand und Ziel. Sie wird aktualisiert, wenn sich Regel, Ziel oder Stand (5 Punkte) ändern, und entfernt, wenn das Laden fertig ist, das Kabel abgesteckt wird oder dies ausgeschaltet wird. Wird nur an Companion-App-Dienste (notify.mobile_app_…) gesendet. Benötigt die Companion App mit Live-Updates (iOS 17.2 oder neuer, Android 16 oder neuer für die volle Anzeige)."
         }
       },
       "advanced": {

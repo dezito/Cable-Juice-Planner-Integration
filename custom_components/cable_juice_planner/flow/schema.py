@@ -244,6 +244,7 @@ SELECTORS: dict[str, Any] = {
     "notify_site_limit": BOOLEAN,
     "notify_battery_full": BOOLEAN,
     "notify_charging_loss": BOOLEAN,
+    "notify_live_status": BOOLEAN,
     # advanced / database
     "cron_interval": selector.SelectSelector(selector.SelectSelectorConfig(options=CRON_INTERVALS, mode=selector.SelectSelectorMode.DROPDOWN)),
     "dashboard": BOOLEAN,
