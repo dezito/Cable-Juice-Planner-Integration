@@ -415,12 +415,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
           "production_entity_id": "Solar production (watts)",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -432,6 +434,7 @@
           "forecast_entity_id": "Solcast PV Forecast sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -439,6 +442,7 @@
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -450,6 +454,7 @@
           "forecast_entity_id": "Solcast PV Forecast sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -457,6 +462,7 @@
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -468,6 +474,7 @@
           "forecast_entity_id": "Forecast.Solar sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -475,6 +482,7 @@
           "forecast_entity_id": "Any of its sensors; the roof planes of the same solar source in the Energy dashboard are added up. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -486,6 +494,7 @@
           "forecast_entity_id": "Helios Forecast sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -493,6 +502,7 @@
           "forecast_entity_id": "E.g. sensor.helios_forecast_power_now. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -1169,12 +1179,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
           "production_entity_id": "Solar production (watts)",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -1186,6 +1198,7 @@
           "forecast_entity_id": "Solcast PV Forecast sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -1193,6 +1206,7 @@
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -1204,6 +1218,7 @@
           "forecast_entity_id": "Solcast PV Forecast sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -1211,6 +1226,7 @@
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -1222,6 +1238,7 @@
           "forecast_entity_id": "Forecast.Solar sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -1229,6 +1246,7 @@
           "forecast_entity_id": "Any of its sensors; the roof planes of the same solar source in the Energy dashboard are added up. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },
@@ -1240,6 +1258,7 @@
           "forecast_entity_id": "Helios Forecast sensor",
           "inverter_discharging_power_limit": "Inverter max power",
           "enable_selling_during_expensive_hours": "Sell solar in expensive hours",
+          "solar_export_limited": "The system limits export",
           "solar_sell_fixed_price": "Fixed solar sell price"
         },
         "data_description": {
@@ -1247,6 +1266,7 @@
           "forecast_entity_id": "E.g. sensor.helios_forecast_power_now. Leave it empty to choose the solar forecast again.",
           "inverter_discharging_power_limit": "Inverter discharging power limit (watts)",
           "enable_selling_during_expensive_hours": "Enable selling during expensive hours; if disabled, solar goes to EV charging. “Fixed solar sell price” must be −1.0 to use spot price",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun when the home battery is full. Then the car is let charge at the lowest solar step for a few minutes to see whether the inverter lets more sun through, and then one step higher at a time. A test that fails buys a little power (at most 0.5 kWh a day). Not shown when BattMind is installed: its option “The system limits export” decides.",
           "solar_sell_fixed_price": "Fixed sell price for solar, used to calculate solar surplus. Set to -1.0 to use the hourly spot price."
         }
       },

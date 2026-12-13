@@ -15,6 +15,7 @@ from ..const import ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
+from ..utils.battmind import battmind_export_limited
 from ..utils.chargers import charger_in_house_meter, charger_power_entity, lower_priority_charger_power_entities, site_priority
 from ..utils.solcast import solcast_endings_for_days
 from ..utils.solar_sources import CONFIRMED_SOLAR_SOURCES, NO_SOLAR_SOURCE, SOLAR_SOURCES
@@ -146,6 +147,8 @@ class CJPFlowPages:
         keys = self._page_keys(step)
         if step == "solar" and self._solar_source not in SOLAR_SOURCES:
             keys = [key for key in keys if key != "forecast_entity_id"]  # no forecast: the page before cleared it
+        if step == "solar" and battmind_export_limited(self.hass) is not None:  # type: ignore[attr-defined]
+            keys = [key for key in keys if key != "solar_export_limited"]  # BattMind is the master of it (the stored value is kept)
         errors: dict[str, str] = {}
         if step == "price_fees" and user_input is None:
             self._apply_price_scale(suggest_fee=True)  # the price pages are done: the fee suggestion follows the currency

@@ -183,6 +183,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "powerwall_charging_power_limit": 5000.0,
         "powerwall_discharging_power": 5000.0,
         "enable_selling_during_expensive_hours": True,
+        # the system limits its export (zero export or a cap): the sun can be cut to the load, the car is tested on it (control/curtailment.py).
+        # BattMind's option of the same name is the master when it is installed (user decision: a fixed setup, so only here, off by default)
+        "export_limited": False,
     },
     # load balancing with the other cars of the site (only used when a site entry exists)
     "site": {
@@ -285,6 +288,7 @@ OPTION_PATHS: dict[str, str] = {
     "forecast_entity_id": "solar.entity_ids.forecast_entity_id",
     "inverter_discharging_power_limit": "solar.inverter_discharging_power_limit",
     "enable_selling_during_expensive_hours": "solar.enable_selling_during_expensive_hours",
+    "solar_export_limited": "solar.export_limited",
     "solar_sell_fixed_price": "solar.production_price",
     "solarpower_use_before_minutes": "solar.solarpower_use_before_minutes",
     "max_to_current_hour": "solar.max_to_current_hour",
@@ -394,7 +398,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "stromligning_sell_surcharge",
     ],
     "price_fees": ["refund", "sell_fee"],
-    "solar": ["production_entity_id", "forecast_entity_id", "inverter_discharging_power_limit", "enable_selling_during_expensive_hours", "solar_sell_fixed_price"],
+    "solar": ["production_entity_id", "forecast_entity_id", "inverter_discharging_power_limit", "enable_selling_during_expensive_hours", "solar_export_limited", "solar_sell_fixed_price"],
     "solar_charging": [
         "solarpower_use_before_minutes",
         "max_to_current_hour",
