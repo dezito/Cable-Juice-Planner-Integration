@@ -6,7 +6,7 @@ from functools import partial
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import MATCH_ALL, EntityCategory, UnitOfElectricCurrent
+from homeassistant.const import MATCH_ALL, PERCENTAGE, EntityCategory, UnitOfElectricCurrent, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -16,7 +16,29 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .charger_unit import ChargerUnit, active_car_id, car_entries, car_label, cars_of, sharing_cars, charger_action_state, charger_link_attributes, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
-from .const import CHARGER_ACTION_STATES, CHARGER_PHASE_SENSORS, CHARGER_TEST_STATUSES, CONF_CHARGER_ENTITIES, CONF_CHARGER_NUMBER, CONF_DEFAULT_CHARGER, DOMAIN, MANUFACTURER, SENSOR_DEFS, SIGNAL_CHARGER_LINKS, SIGNAL_SITE_UPDATE, SIGNAL_UPDATE, SITE_SENSORS, SITE_TITLE
+from .const import (
+    CHARGER_ACTION_STATES,
+    CHARGER_PHASE_SENSORS,
+    CHARGER_TEST_STATUSES,
+    CONF_CHARGER_ENTITIES,
+    CONF_CHARGER_NUMBER,
+    CONF_DEFAULT_CHARGER,
+    DOMAIN,
+    MANUFACTURER,
+    SENSOR_DEFS,
+    SIGNAL_CHARGER_LINKS,
+    SIGNAL_SITE_UPDATE,
+    SIGNAL_UPDATE,
+    SITE_ALLOCATED_KEY,
+    SITE_GRID_SENSORS,
+    SITE_INFO_SENSORS,
+    SITE_LOAD_KEY,
+    SITE_MEMBERS_KEY,
+    SITE_SENSORS,
+    SITE_STATUS_KEY,
+    SITE_STATUSES,
+    SITE_TITLE,
+)
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
 from .site import CJPSite
@@ -34,7 +56,7 @@ REMOVED_WITHOUT_SOLAR = ("solar_over_production_current_hour", "solar_charged_pe
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     if isinstance(entry.runtime_data, CJPSite):
-        async_add_entities(CJPSiteSensor(entry.runtime_data, key) for key in SITE_SENSORS)
+        async_add_entities(CJPSiteSensor(entry.runtime_data, key) for key in (*SITE_SENSORS, *SITE_GRID_SENSORS, *SITE_INFO_SENSORS))
         async_add_entities([CJPSiteChargersSensor(entry)])
         return
     if isinstance(entry.runtime_data, ChargerUnit):
@@ -408,6 +430,13 @@ class CJPSiteChargersSensor(CJPLinkSensor):
         return [charger.title for charger in charger_entries(self.hass)]
 
 
+def site_device_info(site: CJPSite) -> DeviceInfo:
+    """The device of the site entry (the grid connection), shared by its sensors and its binary sensor."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, site.entry.entry_id)}, name=SITE_TITLE, manufacturer=MANUFACTURER, model=SITE_TITLE, entry_type=DeviceEntryType.SERVICE,
+    )
+
+
 class CJPSiteSensor(SensorEntity):
     """Current left per phase for more charging / house current per phase (site entry)."""
 
@@ -422,13 +451,32 @@ class CJPSiteSensor(SensorEntity):
     def __init__(self, site: CJPSite, key: str) -> None:
         self.site = site
         self._key = key
-        self._phase = int(key[-1]) - 1
         self._attr_translation_key = key
         self._attr_unique_id = f"{site.entry.entry_id}_{key}"
         self.entity_id = f"sensor.cjp_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, site.entry.entry_id)}, name=SITE_TITLE, manufacturer=MANUFACTURER, model=SITE_TITLE, entry_type=DeviceEntryType.SERVICE,
-        )
+        self._attr_device_info = site_device_info(site)
+        if key in SITE_INFO_SENSORS:
+            self._phase = 0
+            # the class attributes are the current per phase: the status, the load, the count and the power are not
+            self._attr_device_class = None
+            self._attr_native_unit_of_measurement = None
+            self._attr_state_class = None
+            self._attr_suggested_display_precision = None
+            if key == SITE_STATUS_KEY:
+                self._attr_device_class = SensorDeviceClass.ENUM
+                self._attr_options = list(SITE_STATUSES)
+            elif key == SITE_LOAD_KEY:
+                self._attr_native_unit_of_measurement = PERCENTAGE
+                self._attr_state_class = SensorStateClass.MEASUREMENT
+                self._attr_suggested_display_precision = 1
+            elif key == SITE_ALLOCATED_KEY:
+                self._attr_device_class = SensorDeviceClass.POWER
+                self._attr_native_unit_of_measurement = UnitOfPower.WATT
+                self._attr_state_class = SensorStateClass.MEASUREMENT
+            elif key == SITE_MEMBERS_KEY:
+                self._attr_state_class = SensorStateClass.MEASUREMENT
+        else:
+            self._phase = int(key[-1]) - 1
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
@@ -444,7 +492,26 @@ class CJPSiteSensor(SensorEntity):
         self.async_write_ha_state()
 
     @property
-    def native_value(self) -> float:
+    def available(self) -> bool:
+        # the load needs the phase sensors: unavailable without a fresh measurement, never 0 and never the fuse. The six current
+        # sensors keep what they always showed
+        if self._key in SITE_GRID_SENSORS:
+            return self.site.grid_now() is not None
+        return self._key != SITE_LOAD_KEY or self.site.load() is not None
+
+    @property
+    def native_value(self) -> float | int | str | None:
+        if self._key == SITE_STATUS_KEY:
+            return self.site.status()
+        if self._key == SITE_LOAD_KEY:
+            return self.site.load()
+        if self._key == SITE_MEMBERS_KEY:
+            return len(self.site.members)
+        if self._key == SITE_ALLOCATED_KEY:
+            return self.site.allocated_watt()
+        if self._key in SITE_GRID_SENSORS:
+            grid = self.site.grid_now()
+            return None if grid is None else round(grid[self._phase], 1)
         if self._key.startswith("site_house"):
             return round(self.site.house_now[self._phase], 1)
         fuse = self.site.fuse()
@@ -453,6 +520,10 @@ class CJPSiteSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self._key == SITE_STATUS_KEY:
+            return {"fuse": self.site.raw_fuses(), "margin": float(self.site.config.get("margin") or 0.0), "uses_battmind": self.site.battmind is not None}
+        if self._key == SITE_MEMBERS_KEY:
+            return {"cars": [self.site.members[entry_id].prefix for entry_id in self.site.order()]}
         if self._key != "site_available_l1":
             return None
         cars = []

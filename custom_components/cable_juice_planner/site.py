@@ -36,6 +36,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import Event, HassJob, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -63,7 +65,7 @@ from .const import (
     StateSet,
 )
 from .management.value_checks import number_text
-from .utils.battmind import battmind_site, battmind_site_entry
+from .utils.battmind import BATTMIND_DOMAIN, battmind_site, battmind_site_entry
 from .utils.helpers import float_or_none
 from .utils.power import POWER_UNITS, apparent_va_factor, power_factor_to_w, reactive_unit, statistic_power_factor_to_w
 
@@ -106,6 +108,14 @@ FORECAST_DAYS = 7
 
 # information, not a fault: BattMind protects the main fuse, and the site uses its fuses, margin, voltage and phase sensors
 ISSUE_USES_BATTMIND = "site_uses_battmind"
+
+
+def _device_by_identifier(registry: dr.DeviceRegistry, identifier: tuple[str, str], entry_id: str) -> dr.DeviceEntry | None:
+    """The device of a config entry by its identifier. Newer Home Assistant looks it up per config entry
+    (async_get_device_by_identifier) and warns about async_get_device; an older one has only the old lookup."""
+    if (lookup := getattr(registry, "async_get_device_by_identifier", None)) is not None:
+        return lookup(identifier, entry_id)
+    return registry.async_get_device(identifiers={identifier})
 
 
 def phase_units_issue_id(entry_id: str) -> str:
@@ -248,6 +258,7 @@ class CJPSite:
         self.circuits: list[list[str]] = [list(group) for group in entry.options.get(CONF_CIRCUITS) or [] if isinstance(group, list)]
         self.devices: dict[str, set[str]] = {}  # entry id -> charger devices
         self._unsubs: list = []
+        self._tick_unsub = None  # the timed update of the status and the load (a silent phase sensor sends no event)
         self._pending: dict[str, Any] = {}
         self._last_overload: dict[str, float] = {}
         self._raised_at: dict[str, float] = {}  # entry id -> monotonic time its requested current was last raised
@@ -333,11 +344,15 @@ class CJPSite:
             if self.config.get("grid_available_entity_id") and self.offgrid_limit > 0:
                 self._read_grid()
                 self._unsubs.append(async_track_state_change_event(self.hass, [self.config["grid_available_entity_id"]], self._grid_changed))
+            # a phase sensor that goes silent sends no event: the status and the load (they need a fresh reading) follow it here
+            if self._tick_unsub is None:
+                self._tick_unsub = async_track_time_interval(self.hass, self._tick, datetime.timedelta(seconds=STALE_CHECK_SECONDS))
             if self.has_phase_sensors:
                 self._unsubs.append(async_track_state_change_event(self.hass, self.phase_entities, self._phase_changed))
                 self._unsubs.append(async_track_time_change(self.hass, self._refresh_forecast, minute=7, second=0))
                 await self._async_refresh_forecast()
             self.recalculate_all()
+            async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)  # the status and the island sensor now know the grid sensor
             # last: the repair is only information and must never hold the forecast or the calculation up
             if self.has_phase_sensors:
                 self._check_phase_units()
@@ -345,6 +360,7 @@ class CJPSite:
                 # no phase sensors (any more): nothing to judge, a positive answer
                 self._set_phase_units_issue(())
                 self._set_fuse_issue(())
+            self.link_battmind_device()  # also information; after the start of Home Assistant BattMind's device exists
         finally:
             # Cars starting on the same homeassistant_started event must not
             # calculate against a half-initialized site forecast.
@@ -359,6 +375,9 @@ class CJPSite:
             unsub()
         self._unsubs.clear()
         self._pending.clear()
+        if self._tick_unsub is not None:
+            self._tick_unsub()
+            self._tick_unsub = None
         if self._power_unsub is not None:
             self._power_unsub()
             self._power_unsub = None
@@ -847,6 +866,46 @@ class CJPSite:
         return self.has_phase_sensors and self._measured() is not None
 
     # ------------------------------------------------------------------ #
+    # What the site's entities show (sensor.py, binary_sensor.py): read only, no I/O
+    # ------------------------------------------------------------------ #
+
+    def status(self) -> str:
+        """One of SITE_STATUSES. Islanded comes first (the phase sensors are not read then, _measured); without phase sensors
+        the chargers' power sensors are the measurement; a phase carrying more than its raw main fuse is overloaded (the margin
+        is for the protection, not for the verdict)."""
+        if self.islanded():
+            return "islanded"
+        if not self.has_phase_sensors:
+            return "no_sensors"
+        measured = self._measured()
+        if measured is None:
+            return "no_measurement"
+        fuses = [float(self.config.get(f"fuse_l{i}") or 0.0) for i in (1, 2, 3)]
+        if any(fuse > 0 and reading > fuse for reading, fuse in zip(measured, fuses)):
+            return "overloaded"
+        return "active"
+
+    def load(self) -> float | None:
+        """How much of the main fuse the busiest phase uses (%, above 100 when it is over): by the phase sensors, so None
+        without them, without a fresh reading on every phase, while islanded, and with a main fuse of 0 on a phase (the busiest
+        phase can't be told then: never a made-up number)."""
+        measured = self._measured() if self.has_phase_sensors else None
+        fuses = [float(self.config.get(f"fuse_l{i}") or 0.0) for i in (1, 2, 3)]
+        if measured is None or any(fuse <= 0 for fuse in fuses):
+            return None
+        return round(max(reading / fuse for reading, fuse in zip(measured, fuses)) * 100, 1)
+
+    def grid_now(self) -> list[float] | None:
+        """The current at the main meter per phase (A): the phase sensors as they are, the house and the cars together. None
+        without phase sensors, without a fresh reading on every phase and while islanded: never 0 and never the fuse."""
+        return self._measured() if self.has_phase_sensors else None
+
+    def allocated_watt(self) -> int:
+        """What the cars are given now (W): their requests (A on every grid phase) on the voltage."""
+        voltage = float(self.config.get("voltage") or 230.0)
+        return int(round(sum(sum(request) for request in self.requests.values()) * voltage))
+
+    # ------------------------------------------------------------------ #
     # The home battery (BattMind's main fuse protection)
     # ------------------------------------------------------------------ #
 
@@ -1051,6 +1110,11 @@ class CJPSite:
         self._check_overload()
         # after the overload check: the repair is only information and must never hold the protection up
         self._check_phase_units()
+        async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)  # the sensors show the new reading (the status, the load)
+
+    @callback
+    def _tick(self, _now: datetime.datetime) -> None:
+        async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)
 
     @callback
     def _grid_changed(self, _event: Event) -> None:
@@ -1113,6 +1177,27 @@ class CJPSite:
             translation_key=ISSUE_PHASE_UNITS,
             translation_placeholders={"entities": "\n".join(f"- {entity_id} ({unit})" for entity_id, unit in wrong)},
         )
+
+    @callback
+    def link_battmind_device(self) -> None:
+        """While the site uses BattMind's main fuse (self.battmind), its device is connected via BattMind's main fuse device
+        (Home Assistant shows "connected via"); else the link is removed. Only when both devices exist: a link to a device
+        that is not there yet is no link. It runs when the site starts (also when it is reloaded because BattMind's main fuse
+        changed), so a BattMind device created after that is linked at the next reload. Cosmetic: a failure is logged and
+        never stops the start."""
+        try:
+            registry = dr.async_get(self.hass)
+            own = _device_by_identifier(registry, (DOMAIN, self.entry.entry_id), self.entry.entry_id)
+            if own is None:
+                return
+            via = None
+            battmind = battmind_site_entry(self.hass) if self.battmind is not None else None
+            if battmind is not None and (device := _device_by_identifier(registry, (BATTMIND_DOMAIN, battmind.entry_id), battmind.entry_id)):
+                via = device.id
+            if own.via_device_id != via:
+                registry.async_update_device(own.id, via_device_id=via)
+        except HomeAssistantError as err:
+            _LOGGER.warning("Could not link the site's device to BattMind's main fuse device: %s", err)
 
     @callback
     def set_battmind_issue(self) -> None:

@@ -75,7 +75,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CJPConfigEntry = ConfigEntry[CJPCoordinator]
-SITE_PLATFORMS = ["sensor"]
+SITE_PLATFORMS = ["sensor", "binary_sensor"]
 CHARGER_PLATFORMS = ["sensor", "select", "switch"]
 REMOVED_ENTITIES = (("number", "solar_sell_fixed_price"), ("switch", "deactivate_script"), ("button", "restart_script"))
 

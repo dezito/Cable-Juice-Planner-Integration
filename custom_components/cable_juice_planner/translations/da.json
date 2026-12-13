@@ -2092,6 +2092,15 @@
       "site_house_l3": {
         "name": "Husets strøm L3"
       },
+      "site_grid_l1": {
+        "name": "Netstrøm L1"
+      },
+      "site_grid_l2": {
+        "name": "Netstrøm L2"
+      },
+      "site_grid_l3": {
+        "name": "Netstrøm L3"
+      },
       "charger_unit_action": {
         "name": "Ladehandling",
         "state": {
@@ -2107,6 +2116,25 @@
       },
       "site_chargers": {
         "name": "Tilsluttede ladere"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Beskytter sikringen",
+          "no_sensors": "Ingen fasesensorer",
+          "no_measurement": "Ingen måling",
+          "overloaded": "Over sikringen",
+          "islanded": "Ø-drift"
+        }
+      },
+      "site_load": {
+        "name": "Belastning af sikring"
+      },
+      "site_members": {
+        "name": "Biler bag sikringen"
+      },
+      "site_allocated": {
+        "name": "Effekt givet til bilerne"
       },
       "last_full_charge": {
         "name": "Sidste fulde opladning"
@@ -2137,6 +2165,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "name": "Ø-drift"
+      },
       "public_charging_session_done": {
         "name": "Offentlig opladning afsluttet"
       }
