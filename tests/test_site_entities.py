@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -12,9 +13,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from custom_components.cable_juice_planner.const import (
     DOMAIN,
+    SIGNAL_SITE_UPDATE,
     SITE_GRID_SENSORS,
     SITE_INFO_SENSORS,
     SITE_ISLANDED_KEY,
@@ -154,6 +157,41 @@ async def test_there_is_no_grid_current_while_islanded(hass: HomeAssistant) -> N
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_the_house_current_is_the_meter_less_the_cars_and_none_without_a_measurement(hass: HomeAssistant) -> None:
+    """BattMind's main fuse reads it for its own site_house (the meter less the cars, less its batteries)."""
+    _meter(hass, 10.0, 12.0, 8.0)
+    entry = await _site(hass, **PHASES)
+    running = hass.data[DOMAIN]["site"]
+    assert running.house_current() == [10.0, 12.0, 8.0]  # no car behind the fuse: all of it is the house
+    _meter(hass, 10.0, 12.0, 8.0, unit="kWh")  # an energy meter is no current: never the forecast or the last number
+    await hass.async_block_till_done()
+    assert running.house_current() is None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_power_given_to_battminds_batteries_comes_from_its_main_fuse(hass: HomeAssistant) -> None:
+    key = "site_batteries_allocated"
+    battmind = _battmind(hass)
+    battmind.runtime_data = SimpleNamespace(values=SimpleNamespace(allocated=4000))
+    entry = await _site(hass)
+    assert value(hass, key) == "4000"
+    battmind.runtime_data = SimpleNamespace(values=SimpleNamespace(allocated=None))  # a battery has no limit yet
+    async_dispatcher_send(hass, SIGNAL_SITE_UPDATE)
+    await hass.async_block_till_done()
+    assert value(hass, key) == "unavailable"
+    battmind.runtime_data = None  # BattMind's main fuse has not loaded
+    async_dispatcher_send(hass, SIGNAL_SITE_UPDATE)
+    await hass.async_block_till_done()
+    assert value(hass, key) == "unavailable"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_power_given_to_batteries_is_unavailable_without_battmind(hass: HomeAssistant) -> None:
+    entry = await _site(hass)
+    assert value(hass, "site_batteries_allocated") == "unavailable"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_without_phase_sensors_there_is_no_load(hass: HomeAssistant) -> None:
     entry = await _site(hass)
     assert value(hass, "site_status") == "no_sensors" and value(hass, "site_load") == "unavailable"
@@ -256,3 +294,26 @@ def test_every_new_entity_has_an_icon() -> None:
     icons = _load_json(COMPONENT / "icons.json")["entity"]
     assert all(icons["sensor"][key]["default"].startswith("mdi:") for key in (*SITE_GRID_SENSORS, *SITE_INFO_SENSORS))
     assert icons["binary_sensor"][SITE_ISLANDED_KEY]["default"].startswith("mdi:")
+
+
+async def test_reading_the_house_current_moves_nothing_in_the_site(hass: HomeAssistant) -> None:
+    """BattMind reads it every few seconds: the site's own fallback state must stay where its own calculation puts it."""
+    _meter(hass, 10.0, 12.0, 8.0)
+    entry = await _site(hass, **PHASES)
+    running = hass.data[DOMAIN]["site"]
+    running._last_house, running._house_measured = [1.0, 2.0, 3.0], False  # what only the site's own calculation may change
+    assert running.house_current() == [10.0, 12.0, 8.0]
+    assert running._last_house == [1.0, 2.0, 3.0] and running._house_measured is False
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_there_is_no_house_current_while_islanded(hass: HomeAssistant) -> None:
+    _meter(hass, 10.0, 12.0, 8.0)
+    hass.states.async_set(GRID, "on")
+    entry = await _site(hass, grid_available_entity_id=GRID, offgrid_limit=10.0, **PHASES)
+    running = hass.data[DOMAIN]["site"]
+    assert running.house_current() == [10.0, 12.0, 8.0]
+    hass.states.async_set(GRID, "off")
+    await hass.async_block_till_done()
+    assert running.house_current() is None  # the phase sensors are on the grid side
+    await hass.config_entries.async_unload(entry.entry_id)
