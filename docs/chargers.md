@@ -153,7 +153,7 @@ is set with the circuit's limit, so fill in **Set circuit current** as well, als
     current_p3: "{{ circuit_phase_3 }}"
 ```
 
-If several chargers share one circuit, fill it in **only** in the automation of the car whose charger is the
+If several chargers share one circuit, fill it in **only** in the automation of the charger that is the
 master, as described under [Shared circuit](charger-control.md#shared-circuit). Add a *Wait between charger
 commands* of 2 to 5 seconds, because Easee goes through the cloud.
 

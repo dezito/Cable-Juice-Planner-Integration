@@ -358,7 +358,7 @@ data:
   current_p3: "{{ circuit_phase_3 }}"
 ```
 
-Link the chargers under each car's *Load balancing* page (**Chargers on the same circuit**, see
+Link the chargers under each charger's *Load balancing* page (**Chargers on the same circuit**, see
 [Shared circuit](load-balancing.md#shared-circuit-eg-easee-master)). Every car of the circuit then gets the sum
 per grid phase of all the circuit's chargers, and the master's automation runs when it changes – also when
 another car on the circuit starts or stops. The charging current of each charger (**Set charging current**) is
@@ -374,7 +374,7 @@ in, so a car that starts charging by itself on plug-in charges until the stop CJ
 while the action is `stop` (see `stop_request`) has reached the charger, which can take a minute with a cloud charger. The circuit's limit is not
 reset by a plug-in.
 
-If this charger is **alone on its circuit**, turn on **Set circuit limit to 0 A when stopped** on the car's *Charger -
+If this charger is **alone on its circuit**, turn on **Set circuit limit to 0 A when stopped** on the charger's *Charger -
 specifications* page. A stop then publishes the circuit limit `circuit_phase_1_amps` … `_3_amps` as 0, so with
 **Set circuit current** filled in (see above) the circuit is set to 0 A and a car that starts by itself on plug-in
 does not charge. A charge publishes the circuit again before it starts the charger, so nothing else changes.
@@ -500,8 +500,8 @@ restarts what it commands: the charger's reloads the charger's integration, the 
 If `charger_action` becomes unavailable, or its `updated` attribute is older than **Fail-safe after**
 (default 20 min), the integration has stopped or hangs. The blueprint then charges with **Fail-safe charging
 current** (default 16 A) on **Fail-safe phases** (default 3) and sends the **Notification**. The variable
-`fail_safe` is `true` in your actions. With several cars behind one main fuse, see
-[Fail-safe with several cars](load-balancing.md#fail-safe).
+`fail_safe` is `true` in your actions. With several chargers behind one main fuse, see
+[Fail-safe with several chargers](load-balancing.md#fail-safe).
 
 The car's automation also starts the car then (**Start the car in fail-safe**, on by default). The car's attributes are
 gone with the sensor, so it is not known which charger the car is on, or whether another car is on a shared charger:

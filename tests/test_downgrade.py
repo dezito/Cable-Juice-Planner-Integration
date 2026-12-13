@@ -318,8 +318,6 @@ async def test_a_restore_that_cannot_be_done_aborts_and_leaves_the_car_as_it_is(
 
 
 async def test_a_car_that_is_not_set_up_is_not_restored(hass: HomeAssistant, config_dir: Path) -> None:
-    from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
-
     car, _charger, name = await _car_upgraded_by_2_0(hass, config_dir)
     await async_unload_and_join(hass, car)  # (a disabled entry is the same: its databases would wait in memory for a restart)
     with pytest.raises(HomeAssistantError) as err:

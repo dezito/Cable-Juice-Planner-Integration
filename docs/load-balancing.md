@@ -226,10 +226,10 @@ When a charger's *sensors* page replaces the circuit's device with one that is i
 follows. In every other case the circuits stay as chosen here: check them after changing a charger's sensors.
 
 Some chargers share one circuit limit: with Easee, the circuit (set on the master) limits the current per phase
-for all its chargers, and each charger has its own charging current. If every car's automation set the
+for all its chargers, and each charger has its own charging current. If every automation set the
 circuit, they would overwrite each other.
 
-**Setup:** on one car's *Load balancing* page, select the car's own charger and the other chargers of the circuit
+**Setup:** on a charger's *Load balancing* page, select the charger itself and the other chargers of the circuit
 under **Chargers on the same circuit**. The page shows each charger of the circuit and the cars using it. The
 circuit is stored once in the shared grid connection, so the other cars of the circuit show the same selection;
 a change made from one car (adding or removing a charger, or clearing the field) applies to all of them. A car
@@ -251,7 +251,7 @@ charger entities have no device cannot be linked. A charger can be on one circui
   when that doesn't fit (e.g. 1-phase solar charging while the car ahead charges on 3 phases). A car whose
   charger only charges on 1 phase is not switched and doesn't decide it.
 - In the [blueprint](charger-control.md#shared-circuit), fill in **Set circuit current** only in the automation
-  of the car whose charger is the master; leave it empty in the others.
+  of the charger that is the master; leave it empty in the others.
 - A linked circuit is never changed by
   [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) (the option for
   a charger that is alone on its circuit): its limit is the sum above.
@@ -259,16 +259,18 @@ charger entities have no device cannot be linked. A charger can be on one circui
 ## Fail-safe
 
 Load balancing runs inside Cable Juice Planner. When CJP stops calculating (or its action is unavailable) for
-**Fail-safe after** minutes (default 20), the [charger control blueprint](charger-control.md#fail-safe) takes over
-and charges with its **Fail-safe charging current** on **Fail-safe phases** (default 16 A on 3 phases), whatever the
-plan says. Every car's automation does that on its own, and nothing keeps the cars within the main fuse any more:
-the fail-safe currents of all the cars that are plugged in, together with the house, must fit within the fuse on
-every phase. Set **Fail-safe charging current** and **Fail-safe phases** in each car's automation so that they do:
-a lower current, or fewer phases, the more cars share the fuse.
+**Fail-safe after** minutes (default 20), the [blueprints](charger-control.md#fail-safe) take over: the charger's
+automation charges with its **Fail-safe charging current** on **Fail-safe phases** (default 16 A on 3 phases), whatever
+the plan says, and the car's automation starts its car with the car's own fail-safe current (*Start the car in fail-safe*). Every charger's
+automation does that on its own, and nothing keeps the chargers within the main fuse any more: the fail-safe currents
+of all the chargers with a car plugged in, together with the house, must fit within the fuse on every phase. Set
+**Fail-safe charging current** and **Fail-safe phases** in each charger's and each car's automation so that they do:
+a lower current, or fewer phases, the more chargers share the fuse. A charger and a car that cannot set the
+current give no fail-safe current to count: the car charges with what the charger gives, which also counts against the fuse.
 
 On a [shared circuit](#shared-circuit-eg-easee-master) the circuit limit in fail-safe is the fail-safe current of the
-automation that sets it (the master's), which the circuit's chargers share. Each charger's own limit is still its
-automation's fail-safe current.
+charger automation that sets it (the master's), which the circuit's chargers share. Each charger's own limit is still
+its automation's fail-safe current.
 
 ## Sensors
 

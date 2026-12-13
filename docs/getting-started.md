@@ -88,9 +88,9 @@ sensors on the pages below. After that:
 
 The charger shows its cars (`sensor.cjp_charger_<number>_cars`), the car its chargers
 (`sensor.cjp_<prefix>_chargers`), and with a grid connection the chargers are connected through it
-(`sensor.cjp_site_chargers`). A charger entry you delete is not made again. Several cars sharing one
-charger entry does **not** mean CJP knows which of them is plugged in: charge only one car with CJP
-per physical charger.
+(`sensor.cjp_site_chargers`). A charger entry you delete is not made again. With several cars on one
+charger entry CJP must know which of them is plugged in: see
+[Several cars on one charger](charger-control.md#several-cars-on-one-charger).
 
 | Field | How to set it |
 |---|---|

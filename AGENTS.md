@@ -283,10 +283,10 @@ private agent memory). Update or remove a note when it stops being true.
   `markdown="1"`. A new page goes into the index `docs/README.md` and into the menu. `tests/test_docs_site.py` checks this.
   A heading (not the title) whose emoji has the invisible variation selector U+FE0F has an `<a id="…"></a>` line before it,
   with the anchor without that character, so the same link works on the site and on github.com.
-- `docs/ai-setup.md` holds a prompt that users paste into an AI chat to set up CJP and the charger automation. With
+- `docs/ai-setup.md` holds a prompt that users paste into an AI chat to set up CJP and the charger and car automations. With
   every change to the code, check that the prompt is still right: its steps, setup fields, defaults, pitfalls, links,
-  the blueprint path and the list of blueprint inputs. `tests/test_ai_setup.py` checks the input list, the linked files
-  and the blueprint path; the rest is checked by hand.
+  the blueprint paths and the lists of blueprint inputs. `tests/test_ai_setup.py` checks the input lists, the linked
+  files, the blueprint paths and names and the variables it names; the rest is checked by hand.
 - README/docs audience: first-time installs, possibly migrating from PyScript. The HACS integration is new, so no release notes or "changed since" text
   about removed/renamed entities between development versions. Detailed docs
   live in `docs/` (English); the README is a short landing page that links into
