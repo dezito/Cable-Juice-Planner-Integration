@@ -597,6 +597,18 @@ place and extend them to new code:
   (`is_ev_home`) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
   also seen by `track_charger_plugged`); an unknown plug status changes nothing; no level or target means no progress bar, never 0. The only
   state kept over a restart is whether one is on the phone (`live_status`), so it can still be removed. Not tried on a real phone.
+- Level that does not move (`notices.py` `_notice_level_stuck`, option `notify_level_stuck`, on by default like the other notices): the
+  car's own level has not changed although the charger's kWh meter counted `LEVEL_STUCK_PERCENT` of the battery (with the loss) over
+  `LEVEL_STUCK_MINUTES` of charging (both in `const/base.py`). It is a notice only: nothing in the plan reads it and the level the
+  plan uses is the same with or without it (tested). The anchor (car level, meter, since) is `level_watch`, in memory and apart from
+  `battery_simulation` (that one rises with the meter by design and only exists with its option); the level is read with
+  `try_history=False`, never the remembered one. A new level, another or lower meter, an unplug, a guest car, a car within 1 % of
+  its charge limit, a car that reported itself within `LEVEL_STUCK_ALIVE_MINUTES`, a charger that does not charge, a preheating,
+  an unknown level or meter, and a restart drop or hold the anchor: it can only send from an anchor it made itself. The time is the
+  minutes the charger charged (at most two cron intervals per look; split windows with a sleeping car in between never add up to a
+  false positive), and a meter jump beyond `LEVEL_STUCK_MAX_KW` since the last look (a lifetime meter that dipped and came back) is
+  no charging. The text differs with the simulation on (the plan then follows the meter), and the action opens the car's level
+  sensor. Once per time (`level_stuck`, 24 hours); a new level forgets it (not across a restart: the sent notice outlives the anchor).
 - More notifications (`engine/control/notices.py`): charger offline before a departure, cheap power while unplugged,
   manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from
   `_apply_site_limit`, never during a charger-test hold), battery full, charging loss rise. Each is sent once per event
