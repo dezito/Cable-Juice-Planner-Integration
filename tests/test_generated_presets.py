@@ -58,12 +58,50 @@ PRESET_NAMES = [
     "what_if_chart_solar_value",
     "what_if_chart_solar_cumulative",
     "what_if_chart_subscription",
+    # parts of a chart (tools/gen_presets.py SPLITS)
+    "price_only",
+    "price_solar",
+    "price_plan",
+    "battery_level",
+    "battery_distance",
 ]
 
 
 def test_the_preset_names_are_the_ones_users_write() -> None:
     presets, _ = GEN.preset_records()
     assert list(presets) == PRESET_NAMES
+
+
+def test_no_preset_uses_a_text_the_builder_swaps_for_a_virtual_car() -> None:
+    # without a car integration the builder swaps these texts (dashboard_build.render_dashboard); they sit in a history-style card
+    # and in a markdown table. A chart preset that came to use one would show the car's wording to a virtual car.
+    swapped = {"history_battery", "soc_power_samples", "soc_power_tapers", "soc_power_explain"}
+    _, texts = GEN.preset_records()
+    assert not swapped & set(texts["en"])
+    assert not swapped & {p for unit in GEN.units(GEN.template()) for p in GEN.placeholders(unit)}
+
+
+def test_a_part_of_a_chart_holds_the_series_and_axes_it_is_named_for() -> None:
+    # written out, not derived: the parity test builds both sides with the same split, so a wrong index would pass it
+    presets, texts = GEN.preset_records()
+    expected = {
+    "price_only": (["@@incl_taxes@@", "@@sell_price@@", "@@forecast@@"], ["price", "zone"], [0, 1]),
+    "price_solar": (["@@solar_forecast@@"], ["solar"], [0]),
+    "price_plan": (["@@incl_taxes@@", "@@sell_price@@", "@@forecast@@", "@@planned_charging@@"], ["price", "zone", "charge"], [0, 1, 3]),
+    "battery_level": (["@@battery_forecast@@", "@@planned_charging@@"], ["level", "charge"], None),
+    "battery_distance": (["@@distance_per_day@@"], ["distance"], None),
+    }
+    assert list(expected) == [sp["name"] for sp in GEN.SPLITS[GEN.PREFIX]]
+    for name, (series, axes, tooltip) in expected.items():
+        record = presets[name]
+        chart = GEN.chart_of({"kind": "template" if record.get("template") else "chart", "node": record["config"]})
+        assert [s["name"] for s in chart["series"]] == series, name
+        assert [a["id"] for a in chart["yaxis"]] == axes, name
+        assert {s["yaxis_id"] for s in chart["series"]} <= set(axes), name
+        assert chart["apex_config"].get("tooltip", {}).get("enabledOnSeries") == tooltip or tooltip is None, name
+        assert all(f"preset_{name}" in texts[lang] for lang in texts if lang != "en-GB"), name
+    # the part that is the solar forecast alone cannot be drawn without a forecast sensor: the card says so instead of showing a flat 0
+    assert "solar_forecast" in presets["price_solar"]["need"]
 
 
 def test_the_generated_presets_are_up_to_date() -> None:
@@ -73,7 +111,7 @@ def test_the_generated_presets_are_up_to_date() -> None:
 
 def test_every_chart_of_the_template_is_a_preset_with_a_text_in_every_language() -> None:
     presets, texts = GEN.preset_records()
-    assert len(presets) == len(GEN.units(GEN.template())) and presets
+    assert len(presets) == len(GEN.units(GEN.template())) + len(GEN.SPLITS.get(GEN.PREFIX, [])) and presets
     for lang in [lang for lang in const.LANGUAGES if lang != "en-GB"]:
         assert all(f"preset_{name}" in texts[lang] for name in presets), lang
     # the keys of every language are the same (English is the fallback only of en-GB, which holds just what differs)
@@ -98,14 +136,20 @@ def _scenario(name: str, language: str, prefix: str, distance: str = "km", **opt
         "soc": live.get("soc"), "charger_power": live.get("charger_power"), "temp": live.get("temp"),
     }
     charts = []
-    for unit, preset in zip(built, names):
+    # the parts of a chart (SPLITS) are compared with the same split of the built chart
+    parts = [(GEN.split_unit(built[names.index(sp["parent"])], sp, load_texts(language, distance=distance)), sp["name"]) for sp in GEN.SPLITS.get(GEN.PREFIX, [])]
+    unbuildable: list[str] = []
+    for unit, preset in [*zip(built, names), *parts]:
         record = presets[preset]
         chosen = {o["name"]: values[o["name"]] for o in record.get("options", []) if values[o["name"]]}
+        if any(n not in chosen for n in record.get("need", [])):
+            unbuildable.append(preset)  # (cannot be drawn without it: the card says so, which the needs check of the script covers)
+            continue
         expected = GEN.cleaned(unit)
         GEN.chart_of({"kind": "template" if record.get("template") else "chart", "node": expected}).pop("live_axis", None)
         charts.append({"preset": preset, "entity": f"sensor.{own}_{record['entity']}", "options": chosen, "expected": expected})
     return {
-        "name": name, "language": language, "length": distance, "charts": charts,
+        "unbuildable": unbuildable, "name": name, "language": language, "length": distance, "charts": charts,
         # every sensor of the integration: the card finds its own sensor among them, as it does on a page of the user's own
         "sensors": sorted({c["entity"] for c in charts} | {e for e in existing if e.startswith(f"sensor.{own}_")} | set(re.findall(rf"sensor\.{own}_[a-z0-9_]+", text))),
     }
