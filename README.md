@@ -11,6 +11,8 @@
 [![License](https://img.shields.io/github/license/dezito/Cable-Juice-Planner-Integration?style=flat-square)](LICENSE)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dezito)
 
+[![Easy AI setup: paste one prompt into your AI chat](https://img.shields.io/badge/Easy%20AI%20setup-paste%20one%20prompt%20into%20your%20AI%20chat-7C4DFF?style=for-the-badge)](docs/ai-setup.md)
+
 **Charge your EV in the cheapest hours of the whole week – and only as much as you need.**
 Cable Juice Planner (CJP) plans the charging from electricity prices, solar surplus, your home battery and the
 car's measured consumption.
