@@ -3,6 +3,10 @@
 This page takes you from installation to a car that charges by the plan. Plan about 30 minutes, and a few
 days of watching the plan before you trust it.
 
+> [!TIP]
+> Rather be guided? Paste the prompt from [Set up with an AI assistant](ai-setup.md) into an AI chat. It takes
+> you through these steps with your own charger, car and entities.
+
 ## 1. Check what you need
 
 You need Home Assistant **2026.11** or newer with the recorder (default). The [analysis](dashboard-analysis.md#analysis) and
@@ -441,7 +445,8 @@ Everything can be changed later under **Configure** on the integration.
 
 ## 4. Set up the charging rules
 
-Open the dashboard (`/cjp-<prefix>`) → **Settings**. All rules are off after the setup. Start with one:
+Open the dashboard in the sidebar (`/cjp-<prefix>`, or `/cjp-planner` without a prefix; an underscore in the prefix
+becomes a hyphen) → **Settings**. All rules are off after the setup. Start with one:
 
 | Your situation | Start with |
 |---|---|

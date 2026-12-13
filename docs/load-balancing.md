@@ -247,6 +247,20 @@ charger entities have no device cannot be linked. A charger can be on one circui
   [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) (the option for
   a charger that is alone on its circuit): its limit is the sum above.
 
+## Fail-safe
+
+Load balancing runs inside Cable Juice Planner. When CJP stops calculating (or its action is unavailable) for
+**Fail-safe after** minutes (default 20), the [charger control blueprint](charger-control.md#fail-safe) takes over
+and charges with its **Fail-safe charging current** on **Fail-safe phases** (default 16 A on 3 phases), whatever the
+plan says. Every car's automation does that on its own, and nothing keeps the cars within the main fuse any more:
+the fail-safe currents of all the cars that are plugged in, together with the house, must fit within the fuse on
+every phase. Set **Fail-safe charging current** and **Fail-safe phases** in each car's automation so that they do:
+a lower current, or fewer phases, the more cars share the fuse.
+
+On a [shared circuit](#shared-circuit-eg-easee-master) the circuit limit in fail-safe is the fail-safe current of the
+automation that sets it (the master's), which the circuit's chargers share. Each charger's own limit is still its
+automation's fail-safe current.
+
 ## Sensors
 
 | Sensor | Content |

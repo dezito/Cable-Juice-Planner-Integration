@@ -267,7 +267,8 @@ Needs *Charging state*.
 If `charger_action` becomes unavailable, or its `updated` attribute is older than **Fail-safe after**
 (default 20 min), the integration has stopped or hangs. The blueprint then charges with **Fail-safe charging
 current** (default 16 A) on **Fail-safe phases** (default 3) and sends the **Notification**. The variable
-`fail_safe` is `true` in your actions.
+`fail_safe` is `true` in your actions. With several cars behind one main fuse, see
+[Fail-safe with several cars](load-balancing.md#fail-safe).
 
 ### Preheating and wake-up
 
