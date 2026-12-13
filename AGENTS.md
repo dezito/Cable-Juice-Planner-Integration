@@ -586,6 +586,17 @@ place and extend them to new code:
 - The `slow` departure notice of a virtual EV is only sent below both the learned curve and the car's usual ends, and
   not before the 90–100 % level has 3 charges, because the entered level may be wrong. The power never changes the
   virtual level.
+- Live notification of the charging (`engine/control/live_status.py`, option `notify_live_status`, **on by default: user decision**,
+  only in the config flow): one iPhone Live Activity / Android Live Update with the charging rule, the level and the target. It is
+  never sent through `my_notify` (its 1-hour dedupe, and the `send_message` fallback drops `data`): `JobResult.live_updates` goes to
+  `notify.mobile_app_*` services only (`CJPCoordinator.live_update_services`), never to a group or another service that would show
+  "clear_notification" as text. Updates only for a new kind of rule (the text without its numbers), a new target or 5 points of
+  level; removed (`clear_notification` with the tag, no title) when done, unplugged or the option is turned off. Done = the
+  charger says completed, or the level is at the max recommended level with nothing charging and no plan day that charges above it
+  (trip); a level over the target while it charges keeps it on (bar ends at the level). Not shown for another car on the charger
+  (`is_ev_home`) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
+  also seen by `track_charger_plugged`); an unknown plug status changes nothing; no level or target means no progress bar, never 0. The only
+  state kept over a restart is whether one is on the phone (`live_status`), so it can still be removed. Not tried on a real phone.
 - More notifications (`engine/control/notices.py`): charger offline before a departure, cheap power while unplugged,
   manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from
   `_apply_site_limit`, never during a charger-test hold), battery full, charging loss rise. Each is sent once per event

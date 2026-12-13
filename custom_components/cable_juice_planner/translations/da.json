@@ -554,7 +554,8 @@
           "notify_monthly_summary": "Månedsoversigt",
           "notify_site_limit": "Lastfordelingen begrænsede opladningen",
           "notify_battery_full": "Batteriet længe fuldt",
-          "notify_charging_loss": "Ladetabet er steget"
+          "notify_charging_loss": "Ladetabet er steget",
+          "notify_live_status": "Live-status for opladningen"
         },
         "data_description": {
           "notify_list": "notify-tjenester der får CJP-notifikationer (f.eks. notify.mobile_app_telefon). Tom = notify.notify. Brug mobile_app for interaktive notifikationer.",
@@ -567,7 +568,8 @@
           "notify_monthly_summary": "Giver besked én gang om måneden med sidste måneds ladede kWh, pris, gennemsnitspris og besparelsen i forhold til daglig opladning. Ikke for en måned, CJP ikke har set fra starten, eller uden kendt pris.",
           "notify_site_limit": "Giver besked, når lastfordelingen (hovedsikringen eller grænsen for installationen) har stoppet eller sænket opladningen af den tilsluttede bil i to kontrolintervaller og mindst 10 minutter, hver højst én gang om dagen. Ikke under testen af laderen.",
           "notify_battery_full": "Giver besked, når bilens egen batteriprocent har stået på 99 % eller mere i 12 timer (24 timer, når fuld opladning hver X. dag er sat eller ukendt), én gang pr. gang den er fuld. Igen efter 30 dage, hvis det stadig er fuldt. Kræver bilens integration.",
-          "notify_charging_loss": "Giver højst besked én gang om måneden, når kWh pr. 1 % ved 4 kW eller mere de sidste 30 dage er mindst 15 % over for 3–6 måneder siden, med nok målinger i begge, og også over de samme måneder året før, når de har nok målinger. Kulde hæver det også."
+          "notify_charging_loss": "Giver højst besked én gang om måneden, når kWh pr. 1 % ved 4 kW eller mere de sidste 30 dage er mindst 15 % over for 3–6 måneder siden, med nok målinger i begge, og også over de samme måneder året før, når de har nok målinger. Kulde hæver det også.",
+          "notify_live_status": "Én live-notifikation (iPhone Live Activity eller Android Live Update), mens bilen er tilsluttet og ikke færdig: ladereglen, batteriniveauet og målet. Den opdateres, når reglen, målet eller niveauet (5 point) ændres, og fjernes, når opladningen er færdig, kablet tages ud, eller dette slås fra. Sendes kun til Companion App-tjenester (notify.mobile_app_…). Kræver Companion App med live-opdateringer (iOS 17.2 eller nyere, Android 16 eller nyere for den fulde visning)."
         }
       },
       "advanced": {
@@ -1318,7 +1320,8 @@
           "notify_monthly_summary": "Månedsoversigt",
           "notify_site_limit": "Lastfordelingen begrænsede opladningen",
           "notify_battery_full": "Batteriet længe fuldt",
-          "notify_charging_loss": "Ladetabet er steget"
+          "notify_charging_loss": "Ladetabet er steget",
+          "notify_live_status": "Live-status for opladningen"
         },
         "data_description": {
           "notify_list": "notify-tjenester der får CJP-notifikationer (f.eks. notify.mobile_app_telefon). Tom = notify.notify. Brug mobile_app for interaktive notifikationer.",
@@ -1331,7 +1334,8 @@
           "notify_monthly_summary": "Giver besked én gang om måneden med sidste måneds ladede kWh, pris, gennemsnitspris og besparelsen i forhold til daglig opladning. Ikke for en måned, CJP ikke har set fra starten, eller uden kendt pris.",
           "notify_site_limit": "Giver besked, når lastfordelingen (hovedsikringen eller grænsen for installationen) har stoppet eller sænket opladningen af den tilsluttede bil i to kontrolintervaller og mindst 10 minutter, hver højst én gang om dagen. Ikke under testen af laderen.",
           "notify_battery_full": "Giver besked, når bilens egen batteriprocent har stået på 99 % eller mere i 12 timer (24 timer, når fuld opladning hver X. dag er sat eller ukendt), én gang pr. gang den er fuld. Igen efter 30 dage, hvis det stadig er fuldt. Kræver bilens integration.",
-          "notify_charging_loss": "Giver højst besked én gang om måneden, når kWh pr. 1 % ved 4 kW eller mere de sidste 30 dage er mindst 15 % over for 3–6 måneder siden, med nok målinger i begge, og også over de samme måneder året før, når de har nok målinger. Kulde hæver det også."
+          "notify_charging_loss": "Giver højst besked én gang om måneden, når kWh pr. 1 % ved 4 kW eller mere de sidste 30 dage er mindst 15 % over for 3–6 måneder siden, med nok målinger i begge, og også over de samme måneder året før, når de har nok målinger. Kulde hæver det også.",
+          "notify_live_status": "Én live-notifikation (iPhone Live Activity eller Android Live Update), mens bilen er tilsluttet og ikke færdig: ladereglen, batteriniveauet og målet. Den opdateres, når reglen, målet eller niveauet (5 point) ændres, og fjernes, når opladningen er færdig, kablet tages ud, eller dette slås fra. Sendes kun til Companion App-tjenester (notify.mobile_app_…). Kræver Companion App med live-opdateringer (iOS 17.2 eller nyere, Android 16 eller nyere for den fulde visning)."
         }
       },
       "advanced": {

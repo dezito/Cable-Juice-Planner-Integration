@@ -55,6 +55,7 @@ class JobResult:
     events: list[tuple[str, dict]] = field(default_factory=list)
     notifications: list[tuple[str, str, str]] = field(default_factory=list)
     mobile_notifications: list[dict] = field(default_factory=list)
+    live_updates: list[dict] = field(default_factory=list)  # the live notification of the charging, sent to the phones only (control/live_status.py)
     db_saves: dict[str, Any] = field(default_factory=dict)
     config_updates: dict[str, Any] = field(default_factory=dict)
     value: Any = None

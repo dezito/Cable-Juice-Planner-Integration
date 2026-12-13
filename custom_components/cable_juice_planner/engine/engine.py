@@ -206,6 +206,12 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.curtail_text = ""
         self.curtail_used = False
         self.curtail_stopped = False
+        # the live notification of the charging (control/live_status.py): on the phone, done (none before the next plug-in), and what was sent
+        self.live_active = False
+        self.live_done = False
+        self.live_kind: str | None = None
+        self.live_target: float | None = None
+        self.live_level: float | None = None
         # amps asked for before the site limit (site_limit re-applies them)
         self.requested_charger_amps = [0, 0, 0]
         self.requested_circuit_amps = [0, 0, 0]
@@ -363,6 +369,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
             "curtailment": self.curtailment_runtime(),
+            "live_status": self.live_status_runtime(),
             "preheat": dict(self.preheat_info) if self.preheat_info else None,
             "charging_loss_measurement": {
                 "car_begin_battery_level": self.charging_loss_car_begin_battery_level,
