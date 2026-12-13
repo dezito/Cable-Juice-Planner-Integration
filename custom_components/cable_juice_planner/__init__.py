@@ -9,13 +9,14 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.config import AUTOMATION_CONFIG_PATH
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry, ConfigEntryChange
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.restore_state import async_get as async_get_restore_data
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
@@ -58,8 +59,9 @@ from .management.downgrade import CHARGER_UNITS_MINOR, async_check_downgrade, as
 from .management.voltage_issue import async_check_voltage, async_remove_voltage_issue
 from .management.health_checks import async_remove_health_store
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
+from .utils.battmind import BATTMIND_DOMAIN, battmind_site
 from .utils.helpers import float_or_none
-from .site import CJPSite, fuse_issue_id, phase_units_issue_id
+from .site import CJPSite, battmind_issue_id, fuse_issue_id, phase_units_issue_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -389,6 +391,16 @@ def _async_migrate_removed_entities(hass: HomeAssistant, entry: ConfigEntry) -> 
 async def _async_setup_site(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """The shared grid connection: load balancing between the car instances."""
     site = CJPSite(hass, entry)
+
+    @callback
+    def _battmind_changed(change: ConfigEntryChange, changed: ConfigEntry) -> None:
+        # BattMind's main fuse was added, changed, disabled or removed: the site uses its values or its own again. Only a
+        # change of what the site uses reloads it (every entry's start and stop sends this too)
+        if changed.domain == BATTMIND_DOMAIN and battmind_site(hass) != site.battmind:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    # before the first await: a change of BattMind's main fuse while the site starts is not missed
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _battmind_changed))
     entry.runtime_data = site
     hass.data.setdefault(DOMAIN, {})["site"] = site
     for other in hass.config_entries.async_loaded_entries(DOMAIN):
@@ -396,6 +408,7 @@ async def _async_setup_site(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             site.register(other.runtime_data)
     await hass.config_entries.async_forward_entry_setups(entry, SITE_PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
+    site.set_battmind_issue()
     await _async_run_after_home_assistant_started(hass, entry, site.async_start, "cjp_site_startup")
     return True
 
@@ -427,6 +440,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         # the site's own repair (an unload keeps it, like every repair)
         ir.async_delete_issue(hass, DOMAIN, phase_units_issue_id(entry.entry_id))
         ir.async_delete_issue(hass, DOMAIN, fuse_issue_id(entry.entry_id))
+        ir.async_delete_issue(hass, DOMAIN, battmind_issue_id(entry.entry_id))
         return
     if is_charger_entry(entry):
         return  # nothing of its own: no backup, no databases (the plug log of 2.0 is left for it)
