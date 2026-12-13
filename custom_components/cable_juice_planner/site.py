@@ -51,8 +51,10 @@ from .const import (
     CHARGER_NOT_READY_STATUS,
     CIRCUIT_ENTITY_KEYS,
     CONF_CIRCUITS,
+    DEFAULT_HOME_BATTERY_PRIORITY,
     DOMAIN,
     ENTITY_UNAVAILABLE_STATES,
+    HOME_BATTERY_PRIORITIES,
     PHASE_ORDERS,
     SIGNAL_SITE_UPDATE,
     SITE_DEFAULTS,
@@ -60,8 +62,9 @@ from .const import (
     StateSet,
 )
 from .management.value_checks import number_text
+from .utils.battmind import battmind_site, battmind_site_entry
 from .utils.helpers import float_or_none
-from .utils.power import POWER_UNITS, power_factor_to_w, statistic_power_factor_to_w
+from .utils.power import POWER_UNITS, apparent_va_factor, power_factor_to_w, reactive_unit, statistic_power_factor_to_w
 
 if TYPE_CHECKING:
     from .coordinator import CJPCoordinator
@@ -72,7 +75,7 @@ RECALCULATE_DELAY = 15  # s, the cars behind a changed plan are recalculated aft
 # A reload (a changed site option) unloads the site and sets it up again at once. What the cars were given is handed over to the
 # new site, and they are only calculated without a site (full current) when none has come back after SITE_RELEASE_SECONDS.
 SITE_RELEASE_SECONDS = 30
-SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at)
+SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at, wish)
 OVERLOAD_THROTTLE = 20  # s between two overload reactions for the same car
 RAMP_UP = 120  # s after a car ahead got more current, before only its measured draw counts (no phase sensors)
 OVERDRAW_SHARE = 0.1  # charger power up to this share above what it was given is the voltage, not an overdraw
@@ -80,9 +83,12 @@ OVERDRAW_SHARE = 0.1  # charger power up to this share above what it was given i
 # last value: a car that starts would not be seen)
 STALE_SECONDS = 300
 # the house forecast asks the statistics in these. Not energy (unlike STATISTICS_POWER_UNITS): load balancing reads no energy
-# unit as a power, and a phase sensor in an energy unit is no measurement (ISSUE_PHASE_UNITS)
-FORECAST_UNITS = {"power": "W", "electric_current": "A"}
-# the repair for phase sensors in an energy unit (Wh, kWh ...): an energy is no current, it can't be read
+# unit as a power, and a phase sensor in an energy unit or a reactive power is no measurement (ISSUE_PHASE_UNITS, the
+# reactive units are skipped by their recorded unit, so they need no entry). An apparent power (mVA,
+# VA, kVA) comes in VA
+FORECAST_UNITS = {"power": "W", "electric_current": "A", "apparent_power": "VA"}
+# the repair for phase sensors in an energy unit (Wh, kWh ...) or a reactive power (var, kvar ...): an energy is no current,
+# a reactive power only part of it, neither can be read (the key and the issue id keep their name: existing repairs)
 ISSUE_PHASE_UNITS = "site_phase_units"
 # the repair for a main fuse that the house and the cars exceed for hours (the house forecast's hourly means, fuse_over_lines).
 # A warning only: the overload check protects the fuse, the repair points at its setting or at the phase sensors
@@ -96,8 +102,16 @@ SETTLED_STATUS = StateSet(*CHARGER_COMPLETED_STATUS, *CHARGER_NOT_READY_STATUS, 
 FORECAST_DAYS = 7
 
 
+# information, not a fault: BattMind protects the main fuse, and the site uses its fuses, margin, voltage and phase sensors
+ISSUE_USES_BATTMIND = "site_uses_battmind"
+
+
 def phase_units_issue_id(entry_id: str) -> str:
     return f"{entry_id}_{ISSUE_PHASE_UNITS}"
+
+
+def battmind_issue_id(entry_id: str) -> str:
+    return f"{entry_id}_{ISSUE_USES_BATTMIND}"
 
 
 def fuse_issue_id(entry_id: str) -> str:
@@ -157,6 +171,12 @@ def _energy_unit(unit) -> bool:
     return isinstance(unit, str) and unit in EnergyConverter.VALID_UNITS
 
 
+def _unreadable_phase_unit(unit) -> bool:
+    """Whether a phase sensor in this unit is no measurement: an energy (Wh, kWh ...) is no current, a reactive power or
+    energy (var, kvar, kvarh ...) only part of it (read as amps, kvar was too low). The repair ISSUE_PHASE_UNITS names it."""
+    return _energy_unit(unit) or reactive_unit(unit)
+
+
 def charger_devices(hass: HomeAssistant, entity_ids) -> set[str]:
     """The HA devices of a car's charger entities."""
     ent_reg = er.async_get(hass)
@@ -208,10 +228,14 @@ class CJPSite:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
-        self.config: dict[str, Any] = {**SITE_DEFAULTS, **entry.options}
+        # while BattMind protects the main fuse, its fuses, margin, voltage and phase sensors (everything reads them from here:
+        # a change of BattMind's main fuse reloads the site, see __init__._async_setup_site)
+        self.battmind: dict[str, Any] | None = battmind_site(hass)
+        self.config: dict[str, Any] = {**SITE_DEFAULTS, **entry.options, **(self.battmind or {})}
         self.members: dict[str, CJPCoordinator] = {}
         self.reservations: dict[str, dict[datetime.datetime, list[float]]] = {}  # grid phases
         self.requests: dict[str, list[float]] = {}  # grid phases
+        self.wishes: dict[str, list[float]] = {}  # grid phases: what each car's plan asks for before the site's limit
         self.urgent: dict[str, bool] = {}
         self.house_forecast: dict[int, list[float]] = {}  # hour of day -> grid phases
         self.house_now: list[float] = [0.0, 0.0, 0.0]
@@ -232,7 +256,7 @@ class CJPSite:
         self._phase_units_wrong: tuple[tuple[str, str], ...] | None = None
         # the lines of the main fuse repair (fuse_over_lines): empty = none over, None = not judged yet
         self._fuse_verdict: tuple[str, ...] | None = None
-        self._forecast_energy_warned: set[str] = set()  # phase statistics in an energy unit already warned about
+        self._forecast_energy_warned: set[str] = set()  # phase statistics in an unreadable unit already warned about
         self._handover: dict = hass.data.get(DOMAIN, {}).pop(SITE_HANDOVER, None) or {}  # from the site before a reload
 
     # ------------------------------------------------------------------ #
@@ -287,7 +311,10 @@ class CJPSite:
             self._overload_recheck = None
         members = list(self.members.values())
         handover = {
-            entry_id: (self.requests[entry_id], self.reservations.get(entry_id), self.urgent.get(entry_id, False), self._raised_at.get(entry_id))
+            entry_id: (
+                self.requests[entry_id], self.reservations.get(entry_id), self.urgent.get(entry_id, False), self._raised_at.get(entry_id),
+                self.wishes.get(entry_id),
+            )
             for entry_id in self.members if entry_id in self.requests
         }
         self.members.clear()
@@ -309,9 +336,11 @@ class CJPSite:
     def register(self, coordinator: CJPCoordinator) -> None:
         if given := self._handover.pop(coordinator.entry.entry_id, None):
             # what the car was given before the reload counts for the cars behind until it is calculated again
-            request, reservation, urgent, raised_at = given
+            request, reservation, urgent, raised_at, wish = (*given, None)[:5]
             entry_id = coordinator.entry.entry_id
             self.requests[entry_id], self.urgent[entry_id] = request, urgent
+            if wish is not None:
+                self.wishes[entry_id] = wish
             if reservation is not None:
                 self.reservations[entry_id] = reservation
             if raised_at is not None:
@@ -330,6 +359,7 @@ class CJPSite:
         self.devices.pop(entry_id, None)
         self.reservations.pop(entry_id, None)
         self.requests.pop(entry_id, None)
+        self.wishes.pop(entry_id, None)
         self.urgent.pop(entry_id, None)
         self._raised_at.pop(entry_id, None)
         self._track_car_power()
@@ -426,16 +456,21 @@ class CJPSite:
             # nan/inf is no reading either (it would make every capacity nan)
             return None
         unit = state.attributes.get("unit_of_measurement")
-        if _energy_unit(unit):
-            # an energy (Wh, kWh ...) is no current: no measurement, so the house counts with its last measurement or the
-            # forecast, or as the whole budget (the repair ISSUE_PHASE_UNITS says why)
+        if _unreadable_phase_unit(unit):
+            # an energy (Wh, kWh ...) is no current, a reactive power (var, kvar ...) only part of it: no measurement, so the
+            # house counts with its last measurement or the forecast, or as the whole budget (the repair ISSUE_PHASE_UNITS
+            # says why)
             return None
         if unit == "mA":
             return abs(value) / 1000
-        # a power (mW, W, kW, MW, GW) is W on the phase's voltage. Any other unit and no unit are amps as before: a phase
-        # sensor protects the fuse and is never read lower than before
+        # a power (mW, W, kW, MW, GW) is W on the phase's voltage, an apparent power (mVA, VA, kVA) VA on it: the current
+        # itself, whatever the power factor (kVA read as amps was about 4 times too low, so it freed current there is not). Any other
+        # unit and no unit are amps as before: a phase sensor protects the fuse and is never read lower than before (an energy
+        # or a reactive power is no measurement, above)
         if unit in POWER_UNITS:
             return abs(value) * power_factor_to_w(unit) / voltage
+        if (va_factor := apparent_va_factor(unit)) is not None:
+            return abs(value) * va_factor / voltage
         return abs(value)
 
     def _measured(self) -> list[float] | None:
@@ -678,6 +713,57 @@ class CJPSite:
         return self.has_phase_sensors and self._measured() is not None
 
     # ------------------------------------------------------------------ #
+    # The home battery (BattMind's main fuse protection)
+    # ------------------------------------------------------------------ #
+
+    def _fresh_draw(self, coordinator: CJPCoordinator) -> list[float]:
+        """What the car draws now per grid phase by a fresh reading of its own charger power sensor, else nothing: a car whose
+        draw is not known (no fresh reading, or a sensor it shares with another car, which shows both) gives the home battery
+        no current, and frees none of a car ahead's wish."""
+        entity_id = self._power_entity(coordinator)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is None or self._watt(entity_id) is None or not self._fresh(state):
+            return [0.0, 0.0, 0.0]
+        if any(self._power_entity(other) == entity_id for other in self.members.values() if other is not coordinator):
+            return [0.0, 0.0, 0.0]
+        return self._car_draw(coordinator)
+
+    def home_battery_share(self, priority: str = DEFAULT_HOME_BATTERY_PRIORITY) -> list[float] | None:
+        """Amps per grid phase BattMind may add to what the phase sensors leave for the home battery's grid charging.
+
+        priority: BattMind's main fuse's home battery priority (HOME_BATTERY_PRIORITIES; another value: the default). A car
+        behind the battery adds what it draws now, at most what it was given per phase: the
+        battery may take that, and the overload check then limits the car (it can't limit a draw above what the car was
+        given, e.g. charging without a rule). A car ahead takes off what its plan asks for and doesn't draw yet, so the
+        battery leaves room for it to start. A car outside the phase meter is not in what the sensors show, so BattMind's
+        room already holds its current: a car ahead takes off all it wants or draws, a car behind what it draws above what
+        it was given. None while the phase sensors don't measure: BattMind then has no measurement either. Called from the
+        event loop, no I/O."""
+        if not self._metered():
+            return None
+        if priority not in HOME_BATTERY_PRIORITIES:
+            priority = DEFAULT_HOME_BATTERY_PRIORITY
+        share = [0.0, 0.0, 0.0]
+        for entry_id, coordinator in list(self.members.items()):
+            request = self.requests.get(entry_id) or [0.0, 0.0, 0.0]
+            # a car not calculated since a reload counts with what it was given
+            wish = self.wishes[entry_id] if entry_id in self.wishes else request
+            ahead = priority == "cars_first" or (priority == "urgent_cars_first" and self.urgent.get(entry_id, False))
+            if not self._in_meter(coordinator):
+                draw = self._cars_draw([coordinator])  # counted carefully: what it was given without a reading
+                if ahead:
+                    share = [s - max(w, d) for s, w, d in zip(share, wish, draw)]
+                else:
+                    share = [s - max(d - r, 0.0) for s, d, r in zip(share, draw, request)]
+                continue
+            draw = self._fresh_draw(coordinator)
+            if ahead:
+                share = [s - max(w - d, 0.0) for s, w, d in zip(share, wish, draw)]
+            else:
+                share = [s + min(d, r) for s, d, r in zip(share, draw, request)]
+        return share
+
+    # ------------------------------------------------------------------ #
     # Capacity for one car (called by the coordinator before each job)
     # ------------------------------------------------------------------ #
 
@@ -734,6 +820,7 @@ class CJPSite:
             self._raised_at[entry_id] = time.monotonic()
         self.reservations[entry_id] = reservation
         self.requests[entry_id] = request
+        self.wishes[entry_id] = self.to_grid(coordinator, site_result.get("wish") or site_result.get("request") or [0, 0, 0])
         self.urgent[entry_id] = urgent
         if raised and (not self._metered() or not self._in_meter(coordinator)):
             # a car ahead that gets back the current a car behind took over: the car behind is limited at once, not first
@@ -787,9 +874,9 @@ class CJPSite:
 
     @callback
     def _check_phase_units(self) -> None:
-        """The repair for phase sensors in an energy unit. Raised for every such sensor; removed only when every phase
-        sensor has a state that is not unavailable and none is in an energy unit (an unavailable sensor keeps its verdict
-        and the unit it was judged in)."""
+        """The repair for phase sensors in an energy unit or a reactive power (_unreadable_phase_unit). Raised for every such
+        sensor; removed only when every phase sensor has a state that is not unavailable and none is in such a unit (an
+        unavailable sensor keeps its verdict and the unit it was judged in)."""
         before = dict(self._phase_units_wrong or ())
         wrong: list[tuple[str, str]] = []
         judged = True
@@ -801,14 +888,14 @@ class CJPSite:
                 judged = False
                 continue
             unit = state.attributes.get("unit_of_measurement")
-            if _energy_unit(unit):
+            if _unreadable_phase_unit(unit):
                 wrong.append((entity_id, unit))
         if wrong or judged:
             self._set_phase_units_issue(tuple(wrong))
 
     @callback
     def _set_phase_units_issue(self, wrong: tuple[tuple[str, str], ...]) -> None:
-        """wrong: (entity id, energy unit) of each phase sensor in an energy unit; empty removes the repair."""
+        """wrong: (entity id, unit) of each phase sensor in an energy unit or a reactive power; empty removes the repair."""
         if wrong == self._phase_units_wrong:
             return  # unchanged: a phase sensor reports every few seconds
         self._phase_units_wrong = wrong
@@ -825,6 +912,26 @@ class CJPSite:
             severity=ir.IssueSeverity.ERROR,
             translation_key=ISSUE_PHASE_UNITS,
             translation_placeholders={"entities": "\n".join(f"- {entity_id} ({unit})" for entity_id, unit in wrong)},
+        )
+
+    @callback
+    def set_battmind_issue(self) -> None:
+        """The repair that says the site uses BattMind's main fuse (information: its fuses, margin, voltage and phase sensors
+        are set there); removed when it does not. A change of BattMind's main fuse reloads the site, which calls this."""
+        issue_id = battmind_issue_id(self.entry.entry_id)
+        battmind = battmind_site_entry(self.hass)
+        if self.battmind is None or battmind is None:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            config_entry_id=self.entry.entry_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_USES_BATTMIND,
+            translation_placeholders={"battmind": battmind.title},
         )
 
     def _check_fuse(self, phases: list[dict[float, float]]) -> None:
@@ -995,24 +1102,28 @@ class CJPSite:
                 # W read as A would leave no current for the cars: keep the previous forecast
                 _LOGGER.debug("Site: unit of %s unknown, house forecast not updated", entity_id)
                 return
-            if _energy_unit(unit):
-                # an energy is no current (the repair ISSUE_PHASE_UNITS): keep the previous forecast. The statistics keep
-                # the unit they were recorded in until the recorder's own repair is fixed, also when the sensor now
-                # reports a current, so this is logged where the user sees it (once per sensor, the forecast runs hourly)
+            if _unreadable_phase_unit(unit):
+                # an energy is no current, a reactive power only part of it (the repair ISSUE_PHASE_UNITS): keep the
+                # previous forecast. The statistics keep the unit they were recorded in until the recorder's own repair is
+                # fixed, also when the sensor now reports a current, so this is logged where the user sees it (once per
+                # sensor, the forecast runs hourly)
                 if entity_id in self._forecast_energy_warned:
-                    _LOGGER.debug("Site: %s is in the energy unit %s, house forecast not updated", entity_id, unit)
+                    _LOGGER.debug("Site: %s is in the unit %s, house forecast not updated", entity_id, unit)
                     return
                 self._forecast_energy_warned.add(entity_id)
                 _LOGGER.warning(
-                    "Site: the statistics of %s are in the energy unit %s, the house forecast is not updated. If the sensor "
-                    "now reports a current or a power, fix the recorder's repair for its statistics",
+                    "Site: the statistics of %s are in the unit %s (an energy or a reactive power, not a current), the house "
+                    "forecast is not updated. If the sensor now reports a current or a power, fix the recorder's repair for "
+                    "its statistics",
                     entity_id,
                     unit,
                 )
                 return
-            # a power statistic comes in W (FORECAST_UNITS) and is W on the phase's voltage. A current (A, mA) and any other
-            # unit are amps as before (the fuse)
+            # a power statistic comes in W and an apparent power one in VA (FORECAST_UNITS): on the phase's voltage. A
+            # current (A, mA) and any other unit are amps as before (the fuse)
             watt = statistic_power_factor_to_w(unit) if unit else None
+            if watt is None and apparent_va_factor(unit) is not None:
+                watt = 1.0  # already VA
             factor = watt / voltage if watt is not None else 1.0
             phases.append(series(entity_id, lambda v, f=factor: abs(v) * f))
         cars = []

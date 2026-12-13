@@ -12,6 +12,7 @@ from homeassistant.helpers import selector
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
 from ..const import CONF_CIRCUITS, CONF_ENTITY_PREFIX, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
+from ..utils.battmind import battmind_site
 from .schema import BACKUP_EXPORT, site_options, site_schema
 from .pages import CJPFlowPages
 
@@ -115,11 +116,24 @@ class CJPSiteOptionsFlow(OptionsFlow):
     """Change the shared grid connection."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if battmind_site(self.hass) is not None:
+            return await self.async_step_site_battmind()
         return await self.async_step_site()
+
+    def _save(self, options: dict[str, Any]) -> ConfigFlowResult:
+        # the circuits are chosen on the cars' pages, keep them
+        circuits = self.config_entry.options.get(CONF_CIRCUITS)
+        return self.async_create_entry(data={**options, **({CONF_CIRCUITS: circuits} if circuits else {})})
 
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            # the circuits are chosen on the cars' pages, keep them
-            circuits = self.config_entry.options.get(CONF_CIRCUITS)
-            return self.async_create_entry(data={**site_options(user_input), **({CONF_CIRCUITS: circuits} if circuits else {})})
+            return self._save(site_options(user_input))
         return self.async_show_form(step_id="site", data_schema=site_schema({**SITE_DEFAULTS, **self.config_entry.options}))
+
+    async def async_step_site_battmind(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """BattMind protects the main fuse: its fuses, margin, voltage and phase sensors are used, the page has the rest
+        (the site's own keep their values)."""
+        if user_input is not None:
+            return self._save(site_options(user_input, {**SITE_DEFAULTS, **self.config_entry.options}))
+        values = {**SITE_DEFAULTS, **self.config_entry.options}
+        return self.async_show_form(step_id="site_battmind", data_schema=site_schema(values, battmind=True))

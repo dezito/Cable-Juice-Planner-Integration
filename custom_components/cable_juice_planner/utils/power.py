@@ -12,6 +12,10 @@ as the unit without it, like power_convert and BattMind. A sensor without a unit
 the helpers return None, so a reader drops the value instead of guessing its size (the repair of management/health_checks.py
 names such a sensor). The blueprint (blueprints/charger_control.yaml) has the same factors in Jinja, kept the same by
 tests/test_blueprint_power_units.py; unlike these helpers it still reads an unknown unit as W, as it always did.
+
+Apparent power (mVA, VA, kVA) is only read by load balancing's phase sensors: VA on the phase's voltage, like a power
+(apparent_va_factor, the same factors as BattMind's phase sensors). It is no power for any other reader. A reactive power
+or energy (var, kvar, kvarh ...; reactive_unit) is no phase measurement, like an energy (site.ISSUE_PHASE_UNITS).
 """
 from __future__ import annotations
 
@@ -26,6 +30,25 @@ POWER_UNITS: tuple[str, ...] = tuple(_FACTORS_TO_W)
 # unit class it was recorded in: a power sensor in W, kW, ... has power statistics (given in W), one in Wh, kWh, ... has
 # energy statistics (given in kWh). Without the energy entry they would come in the sensor's current unit.
 STATISTICS_POWER_UNITS: dict[str, str] = {"power": "W", "energy": "kWh"}
+
+# apparent power (Home Assistant's unit class "apparent_power"): the factor to VA
+_APPARENT_FACTORS_TO_VA: dict[str, float] = {"mVA": 0.001, "VA": 1.0, "kVA": 1000.0}
+
+
+def apparent_va_factor(unit: Any) -> float | None:
+    """The factor that brings a value in this apparent power unit to VA, or None when it is not one (no unit is none)."""
+    return _APPARENT_FACTORS_TO_VA.get(unit) if isinstance(unit, str) else None
+
+
+# reactive power (mvar, var, kvar) and reactive energy (varh, kvarh), Home Assistant's units in lower case: only part of the
+# current, so a phase sensor in one is no measurement. A literal set (kept equal to Home Assistant's converters by
+# tests/test_site_power_units.py), matched in any case: kVAr and VAr are common spellings too
+REACTIVE_UNITS: frozenset[str] = frozenset({"mvar", "var", "kvar", "varh", "kvarh"})
+
+
+def reactive_unit(unit: Any) -> bool:
+    """Whether the unit is a reactive power or energy (var, kvar, kVAr, kvarh ...)."""
+    return isinstance(unit, str) and unit.casefold() in REACTIVE_UNITS
 
 
 def power_factor_to_w(unit: Any) -> float | None:

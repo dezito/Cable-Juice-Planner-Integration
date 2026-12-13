@@ -640,6 +640,7 @@ async def test_site_options_flow(hass: HomeAssistant) -> None:
     await async_setup(hass, site)
     result = await hass.config_entries.options.async_init(site.entry_id)
     assert result["step_id"] == "site"
+    assert "home_battery_priority" not in form_defaults(result)  # set on BattMind's main fuse
     result = await hass.config_entries.options.async_configure(result["flow_id"], {**form_defaults(result), "fuse_l2": 35})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()

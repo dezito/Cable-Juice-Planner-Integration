@@ -156,6 +156,10 @@ class Site:
             self._out.site = {
                 "reservation": self.site_reservation(),
                 "request": [int(a) for a in self.current_charging_amps] if self.charger_action == "charge" else [0, 0, 0],
+                # what the plan asks for before the site's limit (BattMind keeps it free for a car ahead of the home battery). Not
+                # by the action: a car the site stopped (no room for its minimum) still wants its current. Every plan sets it,
+                # 0 when the plan itself stops
+                "wish": [int(a) for a in self.requested_charger_amps],
                 "urgent": self.site_urgent(),
             }
 

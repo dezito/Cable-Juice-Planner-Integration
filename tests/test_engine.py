@@ -842,12 +842,23 @@ def test_site_live_capacity_limits_amps() -> None:
     assert engine.charger_action == "charge"
     assert [result.states[f"charger_phase_{i}_amps"] for i in (1, 2, 3)] == [10, 10, 10]
     assert result.site["request"] == [10, 10, 10]
+    # what the plan asked for before the site's limit (BattMind keeps it free for a car ahead of the home battery)
+    assert result.site["wish"] == [16, 16, 16]
 
 
 def test_site_without_capacity_waits() -> None:
     site = {"live": [0.0, 0.0, 0.0], "hour_capacity": {}, "urgent_hours": 12.0}
-    _, result = run(12, settings={"allow_manual_charging_now": True}, site=site, **PLUGGED_IN)
+    engine, result = run(12, settings={"allow_manual_charging_now": True}, site=site, **PLUGGED_IN)
     assert [result.states[f"charger_phase_{i}_amps"] for i in (1, 2, 3)] == [0, 0, 0]
+    # stopped by the site, not by the plan: it still wants its current (BattMind keeps it free with cars first)
+    assert engine.charger_action == "stop" and result.site["request"] == [0, 0, 0]
+    assert result.site["wish"] == [16, 16, 16]
+
+
+def test_a_plan_that_does_not_charge_wishes_nothing() -> None:
+    site = {"live": [16.0, 16.0, 16.0], "hour_capacity": {}, "urgent_hours": 12.0}
+    engine, result = run(12, level=60, settings={"charging_method": "weekly"}, site=site, **PLUGGED_IN)
+    assert engine.charger_action == "stop" and result.site["wish"] == [0, 0, 0]
 
 
 def test_site_urgent_when_under_daily_minimum() -> None:

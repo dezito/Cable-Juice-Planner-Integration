@@ -1,7 +1,8 @@
 """Load balancing reads a power in every power unit (utils/power.py): phase sensors, charger power and the house forecast.
 
-A phase sensor protects the main fuse, so a unit that is no power unit stays amps (as before), never lower. A phase sensor in
-an energy unit (Wh, kWh) is no measurement at all, with a repair (ISSUE_PHASE_UNITS). A charger power without a unit or with a unit that is not a power is no reading (the car counts with its request,
+A phase sensor protects the main fuse, so a unit that is no power unit stays amps (as before), never lower. An apparent power
+(VA, kVA) is VA on the voltage. A phase sensor in an energy unit (Wh, kWh) or a reactive power (var, kvar) is no measurement
+at all, with a repair (ISSUE_PHASE_UNITS). A charger power without a unit or with a unit that is not a power is no reading (the car counts with its request,
 the house keeps the car's draw in the forecast). An energy unit (Wh, kWh) is no power here: it may be a meter picked as the
 power sensor. What is taken from the house is at most what the charger can draw.
 """
@@ -54,6 +55,19 @@ def _attributes(unit: str | None) -> dict:
         (2.3, "kWh", None),
         (2300, "Wh", None),
         (2300, "MJ", None),
+        # an apparent power is VA on the phase voltage: kVA read as amps was about 4 times too low (freed too much),
+        # VA 230 times too high
+        (2300, "VA", 10.0),
+        (2.3, "kVA", 10.0),
+        (2300000, "mVA", 10.0),
+        # a reactive power or energy is only part of the current: no measurement (read as amps, kvar was too low)
+        (16, "var", None),
+        (0.5, "kvar", None),
+        (0.5, "kVAr", None),
+        (16, "VAr", None),
+        (16000, "mvar", None),
+        (0.5, "kvarh", None),
+        (16, "varh", None),
         # not a power: amps, as before
         (16, "A", 16.0),
         (16000, "mA", 16.0),
@@ -95,6 +109,7 @@ async def test_phase_sensor_without_a_number_is_no_reading(hass: HomeAssistant, 
         (2300, "Wh", None),
         # never guessed: the car counts with its request
         (2300, "A", None),
+        (2300, "VA", None),
         (2300, "V", None),
         (2300, "%", None),
         (2300, None, None),
@@ -117,7 +132,27 @@ async def test_charger_power_is_watts_or_no_reading(hass: HomeAssistant, value, 
 
 def test_forecast_asks_for_power_and_current() -> None:
     """Not energy: load balancing reads no energy unit as a power."""
-    assert FORECAST_UNITS == {"power": "W", "electric_current": "A"}
+    assert FORECAST_UNITS == {"power": "W", "electric_current": "A", "apparent_power": "VA"}
+
+
+def test_home_assistant_converts_apparent_power_statistics_to_va() -> None:
+    """The forecast reads an apparent power statistic as VA: only true while the recorder has a converter for its class."""
+    from homeassistant.components.recorder.statistics import STATISTIC_UNIT_TO_UNIT_CONVERTER  # noqa: PLC0415
+
+    for unit in ("mVA", "VA", "kVA"):
+        converter = STATISTIC_UNIT_TO_UNIT_CONVERTER[unit]
+        assert converter.UNIT_CLASS == "apparent_power"
+        assert FORECAST_UNITS[converter.UNIT_CLASS] in converter.VALID_UNITS
+
+
+def test_the_reactive_units_are_home_assistants() -> None:
+    """REACTIVE_UNITS is a literal set: kept equal to Home Assistant's reactive power and reactive energy units."""
+    from homeassistant.util.unit_conversion import ReactiveEnergyConverter, ReactivePowerConverter  # noqa: PLC0415
+
+    from custom_components.cable_juice_planner.utils.power import REACTIVE_UNITS  # noqa: PLC0415
+
+    units = {str(unit).casefold() for unit in (*ReactivePowerConverter.VALID_UNITS, *ReactiveEnergyConverter.VALID_UNITS)}
+    assert units == REACTIVE_UNITS
 
 
 async def _refresh(hass: HomeAssistant, site: CJPSite, stats_by_entity: dict, metadata: dict) -> tuple[MagicMock, int]:
@@ -143,8 +178,12 @@ def _metadata(units: dict[str, str | None]) -> dict:
 @pytest.mark.parametrize(
     ("unit", "value", "expected"),
     [
-        # the value as Home Assistant returns it for the units asked: power in W, energy in kWh, current in A
+        # the value as Home Assistant returns it for the units asked: power in W, energy in kWh, current in A, apparent
+        # power in VA
         ("W", 2300.0, 10.0),
+        ("VA", 2300.0, 10.0),
+        ("kVA", 2300.0, 10.0),
+        ("mVA", 2300.0, 10.0),
         ("kW", 2300.0, 10.0),
         ("mW", 2300.0, 10.0),
         ("MW", 2300.0, 10.0),
@@ -163,9 +202,9 @@ async def test_forecast_phase_factor_by_recorded_unit(hass: HomeAssistant, unit,
     assert site.house_forecast[hour] == pytest.approx([expected] * 3, abs=0.01)
 
 
-@pytest.mark.parametrize("unit", ["Wh", "kWh", "GJ", "kcal", "MJ"])
+@pytest.mark.parametrize("unit", ["Wh", "kWh", "GJ", "kcal", "MJ", "var", "kvar", "kVAr", "kvarh"])
 async def test_forecast_phase_in_an_energy_unit_keeps_the_previous_forecast(hass: HomeAssistant, unit) -> None:
-    """An energy is no current: the forecast is not built from it (the repair says why)."""
+    """An energy is no current, a reactive power only part of it: the forecast is not built from it (the repair says why)."""
     site = _site(hass)
     site.house_forecast = {3: [1.0, 1.0, 1.0]}
     entities = list(PHASES.values())
@@ -206,6 +245,26 @@ async def test_a_phase_sensor_in_an_energy_unit_raises_the_repair(hass: HomeAssi
     assert issue.severity == ir.IssueSeverity.ERROR
     assert issue.config_entry_id == site.entry.entry_id  # removed with the site entry
     assert issue.translation_placeholders == {"entities": "- sensor.grid_l2 (kWh)\n- sensor.grid_l3 (Wh)"}
+
+
+async def test_a_phase_sensor_in_a_reactive_power_raises_the_repair(hass: HomeAssistant) -> None:
+    site = _site(hass)
+    _set_phases(hass, ["kvar", "A", "kVAr"])
+    site._check_phase_units()
+    issue = _issue(hass, site)
+    assert issue is not None
+    assert issue.translation_placeholders == {"entities": "- sensor.grid_l1 (kvar)\n- sensor.grid_l3 (kVAr)"}
+    _set_phases(hass, ["A", "A", "kVA"])  # an apparent power is read: the repair goes
+    site._check_phase_units()
+    assert _issue(hass, site) is None
+
+
+async def test_a_reactive_reading_is_no_measurement_the_house_is_the_whole_budget(hass: HomeAssistant) -> None:
+    """0.5 kvar was read as 0.5 A: now no measurement, so no current is freed on a guess."""
+    site = _site(hass)
+    _set_phases(hass, ["A", "kvar", "A"], ["5", "0.5", "5"])
+    assert site._measured() is None
+    assert site._house() == site.fuse()
 
 
 async def test_the_repair_goes_when_every_phase_sensor_reads_a_current_or_a_power(hass: HomeAssistant) -> None:
@@ -372,7 +431,10 @@ async def test_the_forecast_warns_once_per_sensor_in_an_energy_unit(hass: HomeAs
     metadata = _metadata(dict.fromkeys(entities, "kWh"))
     await _refresh(hass, site, dict.fromkeys(entities, 2.0), metadata)
     await _refresh(hass, site, dict.fromkeys(entities, 2.0), metadata)
-    warnings = [record for record in caplog.records if record.levelname == "WARNING" and "energy unit" in record.getMessage()]
+    warnings = [
+        record for record in caplog.records
+        if record.levelname == "WARNING" and "house forecast is not updated" in record.getMessage()
+    ]
     assert len(warnings) == 1
     assert "sensor.grid_l1" in warnings[0].getMessage()
 
