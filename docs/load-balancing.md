@@ -297,6 +297,23 @@ automation's fail-safe current.
 |---|---|
 | `sensor.cjp_site_available_l1` … `_l3` | current per phase not given to any car (the `cars` attribute shows the order, each car's request, what is available to it now – where unused current of the cars ahead counts – and the cars sharing its circuit) |
 | `sensor.cjp_site_house_l1` … `_l3` | the house's current per phase, excluding the cars |
+| `sensor.cjp_site_grid_l1` … `_l3` | the current per phase at the main meter: the phase sensors as they are, the house and the cars together, which is what the main fuse carries. **Unavailable** without phase sensors, without a fresh reading on every phase and during island operation: never 0 and never the whole fuse |
+| `sensor.cjp_site_status` | **Protecting the fuse** (`active`: the phase sensors measure), **No phase sensors** (`no_sensors`: the chargers' power sensors are the measurement), **No measurement** (`no_measurement`: a phase sensor has no fresh number, or is in an energy or reactive power unit, which is no measurement), **Over the fuse** (`overloaded`: a phase shows more than its main fuse) or **Island operation** (`islanded`). The fuse (the island limit during island operation), the margin and whether BattMind's main fuse is used as attributes |
+| `sensor.cjp_site_load` | how much of the main fuse the busiest phase uses (%), above 100 when it is over. **Unavailable** without a fresh reading on every phase, without phase sensors when a phase's main fuse is 0 and during island operation: never 0 and never the whole fuse |
+| `sensor.cjp_site_members` | how many cars are behind the main fuse, their prefixes in order as the `cars` attribute |
+| `sensor.cjp_site_allocated` | what the cars are given now together (W): their requests on every phase at the voltage |
+| `binary_sensor.cjp_site_islanded` | on while the grid is gone and an [island limit](#island-operation) is set; off otherwise, also without a grid-available sensor |
+
+BattMind's [main fuse](https://github.com/dezito/BattMind-Integration/blob/main/docs/main-fuse.md#the-main-fuses-own-sensors) has a
+similar set of sensors (`sensor.battmind_site_…`) with the same keys, but not the same meaning in every detail:
+- Its `site_grid_l1` … `l3` is the current at the main meter (the house, the cars and the batteries together), the same here (the phase sensors as they are); `site_house_l1` … `l3` is only here: the house without the cars.
+- Its statuses are `active`, `off`, `no_sensors`, `no_measurement` and `overloaded`: it has no *Island operation* status and no island sensor, and the *fuse* attribute is always the main fuse.
+- Its `site_allocated` is what the batteries that charge from the grid may take; here it is what the cars have been given.
+- Its `site_available_l1` … `l3` is the fuse less the margin and what is measured; here it is the fuse (the island limit during island operation) less the margin, the house without the cars and what the cars have been given.
+- Its `site_available_…` is **unavailable** without a fresh reading; here `site_available_…` and `site_house_…` keep showing the last measurement or the forecast, so an automation made for BattMind's sensors must not read them as free room without checking `site_status`.
+
+When this site uses BattMind's main fuse, its device is shown as connected via BattMind's main fuse device (set when the site starts,
+so reload the site if BattMind's main fuse was created after it).
 
 The current per car is in its own [action entities](charger-control.md#the-action-entities) – the
 blueprint needs no changes for load balancing, only for a [shared circuit](#shared-circuit-eg-easee-master).

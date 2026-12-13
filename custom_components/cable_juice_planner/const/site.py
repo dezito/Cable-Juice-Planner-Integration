@@ -56,6 +56,24 @@ CIRCUIT_ENTITY_KEYS = (
 )
 SITE_HOURS_AHEAD = 24 * 8
 SITE_SENSORS = ("site_available_l1", "site_available_l2", "site_available_l3", "site_house_l1", "site_house_l2", "site_house_l3")
+# The rest of the site's entities, the same keys as BattMind's main fuse, but not always the same meaning (see docs/load-balancing.md; site_grid_l1..3 is the current at the
+# main meter, house and cars together, as in BattMind; site_house_l1..3 is the house without the cars): site_status, site_load (% of the main
+# fuse on the busiest phase), site_members (cars behind the fuse) and site_allocated (W the cars are given now: their requests on
+# the voltage), and the binary sensor site_islanded. The numbers that need the phase sensors are unavailable without a fresh
+# measurement, never 0 and never the fuse. The six SITE_SENSORS keep their ids and values (unique ids are stored)
+# The current at the main meter per phase (the phase sensors as they are: the house and the cars together, A): what the main fuse
+# carries. Unavailable without a fresh reading on every phase and while islanded, never 0 and never the fuse
+SITE_GRID_SENSORS = ("site_grid_l1", "site_grid_l2", "site_grid_l3")
+SITE_STATUS_KEY = "site_status"
+SITE_LOAD_KEY = "site_load"
+SITE_MEMBERS_KEY = "site_members"
+SITE_ALLOCATED_KEY = "site_allocated"
+SITE_INFO_SENSORS = (SITE_STATUS_KEY, SITE_LOAD_KEY, SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY)
+SITE_ISLANDED_KEY = "site_islanded"
+# active: the phase sensors measure (the overload check protects the fuse); no_sensors: the site has no phase sensors (the chargers'
+# power sensors are the measurement); no_measurement: it has, and one has no fresh number in a unit that is a current, a power or an
+# apparent power; overloaded: a phase carries more than its main fuse; islanded: the grid is gone and the island limit counts
+SITE_STATUSES = ("active", "no_sensors", "no_measurement", "overloaded", "islanded")
 SIGNAL_SITE_UPDATE = "cable_juice_planner_site_update"
 
 

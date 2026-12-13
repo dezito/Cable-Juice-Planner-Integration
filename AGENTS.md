@@ -856,6 +856,16 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 - User choices: fixed budget or fuse minus phase meters; fixed priority, an
   urgent car (under daily min / trip soon) overtakes; lower priority gets fewer
   amps, else other hours; phase order per charger.
+- The site's entities (`sensor.py` `CJPSiteSensor`, `binary_sensor.py` `CJPSiteIslanded`, one device): `site_available_l1..3`
+  and `site_house_l1..3` (ids and unique ids are stored: never rename), `site_grid_l1..3` (`grid_now()`: the phase sensors as they are, house and cars
+  together, unavailable without a fresh reading), and `site_status`, `site_load`, `site_members`,
+  `site_allocated`, `site_islanded`, the same keys as BattMind's main fuse but not always the same meaning (`site_house`
+  here is without the cars and BattMind has none; it has `off` and no `islanded` status; its
+  `site_allocated` is the batteries' grid charge limits; `docs/load-balancing.md` lists the differences). The status and the load need a fresh phase reading (`_measured()`): no
+  reading, no phase sensors or islanded gives `unavailable` for the load, never 0 or the fuse. The site updates them on every
+  phase event and on a timer (`_tick`, a silent sensor sends no event). While the site uses BattMind's main fuse its device is
+  linked via BattMind's device (`link_battmind_device()`, `_device_by_identifier()` for both Home Assistant lookups).
+  Covered by `tests/test_site_entities.py`.
 - `site.update_from_result` recalculates all cars incl. the one that turned
   urgent; a changed live request recalculates the cars behind only when
   something changed (no ping-pong). Covered by `tests/test_site.py`.

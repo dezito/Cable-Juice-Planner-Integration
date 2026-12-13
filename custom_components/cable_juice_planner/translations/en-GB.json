@@ -1967,6 +1967,34 @@
       "site_house_l3": {
         "name": "House current L3"
       },
+      "site_grid_l1": {
+        "name": "Grid current L1"
+      },
+      "site_grid_l2": {
+        "name": "Grid current L2"
+      },
+      "site_grid_l3": {
+        "name": "Grid current L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Protecting the fuse",
+          "no_sensors": "No phase sensors",
+          "no_measurement": "No measurement",
+          "overloaded": "Over the fuse",
+          "islanded": "Island operation"
+        }
+      },
+      "site_load": {
+        "name": "Fuse load"
+      },
+      "site_members": {
+        "name": "Cars behind the fuse"
+      },
+      "site_allocated": {
+        "name": "Power given to the cars"
+      },
       "last_full_charge": {
         "name": "Last full charge"
       },
@@ -1996,6 +2024,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "name": "Island operation"
+      },
       "public_charging_session_done": {
         "name": "Public charging completed"
       }
