@@ -74,6 +74,7 @@ tests/                                   Pytest suite
 ├── test_departure_totals.py             The departure plan's bought kWh: each row's, counted to a day, and a total that is what the plan buys
 ├── test_future_support.py               The shared helpers of the future-charging rules: where a booked charge counts in the days' battery levels
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
+├── test_site_entities.py                The site's entities: status, load of the busiest phase, cars behind the fuse, what they are given, island operation, the device linked via BattMind's main fuse, names and icons in every language
 ├── test_battmind_site.py                BattMind's main fuse: when the site uses its values, the reload and repair on its changes, the site's page without its fields
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
 ├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free

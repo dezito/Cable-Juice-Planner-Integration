@@ -1967,6 +1967,34 @@
       "site_house_l3": {
         "name": "Hausstrom L3"
       },
+      "site_grid_l1": {
+        "name": "Netzstrom L1"
+      },
+      "site_grid_l2": {
+        "name": "Netzstrom L2"
+      },
+      "site_grid_l3": {
+        "name": "Netzstrom L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Schützt die Sicherung",
+          "no_sensors": "Keine Phasensensoren",
+          "no_measurement": "Keine Messung",
+          "overloaded": "Über der Sicherung",
+          "islanded": "Inselbetrieb"
+        }
+      },
+      "site_load": {
+        "name": "Auslastung der Sicherung"
+      },
+      "site_members": {
+        "name": "Fahrzeuge hinter der Sicherung"
+      },
+      "site_allocated": {
+        "name": "Den Fahrzeugen zugeteilte Leistung"
+      },
       "last_full_charge": {
         "name": "Letzte Vollladung"
       },
@@ -1996,6 +2024,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "name": "Inselbetrieb"
+      },
       "public_charging_session_done": {
         "name": "Öffentliches Laden abgeschlossen"
       }

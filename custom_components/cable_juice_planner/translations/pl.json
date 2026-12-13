@@ -1967,6 +1967,34 @@
       "site_house_l3": {
         "name": "Prąd domu L3"
       },
+      "site_grid_l1": {
+        "name": "Prąd na liczniku głównym L1"
+      },
+      "site_grid_l2": {
+        "name": "Prąd na liczniku głównym L2"
+      },
+      "site_grid_l3": {
+        "name": "Prąd na liczniku głównym L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Chroni bezpiecznik",
+          "no_sensors": "Brak czujników faz",
+          "no_measurement": "Brak pomiaru",
+          "overloaded": "Powyżej bezpiecznika",
+          "islanded": "Praca wyspowa"
+        }
+      },
+      "site_load": {
+        "name": "Obciążenie bezpiecznika"
+      },
+      "site_members": {
+        "name": "Samochody za bezpiecznikiem"
+      },
+      "site_allocated": {
+        "name": "Moc przydzielona samochodom"
+      },
       "last_full_charge": {
         "name": "Ostatnie pełne ładowanie"
       },
@@ -1996,6 +2024,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "name": "Praca wyspowa"
+      },
       "public_charging_session_done": {
         "name": "Ładowanie publiczne zakończone"
       }
