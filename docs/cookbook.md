@@ -91,6 +91,10 @@ The home battery shouldn't be drained into the car – unless there is energy to
    **EV (optional)**: the charger's power sensor, *While the car is charging* (discharge power 0), *Allow
    discharging into the car when* `switch.cjp_<car>_powerwall_discharge_above_needed`, and *Only above this
    battery level* `number.cjp_<car>_ev_charge_after_powerwall_battery_level`.
+5. Optional, with phase sensors at the main meter: add BattMind's **Main fuse** (Add integration → BattMind → Main
+   fuse; it is filled in from the [shared grid connection](load-balancing.md#home-battery-battmind)), turn on its
+   protection and choose under **Home battery priority** whether the battery or the cars get the current first. The
+   shared grid connection then uses BattMind's main fuse, margin, voltage and phase sensors.
 
 ## Two cars on one main fuse
 

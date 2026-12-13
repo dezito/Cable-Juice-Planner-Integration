@@ -1166,7 +1166,7 @@ async def test_house_forecast_uses_the_recorded_unit(hass: HomeAssistant, meta_u
         patch("homeassistant.components.recorder.statistics.get_metadata", return_value=metadata),
     ):
         await site._async_refresh_forecast()
-    assert during.call_args.args[5] == {"power": "W", "electric_current": "A"}
+    assert during.call_args.args[5] == {"power": "W", "electric_current": "A", "apparent_power": "VA"}
     hour = dt_util.as_local(start).hour
     if expected is None:
         # unknown unit: the previous forecast is kept
@@ -1488,3 +1488,148 @@ async def test_two_cars_with_always_charge_share_the_main_fuse(hass: HomeAssista
     assert _amps(hass, "a") == [16, 16, 16], _amps(hass, "a")
     assert _amps(hass, "b") == [8, 8, 8], _amps(hass, "b")
     await _unload(hass, car_a, car_b, site)
+
+
+# --------------------------------------------------------------------------- #
+# The home battery's share of the phases (BattMind's main fuse protection)
+# --------------------------------------------------------------------------- #
+
+WATT_8A = str(3 * 8 * 230)
+
+
+async def _battery_site(hass: HomeAssistant, house: float = 5, **site_options):
+    phases = {f"phase_l{i}_entity_id": f"sensor.grid_l{i}" for i in (1, 2, 3)}
+    for entity_id in phases.values():
+        hass.states.async_set(entity_id, str(house), {"unit_of_measurement": "A"})
+    return await _power_site(hass, **phases, **site_options)
+
+
+def _wish(request: list, wish: list, urgent: bool = False) -> dict:
+    return {"reservation": {}, "request": request, "wish": wish, "urgent": urgent}
+
+
+async def test_home_battery_first_may_take_what_the_cars_draw(hass: HomeAssistant) -> None:
+    site, cars = await _battery_site(hass)
+    assert "home_battery_priority" not in site.config  # BattMind's main fuse has it and passes it in
+    assert site.home_battery_share() == [0.0, 0.0, 0.0]  # the default: battery first
+    assert site.home_battery_share("not a priority") == [0.0, 0.0, 0.0]  # an unknown one: the default
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx([16.0, 16.0, 16.0])
+    # at most what the car was given: CJP can't limit a draw above it
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16]))
+    assert site.home_battery_share() == pytest.approx([8.0, 8.0, 8.0])
+    # a car that charges without having been given current (without a rule, by itself) gives nothing
+    site.update_from_result(cars["a"], _wish([0, 0, 0], [0, 0, 0]))
+    assert site.home_battery_share() == [0.0, 0.0, 0.0]
+    # a draw that is not known now gives the battery nothing (no stale reading)
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    _make_stale(hass, POWER_A)
+    assert site.home_battery_share() == [0.0, 0.0, 0.0]
+    await site.async_stop()
+
+
+async def test_a_power_sensor_two_cars_share_gives_the_battery_nothing(hass: HomeAssistant) -> None:
+    """One reading shows both cars: it can't be split, so a car behind gives nothing and a car ahead keeps all it wants."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_B)
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == [0.0, 0.0, 0.0]
+    assert site.home_battery_share("cars_first") == pytest.approx([-16.0, -16.0, -16.0])
+    await site.async_stop()
+
+
+async def test_cars_first_keeps_room_for_what_a_car_wants_and_does_not_draw_yet(hass: HomeAssistant) -> None:
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16]))
+    hass.states.async_set(POWER_A, WATT_8A, W)
+    assert site.home_battery_share("cars_first") == pytest.approx([-8.0, -8.0, -8.0])
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share("cars_first") == pytest.approx([0.0, 0.0, 0.0])
+    # without a fresh reading the whole wish stays free
+    _make_stale(hass, POWER_A)
+    assert site.home_battery_share("cars_first") == pytest.approx([-16.0, -16.0, -16.0])
+    # a car that stopped wants nothing
+    site.update_from_result(cars["a"], _wish([0, 0, 0], [0, 0, 0]))
+    assert site.home_battery_share("cars_first") == [0.0, 0.0, 0.0]
+    await site.async_stop()
+
+
+async def test_a_result_without_a_wish_counts_its_request(hass: HomeAssistant) -> None:
+    """A car that has not published its wish yet (e.g. right after an update) keeps what it was given free."""
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _result([10, 10, 10]))
+    assert site.home_battery_share("cars_first") == pytest.approx([-10.0, -10.0, -10.0])
+    site.unregister("a")
+    assert "a" not in site.wishes and site.home_battery_share("cars_first") == [0.0, 0.0, 0.0]
+    await site.async_stop()
+
+
+async def test_urgent_cars_first_puts_only_urgent_cars_ahead_of_the_battery(hass: HomeAssistant) -> None:
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16], urgent=True))
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [16, 16, 16]))
+    hass.states.async_set(POWER_A, WATT_8A, W)
+    hass.states.async_set(POWER_B, WATT_8A, W)
+    # a (urgent) keeps its 8 A more free, b (behind the battery) gives its 8 A
+    assert site.home_battery_share("urgent_cars_first") == pytest.approx([0.0, 0.0, 0.0])
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16], urgent=False))
+    for cancel in site._pending.values():
+        cancel()
+    site._pending.clear()
+    assert site.home_battery_share("urgent_cars_first") == pytest.approx([16.0, 16.0, 16.0])
+    await site.async_stop()
+
+
+async def test_a_car_outside_the_phase_meter_counts_what_the_sensors_never_saw(hass: HomeAssistant) -> None:
+    """BattMind's room from the phase sensors already holds an outside car's current: behind the battery it gives nothing
+    more, and what it draws above what it was given (which CJP can't limit) is taken off; ahead of it, all it wants is kept."""
+    site, cars = await _battery_site(hass)
+    cars["a"].site_in_phase_meter = False
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    _ramped(site, "a")
+    hass.states.async_set(STATUS_A, "charging")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx([0.0, 0.0, 0.0])
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    # 48 A on the sensor less 10 % of the 24 A given (the voltage) spread over 3 phases is 15.2 A, less the 8 A given
+    assert site.home_battery_share() == pytest.approx([-7.2, -7.2, -7.2])
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16]))
+    hass.states.async_set(POWER_A, "0", W)
+    assert site.home_battery_share("cars_first") == pytest.approx([-16.0, -16.0, -16.0])
+    await site.async_stop()
+
+
+async def test_the_home_battery_share_needs_the_meter(hass: HomeAssistant) -> None:
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    _make_stale(hass, "sensor.grid_l2")
+    assert site.home_battery_share() is None
+    await site.async_stop()
+
+
+async def test_the_wishes_survive_a_reload_of_the_site(hass: HomeAssistant) -> None:
+    """A reload (e.g. a change of BattMind's main fuse) keeps what the cars wanted until they are calculated again."""
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([0, 0, 0], [16, 16, 16]))
+    await site.async_stop()
+    again = CJPSite(hass, make_site_entry(**{**site.config}))
+    for car in cars.values():
+        again.register(car)
+    assert again.wishes["a"] == [16.0, 16.0, 16.0]
+    assert again.home_battery_share("cars_first") == pytest.approx([-16.0, -16.0, -16.0])
+    await again.async_stop()
+    hass.data.get(DOMAIN, {}).pop("site_handover", None)
+
+
+async def test_the_home_battery_share_follows_the_charger_phase_order(hass: HomeAssistant) -> None:
+    site, cars = await _battery_site(hass)
+    cars["a"].site_phase_order = "L2-L3-L1"
+    cars["a"].config["charger"]["charging_phases"] = 1
+    site.update_from_result(cars["a"], _wish([16, 0, 0], [16, 0, 0]))
+    hass.states.async_set(POWER_A, str(16 * 230), W)
+    assert site.home_battery_share() == pytest.approx([0.0, 16.0, 0.0])
+    await site.async_stop()

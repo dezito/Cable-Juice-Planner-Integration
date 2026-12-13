@@ -25,6 +25,16 @@ SITE_DEFAULTS: dict[str, Any] = {
     "urgent_trip_hours": 12,
 }
 SITE_FIELDS = list(SITE_DEFAULTS)
+# what BattMind's main fuse sets while it protects it (utils/battmind.py): the site's page leaves them out then, and keeps
+# the site's own values for when it no longer does
+SITE_BATTMIND_FIELDS = (
+    "fuse_l1", "fuse_l2", "fuse_l3", "margin", "voltage", "phase_l1_entity_id", "phase_l2_entity_id", "phase_l3_entity_id",
+)
+# BattMind's main fuse protection (CJPSite.home_battery_share, the priority is set on BattMind's main fuse):
+# battery_first: the battery may take what the cars draw; urgent_cars_first: urgent cars ahead of it, the rest behind;
+# cars_first: every car ahead of it
+HOME_BATTERY_PRIORITIES = ("battery_first", "urgent_cars_first", "cars_first")
+DEFAULT_HOME_BATTERY_PRIORITY = "battery_first"
 # chargers sharing one circuit limit (e.g. an Easee master): lists of HA device ids in the
 # site options, chosen on each car's load balancing page
 CONF_CIRCUITS = "circuits"

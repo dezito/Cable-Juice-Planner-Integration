@@ -193,9 +193,14 @@ def test_a_car_away_asks_load_balancing_for_nothing(monkeypatch) -> None:
     monkeypatch.setattr(engine, "site_urgent", lambda: True)
     monkeypatch.setattr(engine, "site_reservation", lambda: {"hour": [16, 16, 16]})
     engine.charger_action, engine.current_charging_amps = "charge", [16, 16, 16]
+    engine.requested_charger_amps = [16, 16, 16]
     result = _job(engine, engine.publish_site, meter=LAST_END_METER, away=True)
-    # the plan stays reserved: the site counts the cars of one charger together
-    assert result.site == {"reservation": {"hour": [16, 16, 16]}, "request": [0, 0, 0], "urgent": False}
+    # the plan stays reserved: the site counts the cars of one charger together. No wish either: BattMind keeps room for
+    # the car on the charger, not twice
+    assert result.site == {"reservation": {"hour": [16, 16, 16]}, "request": [0, 0, 0], "wish": [0, 0, 0], "urgent": False}
+    # at the charger it wishes for its plan
+    result = _job(engine, engine.publish_site, meter=LAST_END_METER, away=False)
+    assert result.site["wish"] == [16, 16, 16]
 
 
 @pytest.mark.parametrize(("away", "expected"), [(False, True), (True, False)])

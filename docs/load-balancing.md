@@ -12,9 +12,15 @@ it (a car ahead that starts after all, the house), the last car is limited at on
 |---|---|
 | Main fuse L1/L2/L3 | the limit per phase (or the share the cars may use together) – default 25 A |
 | Safety margin | subtracted from the fuse for short peaks (default 1 A) |
-| Current/power L1/L2/L3 (optional) | the house's measured current (A, mA) or power (W, kW, mW, MW, GW) per phase, e.g. from a HAN/P1 meter; not an energy (Wh, kWh) |
-| Grid voltage | converts W to A |
+| Current/power L1/L2/L3 (optional) | the house's measured current (A, mA), power (W, kW, mW, MW, GW) or apparent power (VA, kVA, mVA) per phase, e.g. from a HAN/P1 meter; not an energy (Wh, kWh) or a reactive power (var, kvar). An apparent power is the current itself; a power counts the phase at a power factor of 1, so with large motor or heat pump loads a current or apparent power sensor is the safer choice. Any other unit is read as amps |
+| Grid voltage | converts W and VA to A |
 | Trip soon | a trip within this many hours gives the car precedence (default 12) |
+
+While [BattMind's main fuse](#home-battery-battmind) protects the main fuse, the page has only *Trip soon*: the main fuse,
+the margin, the voltage and the phase sensors are BattMind's (change them on BattMind's main fuse), and a repair says
+so. The site keeps values of its own for them, also while they are hidden, and uses them again when BattMind's main
+fuse is turned off, disabled or deleted. A site added while BattMind protects the main fuse takes BattMind's values of
+that moment as its own.
 
 Then, for each car (under **Configure → Charger**, the *Load balancing* page):
 
@@ -69,12 +75,14 @@ overloaded phase limits the last car at once.
   house, and a car that charges steadily doesn't count its own charging as the house). One without a reading
   in a power unit is not taken from the house, and a fresh reading is taken at most as what the charger can
   draw (its maximum current plus 10 %), also in the house forecast. A phase sensor in an energy unit (Wh,
-  kWh …) is no measurement: an energy meter can't tell the current right now. The house then counts as above
+  kWh …) or a reactive power (var, kvar, kvarh …) is no measurement: an energy meter can't tell the current right
+  now, and a reactive power is only part of it. The house then counts as above
   without a measurement (the whole budget without a last measurement or forecast, so no current for the cars;
   otherwise only an estimate: the fuse is not protected by a measurement), the house forecast is not updated, and a repair names the sensors until no
-  phase sensor reports an energy any more. The forecast reads the unit the statistics were recorded in: after a fix
-  it is updated again once the recorder's own repair for the statistics is fixed (the log says so once). A
-  phase sensor in any other unit that is no power unit is read as amps.
+  phase sensor reports an energy or a reactive power any more. The forecast reads the unit the statistics were recorded
+  in: after a fix it is updated again once the recorder's own repair for the statistics is fixed (the log says so
+  once). A phase sensor in an apparent power unit (VA, kVA, mVA) is VA on the grid voltage; one in any other unit that
+  is neither a power nor an apparent power unit is read as amps.
 - **Without phase sensors** the *Charging power* sensor (in a power unit) of each car is the measurement, so the
   cars ahead are counted carefully. A car ahead counts with what it was given, unless **all** of these hold:
   - its current was raised more than 2 minutes ago (the charger needs a moment to start),
@@ -155,6 +163,35 @@ sensors do include, its draw is counted twice: the car itself is limited more th
 house), the other cars get less current, and the repair *The house and the cars draw more than the main fuse* may appear.
 To check, let the car charge and watch the phase sensors: if they rise by what it draws, they include it. If you can't
 check, off is the safe side for the fuse.
+
+## Home battery (BattMind)
+
+[BattMind](https://github.com/dezito/BattMind-Integration) can keep the home battery's charging from the grid within the
+main fuse with its own **Main fuse** entry ([Main fuse](https://github.com/dezito/BattMind-Integration/blob/main/docs/main-fuse.md)).
+The main fuse belongs to the house, so while BattMind protects it, the shared grid connection uses BattMind's main fuse,
+margin, voltage and phase sensors instead of its own, and BattMind asks it how much of the cars' current the batteries
+may use. **Home battery priority** on BattMind's main fuse decides that:
+
+| Choice | The battery's grid charging … |
+|---|---|
+| Home battery first (default) | may take the current that charging cars draw now, up to what they were given. The phase then goes above the fuse, and the overload check above limits the last charging car; at its next calculation it gets only what the battery left |
+| Urgent cars first, then the home battery | leaves room for an urgent car (under its daily minimum or with a trip soon), and may take the current of the other cars |
+| Cars first | gets only what the house and the cars leave, and keeps free what a car's plan asks for but does not draw yet (it was limited or stopped for lack of room, or is starting) |
+
+A car counts with what its own *Charging power* sensor shows, and only with a reading from the last 5 minutes. Without one,
+or with a sensor two cars share (it shows both), a car behind the battery gives it nothing, and a car ahead of it keeps all
+it asks for free. A car gives at most what it was given: what it draws above that (e.g. charging without a rule) gives
+nothing, the overload check can't take it back. A car outside the phase sensors (*Phase sensors include this car's charger* off) is not in what BattMind
+measures: ahead of the battery all it asks for or draws is kept free, behind it what it draws above what it was given is.
+While the phase sensors measure nothing, BattMind does not charge from the grid.
+
+With *Home battery first* (and for the cars that are not urgent with *Urgent cars first*), the battery takes the cars'
+current by at most 2 A per phase a minute (also when it starts), so a phase can briefly be up to 2 A above the main fuse, until the overload check has limited the car (at once when the phase
+sensors report, at most 21 seconds after an earlier limit of the same car).
+
+The cars' calculation does not change: the battery's charging is part of the house's consumption, as before. With *Home
+battery first* that matters more, though: the house forecast learns the hours the battery filled the phases, so the cars
+are planned with less room in those hours of the day.
 
 ## Solar surplus between cars
 

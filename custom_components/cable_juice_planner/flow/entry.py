@@ -15,6 +15,7 @@ from ..charger_unit import charger_entries, charger_key, new_charger_data, with_
 from ..const import CIRCUIT_ENTITY_KEYS, FLOW_STEPS, CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
+from ..utils.battmind import battmind_site
 from .energy_prefs import async_energy_suggestions
 from .pages import CJPFlowPages
 from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
@@ -107,9 +108,23 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._site_exists():
             return self.async_abort(reason="site_exists")
+        if battmind_site(self.hass) is not None:
+            return await self.async_step_site_battmind()
         if user_input is not None:
             return self.async_create_entry(title=SITE_TITLE, data={CONF_SITE: True}, options=site_options(user_input))
         return self.async_show_form(step_id="site", data_schema=site_schema(dict(SITE_DEFAULTS)))
+
+    async def async_step_site_battmind(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """BattMind protects the main fuse: its fuses, margin, voltage and phase sensors are used, the page has the rest. The
+        site's own are BattMind's of now (never defaults nobody saw): they are used when BattMind no longer protects it."""
+        if self._site_exists():
+            return self.async_abort(reason="site_exists")
+        if user_input is not None:
+            battmind = battmind_site(self.hass)
+            if battmind is None:  # BattMind stopped protecting meanwhile: the full page
+                return await self.async_step_site()
+            return self.async_create_entry(title=SITE_TITLE, data={CONF_SITE: True}, options=site_options(user_input, battmind))
+        return self.async_show_form(step_id="site_battmind", data_schema=site_schema(dict(SITE_DEFAULTS), battmind=True))
 
     async def async_step_instance(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}

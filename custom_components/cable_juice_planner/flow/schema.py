@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant import data_entry_flow
 from homeassistant.helpers import selector
 
-from ..const import DASHBOARD_ICON_RE, DEFAULT_DASHBOARD_ICON, PHASE_ORDERS, SITE_DEFAULTS, SITE_FIELDS, CONFIG_KEYS_RENAMING, ENTITY_OPTION_KEYS, LANGUAGES, LIST_OPTION_KEYS, NUMBER_SETTINGS, OPTION_PATHS, currency_symbol, dashboard_icon, default_options, normalize_language, upgrade_history_days
+from ..const import DASHBOARD_ICON_RE, DEFAULT_DASHBOARD_ICON, PHASE_ORDERS, SITE_BATTMIND_FIELDS, SITE_DEFAULTS, SITE_FIELDS, CONFIG_KEYS_RENAMING, ENTITY_OPTION_KEYS, LANGUAGES, LIST_OPTION_KEYS, NUMBER_SETTINGS, OPTION_PATHS, currency_symbol, dashboard_icon, default_options, normalize_language, upgrade_history_days
 from ..utils.helpers import delete_dict_key_with_path, get_dict_value_with_path, set_dict_value_with_path
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..utils.solcast import SOLCAST_PLATFORM
@@ -492,16 +492,19 @@ SITE_SELECTORS: dict[str, Any] = {
     "fuse_l3": _number(6, 400, 1, "A"),
     "margin": _number(0, 20, 0.5, "A"),
     "voltage": _number(100, 480, 1, "V"),
-    "phase_l1_entity_id": _entity("sensor", device_class=["current", "power"]),
-    "phase_l2_entity_id": _entity("sensor", device_class=["current", "power"]),
-    "phase_l3_entity_id": _entity("sensor", device_class=["current", "power"]),
+    "phase_l1_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
+    "phase_l2_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
+    "phase_l3_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "urgent_trip_hours": _number(0, 72, 1, "h"),
 }
 
 
-def site_schema(values: dict[str, Any]) -> vol.Schema:
+def site_schema(values: dict[str, Any], battmind: bool = False) -> vol.Schema:
+    """The site's page; battmind: BattMind's main fuse sets the fuses, margin, voltage and phase sensors (left out)."""
     schema: dict[Any, Any] = {}
     for key in SITE_FIELDS:
+        if battmind and key in SITE_BATTMIND_FIELDS:
+            continue
         if key.endswith("_entity_id"):
             schema[vol.Optional(key, description={"suggested_value": values.get(key) or None})] = SITE_SELECTORS[key]
         else:
@@ -509,10 +512,15 @@ def site_schema(values: dict[str, Any]) -> vol.Schema:
     return vol.Schema(schema)
 
 
-def site_options(user_input: dict[str, Any]) -> dict[str, Any]:
+def site_options(user_input: dict[str, Any], kept: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The site's options from its page. kept: only for the page without what BattMind's main fuse sets (site_battmind):
+    those fields keep their values from there (the options so far, or BattMind's when the site is added), so the site has
+    its own again when BattMind no longer protects the main fuse. On the full page a field left out is empty (a cleared
+    phase sensor is not sent)."""
+    kept = kept or {}
     options: dict[str, Any] = {}
     for key in SITE_FIELDS:
-        value = user_input.get(key)
+        value = kept.get(key) if key in SITE_BATTMIND_FIELDS and key in kept else user_input.get(key)
         if key.endswith("_entity_id"):
             options[key] = value or ""
         elif key == "urgent_trip_hours":

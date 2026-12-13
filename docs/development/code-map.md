@@ -47,6 +47,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
 │   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
 ├── utils/                               Shared utilities and datetime/time platform implementations
+│   ├── battmind.py                      BattMind's main fuse read from its entry's options by key (no import of BattMind): the values the site uses while it protects the main fuse, else None
 │   ├── consumption_history.py           The rows of a consumption history the forecast reads: the same weekday once there are 4, else every day (the same file in both repositories)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
 │   └── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
@@ -73,6 +74,7 @@ tests/                                   Pytest suite
 ├── test_departure_totals.py             The departure plan's bought kWh: each row's, counted to a day, and a total that is what the plan buys
 ├── test_future_support.py               The shared helpers of the future-charging rules: where a booked charge counts in the days' battery levels
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
+├── test_battmind_site.py                BattMind's main fuse: when the site uses its values, the reload and repair on its changes, the site's page without its fields
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
 ├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports

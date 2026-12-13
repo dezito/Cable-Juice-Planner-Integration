@@ -186,17 +186,18 @@ dashboard (see [Test your charger automation](charger-control.md#test-your-charg
 The state of the checks is kept in a file of its own in `.storage` (`cable_juice_planner.<entry>.health`). It is not part of
 the backups, and it is deleted when the entry is removed.
 
-### Repair of the shared grid connection: phase sensors in an energy unit
+### Repair of the shared grid connection: phase sensors in an energy or reactive power unit
 
 The shared grid connection (load balancing) checks its phase sensors when it starts and at each reading of them. A
-phase sensor that reports an energy (Wh, kWh …) instead of a current or a power is not read: an energy meter can't tell
-the current right now. The house's consumption is then counted as its last measurement or the forecast, or as the whole
-budget without either (then the cars get no current until the sensors are fixed), and the house forecast is not
-updated. The last measurement and the forecast are only an estimate, so the repair *Phase sensors in an
-energy unit* names the sensors. It disappears by itself when no phase sensor reports an energy any more, or the
-connection has no phase sensors. An unavailable sensor is not judged and keeps its last result. Removing the shared grid
+phase sensor that reports an energy (Wh, kWh …) or a reactive power (var, kvar, kvarh …) instead of a current or a power
+is not read: an energy meter can't tell the current right now, and a reactive power is only part of it. The house's
+consumption is then counted as its last measurement or the forecast, or as the whole budget without either (then the
+cars get no current until the sensors are fixed), and the house forecast is not updated. The last measurement and the
+forecast are only an estimate, so the repair *Phase sensors in an energy or reactive power unit* names the sensors. It
+disappears by itself when no phase sensor reports an energy or a reactive power any more, or the connection has no phase
+sensors. An unavailable sensor is not judged and keeps its last result. Removing the shared grid
 connection deletes the repair. If the house forecast still isn't updated after the fix, the statistics of the sensor are
-still kept as an energy: fix the recorder's own repair for them (Developer tools → Statistics); the log says so once.
+still kept as an energy or a reactive power: fix the recorder's own repair for them (Developer tools → Statistics); the log says so once.
 
 ### Sensor values in the wrong scale: how the power and battery repairs work
 

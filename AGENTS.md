@@ -372,6 +372,19 @@ private agent memory). Update or remove a note when it stops being true.
 - Load balancing: a reload hands what the cars had to the new site; the release without a site waits
   SITE_RELEASE_SECONDS. Planned hours follow the live house rule, never an empty house for lack of data; while the
   house is unknown only the beyond-full departure notice is sent.
+- BattMind's main fuse (a `battmind` entry with `data.site`) is master while its `fuse_protection` is on: `utils/battmind.py`
+  reads its `fuse_l1..3`, `margin`, `voltage` and `phase_l1..3_entity_id` by key, and `CJPSite.__init__` puts them into
+  `self.config` (the only place). A missing or invalid value means CJP's own. A change of BattMind's entries
+  (`SIGNAL_CONFIG_ENTRY_CHANGED`) reloads the site only when those values change. The site page is then `site_battmind`
+  without those fields (the stored own values are kept; a site created then stores BattMind's values of that moment as its
+  own, never unseen defaults), and the informational repair `site_uses_battmind` says so.
+- BattMind calls `CJPSite.home_battery_share(priority)` from the event loop (no I/O) with the priority from its own site
+  (an unknown value is `battery_first`). It returns 3 floats per grid phase, or None while the phase sensors don't measure.
+  - A car behind the battery adds min(fresh own-sensor draw, request). A car ahead subtracts max(0, wish − draw). A car
+    outside the meter: ahead −max(wish, careful draw); behind −max(draw − request, 0).
+  - `wish` is the engine's pre-clamp `requested_charger_amps`, published regardless of `charger_action`, and carried in the
+    site handover.
+  - CJP's own planning and overload check do not use it. Do not rename the method or keys without changing BattMind.
 - Forecasts from other integrations are fetched before the job lock.
 
 ### Dashboard cards (bundled frontend)
@@ -1353,17 +1366,22 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   still reads an unknown unit as W; `flow/detection.py` keeps its own
   stricter table (synced with BattMind); load balancing takes nothing from the
   house for a charger power in an energy unit (the fuse: never lower than
-  before). A phase sensor in an energy unit is no measurement, live and in the
+  before). A phase sensor in an energy unit or a reactive power or energy
+  (`REACTIVE_UNITS`, any case: var, kVAr, kvarh …) is no measurement
+  (`_unreadable_phase_unit`), live and in the
   forecast (which keeps the previous one), with the site repair
   `site_phase_units` (`phase_units_issue_id`): raised per such sensor, removed
-  only when every phase sensor has an available state in a non-energy unit or
+  only when every phase sensor has an available state in a readable unit or
   the site has no phase sensors; an unload keeps it, removing the site deletes
   it (`async_remove_entry`). `_phase_changed` checks it after
   `_check_overload` (information never holds the protection up). The forecast
   judges by the statistics' recorded unit, so it can stay skipped after the
   sensor is fixed until the recorder's own repair is resolved; that is
-  logged as a warning once per sensor. Any other non-power unit is still read
-  as amps.
+  logged as a warning once per sensor. An apparent power (mVA, VA, kVA;
+  `apparent_va_factor` in `utils/power.py`) is VA on the phase voltage, live
+  and in the forecast (`FORECAST_UNITS` asks for VA; HA's recorder converts the
+  `apparent_power` class). Any other non-power unit is still read as amps.
+  The repair's key and issue id keep the name `site_phase_units`.
 - Power statistics are asked for with `STATISTICS_POWER_UNITS`
   (`{"power": "W", "energy": "kWh"}`): Home Assistant converts by the unit
   class the statistic was recorded in, and a power sensor in kWh has energy
