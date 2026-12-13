@@ -133,6 +133,16 @@ CURTAILMENT_COVERED_W = 150.0  # the sun covers the load when what it does not c
 CURTAILMENT_COVERED_SHARE = 0.15  # ... or this share of the car's draw, whichever is more ...
 CURTAILMENT_COVERED_MAX_W = 200.0  # ... but never more than this (under one amp's step on 1 phase: a step bought whole is no success)
 CURTAILMENT_RAMP_GRACE_SECONDS = 120  # the inverter's time to ramp up after a load: nothing is judged before it
+# the notice "the car's level does not move" (engine/control/notices.py): the charger's kWh meter has counted this share of the battery
+# (with the charging loss) and this long has passed with a charger that charges, and the car's own level has not changed. A car
+# that reports only every 30-60 minutes (simulate_battery_level_while_charging exists for it) must never trigger it
+LEVEL_STUCK_PERCENT = 10.0
+LEVEL_STUCK_MINUTES = 120
+# a car that reported itself this recently is alive, whatever its level shows
+LEVEL_STUCK_ALIVE_MINUTES = 30
+LEVEL_STUCK_REMEMBER_HOURS = 24
+# the meter can not give more than this power: a jump of the meter beyond it (a lifetime meter that dipped and came back) is no charging
+LEVEL_STUCK_MAX_KW = 25.0
 CURTAILMENT_MIN_WINDOW_SECONDS = 60  # the least measured time a judgement needs after the grace
 CURTAILMENT_MIN_DRAW_SHARE = 0.1  # a car that draws less than this share of its step has not started: nothing to judge
 CURTAILMENT_MAX_PLAN_GAP_MINUTES = 15  # the plan runs at least this often (an event, or the cron interval): the longest between two judgements

@@ -3,6 +3,7 @@ missing or stale data, and not with its switch off."""
 from __future__ import annotations
 
 import datetime
+import re
 
 import pytest
 
@@ -19,9 +20,10 @@ MONTHLY = TEXTS["ui.notify_more.title_monthly_summary"]
 SITE = TEXTS["ui.notify_more.title_site_limit"]
 FULL = TEXTS["ui.notify_more.title_battery_full"]
 LOSS = TEXTS["ui.notify_more.title_charging_loss"]
+STUCK = TEXTS["ui.notify_more.title_level_stuck"]
 OPTION_KEYS = (
     "notify_charger_offline", "notify_cheap_power", "notify_manual_expensive", "notify_monthly_summary",
-    "notify_site_limit", "notify_battery_full", "notify_charging_loss",
+    "notify_site_limit", "notify_battery_full", "notify_level_stuck", "notify_charging_loss",
 )
 UNAVAILABLE = {"states": {"sensor.charger_status": "unavailable"}}
 
@@ -738,3 +740,163 @@ def test_a_failing_notice_does_not_stop_the_others_or_the_cron(monkeypatch: pyte
     car.cron(_at(5))  # no error
     assert calls  # the last notice still ran
     assert not car.titled(OFFLINE)
+
+
+# ---------------------------------------------------------------------- #
+# the car's level does not move while the charger gives energy
+# ---------------------------------------------------------------------- #
+
+METER = "sensor.charger_kwh"
+CHARGING = {"status": "charging", "port": "on"}
+
+
+def _stuck(car: Car, now: datetime.datetime, meter: float, **kwargs) -> list[dict]:
+    """The check at <now> with the charger's kWh meter at <meter> (the car's level and the charging status as the car was started with)."""
+    states = {METER: str(meter), **kwargs.pop("states", {})}
+    return _job(car, now, lambda: car.engine._notice_level_stuck(car.engine.now()), states=states, **{**CHARGING, **kwargs})
+
+
+def _span(car: Car, start: datetime.datetime, minutes: int, meter0: float, meter1: float, step: int = 5, **kwargs) -> None:
+    """The check every <step> minutes (the cron) for <minutes> minutes, the meter rising evenly from meter0 to meter1."""
+    for minute in range(step, minutes + 1, step):
+        _stuck(car, start + datetime.timedelta(minutes=minute), meter0 + (meter1 - meter0) * minute / minutes, **kwargs)
+
+
+def _anchored(options: dict | None = None, level: float = 40, at: datetime.datetime | None = None, **kwargs) -> Car:
+    at = at or _at(10, 0)
+    car = Car(at, options, level=level, **PLUGGED_IN)
+    _stuck(car, at, 0.0, level=level, **kwargs)  # the anchor: the level and the meter now
+    return car
+
+
+def test_a_level_that_does_not_move_while_the_meter_counts_is_told_once() -> None:
+    car = _anchored()
+    _span(car, _at(10, 0), 60, 0.0, 5.0, level=40)  # an hour and 5 kWh: not enough of either
+    assert car.titled(STUCK) == []
+    _span(car, _at(11, 0), 70, 5.0, 12.0, level=40)
+    [notice] = car.titled(STUCK)
+    kwh = re.search(r"([0-9.]+) kWh", notice["message"]).group(1)
+    assert notice["message"] == TEXTS["ui.notify_more.level_stuck"].format(level=40, kwh=kwh, minutes=120) and float(kwh) >= 8.0
+    assert _uri(notice) == "entityId:sensor.ev_battery_level"  # the car's level: it exists whenever this notice does
+    _span(car, _at(12, 10), 120, 12.0, 24.0, level=40)
+    assert len(car.titled(STUCK)) == 1  # once per time
+
+
+def test_it_needs_both_the_energy_and_the_time() -> None:
+    fast = _anchored()
+    _span(fast, _at(10, 0), 110, 0.0, 30.0, level=40)  # a lot of energy, but not 2 hours of charging
+    assert fast.titled(STUCK) == []
+    slow = _anchored()
+    _span(slow, _at(10, 0), 300, 0.0, 3.0, level=40)  # hours, but under 10 % of the 75 kWh battery (with the loss)
+    assert slow.titled(STUCK) == []
+
+
+def test_only_the_minutes_the_charger_charged_count_not_the_wall_clock() -> None:
+    """A plan with split windows and a car that sleeps between them: 40 minutes of charging, hours apart, is no stuck level."""
+    car = _anchored()
+    _span(car, _at(10, 0), 20, 0.0, 4.0, level=40)  # 20 minutes of charging
+    for minute in range(25, 241, 5):  # then the plan waits for four hours (the charger is ready, the meter stands still)
+        _stuck(car, _at(10, 0) + datetime.timedelta(minutes=minute), 4.0, level=40, status="awaiting_start")
+    _span(car, _at(14, 0), 20, 4.0, 8.5, level=40)  # and charges again for 20 minutes: 8.5 kWh, 40 minutes of charging
+    assert car.titled(STUCK) == []
+
+
+def test_a_new_level_starts_again_and_a_new_stop_may_be_told_again() -> None:
+    car = _anchored()
+    _span(car, _at(10, 0), 125, 0.0, 12.0, level=40)
+    assert len(car.titled(STUCK)) == 1
+    _stuck(car, _at(12, 10), 13.0, level=45)  # the car reported: the anchor is new, and the notice is forgotten
+    assert "level_stuck" not in car.engine.sent_notices
+    _span(car, _at(12, 10), 60, 13.0, 19.0, level=45)  # (not yet 2 hours from the new anchor)
+    assert len(car.titled(STUCK)) == 1
+    _span(car, _at(13, 10), 70, 19.0, 26.0, level=45)
+    assert len(car.titled(STUCK)) == 2
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        {"status": "awaiting_start"},  # the charger does not charge: the meter does not count
+        {"status": "disconnected", "port": "off"},  # unplugged: no anchor any more
+        {"states": {"device_tracker.ev": "not_home"}},  # a guest car on the charger
+        {"states": {"sensor.ev_battery_level": "unavailable"}},  # no number now: the remembered one says nothing
+        {"states": {"sensor.ev_battery_level": "unknown"}},
+        {"states": {METER: "unavailable"}},
+    ],
+)
+def test_nothing_is_told_when_the_level_may_stand_still_or_is_not_known(later: dict) -> None:
+    car = _anchored()
+    _span(car, _at(10, 0), 180, 0.0, 15.0, **{"level": 40, **later})
+    assert car.titled(STUCK) == []
+
+
+def test_a_car_at_its_charge_limit_stands_still_and_is_not_told() -> None:
+    car = _anchored(level=79, states={})  # the car's limit is 80: it stops by itself, 1 % below it counts as there
+    _span(car, _at(10, 0), 180, 0.0, 15.0, level=79)
+    assert car.titled(STUCK) == []
+
+
+def test_a_preheating_that_runs_from_the_charger_is_not_a_stuck_level() -> None:
+    car = _anchored()
+    car.engine.preheat_info = {"state": "on"}
+    _span(car, _at(10, 0), 180, 0.0, 15.0, level=40)
+    assert car.titled(STUCK) == []
+
+
+def test_a_meter_that_dipped_and_came_back_is_no_charging() -> None:
+    """A lifetime meter that shows 0 for a moment and then its 12345 kWh again: the jump is no energy."""
+    car = _anchored()
+    _stuck(car, _at(10, 5), 1.0, level=40)
+    _stuck(car, _at(10, 10), 0.0, level=40)  # down: from here
+    for minute in range(15, 200, 5):
+        _stuck(car, _at(10, 0) + datetime.timedelta(minutes=minute), 12345.0, level=40)  # up again: no charger gives that
+    assert car.titled(STUCK) == []
+
+
+def test_a_car_that_reported_lately_is_alive_and_starts_again() -> None:
+    car = _anchored({"last_update_entity_id": "sensor.ev_last_update"}, states={"sensor.ev_last_update": _at(9, 0).replace(tzinfo=TZ).isoformat()})
+    for minute in range(5, 171, 5):  # the car reports every few minutes (its time is new at every check), the level just stays
+        now = _at(10, 0) + datetime.timedelta(minutes=minute)
+        _stuck(car, now, 12.0 * minute / 170, level=40, states={"sensor.ev_last_update": (now - datetime.timedelta(minutes=2)).replace(tzinfo=TZ).isoformat()})
+    assert car.titled(STUCK) == []
+    last = (_at(10, 0) + datetime.timedelta(minutes=168)).replace(tzinfo=TZ).isoformat()  # and then it stops reporting
+    _span(car, _at(10, 0) + datetime.timedelta(minutes=170), 200, 12.0, 32.0, level=40, states={"sensor.ev_last_update": last})
+    assert len(car.titled(STUCK)) == 1
+
+
+def test_a_restart_never_tells_at_once() -> None:
+    again = Car(_at(14, 0), level=40, **PLUGGED_IN)  # a restart: no anchor, only the meter of now
+    _stuck(again, _at(14, 0), 30.0, level=40)
+    _stuck(again, _at(14, 5), 30.5, level=40)
+    assert again.titled(STUCK) == []
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"notify_level_stuck": False}, VIRTUAL],
+)
+def test_no_stuck_notice_with_the_switch_off_or_without_the_car_integration(options: dict) -> None:
+    car = _anchored(options)
+    _span(car, _at(10, 0), 180, 0.0, 15.0, level=40)
+    assert car.titled(STUCK) == []
+
+
+def test_the_text_does_not_say_the_plan_is_too_low_when_the_level_is_simulated() -> None:
+    car = _anchored({"simulate_battery_level_while_charging": True})
+    _span(car, _at(10, 0), 130, 0.0, 12.0, level=40)
+    [notice] = car.titled(STUCK)
+    assert TEXTS["ui.notify_more.level_stuck_simulated"].split("{minutes}")[1] in notice["message"] and "{" not in notice["message"]
+
+
+def test_the_notice_never_changes_the_plan_or_the_level_the_plan_uses() -> None:
+    """The same hours with the notice on and off: the same plan, the same level, the same charger action."""
+    outcomes, told = [], []
+    for on in (True, False):
+        car = Car(_at(10, 0), {"notify_level_stuck": on, "simulate_battery_level_while_charging": False, "cron_interval": 15}, level=40, **PLUGGED_IN)
+        car.cron(_at(10, 0), states={METER: "0.0"}, **CHARGING)
+        for minute in range(15, 151, 15):
+            car.cron(_at(10, 0) + datetime.timedelta(minutes=minute), states={METER: str(round(13.0 * minute / 150, 2))}, **CHARGING)
+        told.append(len(car.titled(STUCK)))
+        outcomes.append((sorted(ts for ts in car.engine.charge_hours if isinstance(ts, datetime.datetime)), car.engine.battery_level(), car.engine.last_charging_rule_text))
+    assert told == [1, 0]  # (told with the switch on, silent with it off)
+    assert outcomes[0] == outcomes[1]

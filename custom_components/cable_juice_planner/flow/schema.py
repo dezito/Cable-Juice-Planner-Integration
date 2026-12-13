@@ -243,6 +243,7 @@ SELECTORS: dict[str, Any] = {
     "notify_monthly_summary": BOOLEAN,
     "notify_site_limit": BOOLEAN,
     "notify_battery_full": BOOLEAN,
+    "notify_level_stuck": BOOLEAN,
     "notify_charging_loss": BOOLEAN,
     "notify_live_status": BOOLEAN,
     # advanced / database

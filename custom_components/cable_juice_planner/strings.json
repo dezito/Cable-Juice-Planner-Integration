@@ -554,6 +554,7 @@
           "notify_monthly_summary": "Monthly summary",
           "notify_site_limit": "Load balancing limited the charging",
           "notify_battery_full": "Battery full for a long time",
+          "notify_level_stuck": "Level does not move",
           "notify_charging_loss": "Charging loss has risen",
           "notify_live_status": "Live status of the charging"
         },
@@ -568,6 +569,7 @@
           "notify_monthly_summary": "Notify once a month with last month's charged kWh, cost, average price and the saving compared with daily charging. Not for a month CJP did not see from its start or without a known cost.",
           "notify_site_limit": "Notify when load balancing (the main fuse or the site limit) has stopped or lowered the charging of the plugged-in car for two check intervals and at least 10 minutes, each at most once a day. Not during the charger test.",
           "notify_battery_full": "Notify when the car's own battery level has stood at 99 % or more for 12 hours (24 hours when a full charge every X days is set or not known), once per time it is full. Again after 30 days if it is still full. Needs the car integration.",
+          "notify_level_stuck": "Notify when the car's own battery level has not changed although the charger's kWh meter counted at least 10 % of the battery (with the charging loss) over at least 2 hours of charging, once per time. The car integration probably does not update the level. Only a notice: the plan is not changed by it. Needs the car integration and the charger's kWh meter.",
           "notify_charging_loss": "Notify at most once a month when the kWh per 1 % at 4 kW or more over the last 30 days is at least 15 % above 3–6 months ago, with enough measurements in both, and also above the same months a year earlier when they have enough measurements. Cold weather raises it too.",
           "notify_live_status": "One live notification (iPhone Live Activity or Android Live Update) while the car is plugged in and not done: the charging rule, the battery level and the target. It is updated when the rule, the target or the level (5 points) changes, and removed when the charging is done, the cable is unplugged or this is turned off. Only sent to the Companion App (notify.mobile_app_…) services. Needs the Companion App with live updates (iOS 17.2 or later, Android 16 or later for the full display)."
         }
@@ -1320,6 +1322,7 @@
           "notify_monthly_summary": "Monthly summary",
           "notify_site_limit": "Load balancing limited the charging",
           "notify_battery_full": "Battery full for a long time",
+          "notify_level_stuck": "Level does not move",
           "notify_charging_loss": "Charging loss has risen",
           "notify_live_status": "Live status of the charging"
         },
@@ -1334,6 +1337,7 @@
           "notify_monthly_summary": "Notify once a month with last month's charged kWh, cost, average price and the saving compared with daily charging. Not for a month CJP did not see from its start or without a known cost.",
           "notify_site_limit": "Notify when load balancing (the main fuse or the site limit) has stopped or lowered the charging of the plugged-in car for two check intervals and at least 10 minutes, each at most once a day. Not during the charger test.",
           "notify_battery_full": "Notify when the car's own battery level has stood at 99 % or more for 12 hours (24 hours when a full charge every X days is set or not known), once per time it is full. Again after 30 days if it is still full. Needs the car integration.",
+          "notify_level_stuck": "Notify when the car's own battery level has not changed although the charger's kWh meter counted at least 10 % of the battery (with the charging loss) over at least 2 hours of charging, once per time. The car integration probably does not update the level. Only a notice: the plan is not changed by it. Needs the car integration and the charger's kWh meter.",
           "notify_charging_loss": "Notify at most once a month when the kWh per 1 % at 4 kW or more over the last 30 days is at least 15 % above 3–6 months ago, with enough measurements in both, and also above the same months a year earlier when they have enough measurements. Cold weather raises it too.",
           "notify_live_status": "One live notification (iPhone Live Activity or Android Live Update) while the car is plugged in and not done: the charging rule, the battery level and the target. It is updated when the rule, the target or the level (5 points) changes, and removed when the charging is done, the cable is unplugged or this is turned off. Only sent to the Companion App (notify.mobile_app_…) services. Needs the Companion App with live updates (iOS 17.2 or later, Android 16 or later for the full display)."
         }

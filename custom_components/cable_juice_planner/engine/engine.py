@@ -228,6 +228,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.trip_away: dict | None = None
         self.departure_notices: dict[str, str] = {}  # "<kind> <departure>" -> departure ISO of the sent notices (control/readiness.py)
         self.sent_notices: dict[str, str] = {}  # "<notice> <event>" -> ISO time it is forgotten (control/notices.py)
+        self.level_watch: dict | None = None  # the anchor of the notice "the level does not move" (control/notices.py), in memory
         self._notice_seen: dict[str, tuple] = {}  # load balancing limit -> (state, first seen), in memory (control/notices.py)
         self._readiness_seen: dict[str, tuple] = {}  # charging check -> (state, first seen) while the plan charges (control/readiness.py)
         self._plug_in_seen: dict[str, tuple] = {}  # the same for the car's limit at plug-in (control/readiness.py)

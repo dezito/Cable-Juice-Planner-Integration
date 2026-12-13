@@ -8,6 +8,9 @@
   (trip, manual, without a rule ...) when the month was counted whole (``notify_monthly_summary``, from economy_update);
 - load balancing stopped or lowered the planned charging (``notify_site_limit``, from _apply_site_limit);
 - the car's battery has stood at 99 % or more for a long time (``notify_battery_full``);
+- the car's own level has not changed although the charger's kWh meter counted a good part of the battery and hours have
+  passed (``notify_level_stuck``): the car integration probably does not update the level. Only a notice: the level the plan
+  uses is never changed by it;
 - the measured kWh per 1 % rose clearly against 3-6 months back, and against the same months a year earlier when they
   have enough measurements (``notify_charging_loss``).
 
@@ -20,7 +23,18 @@ import datetime
 import logging
 import math
 
-from ...const import CHARGER_CHARGING_STATUS, CHARGER_READY_STATUS, ENTITY_UNAVAILABLE_STATES, price_decimals, price_scale
+from ...const import (
+    CHARGER_CHARGING_STATUS,
+    CHARGER_READY_STATUS,
+    ENTITY_UNAVAILABLE_STATES,
+    LEVEL_STUCK_ALIVE_MINUTES,
+    LEVEL_STUCK_MAX_KW,
+    LEVEL_STUCK_MINUTES,
+    LEVEL_STUCK_PERCENT,
+    LEVEL_STUCK_REMEMBER_HOURS,
+    price_decimals,
+    price_scale,
+)
 from ...prices.intervals import naive_timestamp, price_interval_at
 from ...utils.formatting import emoji_parse
 from ..loss import _outlier_segments
@@ -70,6 +84,7 @@ SITE_LIMIT = "site_limit"
 SITE_LIMIT_CALL = "site_limit call"  # _notice_seen: the time of the last load balancing decision
 BATTERY_FULL = "battery_full"
 CHARGING_LOSS = "charging_loss"
+LEVEL_STUCK = "level_stuck"
 
 
 def _month(moment: datetime.datetime, back: int = 0) -> str:
@@ -93,6 +108,7 @@ class ControlNotices:
             (CHEAP_POWER, self._notice_cheap_power),
             (MANUAL_EXPENSIVE, self._notice_manual_expensive),
             (BATTERY_FULL, self._notice_battery_full),
+            (LEVEL_STUCK, self._notice_level_stuck),
             (CHARGING_LOSS, self._notice_charging_loss),
         ):
             try:
@@ -416,6 +432,82 @@ class ControlNotices:
             return
         message = self.t("ui.notify_more.battery_full", level=round(level), hours=math.floor(hours))
         self._send_notice("title_battery_full", message, self.own_entity_id("number", "max_recommended_charge_limit_battery_level"))
+
+    # ------------------------------------------------------------------ #
+    # the car's level does not move while it charges
+    # ------------------------------------------------------------------ #
+
+    def _level_watch_reset(self) -> None:
+        self.level_watch = None
+
+    def _notice_level_stuck(self, now: datetime.datetime) -> None:
+        """The car's own level has not changed while the charger's kWh meter counted at least LEVEL_STUCK_PERCENT of the battery
+        (with the charging loss) over at least LEVEL_STUCK_MINUTES of charging time (only the minutes the charger charged count, not
+        the wall clock: a plan with split windows and a car that sleeps between them is normal). Once per time (LEVEL_STUCK_REMEMBER_HOURS); a
+        new level starts again. This only tells: the plan never reads it, and the level it uses is the same with or without it.
+
+        The anchor (the car's level, the meter, since when) is kept apart from the battery simulation, which exists only with its
+        option and rises with the meter by design. Nothing is inferred: no car integration, no meter, no number now (not a
+        remembered one), a guest car, a charger that does not charge, a preheating, a car near its charge limit, a car that
+        reported itself lately, an unplugged cable, a meter that went back or another meter, or a restart drops the anchor, and
+        only a later, new anchor can ever send. A restart therefore delays the notice, never sends a false one."""
+        if not self._notice_on("notify_level_stuck") or not self.is_ev_configured():
+            self._level_watch_reset()
+            return
+        ev, charger = self.config["ev_car"]["entity_ids"], self.config["charger"]["entity_ids"]
+        meter_id, level_id = charger["kwh_meter_entity_id"], ev["usable_battery_level_entity_id"]
+        if not self.is_entity_configured(meter_id) or not self.is_entity_configured(level_id):
+            self._level_watch_reset()
+            return
+        level = self.get_state(level_id, try_history=False, float_type=True, error_state=None)
+        meter = self.get_state(meter_id, try_history=False, float_type=True, error_state=None)
+        if not isinstance(level, float) or not math.isfinite(level) or not isinstance(meter, float) or not math.isfinite(meter):
+            self._level_watch_reset()
+            return
+        meter *= {"Wh": 0.001, "MWh": 1000.0}.get(self._snap.units.get(meter_id) if self._snap else None, 1.0)
+        reported = self._car_report_minutes()
+        watch = getattr(self, "level_watch", None)
+        step = self._minutes_since(watch["last"]) if watch is not None else None
+        if (
+            watch is not None
+            and step is not None
+            and meter - watch["meter"] > watch["counted"] + LEVEL_STUCK_MAX_KW * max(step, 0.0) / 60.0 + 0.5
+        ):
+            watch = None  # the meter jumped further than a charger can give (a meter that dipped and came back): not charging
+        if (
+            watch is None
+            or watch["meter_id"] != meter_id
+            or watch["level"] != level
+            or meter < watch["meter"]
+            or (reported is not None and reported < LEVEL_STUCK_ALIVE_MINUTES)
+            or not self._battery_simulation_connected()
+            or not self.is_ev_home()
+            or level >= self._battery_simulation_ceiling()
+        ):
+            # a new level (or a report, a new meter, an unplug ...): count again from here, and a new stop may be told again
+            if watch is not None and watch["level"] != level:
+                self._forget_notice(LEVEL_STUCK)
+            self.level_watch = {"meter_id": meter_id, "level": level, "meter": meter, "last": now, "counted": 0.0, "charged": 0.0}
+            return
+        # the minutes the charger charged since the last look (at most two cron intervals of them: a gap, like a restart, is not counted)
+        gone = self._minutes_since(watch["last"])
+        watch["last"] = now
+        counted = meter - watch["meter"]
+        watch["counted"] = counted
+        charger_status = self.get_state(charger["status_entity_id"], try_history=False, error_state="unavailable")
+        if counted > 0.01 and gone is not None and charger_status in CHARGER_CHARGING_STATUS and not self.preheat_running():
+            watch["charged"] += min(max(gone, 0.0), 2.0 * self.config["cron_interval"])
+        if charger_status not in CHARGER_CHARGING_STATUS:
+            return
+        minutes = watch["charged"]
+        if minutes < LEVEL_STUCK_MINUTES or counted < self.percentage_to_kwh(LEVEL_STUCK_PERCENT, include_charging_loss=True):
+            return
+        if not self._new_notice(LEVEL_STUCK, now + datetime.timedelta(hours=LEVEL_STUCK_REMEMBER_HOURS)):
+            return
+        # with the simulation on, the plan already rises with the meter: the text does not say the plan is too low then
+        key = "level_stuck_simulated" if self.battery_simulation_enabled else "level_stuck"
+        message = self.t(f"ui.notify_more.{key}", level=round(level), kwh=f"{counted:.1f}", minutes=round(minutes))
+        self._send_notice("title_level_stuck", message, level_id)
 
     # ------------------------------------------------------------------ #
     # the charging loss rose

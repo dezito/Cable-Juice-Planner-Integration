@@ -433,6 +433,15 @@ for it at startup and notify you.
     battery that stands it well). Once per time it is full, and again after 30 days if it is still full. Not when the
     car's *Last update* entity is more than 24 hours old, or when its level is not known (an asleep car keeps its last
     level for a day).
+  - **The car's level does not move:** with a car integration and the charger's kWh meter, while the charger charges (and the
+    car is home, plugged in and not preheating from the charger), the car's own level has not changed although the meter
+    counted at least 10 % of the battery (with the charging loss) over at least 2 hours of charging (only the minutes the
+    charger charged count, so split charging windows with a sleeping car in between are no stuck level). The car integration
+    probably does not update the level, and the plan then charges from a level that is too low; check the integration, or turn
+    on *Simulate battery level while charging* (with it on, the plan already follows the meter, and the text says so). Once per time (24 hours); a new level starts again. Never when the car reported
+    itself within 30 minutes, when the car is near its charge limit, or when the level or the meter has no number now (a
+    remembered one counts for nothing). A restart or a new meter starts the count again, so it delays the notice and never
+    sends a false one. Without a location entity for the car, a guest car on the charger cannot be told apart from your own. It only tells: the plan and the level it uses are the same with or without it.
   - **Charging loss has risen:** the kWh from the charger per 1 % at 4 kW or more over the last 30 days (at least 3
     measurements and 20 %) is at least 15 % above the months 3 to 6 back (at least 5 measurements and 40 %). Cold
     weather raises it too. When the same months a year earlier (12 and 13 months back) have as many measurements, the
