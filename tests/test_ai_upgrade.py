@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "ai-upgrade.md"
 SOURCES = ROOT / "custom_components" / "cable_juice_planner"
-RAW = "https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/"
+RAW = "https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/"
 # the repairs the prompt walks through, by their key in strings.json
 REPAIRS = (
     "charger_upgrade",
@@ -102,3 +102,15 @@ def test_the_files_the_prompt_talks_about_are_the_ones_the_code_makes() -> None:
     assert f"`{recipe_name('')}`" in text
     assert BACKUP_DIR in text
     assert f"_{UPGRADE_BACKUP_REASON}.json" in text
+
+
+@pytest.mark.parametrize("file", ["strings.json", *(f"translations/{code}.json" for code in ("da", "de", "en", "en-GB", "pl", "uk"))])
+def test_the_upgrade_repair_says_what_the_faq_says_about_going_back(file: str) -> None:
+    """The repair names the 1.x version of the FAQ that can be installed over 2.0, and the FAQ section to read first."""
+    heading = "Going back from version 2.0 to version 1.x"
+    faq = (DOCS / "faq-troubleshooting.md").read_text(encoding="utf-8")
+    assert f"## {heading}" in faq
+    section = faq.split(f"## {heading}", 1)[1].split("\n## ", 1)[0]
+    version = re.search(r"\b(1\.\d+\.\d+) or newer", re.sub(r"\s+", " ", section)).group(1)
+    description = json.loads((SOURCES / file).read_text(encoding="utf-8"))["issues"]["charger_upgrade"]["description"]
+    assert version in description and f"*{heading}*" in description, file

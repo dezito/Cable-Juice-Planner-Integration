@@ -1520,6 +1520,6 @@ tests `develop` weekly against the newest Home Assistant; it warns and does not 
 4. Run relevant Home Assistant/HACS validation for metadata or packaging
    changes, if available.
 5. Check translations, documentation, and compatibility requirements above,
-   and that the AI setup prompt in `docs/ai-setup.md` is still right.
+   and that the AI prompts in `docs/ai-setup.md` and `docs/ai-upgrade.md` are still right.
 6. Report which checks ran and their results, and disclose any validation that
    could not be run.

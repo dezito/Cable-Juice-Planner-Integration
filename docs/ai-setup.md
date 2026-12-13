@@ -39,11 +39,11 @@ Read these before you answer, and treat the documentation and the blueprints as 
 with what you already know, they win. If you cannot open links, tell me, and ask me to paste the page you need
 at that moment.
 
-- Getting started: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/docs/getting-started.md
-- Charger and car control: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/docs/charger-control.md
-- Ready-made charger actions: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/docs/chargers.md
-- The charger blueprint: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/custom_components/cable_juice_planner/blueprints/control_charger.yaml
-- The car blueprint: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/custom_components/cable_juice_planner/blueprints/control_car.yaml
+- Getting started: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/docs/getting-started.md
+- Charger and car control: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/docs/charger-control.md
+- Ready-made charger actions: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/docs/chargers.md
+- The charger blueprint: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/custom_components/cable_juice_planner/blueprints/control_charger.yaml
+- The car blueprint: https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/custom_components/cable_juice_planner/blueprints/control_car.yaml
 - When needed: load-balancing.md, cookbook.md, tested-integrations.md and faq-troubleshooting.md in the same
   `docs/` folder.
 - Setups shared by others: https://github.com/dezito/Cable-Juice-Planner-Integration/discussions/categories/blueprint-setups.

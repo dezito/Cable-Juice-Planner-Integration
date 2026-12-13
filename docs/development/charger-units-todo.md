@@ -43,6 +43,10 @@ A charger has at most one active car, a car is active on at most one charger.
 
 ## Blocks merging
 
+- [ ] **Point the raw links back to `main` when 2.0 is merged:** `docs/ai-setup.md` and `docs/ai-upgrade.md` link the docs and the
+  blueprints at `.../Cable-Juice-Planner-Integration/feature/charger-units/` during the beta (`main` has neither the two new blueprints
+  nor *Moving from the earlier blueprint*); change them, and `RAW` in `tests/test_ai_setup.py` and `tests/test_ai_upgrade.py`, to `main`.
+  Delete the branch only after that.
 - [ ] **BattMind takes a charger entry for a car** (`coordinator/data.py` `_ev_charging_snapshot`, and
   `utils/cjp.py`): it must skip entries with `charger_unit` in their data, released no later than this,
   with a test. Needs a change in the BattMind repository. User decision: do not change BattMind yet.
