@@ -8,7 +8,10 @@ import re
 
 import pytest
 
+from custom_components.cable_juice_planner.management.backup import BACKUP_DIR
 from custom_components.cable_juice_planner.management.blueprint_install import SOURCE
+from custom_components.cable_juice_planner.management.blueprint_recipe import recipe_name
+from custom_components.cable_juice_planner.management.downgrade import UPGRADE_BACKUP_REASON
 
 ROOT = pathlib.Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -92,8 +95,10 @@ def test_the_prompt_names_the_downgrade_support_like_the_faq() -> None:
 
 
 def test_the_files_the_prompt_talks_about_are_the_ones_the_code_makes() -> None:
-    """The setup file of the repair, the backup folder and the backup of a car."""
-    code = "\n".join(path.read_text(encoding="utf-8") for path in SOURCES.rglob("*.py"))
-    for name in ("cable_juice_planner_backups", "_before_migration", "_blueprint_setup.yaml"):
-        assert name in code, name
-        assert name in _text(), name
+    """The setup file of the repair (with and without a prefix), the backup folder and the backup of a car."""
+    text = _text()
+    assert recipe_name("ev") == "cable_juice_planner_ev_blueprint_setup.yaml"
+    assert "cable_juice_planner_<prefix>_blueprint_setup.yaml" in text
+    assert f"`{recipe_name('')}`" in text
+    assert BACKUP_DIR in text
+    assert f"_{UPGRADE_BACKUP_REASON}.json" in text

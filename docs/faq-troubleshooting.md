@@ -126,7 +126,8 @@ Before you go back:
   does not have. When a sensor is unavailable, the fail-safe starts charging after its delay, outside the plan and
   without load balancing. Switch these automations back to the 1.x blueprint *Cable Juice Planner - charger control*,
   or turn them off, before you go back. The blueprint *car* of 2.0 reads the car's own action sensor and keeps working, but
-  without a charger status or power sensor: it does not wait for the charger.
+  without a charger status or power sensor: it does not wait for the charger. When an automation from *charger control*
+  controls the car too, turn the *car* automation off as well, or the car gets every command twice.
 - **After the downgrade** a repair *New version of the blueprint* may be raised for *charger control*, because the file of 2.0 is not
   the one of 1.x. It is harmless and goes away when you update the blueprint.
 

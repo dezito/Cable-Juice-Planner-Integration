@@ -135,7 +135,10 @@ Have me look under *Settings → Devices & services → Cable Juice Planner*:
   before anything else; don't delete the entry.
 - **One charger entry per physical charger**, each with the right cars (the car's *Charger* page and the sensors
   `sensor.cjp_charger_<n>_cars`). Cars with the same four sensors (status, power, kWh meter and lifetime kWh meter) share
-  one charger: right if it is the same physical charger. Each car's default charger is on its *Charger* page.
+  one charger: right if it is the same physical charger. If two entries are one physical charger (the cars had
+  different sensors, e.g. each its own kWh meter), choose the same charger on each car's *Charger* page and put the
+  charger's sensors on its *Charger - sensors* page; I remove the other entry myself. A car without all four
+  sensors gets no charger. Each car's default charger is on its *Charger* page.
 - **The charger's own pages** (*Charger - sensors*, *Charger - specifications*, and with a grid connection *Load
   balancing*): the voltage, and the charger's own limit of phases and max. amps. CJP uses the lowest of the car's and
   the charger's limit, so check that the charger's limit is what its fuse, circuit and hardware allow. Whatever is not
@@ -144,12 +147,14 @@ Have me look under *Settings → Devices & services → Cable Juice Planner*:
   added with *Add entry*, as `load-balancing.md` says.
 - **The backups of the cars** are in `/config/cable_juice_planner_backups/`, files ending in `_before_migration.json`.
   Tell me to leave them there.
-- The cars' entities, dashboards and my own automations on them are unchanged. The plans can differ a little from 1.x
-  since a charger's limits count: let me compare for a few days.
+- The cars' entities, dashboards and my own automations on them are unchanged. The car's limits were copied to its
+  charger, so the plans should be as on 1.x, unless I change a charger's limits or a charger is shared (it stops until
+  the plugged-in car is known): let me compare for a few days.
 
 ## Step 4 – The repairs
 
-Under *Settings → System → Repairs*, in this order. Read each one with me before I touch it. Don't ask me to ignore a
+Under *Settings → System → Repairs*, in this order. The titles here are the English ones; in my language they read
+differently: match them by meaning, or ask me to paste the repair. Read each one with me before I touch it. Don't ask me to ignore a
 repair you have not understood:
 1. *Cable Juice Planner: your setup was converted to charger entries*: what was done and what is new. It stays until I
    ignore it. It says to delete the charger entries before going back to an older version: that holds for 1.x
@@ -183,7 +188,7 @@ settings in a charger automation, the car's steps and preheating in a car automa
 the fail-safe in both. Follow *Moving from the earlier blueprint* in charger-control.md, and especially:
 - The file has one block per automation, between lines of three dashes. Ask me to paste one block at a time (e.g.
   from the File editor), check it against the blueprint files, and help me paste it, without the dashes, under
-  *Settings → Automations & scenes → Create automation → ⋮ → Edit in YAML*.
+  *Settings → Automations & scenes → Create automation → Create new automation → ⋮ → Edit in YAML*.
 - Inputs the new blueprints don't have are listed at the top of the file: go through them with me, since Home
   Assistant silently ignores an input name the installed blueprint does not have.
 - A charger several cars use has its automation in the file of one of the cars only; the other files say so.
@@ -198,6 +203,9 @@ the fail-safe in both. Follow *Moving from the earlier blueprint* in charger-con
   `fail_safe_minutes` or the action is unavailable. Set them to what the car, the charger and its circuit can take.
   Several chargers behind one main fuse go into fail-safe each on its own: their fail-safe currents together must fit
   within the main fuse (the Fail-safe section of load-balancing.md).
+- With several cars on one charger, decide `fail_safe_car` (*Start the car in fail-safe*, on by default) in each car
+  automation with me: turn it off when a car that is not on the charger must not be started. The earlier blueprint
+  has no such input, so the automations from the file have it on.
 - If I cannot open the file, make the automations from scratch with the Step 4 of ai-setup.md.
 
 Switch over one charger and its cars at a time: a new automation is on as soon as it is saved, so tell me to turn the
@@ -222,9 +230,11 @@ Only if I ask for it. Read *Going back from version 2.0 to version 1.x* in faq-t
 it says before I do anything:
 - Only 1.x **1.3.4 or newer** can be installed over 2.x. The charger entries stay, but are not set up there; don't
   delete them if I plan to update again.
-- Before I go back: turn off all but one car of a charger that several cars share; switch the automations of the
-  blueprint *Cable Juice Planner - charger* back to the blueprint *charger control*, or turn them off, as
-  the 2.0 charger blueprint reads a sensor that 1.x does not have, and its fail-safe would start charging.
+- Before I go back: turn off all but one car of a charger that several cars share; turn off the automations of 2.0 (both
+  blueprints *Cable Juice Planner - charger* and *Cable Juice Planner - car*) and turn the earlier automation of each
+  car (kept off since Step 5) on again. The 2.0 charger blueprint reads a sensor that 1.x does not have, and its
+  fail-safe would start charging; and a 2.0 car automation next to an earlier automation with car steps would command
+  the car twice.
 - The repair *was upgraded by Cable Juice Planner 2.0* on a car restores the backup from before the upgrade when I
   select Submit (what was recorded since is lost), and keeps the car as it is when I ignore it. Don't choose for me.
 
