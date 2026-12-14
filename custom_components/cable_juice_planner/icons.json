@@ -218,6 +218,9 @@
       }
     },
     "select": {
+      "car_charger": {
+        "default": "mdi:ev-station"
+      },
       "charger_active_car": {
         "default": "mdi:car-electric"
       },

@@ -380,6 +380,13 @@ class ChargerUnit:
         if await self._detector.async_reread():
             self._evaluate_cars()
 
+    def asks_about(self, car_id: str) -> bool:
+        """The user has been asked which car is plugged in here and has not answered, and this car can be the one: not one that
+        is plugged in on another charger (its dashboard says to choose the car, the dashboards of the cars on a charger do not)."""
+        if self._question is None or (self.entry.data.get(CONF_NO_CAR) and not self._confirm_none):
+            return False  # no question, or the user answered "none" (the question stays open for the buttons of the phone)
+        return not self._plugged_elsewhere(car_id)
+
     async def _ask_after_reread(self) -> None:
         """Before the user is asked: what the cars say now may tell which car it is."""
         await self._reread_cars()
@@ -759,6 +766,8 @@ class ChargerUnit:
         self.entry.async_create_task(
             self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car"
         )
+        # last: the listeners (this unit's own too) see the question as it is when it is open; the dashboard of the cars shows it
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     def _guessed_car(self) -> str | None:
         """The car that was almost always the one at this time of the week, when the log is clear and it can be here now."""
@@ -863,7 +872,7 @@ class ChargerUnit:
 
     @callback
     def _forget_question(self) -> None:
-        self._question = None
+        was_open, self._question = self._question is not None, None
         if self._cancel_ask:
             self._cancel_ask()
             self._cancel_ask = None
@@ -874,6 +883,8 @@ class ChargerUnit:
         if self._asked:
             self._asked = False
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
+        if was_open:
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)  # last: the dashboards of the cars stop asking
 
     @callback
     def async_check_shared_issue(self) -> None:

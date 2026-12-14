@@ -1888,6 +1888,12 @@
           "guest": "Guest car"
         }
       },
+      "car_charger": {
+        "name": "Charger",
+        "state": {
+          "none": "Not chosen"
+        }
+      },
       "charging_method": {
         "name": "Charging method",
         "state": {

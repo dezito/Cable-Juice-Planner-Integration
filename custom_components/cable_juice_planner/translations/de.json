@@ -1888,6 +1888,12 @@
           "guest": "Gastauto"
         }
       },
+      "car_charger": {
+        "name": "Ladestation",
+        "state": {
+          "none": "Nicht gewählt"
+        }
+      },
       "charging_method": {
         "name": "Lademethode",
         "state": {

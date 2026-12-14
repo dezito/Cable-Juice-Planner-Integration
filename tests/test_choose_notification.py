@@ -4,9 +4,10 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from custom_components.cable_juice_planner.charger_unit import active_car_id
-from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR_METHOD, CONF_GUEST, METHOD_MANUAL
+from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR_METHOD, CONF_GUEST, CAR_NONE, METHOD_MANUAL, SIGNAL_CHARGER_LINKS
 
 from .test_car_detection import HOME, SELECT, STATUS, _later, _set, _setup, _unload
 
@@ -35,6 +36,80 @@ async def test_the_question_has_a_button_for_each_car(hass: HomeAssistant, freez
     actions = notification["data"]["actions"]
     assert [a["action"].rsplit("_", 1)[-1] for a in actions] == [cars[0].entry_id, cars[1].entry_id]
     assert actions[0]["action"].startswith("CJP1_") and notification["data"]["tag"] == "cjp_charger_1_choose_car"
+    await _unload(hass, cars)
+
+
+def _choose_car_on(hass: HomeAssistant) -> dict[str, list]:
+    """What the Charger section of each car's dashboard says about a charger that waits for the user's choice."""
+    return {
+        state.entity_id: state.attributes["choose_car_on"]
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.endswith("_chargers") and "choose_car_on" in state.attributes
+    }
+
+
+async def test_the_dashboards_of_the_cars_say_that_the_charger_waits_for_a_choice(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    assert len(_choose_car_on(hass)) == 2 and all(value == [] for value in _choose_car_on(hass).values())
+    notification = await _ask(hass, freezer, charger)
+    await hass.async_block_till_done()
+    expected = [{"charger": charger.title, "select": SELECT}]
+    assert list(_choose_car_on(hass).values()) == [expected, expected]  # both cars can be the one: both dashboards say it
+    _fire(hass, notification["data"]["actions"][0]["action"])  # answered on the phone: the dashboards are clear again
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert all(value == [] for value in _choose_car_on(hass).values())
+    await _unload(hass, cars)
+
+
+async def test_a_car_that_is_on_another_charger_is_not_told_to_choose(hass: HomeAssistant, freezer) -> None:
+    """The Tesla is plugged in on charger 1 and the other car on charger 2 cannot be told: only the other car's dashboard asks."""
+    charger, cars = await _setup(hass)
+    await _ask(hass, freezer, charger)
+    await hass.async_block_till_done()
+    unit, first = charger.runtime_data, cars[0].entry_id
+    assert unit.asks_about(first) and unit.asks_about(cars[1].entry_id)
+    with patch.object(unit, "_plugged_elsewhere", side_effect=lambda car_id, found=False: car_id == first):
+        assert not unit.asks_about(first) and unit.asks_about(cars[1].entry_id)
+        async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+        await hass.async_block_till_done()
+        # one dashboard says it (the car that is not on a charger), the other does not
+        assert sorted(len(value) for value in _choose_car_on(hass).values()) == [0, 1]
+    await _unload(hass, cars)
+
+
+async def test_no_car_chosen_in_the_select_takes_the_question_off_the_dashboards(hass: HomeAssistant, freezer) -> None:
+    """"No car" in the select is an answer: the dashboards stop saying "choose" (the buttons of the phone stay valid)."""
+    charger, cars = await _setup(hass)
+    await _ask(hass, freezer, charger)
+    await hass.async_block_till_done()
+    assert all(value for value in _choose_car_on(hass).values())
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": CAR_NONE}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert charger.runtime_data._question is not None
+    assert all(value == [] for value in _choose_car_on(hass).values())
+    await _unload(hass, cars)
+
+
+async def test_a_car_chosen_in_the_select_takes_the_question_off_the_dashboards(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _ask(hass, freezer, charger)
+    await hass.async_block_till_done()
+    assert all(value for value in _choose_car_on(hass).values())
+    option = hass.states.get(SELECT).attributes["options"][0]
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": option}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert active_car_id(hass, charger.entry_id) is not None and all(value == [] for value in _choose_car_on(hass).values())
+    await _unload(hass, cars)
+
+
+async def test_an_unplug_takes_the_question_off_the_dashboards(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _ask(hass, freezer, charger)
+    await hass.async_block_till_done()
+    assert all(value for value in _choose_car_on(hass).values())
+    await _set(hass, STATUS, "disconnected")
+    await hass.async_block_till_done()
+    assert all(value == [] for value in _choose_car_on(hass).values())
     await _unload(hass, cars)
 
 

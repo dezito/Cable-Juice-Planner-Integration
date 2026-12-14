@@ -150,6 +150,9 @@ def test_the_status_card_lists_the_status_entities_without_the_old_options() -> 
     assert status["entities"][0]["entity"] == "sensor.ev_battery_level"
     assert "state_color" not in status and "show_header_toggle" not in status
     assert "card_mod" not in status
+    # the charger the car is plugged in on: a row that is always in the dashboard and shown while the select exists (a car with several chargers)
+    shown = [row["entity"] for row in status["entities"]]
+    assert shown[shown.index("sensor.charger_status") + 1] == "select.cjp_tesla_charger"
 
 
 def _charts_with_live(analysis: dict[str, Any]) -> list[dict[str, Any]]:

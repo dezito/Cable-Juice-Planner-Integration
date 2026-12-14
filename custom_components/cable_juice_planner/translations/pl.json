@@ -1888,6 +1888,12 @@
           "guest": "Auto gościa"
         }
       },
+      "car_charger": {
+        "name": "Ładowarka",
+        "state": {
+          "none": "Nie wybrano"
+        }
+      },
       "charging_method": {
         "name": "Metoda ładowania",
         "state": {

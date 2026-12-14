@@ -1888,6 +1888,12 @@
           "guest": "Gæstebil"
         }
       },
+      "car_charger": {
+        "name": "Lader",
+        "state": {
+          "none": "Ikke valgt"
+        }
+      },
       "charging_method": {
         "name": "Ladeform",
         "state": {

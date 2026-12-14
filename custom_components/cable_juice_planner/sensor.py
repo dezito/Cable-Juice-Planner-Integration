@@ -15,7 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .charger_unit import ChargerUnit, active_car_id, car_entries, car_label, cars_of, sharing_cars, charger_action_state, charger_link_attributes, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
+from .charger_unit import ChargerUnit, active_car_id, candidate_cars, car_entries, car_label, cars_of, sharing_cars, charger_action_state, charger_link_attributes, charger_entries, charger_source, chargers_of, current_charger_id, published_charger_state, charger_guest_here
 from .const import (
     CHARGER_ACTION_STATES,
     CHARGER_PHASE_SENSORS,
@@ -418,7 +418,16 @@ class CJPCarChargersSensor(CJPLinkSensor):
         titles = {charger.entry_id: charger.title for charger in chargers}
         # a guest's car is plugged in on these: this car (the one chosen last there) charges it with its manual switches only
         guest_on = [charger.title for charger in chargers if charger_guest_here(charger, self.entry)]
-        return {"default_charger": titles.get(default), "current_charger": titles.get(current), "guest_on": guest_on}
+        # the chargers that wait for the user to choose the car (the question of the phone), when this car is not on another one:
+        # the select to choose it in
+        registry = er.async_get(self.hass)
+        choose = [
+            {"charger": charger.title, "select": registry.async_get_entity_id("select", DOMAIN, f"{charger.entry_id}_active_car")}
+            for charger in chargers
+            if isinstance(getattr(charger, "runtime_data", None), ChargerUnit) and charger.runtime_data.asks_about(self.entry.entry_id)
+            and any(car.entry_id == self.entry.entry_id for car in candidate_cars(self.hass, charger.entry_id))
+        ]
+        return {"default_charger": titles.get(default), "current_charger": titles.get(current), "guest_on": guest_on, "choose_car_on": choose}
 
 
 class CJPSiteChargersSensor(CJPLinkSensor):

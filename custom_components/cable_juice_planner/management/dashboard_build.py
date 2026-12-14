@@ -520,6 +520,9 @@ def render_dashboard(
     forecast_platform: the integration of the solar forecast sensor (see external_entities)
     """
     own = object_prefix(prefix)
+    # the select of the charger the car is on exists only for a car with several chargers (it comes and goes without a new
+    # dashboard): the card shows a row only while it has a state
+    existing = existing | {f"select.{own}_charger"}
     mapping = external_entities(config, forecast_platform)
     text = template_text(config).replace("__ENTRY_ID__", entry_id)
     replace = {source: target for source, target in mapping.items() if target and source != target}

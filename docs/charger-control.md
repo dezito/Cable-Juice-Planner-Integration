@@ -208,6 +208,18 @@ question pressed later, on another phone, or of an old question does nothing. Sw
 nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
 persistent notification in Home Assistant always has a link to the select.
 
+The dashboard of a car that can be the one says the same under *Charger* (the settings view) while the question is open: *Which
+car is plugged in? Choose it on:* and the charger's name, a link to the charger's select (attribute `choose_car_on` of the car's
+*Chargers* sensor). A car that is plugged in on another charger does not show it, and nothing is shown once you have answered,
+also with *No car*, or the charger is unplugged.
+
+**The charger of the car** (`select.cjp_<car>_charger`, shown as a tile *Charger* in the status card of the overview, only for a car
+that has several chargers chosen: with one there is nothing to choose, and the tile comes and goes when you change the chargers). It shows
+the charger that has this car as its plugged-in car, and *Not chosen* while no charger has (a car that is alone on its default
+charger is always on it, so *Not chosen* shows when that charger is shared). Tap the tile to choose a charger: that is the same as
+choosing the car in the *Plugged-in car* select of that charger, so the car leaves the charger it was on, and a guest's car there is
+handed over. *Not chosen* is only the state, it cannot be chosen. A disabled charger is not offered.
+
 **Trial charge.** When none of the cars has reported by the time you would be asked, CJP lets the charger charge for a few
 minutes at the lowest current (6 A on the charger's phases) so that a sleeping car wakes and reports its plug-in:
 `charger_action` of the charger (and of every car on it) shows `charge` with `car_active: false`, so nothing is sent to any

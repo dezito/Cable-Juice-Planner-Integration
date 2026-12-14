@@ -181,6 +181,10 @@ views:
       - entity: sensor.bil_lader_status
         name:
           type: entity
+      # the charger the car is plugged in on (a tap opens the choice of the charger when it is not known)
+      - entity: select.cjp_charger
+        name:
+          type: entity
       - entity: sensor.cjp_estimated_range
         name:
           type: entity
@@ -938,7 +942,7 @@ views:
           type: entity
       grid_options: *id001
     - type: custom:cjp-markdown-card
-      content: "{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
+      content: "{% set ask = state_attr('sensor.cjp_chargers', 'choose_car_on') or [] %}{% if ask %}👉 **@@choose_car_on@@** {% for c in ask %}{% if c.select %}[{{ c.charger }}](/config/entities?search={{ c.select }}){% else %}{{ c.charger }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}\n\n{% endif %}{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
       grid_options: *id001
   - type: grid
     cards:
