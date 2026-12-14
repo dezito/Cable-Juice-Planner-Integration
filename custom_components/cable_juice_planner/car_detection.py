@@ -3,7 +3,10 @@
 Only on a plug-in seen from the car itself: its cable sensor goes from unplugged to plugged near the charger's own
 plug-in, and its location says it is home. A state alone says nothing (the car may be plugged in somewhere else, or its
 integration is asleep), a sensor back from unavailable says nothing either, and a car is never found by ruling out the
-others. What the cars reported is not kept over a restart (the car found is, in the charger entry).
+others, with one exception (`CarDetector.away_since_plug_in`, used by the charger unit): the one car that tells nothing of
+itself (no cable sensor and no location, a virtual car) is assumed when every other car's location (a device tracker) was seen
+to change to "away", or the car's last-update sensor to change, after the charger's plug-in. A state written again says nothing
+(cloud integrations rewrite what they have), nor does one back from unavailable. What the cars reported is not kept over a restart (the car found is, in the charger entry).
 
 How long the user is not asked follows how often the cars' own sensors report (learned from the gaps between their
 reports, kept in the plug-in log), and is 15 minutes while that is not known.
@@ -37,6 +40,7 @@ CONTRADICTION_AFTER = datetime.timedelta(minutes=2)
 
 CABLE_KEY = "charge_cable_entity_id"
 LOCATION_KEY = "location_entity_id"
+LAST_UPDATE_KEY = "last_update_entity_id"  # the car's own timestamp of its last report
 REREAD_KEY = "reread_at_plugin"  # the car's option: ask its integration to read the cable and location again
 # a car is read again at most this often, and this long is waited for the answer
 REREAD_MIN_GAP = 60.0
@@ -84,6 +88,9 @@ class CarDetector:
         self.intervals: dict[str, float] = {}  # car entry id -> seconds between those reports (learned, kept by the owner)
         self.on_interval: Callable[[str, float], None] | None = None
         self._clock: Callable[[], float] = time.monotonic
+        self._last_update: dict[str, str] = {}  # car entry id -> the entity of the car's own last-update time
+        self._away_at: dict[str, datetime.datetime] = {}  # when the car's location was seen to change to away
+        self._alive_at: dict[str, datetime.datetime] = {}  # when the car's last-update time was seen to change
         self._reread: set[str] = set()  # the cars that want their sensors read again at a plug-in
         self._reread_at: dict[str, float] = {}
 
@@ -93,8 +100,14 @@ class CarDetector:
         followed too: it is never found, but its report keeps another car from being found."""
         watched = {car.entry_id: (car.options.get(CABLE_KEY) or "", car.options.get(LOCATION_KEY) or "") for car in cars}
         self._reread = {car.entry_id for car in cars if car.options.get(REREAD_KEY) and watched[car.entry_id][0]}
-        if watched == self._cars:
+        updates = {car.entry_id: car.options.get(LAST_UPDATE_KEY) or "" for car in cars}
+        if watched == self._cars and updates == self._last_update:
             return
+        for car_id in set(self._cars) | set(watched):
+            if (self._cars.get(car_id) or ("", ""))[1] != (watched.get(car_id) or ("", ""))[1] or self._last_update.get(car_id) != updates.get(car_id):
+                self._away_at.pop(car_id, None)  # another sensor reports in its own way
+                self._alive_at.pop(car_id, None)
+        self._last_update = updates
         for car_id in set(self._cars) | set(watched):
             old, new = self._cars.get(car_id), watched.get(car_id)
             if old is not None and new is not None and old[0] == new[0]:
@@ -109,7 +122,9 @@ class CarDetector:
                 self._cable[car_id] = value
         self._cars = watched
         self.async_stop()
-        if entities := sorted({entity for pair in watched.values() if pair[0] for entity in pair if entity}):
+        # a car with a location only is followed too, and its last-update time: that it changed is what rules it out (away_since_plug_in)
+        followed = {entity for pair in watched.values() for entity in pair if entity} | {entity for entity in updates.values() if entity}
+        if entities := sorted(followed):
             self._unsub = [
                 async_track_state_change_event(self.hass, entities, self._state_changed),
                 async_track_state_report_event(self.hass, entities, self._state_reported),
@@ -162,12 +177,27 @@ class CarDetector:
     def _state_changed(self, event: Event) -> None:
         entity_id = event.data["entity_id"]
         self._reported(entity_id)
+        self._note_alive(entity_id, event.data.get("old_state"), event.data.get("new_state"))
         for car_id, (cable, location) in self._cars.items():
             if entity_id == cable:
                 self._cable_seen(car_id, _plugged(event.data.get("old_state")), _plugged(event.data.get("new_state")))
             elif entity_id != location:
                 continue
             self._changed()
+
+    @callback
+    def _note_alive(self, entity_id: str, old: State | None, new: State | None) -> None:
+        """A value or an attribute of a car's location changed to away, or its last-update time changed: the car itself reported
+        (a state written again, or one back from unavailable, is no report of the car). What is seen is kept until the next one."""
+        if old is None or new is None or old.state in ENTITY_UNAVAILABLE_STATES or new.state in ENTITY_UNAVAILABLE_STATES:
+            return
+        now = dt_util.utcnow()
+        for car_id, (_cable, location) in self._cars.items():
+            if entity_id == location and normalize_state(new.state) != "home":
+                self._away_at[car_id] = now
+            if entity_id == self._last_update.get(car_id) and old.state != new.state:
+                self._alive_at[car_id] = now
+                self._changed()
 
     @callback
     def _reported(self, entity_id: str) -> None:
@@ -223,6 +253,37 @@ class CarDetector:
 
     def is_home(self, car_id: str) -> bool:
         return self._location(car_id) == "home"
+
+    def tells_nothing(self, car_id: str) -> bool:
+        """The car has neither a cable sensor nor a location: it can neither report a plug-in nor say where it is."""
+        return car_id in self._cars and not any(self._cars[car_id])
+
+    def is_away(self, car_id: str) -> bool:
+        """The location of the car, a device tracker, says it is not at home (a state that says nothing, no location, or a person's
+        place, which is where the person is and not the car, is not away)."""
+        return car_id in self._cars and self._cars[car_id][1].startswith("device_tracker.") and self._location(car_id) not in (None, "home")
+
+    def away_since_plug_in(self, car_id: str) -> bool:
+        """The car says it is away now, and was seen to report after the charger's plug-in, by a changed location or a changed
+        last-update time: a car that has just come home and been plugged in still shows an old "away" from before, and a state that
+        is only written again is no report of the car. False without a plug-in seen (a restart)."""
+        if self.plugged_at is None or not self.is_away(car_id):
+            return False
+        seen = max(filter(None, (self._away_at.get(car_id), self._alive_at.get(car_id))), default=None)
+        return seen is not None and seen > self.plugged_at
+
+    def seen_near_plug_in(self) -> bool:
+        """Some car's own cable went to plugged near the charger's plug-in, wherever the car says it is."""
+        if self.plugged_at is None:
+            return False
+        window = self.window()
+        return any(abs(seen - self.plugged_at) <= window for seen in self._seen.values())
+
+    def away_wait(self, car_ids: list[str]) -> datetime.timedelta:
+        """How long the cars that say they are away are given to report once more after the plug-in: their learned pace, the
+        shortest wait when it is not known (a car that is away far from home reports often)."""
+        paces = [self.intervals[car_id] for car_id in car_ids if car_id in self.intervals]
+        return wait_for_interval(max(paces)) if paces else ASK_AFTER_MIN
 
     def wait_for(self) -> datetime.timedelta:
         """How long the user is not asked while a car may still report: the slowest of the cars that can be found (a cable

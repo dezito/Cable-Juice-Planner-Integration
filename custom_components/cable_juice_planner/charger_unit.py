@@ -67,12 +67,14 @@ from .const import (
     MANUFACTURER,
     METHOD_GUEST,
     METHOD_MANUAL,
+    METHOD_EXCLUDED,
     METHOD_ONLY_CANDIDATE,
     METHOD_HISTORY,
     METHOD_TRIAL_CHARGE,
     NOTIFY_BUTTONS,
     METHOD_PLUG_SENSOR,
     SIGNAL_CHARGER_LINKS,
+    SIGNAL_CHARGER_QUESTION,
     SITE_TITLE,
     TITLE,
     default_options,
@@ -176,6 +178,10 @@ class ChargerUnit:
     def _stop_detecting(self) -> None:
         self._detector.async_stop()
         self._cancel_timers()
+        if self._question is not None or self._asked:  # unloaded (disabled, removed): the dashboards of the cars stop asking
+            self._question, self._asked = None, False
+            persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_QUESTION)
 
     @callback
     def _cancel_timers(self) -> None:
@@ -320,6 +326,8 @@ class ChargerUnit:
         if self.entry.data.get(CONF_ACTIVE_CAR) or self.entry.data.get(CONF_NO_CAR):
             return False
         car_id = remembered["car"]
+        if remembered["method"] == METHOD_EXCLUDED:
+            return False  # what the other cars said then is not what they say now: ruled out again, with the new reports
         if any(other != car_id for other in self._detector.reported()):
             return False  # another car's cable went on: this is not what was there (also the end of a "none")
         if remembered["auto"] and not find_car_auto(self.entry):
@@ -387,6 +395,16 @@ class ChargerUnit:
             return False  # no question, or the user answered "none" (the question stays open for the buttons of the phone)
         return not self._plugged_elsewhere(car_id)
 
+    def finds_car(self, car_id: str) -> bool:
+        """The car is being looked for: something is plugged in, nobody has chosen the car, and the user has not been asked yet
+        (the wait for the cars to report, the trial charge, the cars reading their sensors again). The dashboards say so, so the
+        silence before the question or the assumption is not taken for nothing happening."""
+        if self._question is not None or not self._asked or not self._held():
+            return False
+        if not find_car_auto(self.entry) or self._no_auto or self.entry.data.get(CONF_NO_CAR):
+            return False
+        return not self._plugged_elsewhere(car_id)
+
     async def _ask_after_reread(self) -> None:
         """Before the user is asked: what the cars say now may tell which car it is."""
         await self._reread_cars()
@@ -403,7 +421,9 @@ class ChargerUnit:
 
     @callback
     def _ask_or_trial(self, coordinator) -> None:
-        """The last resort before the user is asked: a trial charge, when it can be made."""
+        """Before the user is asked: the car the others are away from, else a trial charge, when it can be made."""
+        if self._assume_by_exclusion():
+            return
         if not self._start_trial():
             self._notify(coordinator)
 
@@ -538,10 +558,15 @@ class ChargerUnit:
             return
         # a car that was only assumed from the log is contradicted by any other car that is plugged in meanwhile
         reported = self._detector.reported(
-            any_time=chosen is not None and self.entry.data.get(CONF_ACTIVE_CAR_METHOD) in (METHOD_HISTORY, METHOD_TRIAL_CHARGE)
+            any_time=chosen is not None and self.entry.data.get(CONF_ACTIVE_CAR_METHOD) in (METHOD_HISTORY, METHOD_TRIAL_CHARGE, METHOD_EXCLUDED)
         )
         if chosen is not None:
-            if self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and any(car != chosen for car in reported):
+            # a car that was assumed because the others are away or elsewhere is not dropped for the cable of a car that is surely
+            # plugged in on another charger: that is where it went on (a cable near this plug-in has blocked the rule before)
+            excluded = self.entry.data.get(CONF_ACTIVE_CAR_METHOD) == METHOD_EXCLUDED
+            if self.entry.data.get(CONF_ACTIVE_CAR_AUTO) and any(
+                car != chosen and not (excluded and self._on_another_charger(car)) for car in reported
+            ):
                 self._drop_found_car("another car reports a plug-in too")
         elif len(reported) > 1:
             # one of them leaving later does not tell that the other one is here
@@ -554,6 +579,83 @@ class ChargerUnit:
             # a car that reported while the trial charge ran (or because of it) is labelled so: its cable sensor is the evidence
             _store_active_car(self.hass, self.entry, reported[0], auto=True, method=METHOD_TRIAL_CHARGE if self._trial is not None else METHOD_PLUG_SENSOR)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        if active_car_id(self.hass, self.entry.entry_id) is None:
+            # a car that has just reported that it is away, or that another charger has got now, may be all that is needed
+            self._assume_by_exclusion()
+
+    def _on_another_charger(self, car_id: str) -> bool:
+        """The car is plugged in on another charger, and that is surely so: the charger is loaded, its status says something is plugged
+        in (not only that it is not surely unplugged), and the car is there because the user said so, its cable sensor found it, or it
+        is the one car that charger has on its default charger (not a car assumed from the log or by ruling out the others, not an
+        only candidate on a further charger, which may be a guest, and not a guest's charge): a car is in one place, so it is not the
+        one plugged in here."""
+        car = self.hass.config_entries.async_get_entry(car_id)
+        other = self.hass.config_entries.async_get_entry(current_charger_id(car) or "") if car is not None else None
+        unit = getattr(other, "runtime_data", None)
+        if (
+            car is None or other is None or other.entry_id == self.entry.entry_id or not isinstance(unit, ChargerUnit)
+            or not unit._plugged or unit._current_status() not in PLUGGED_STATUS or other.data.get(CONF_GUEST)
+            or not self._plugged_elsewhere(car_id) or active_car_id(self.hass, other.entry_id) != car_id
+        ):
+            return False
+        if other.data.get(CONF_ACTIVE_CAR) == car_id:
+            return other.data.get(CONF_ACTIVE_CAR_METHOD) in (METHOD_MANUAL, METHOD_PLUG_SENSOR, METHOD_TRIAL_CHARGE)
+        return not may_be_a_guest(car, other.entry_id)
+
+    def _exclusion(self) -> tuple[str, list[str]] | None:
+        """(the car, the other cars) when the car could be assumed by ruling out the others at this plug-in: the one car that tells
+        nothing of itself (no cable sensor and no location), started and not on another charger, with nothing chosen, the finding
+        on, a plug-in seen by this unit and no suspicion of a guest."""
+        cars = candidate_cars(self.hass, self.entry.entry_id)
+        if (
+            len(cars) < 2 or not find_car_auto(self.entry) or self._no_auto or self.entry.data.get(CONF_NO_CAR)
+            or not self._held() or not self._plugged or self._detector.plugged_at is None or self._guest_suspected
+            or self._trial is not None or self._current_status() not in PLUGGED_STATUS
+        ):
+            return None
+        silent = [car.entry_id for car in cars if self._detector.tells_nothing(car.entry_id)]
+        if len(silent) != 1 or not self._ready(silent[0]) or self._plugged_elsewhere(silent[0]):
+            return None
+        # another charger of that car that something is plugged in on and nobody has chosen the car for (it could be that one), or
+        # that has the car chosen already but has not moved it yet (a car is on one charger: that one has it)
+        car = self.hass.config_entries.async_get_entry(silent[0])
+        for other in chargers_of(self.hass, car) if car is not None else []:
+            unit = getattr(other, "runtime_data", None)
+            if (
+                other.entry_id != self.entry.entry_id and isinstance(unit, ChargerUnit) and unit._plugged
+                and (unit._held() or other.data.get(CONF_ACTIVE_CAR) == silent[0])
+            ):
+                return None
+        return silent[0], [car.entry_id for car in cars if car.entry_id != silent[0]]
+
+    def _awaited(self) -> list[str]:
+        """The cars the rule waits for (to report once more that they are away): every other car says it is away now or is plugged in
+        on another charger, and at least one is only away. Empty when the rule cannot apply, or nothing is left to wait for."""
+        found = self._exclusion()
+        if found is None or not all(self._on_another_charger(car_id) or self._detector.is_away(car_id) for car_id in found[1]):
+            return []
+        return [car_id for car_id in found[1] if not self._on_another_charger(car_id)]
+
+    @callback
+    def _assume_by_exclusion(self) -> bool:
+        """The car that tells nothing of itself is the one plugged in: every other car reported after the plug-in that it is away
+        from home. Only evidence of being elsewhere counts, never a state that says nothing. A car that reported its plug-in near
+        the charger's is the evidence path's, not this one's. A car plugged in on another charger is ruled out at once. True when the
+        car was chosen."""
+        found = self._exclusion()
+        if found is None:
+            return False
+        # a cable that went on near the plug-in blocks it also for a car on another charger: two plug-ins close together cannot
+        # be told apart by one cable report
+        if self._detector.seen_near_plug_in() or not all(
+            self._on_another_charger(car_id) or self._detector.away_since_plug_in(car_id) for car_id in found[1]
+        ):
+            return False
+        _LOGGER.info("%s: the other cars are away or on another charger, the car that tells nothing of itself is assumed", self.entry.title)
+        _store_active_car(self.hass, self.entry, found[0], auto=True, method=METHOD_EXCLUDED)
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        self._announce_assumed(found[0], "ui.charger_choice.assumed_away")
+        return True
 
     def _ready(self, car_id: str) -> bool:
         """The car has started: it has a decision to publish and follows its plug-in and unplug."""
@@ -643,6 +745,8 @@ class ChargerUnit:
         self._recheck_found_car(status)
         if self._trial is not None and (not find_car_auto(self.entry) or self._no_auto or self.entry.data.get(CONF_NO_CAR)):
             self._end_trial()  # the user chose "none" or a car, or turned the finding off: the charger stops again at once
+            if not find_car_auto(self.entry) and not self._no_auto and not self.entry.data.get(CONF_NO_CAR):
+                self._ask_later(None)  # the finding was turned off: nothing more is waited for, ask now
         if not find_car_auto(self.entry) and self._cancel_ask:
             # the finding was turned off while the user was not asked yet: ask now
             self._cancel_ask()
@@ -687,10 +791,13 @@ class ChargerUnit:
         first, self._asked = not self._asked, True
         _LOGGER.info("%s: no car chosen, asking for stop (request %s)", self.entry.title, self.stop_requests)
         if first:
-            if not find_car_auto(self.entry) or self._no_auto or not self._detector.may_still_report():
+            wait = self._detector.time_left()
+            if not wait and (awaited := self._awaited()):
+                wait = self._detector.away_wait(awaited)  # the cars that are away may report once more
+            if not find_car_auto(self.entry) or self._no_auto or not wait:
                 self._ask_user(coordinator)
             else:
-                self._cancel_ask = async_call_later(self.hass, self._detector.time_left(), self._ask_later)
+                self._cancel_ask = async_call_later(self.hass, wait.total_seconds(), self._ask_later)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
 
     @callback
@@ -701,6 +808,7 @@ class ChargerUnit:
             return
         if (coordinator := self._coordinator()) is None:
             self._asked = False  # nobody to ask now: again at the next status
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_QUESTION)  # the dashboards stop saying that the car is being found
             return
         self._ask_user(coordinator)
 
@@ -766,8 +874,8 @@ class ChargerUnit:
         self.entry.async_create_task(
             self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car"
         )
-        # last: the listeners (this unit's own too) see the question as it is when it is open; the dashboard of the cars shows it
-        async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        # last: the dashboards of the cars show it (a signal of its own: the links did not change)
+        async_dispatcher_send(self.hass, SIGNAL_CHARGER_QUESTION)
 
     def _guessed_car(self) -> str | None:
         """The car that was almost always the one at this time of the week, when the log is clear and it can be here now."""
@@ -812,11 +920,19 @@ class ChargerUnit:
         _LOGGER.info("%s: no answer for an hour, the car is assumed from the history", self.entry.title)
         _store_active_car(self.hass, self.entry, car_id, auto=True, method=METHOD_HISTORY)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
+        self._announce_assumed(car_id, "ui.charger_choice.assumed")
+
+    @callback
+    def _announce_assumed(self, car_id: str, text: str) -> None:
+        """Say which car was assumed and why (a text of ui.charger_choice): the question on the phone is replaced silently, and the
+        message stays in Home Assistant to read (the choice closes the question there)."""
+        coordinator, car = self._coordinator(), self.hass.config_entries.async_get_entry(car_id)
+        if coordinator is None or car is None:
+            return
         number = self.entry.data.get(CONF_CHARGER_NUMBER)
         data = {"actions": [], "tag": f"cjp_charger_{number}_choose_car", "alert_once": True}
-        message = coordinator.t("ui.charger_choice.assumed", charger=self.entry.title, car=car_label(car))
+        message = coordinator.t(text, charger=self.entry.title, car=car_label(car))
         title = coordinator.t("ui.charger_choice.title", charger=self.entry.title)
-        # the question in Home Assistant is closed by the choice: what was assumed stays there to read (it is no question)
         persistent_notification.async_create(self.hass, message, title=title, notification_id=f"cjp_charger_{number}_assumed_car")
         self.entry.async_create_task(
             self.hass, coordinator._async_notify({"message": message, "title": title, "data": data}), name="cjp_choose_car_assumed"
@@ -872,7 +988,9 @@ class ChargerUnit:
 
     @callback
     def _forget_question(self) -> None:
-        was_open, self._question = self._question is not None, None
+        # the dashboards ask, or say that the car is being found: both stop
+        was_open = self._question is not None or self._asked
+        self._question = None
         if self._cancel_ask:
             self._cancel_ask()
             self._cancel_ask = None
@@ -884,7 +1002,7 @@ class ChargerUnit:
             self._asked = False
             persistent_notification.async_dismiss(self.hass, f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car")
         if was_open:
-            async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)  # last: the dashboards of the cars stop asking
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_QUESTION)  # last: the dashboards of the cars stop asking
 
     @callback
     def async_check_shared_issue(self) -> None:

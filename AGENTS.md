@@ -548,7 +548,14 @@ place and extend them to new code:
   own evidence: its cable sensor seen going to plugged near the charger's plug-in, its location home, and no other car
   reporting. Only after an hour without an answer to the question is the car that is nearly always the one at this time
   of the week assumed from the plug-in log (method `history`; user decision): at least 3 samples, 70 % and twice the
-  next car, the car home, started, not on another charger, its cable not said out since the plug-in. The user's choice
+  next car, the car home, started, not on another charger, its cable not said out since the plug-in. The one car that tells nothing of itself (no cable
+  sensor and no location) is assumed at once (method `excluded`; user decision) when every other car was seen to report away
+  after the plug-in: a changed device-tracker location or last-update time, never a state written again, one back from
+  unavailable or a person's place, and not with a cable seen near the plug-in, a guest suspected or the finding off. A car is also ruled out when it is
+  surely plugged in on another charger (that charger loaded, its status plugged, the car chosen by the user, found from its
+  cable sensor, or alone on its default charger; never an assumed car, a guest's charge or a further charger's only candidate),
+  and a cable seen near the plug-in blocks the rule also then. The assumption is no
+  sample for the log guess. The user's choice
   is not changed until the unplug. Until the car is known, and again after every unplug, charging stops and the user is
   notified (after 5 minutes while a car may still report). Just before the question, a trial charge (6 A, 2 to 4
   minutes, once per plug-in, `car_active: false`, always ended by a stop) may wake the cars so that they report; it is
@@ -640,14 +647,17 @@ place and extend them to new code:
   not before the 90–100 % level has 3 charges, because the entered level may be wrong. The power never changes the
   virtual level.
 - Live notification of the charging (`engine/control/live_status.py`, option `notify_live_status`, **on by default: user decision**,
-  only in the config flow): one iPhone Live Activity / Android Live Update with the charging rule, the level and the target. It is
+  only in the config flow): one iPhone Live Activity / Android Live Update with the charging rule, the level and the target, and the next departure of the plan (date and
+  time as the user set it, from `ReadinessMixin._departures` like the departure notices, looked up 14 days ahead; left out when the plan
+  has none or is off). Title, level lines and the departure line are the texts `ui.live_status.{title,levels,level,departure}` in every
+  language; when a level over the target is shown (the bar ends at the level) the text is the plain level, never "target". It is
   never sent through `my_notify` (its 1-hour dedupe, and the `send_message` fallback drops `data`): `JobResult.live_updates` goes to
   `notify.mobile_app_*` services only (`CJPCoordinator.live_update_services`), never to a group or another service that would show
-  "clear_notification" as text. Updates only for a new kind of rule (the text without its numbers), a new target or 5 points of
+  "clear_notification" as text. Updates only for a new kind of rule (the text without its numbers), a new target, a new departure or 5 points of
   level; removed (`clear_notification` with the tag, no title) when done, unplugged or the option is turned off. Done = the
   charger says completed, or the level is at the max recommended level with nothing charging and no plan day that charges above it
   (trip); a level over the target while it charges keeps it on (bar ends at the level). Not shown for another car on the charger
-  (`is_ev_home`) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
+  (`is_ev_home`, or `charger_guest()`: a guest's car chosen on the charger) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
   also seen by `track_charger_plugged`); an unknown plug status changes nothing; no level or target means no progress bar, never 0. The only
   state kept over a restart is whether one is on the phone (`live_status`), so it can still be removed. Not tried on a real phone.
 - Level that does not move (`notices.py` `_notice_level_stuck`, option `notify_level_stuck`, on by default like the other notices): the
@@ -655,7 +665,7 @@ place and extend them to new code:
   `LEVEL_STUCK_MINUTES` of charging (both in `const/base.py`). It is a notice only: nothing in the plan reads it and the level the
   plan uses is the same with or without it (tested). The anchor (car level, meter, since) is `level_watch`, in memory and apart from
   `battery_simulation` (that one rises with the meter by design and only exists with its option); the level is read with
-  `try_history=False`, never the remembered one. A new level, another or lower meter, an unplug, a guest car, a car within 1 % of
+  `try_history=False`, never the remembered one. A new level, another or lower meter, an unplug, a guest car (`is_ev_home()` or `charger_guest()`), a car within 1 % of
   its charge limit, a car that reported itself within `LEVEL_STUCK_ALIVE_MINUTES`, a charger that does not charge, a preheating,
   an unknown level or meter, and a restart drop or hold the anchor: it can only send from an anchor it made itself. The time is the
   minutes the charger charged (at most two cron intervals per look; split windows with a sleeping car in between never add up to a

@@ -166,7 +166,8 @@ repair you have not understood:
    hurry. Go to Step 5.
 4. *is used by several cars*: a charger has more than one car. Explain *Several cars on one charger*: the plugged-in
    car (`select.cjp_charger_<n>_active_car`) is found from the cars' cable sensors and locations, or asked on my
-   phone, or I choose it myself. Until it is known, charging is stopped. My own automations must send nothing to the
+   phone, or I choose it myself (a car also has the select `select.cjp_<prefix>_charger` in the status
+   card of the overview, available with several chargers). Until it is known, charging is stopped. My own automations must send nothing to the
    car while the attribute `car_active` of its charger action is `false`.
 5. *its automation commands a charger* and *its charger has two automations*: the charger steps of a car automation
    would command a charger twice or the wrong one. Keep only the car's steps in that automation, and let one

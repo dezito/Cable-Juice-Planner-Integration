@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, METHOD_GUEST, METHOD_HISTORY
+from .const import DOMAIN, METHOD_EXCLUDED, METHOD_GUEST, METHOD_HISTORY
 
 STORE_VERSION = 1
 # enough for the guess from the history: it looks back 12 weeks
@@ -71,14 +71,15 @@ class PlugLog:
     def same_weekday(self, now: datetime.datetime, weeks: int, window_minutes: int) -> list[dict[str, Any]]:
         """The decided plug-ins of the same weekday as now, within the last weeks and the same time of day (+- the window).
 
-        A choice that was only a guess from this log is not a sample: the log must not confirm itself.
+        A choice that was only a guess from this log, or assumed because the other cars were away, is not a sample: the log must
+        not confirm itself, and a guest's car looks the same.
         """
         local = dt_util.as_local(now)
         minute = local.hour * 60 + local.minute
         since = (now - datetime.timedelta(weeks=weeks)).isoformat()
         found = []
         for item in self.plug_ins[:-1]:  # the plug-in that is happening now is not a sample
-            if item.get("car") is None or item.get("method") in (None, METHOD_HISTORY, METHOD_GUEST) or item.get("at", "") < since:
+            if item.get("car") is None or item.get("method") in (None, METHOD_HISTORY, METHOD_EXCLUDED, METHOD_GUEST) or item.get("at", "") < since:
                 continue
             # the distance in the week (a week is a circle: Monday 23:30 is near Tuesday 00:45)
             week = 7 * 1440

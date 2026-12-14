@@ -9,6 +9,7 @@
       "selected": "Wybrano {car} na {charger}",
       "selected_guest": "Auto gościa na {charger}: ładuj je ręcznymi przełącznikami {car}",
       "assumed": "Brak odpowiedzi od godziny: na {charger} przyjęto {car}, bo zwykle to ono jest podłączone o tej porze tygodnia. To błąd? Wybierz auto na liście wyboru",
+      "assumed_away": "Na {charger} przyjęto {car}: pozostałe auta są poza domem lub podłączone do innej ładowarki. To błąd? Wybierz auto na liście wyboru",
       "guest_moved": "Znaleziono {car} przy {found}. Auto gościa przy {charger} jest dalej ładowane ręcznymi przełącznikami {substitute}."
     },
     "charger_upgrade": {
@@ -321,6 +322,12 @@
       "action_open": "Otwórz",
       "action_plan": "Pokaż plan ładowania",
       "action_manual": "Ręczne ładowanie"
+    },
+    "live_status": {
+      "title": "{title}: ładowanie",
+      "levels": "{level} % → cel {target} %",
+      "level": "{level} %",
+      "departure": "Odjazd {date} o {time}"
     },
     "startup": {
       "configuration": {
@@ -748,9 +755,10 @@
     "battery_level": "Poziom baterii",
     "planned_charging": "Planowane ładowanie",
     "section_chargers": "Ładowarka",
-    "help_chargers": "Pokazuje ładowarki przypisane do tego samochodu. Każda ładowarka ma własny wpis w Ustawienia → Urządzenia oraz usługi → Cable Juice Planner, gdzie można zmienić jej czujniki i limity. Samochody z tymi samymi czujnikami ładowarki współdzielą ją: podłączony jest rozpoznawany po swoim czujniku kabla i lokalizacji albo wybierasz go na ładowarce. Dopóki nie jest znany, ładowanie jest zatrzymane. Samochód może korzystać z kilku ładowarek w domu: wybierz je w opcjach ładowarki samochodu. Planuje z domyślną ładowarką i przejmuje czujniki oraz limity innej, dopóki jest do niej podłączony. Każdej ładowarce daj osobną automatyzację z jej czujnikiem akcji. Gdy do ładowarki podłączono auto gościa, ładowarka jest tu pokazana: auto wybrane tam ostatnio ładuje wtedy gościa tylko swoimi przełącznikami ręcznymi i nic sobie nie planuje. Gdy ładowarka czeka, aż wybierzesz podłączone auto (pytanie na telefonie), jest tu pokazana z linkiem do wyboru auta.",
+    "help_chargers": "Pokazuje ładowarki przypisane do tego samochodu. Każda ładowarka ma własny wpis w Ustawienia → Urządzenia oraz usługi → Cable Juice Planner, gdzie można zmienić jej czujniki i limity. Samochody z tymi samymi czujnikami ładowarki współdzielą ją: podłączony jest rozpoznawany po swoim czujniku kabla i lokalizacji albo wybierasz go na ładowarce. Dopóki nie jest znany, ładowanie jest zatrzymane. Samochód może korzystać z kilku ładowarek w domu: wybierz je w opcjach ładowarki samochodu. Planuje z domyślną ładowarką i przejmuje czujniki oraz limity innej, dopóki jest do niej podłączony. Każdej ładowarce daj osobną automatyzację z jej czujnikiem akcji. Gdy do ładowarki podłączono auto gościa, ładowarka jest tu pokazana: auto wybrane tam ostatnio ładuje wtedy gościa tylko swoimi przełącznikami ręcznymi i nic sobie nie planuje. Gdy ładowarka czeka, aż wybierzesz podłączone auto (pytanie na telefonie), jest tu pokazana z linkiem do wyboru auta. Zanim zapyta, gdy samochody mają czas się zgłosić, pokazuje, że auto jest ustalane. Ta sama linia jest pod statusem na przeglądzie.",
     "guest_on": "Auto gościa podłączone do:",
     "choose_car_on": "Które auto jest podłączone? Wybierz je przy:",
+    "finding_car_on": "Ustalam, które auto jest podłączone przy:",
     "section_charger_test": "Przetestuj moją automatyzację ładowarki",
     "section_price_check": "Kontrola cen",
     "price_check_show": "Pokaż kontrolę cen",

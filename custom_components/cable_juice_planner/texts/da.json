@@ -9,6 +9,7 @@
       "selected": "{car} valgt på {charger}",
       "selected_guest": "Gæstebil på {charger}: lad den med {car}s manuelle kontakter",
       "assumed": "Ingen svarede i en time: {car} antages på {charger}, fordi det plejer at være den bil på denne ugedag og tid. Forkert? Vælg bilen i valglisten",
+      "assumed_away": "{car} antages på {charger}: de andre biler er ikke hjemme eller er sat til en anden lader. Forkert? Vælg bilen i valglisten",
       "guest_moved": "{car} er fundet på {found}. Gæstebilen på {charger} lades videre med {substitute}s manuelle kontakter."
     },
     "charger_upgrade": {
@@ -321,6 +322,12 @@
       "action_open": "Åbn",
       "action_plan": "Vis ladeplanen",
       "action_manual": "Manuel opladning"
+    },
+    "live_status": {
+      "title": "{title}: lader",
+      "levels": "{level} % → mål {target} %",
+      "level": "{level} %",
+      "departure": "Afgang {date} kl. {time}"
     },
     "startup": {
       "configuration": {
@@ -748,9 +755,10 @@
     "battery_level": "Batteriniveau",
     "planned_charging": "Planlagt ladning",
     "section_chargers": "Lader",
-    "help_chargers": "Her ser du, hvilke ladere bilen er tilknyttet. Laderen har sin egen post under Indstillinger → Enheder og tjenester → Cable Juice Planner, hvor dens sensorer og grænser kan ændres. Biler med samme ladersensorer deler lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Indtil den er kendt, er opladningen stoppet. En bil kan bruge flere ladere derhjemme: vælg dem under bilens indstillinger for Lader. Den planlægger med sin standardlader og overtager en anden laders sensorer og grænser, mens den sidder i dér. Giv hver lader sin egen automation med laderens handlingssensor. Hvis der er en gæstebil i en lader, vises laderen her: bilen, der sidst var valgt på laderen, lader så gæsten med sine manuelle kontakter, og den planlægger ikke sig selv imens. Mens en lader venter på, at du vælger den tilsluttede bil (spørgsmålet på mobilen), vises den her med et link til valget af bil.",
+    "help_chargers": "Her ser du, hvilke ladere bilen er tilknyttet. Laderen har sin egen post under Indstillinger → Enheder og tjenester → Cable Juice Planner, hvor dens sensorer og grænser kan ændres. Biler med samme ladersensorer deler lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Indtil den er kendt, er opladningen stoppet. En bil kan bruge flere ladere derhjemme: vælg dem under bilens indstillinger for Lader. Den planlægger med sin standardlader og overtager en anden laders sensorer og grænser, mens den sidder i dér. Giv hver lader sin egen automation med laderens handlingssensor. Hvis der er en gæstebil i en lader, vises laderen her: bilen, der sidst var valgt på laderen, lader så gæsten med sine manuelle kontakter, og den planlægger ikke sig selv imens. Mens en lader venter på, at du vælger den tilsluttede bil (spørgsmålet på mobilen), vises den her med et link til valget af bil. Før den spørger, mens bilerne får tid til at melde sig, står der, at bilen bliver fundet. Samme linje vises under status på oversigten.",
     "guest_on": "Gæstebil tilsluttet på:",
     "choose_car_on": "Hvilken bil er tilsluttet? Vælg den på:",
+    "finding_car_on": "Finder ud af, hvilken bil der er tilsluttet på:",
     "section_charger_test": "Test min laderautomation",
     "section_price_check": "Pristjek",
     "price_check_show": "Vis pristjekket",

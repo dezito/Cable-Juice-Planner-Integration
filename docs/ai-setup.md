@@ -164,11 +164,16 @@ there and why. Watch for the pitfalls in *Getting started*, among them:
   charger's status sensor), or asks me on my phone, or I choose it myself in that select. Until it is known the
   charger is stopped (apart from a short trial charge); a charger that CJP can't control, with no charger
   automation, can't be stopped for an unknown car. Tell me this, and that finding the car automatically needs a
-  cable sensor and a location for each car (choosing by hand does not). See *Several cars on one charger* in
+  cable sensor and a location for each car (choosing by hand does not). A car with neither (a virtual car) is assumed only when every
+  other car on the charger is ruled out: seen to report after the plug-in that it is away from home (its device tracker changes, or its *Last update*
+  sensor), or surely plugged in on another charger; a guest's car looks the same, so say that it can be
+  changed in the select. See *Several cars on one charger* in
   charger-control.md.
 - **A car can use several chargers** at home: its *default charger* and *The car can also charge at* on the
   car's *Charger* page. Fill in each charger's own pages too: what is not filled in there is the default, never
-  the other charger's. See *Several chargers for one car* in charger-control.md.
+  the other charger's. A car has a select *Charger* (`select.cjp_<prefix>_charger`, unavailable and hidden with one charger) in the
+  status card of the overview that shows the charger it is plugged in on and lets me choose it. See *Several chargers
+  for one car* in charger-control.md.
 
 ## Step 3 – How CJP should charge
 

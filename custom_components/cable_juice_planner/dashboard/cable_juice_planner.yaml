@@ -181,8 +181,10 @@ views:
       - entity: sensor.bil_lader_status
         name:
           type: entity
-      # the charger the car is plugged in on (a tap opens the choice of the charger when it is not known)
+      # the charger the car is plugged in on (a tap opens the choice of the charger when it is not known); the entity is
+      # unavailable, and the row left out, while the car has only one charger
       - entity: select.cjp_charger
+        hide_unavailable: true
         name:
           type: entity
       - entity: sensor.cjp_estimated_range
@@ -193,6 +195,11 @@ views:
           type: entity
       grid_options: &id001
         columns: full
+    # which car is plugged in: the question while a charger waits for the choice, or that the car is being found (the same line
+    # as under the chargers in the settings, empty when nothing is asked)
+    - type: custom:cjp-markdown-card
+      content: "{% set find = state_attr('sensor.cjp_chargers', 'finding_car_on') or [] %}{% if find %}🔎 **@@finding_car_on@@** {{ find | join(', ') }}\n\n{% endif %}{% set ask = state_attr('sensor.cjp_chargers', 'choose_car_on') or [] %}{% if ask %}👉 **@@choose_car_on@@** {% for c in ask %}{% if c.select %}[{{ c.charger }}](/config/entities?search={{ c.select }}){% else %}{{ c.charger }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}"
+      grid_options: *id001
     # forced charging: only while the battery is under the daily minimum
     # (the simulated battery level instead of the car's when it is on, see dashboard_build)
     - type: conditional
@@ -942,7 +949,7 @@ views:
           type: entity
       grid_options: *id001
     - type: custom:cjp-markdown-card
-      content: "{% set ask = state_attr('sensor.cjp_chargers', 'choose_car_on') or [] %}{% if ask %}👉 **@@choose_car_on@@** {% for c in ask %}{% if c.select %}[{{ c.charger }}](/config/entities?search={{ c.select }}){% else %}{{ c.charger }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}\n\n{% endif %}{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
+      content: "{% set find = state_attr('sensor.cjp_chargers', 'finding_car_on') or [] %}{% if find %}🔎 **@@finding_car_on@@** {{ find | join(', ') }}\n\n{% endif %}{% set ask = state_attr('sensor.cjp_chargers', 'choose_car_on') or [] %}{% if ask %}👉 **@@choose_car_on@@** {% for c in ask %}{% if c.select %}[{{ c.charger }}](/config/entities?search={{ c.select }}){% else %}{{ c.charger }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}\n\n{% endif %}{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
       grid_options: *id001
   - type: grid
     cards:

@@ -132,6 +132,19 @@ async def test_the_user_choosing_none_or_turning_finding_off_ends_the_trial(hass
         await hass.config_entries.async_remove(charger.entry_id)
 
 
+async def test_turning_finding_off_during_the_trial_asks_at_once_and_the_dashboards_stop_saying_it_is_being_found(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _plugged_in_and_waited(hass, freezer, charger, cars)
+    unit = charger.runtime_data
+    assert unit.trial_amps() is not None and unit.finds_car(cars[0].entry_id) and unit._question is None
+    with _sent(charger) as sent:
+        await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.cjp_charger_1_find_car"}, blocking=True)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert unit.trial_amps() is None and unit._question is not None and sent.await_count == 1  # asked, not left without an answer
+    assert not unit.finds_car(cars[0].entry_id)
+    await _unload(hass, cars)
+
+
 async def test_an_unplug_ends_the_trial_and_it_is_made_once_per_plug_in(hass: HomeAssistant, freezer) -> None:
     charger, cars = await _setup(hass)
     await _plugged_in_and_waited(hass, freezer, charger, cars)

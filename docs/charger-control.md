@@ -151,7 +151,8 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
 - **Until the car is known, charging is stopped** (but for a short trial charge, below). You get a notification when something is plugged in and no car has
   been found: after the time the cars may take to report their plug-in (below), else at once. The choice is forgotten at
   every unplug (a short unplug of under two minutes is the same plug-in). The last car is never assumed at once; only after an
-  hour without an answer is the car that is nearly always the one at this time of the week assumed (*Nobody answers*, below).
+  hour without an answer is the car that is nearly always the one at this time of the week assumed (*Nobody answers*, below). The
+  one exception is a car that tells nothing of itself while every other car reports that it is away (*A car that tells nothing of itself*, below).
 - **One automation for the charger and one per car.** Use the charger blueprint once, on the charger's own action
   sensor, and the car blueprint once per car. The charger publishes the decision of the car on it (or the stop), and a
   car on it never needs its automation changed.
@@ -172,7 +173,7 @@ A car is chosen for you on its own evidence (and, as the last resort after an ho
 
 A state alone is not enough: a cable sensor that already showed plugged chooses nothing, and neither does one that was
 unavailable and came back as plugged (a car whose integration is unavailable while it sleeps is therefore not found). A
-car without a cable sensor or a location is never chosen, also when the others are ruled out, and the charge port door
+car without a cable sensor or a location is never chosen from its own sensors, and the charge port door
 does not count. Nothing is found for something that was already plugged in when Home Assistant started, and the charger
 needs a status sensor.
 
@@ -180,6 +181,31 @@ What you choose yourself, also *none*, is not changed until the next unplug (aft
 (charging stops, and you are asked) when a second car reports a plug-in too, or when the found car shows its cable out
 for 2 minutes while the charger is still plugged in. That is also checked after a restart of Home Assistant: a found car
 whose cable already shows out is dropped after the same 2 minutes.
+
+**A car that tells nothing of itself (a virtual car).** One exception to "chosen only on its own evidence": when exactly one car on
+the charger has neither a cable sensor nor a location, and **every other car is ruled out**, that car is assumed. A car is ruled
+out in one of two ways:
+
+- It was seen to report that it is **away from home after the charger's plug-in**: its location (a *device tracker*; a *person*
+  says where the person is, not the car) changed to away, or its *Last update* sensor changed, after the plug-in. A state that is
+  only written again (many integrations and routers do that), one that comes back from unavailable, a location that is unknown, a
+  car at home, a car without a location (also one with a cable sensor), or an old "away" from before the plug-in (a car that has
+  just come home and been plugged in still shows it) is no evidence. While the other cars say away but have not been seen to
+  report since the plug-in, CJP waits for them (the pace learned from their cable sensors, 3 minutes while it is not known) before
+  it asks. A car whose location never changes while it is parked far away is only ruled out by its *Last update* sensor.
+- It is **plugged in on another charger**, at once and with nothing to wait for: that charger is loaded and its status says something
+  is plugged in, and the car is there because you chose it, its cable sensor found it, or it is the one car that charger has on
+  its default charger. A car that was itself only assumed (from the log or by ruling out), an only car on a further charger (it may
+  be a guest), and a guest's charge are no evidence.
+
+Nothing is assumed when a car's cable went on near the plug-in, wherever the car says it is (two plug-ins close together cannot be
+told apart by one cable report), when something is plugged in on another charger of the virtual car that nobody has chosen the car
+for or that the virtual car itself is chosen on, with *Find the car automatically* off, after a choice of yours, when the trial charge suggested a guest, or for a plug-in
+that was already there when Home Assistant started: you are asked as before. The assumption is shown as method `excluded`, you get a
+silent message on the phone and in Home Assistant that says which car was assumed (**a guest's car looks the same as your
+virtual car: choose *Guest car* or the right car in the select if it is wrong**), it is dropped when another car's cable reports a
+plug-in later (not when a car only says it is home, and not by the cable of a car that is surely on another charger), it is not brought back by a short unplug (it is ruled out again with
+the new reports), and it is never a sample for the guess from the log.
 
 **How long you are not asked.** The cars' own sensors can be slow, so CJP waits before it asks. The wait follows how
 often the cable sensors of the cars report (learned from the gaps between their reports, at least 3 and at most 30
@@ -189,7 +215,7 @@ up to 10 minutes later.
 
 **How the car was chosen** is shown as the attribute `method` of *Plugged-in car*: `manual` (you), `plug_sensor` (the
 cable sensor of the car), `only_candidate` (the only car that can use the charger), `trial_charge` (the only car that reported during the trial charge), `history` (assumed from the log, after an
-hour without an answer) or `guest` (a guest's car, below). The last plug-ins of the charger
+hour without an answer), `excluded` (the other cars are away or on another charger, above) or `guest` (a guest's car, below). The last plug-ins of the charger
 (time, weekday, car and method; no names) are kept in a log, and the last 10 are in the debug export with the cars
 numbered, not named.
 
@@ -208,13 +234,19 @@ question pressed later, on another phone, or of an old question does nothing. Sw
 nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
 persistent notification in Home Assistant always has a link to the select.
 
-The dashboard of a car that can be the one says the same under *Charger* (the settings view) while the question is open: *Which
-car is plugged in? Choose it on:* and the charger's name, a link to the charger's select (attribute `choose_car_on` of the car's
-*Chargers* sensor). A car that is plugged in on another charger does not show it, and nothing is shown once you have answered,
-also with *No car*, or the charger is unplugged.
+The dashboard of a car that can be the one says the same while the question is open, under *Charger* in the settings view and
+right under the status card of the overview: *Which car is plugged in? Choose it on:* and the charger's name, a link to the
+charger's select (attribute `choose_car_on` of the car's *Chargers* sensor). A car that is plugged in on another charger does not
+show it, and nothing is shown once you have answered, also with *No car*, or the charger is unplugged.
 
-**The charger of the car** (`select.cjp_<car>_charger`, shown as a tile *Charger* in the status card of the overview, only for a car
-that has several chargers chosen: with one there is nothing to choose, and the tile comes and goes when you change the chargers). It shows
+Before the question comes (the cars are given time to report, the trial charge runs, the cars read their sensors again), the same
+two places say *Finding which car is plugged in on:* and the charger's name (attribute `finding_car_on`), so the silence is not
+taken for nothing happening. The line is replaced by the question, or by the message that a car was assumed, and is not shown with
+*Find the car automatically* off (you are asked at once), after your answer, or for a car that is plugged in on another charger.
+
+**The charger of the car** (`select.cjp_<car>_charger`, shown as a tile *Charger* in the status card of the overview). Every car has
+the entity, so a name or an area you give it stays; it is *unavailable*, and the tile left out, while the car has only one charger
+(with one there is nothing to choose). It shows
 the charger that has this car as its plugged-in car, and *Not chosen* while no charger has (a car that is alone on its default
 charger is always on it, so *Not chosen* shows when that charger is shared). Tap the tile to choose a charger: that is the same as
 choosing the car in the *Plugged-in car* select of that charger, so the car leaves the charger it was on, and a guest's car there is
@@ -652,7 +684,7 @@ before it was put back – the result tells you to check the limit in the car.
 
 The solar steps are those of the solar charging calculation (the amps CJP can pick from, on one phase and on all
 phases, between the minimum and maximum amps of solar charging in the settings). Without solar charging, or when the
-blueprint has nothing in *Set charging current*, *Set charging current in the car* or *Set circuit current*, there are
+automations have nothing in *Set charging current* (charger blueprint), *Set charging current in the car* (car blueprint) or *Set circuit current* (charger blueprint), there are
 no steps to follow and only the maximum (it passes when the charger starts) and the stop are tried (and the charge
 limit, with its entity). A charger that pauses
 at 0 A can be started and stopped by *Set charging current* alone, so those steps count for the start and the stop too.

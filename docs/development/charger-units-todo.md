@@ -185,7 +185,8 @@ balancing and the other cars' ignore lists read the options). The charger's sens
 
 - [x] Only on positive evidence from the car (`car_detection.py`): its cable sensor seen to go from unplugged to
   plugged within 15 minutes of the charger's plug-in, its location home, and the only one. A car without a cable sensor
-  or location is never chosen by ruling out the others; the charge port door does not count
+  or location is never chosen from its own sensors (one exception: the virtual car, see "assumed when every other car says away"
+  below); the charge port door does not count
 - [x] Seen in `ha-dev`: only a car that has started is found (chosen earlier, every car on the charger published no
   decision, which the blueprint's fail-safe ends in charging), and the charger forgets a choice at an unplug the chosen
   car cannot see because it is still starting
@@ -198,6 +199,17 @@ balancing and the other cars' ignore lists read the options). The charger's sens
   tested in `test_car_finding.py`)
   Reason: after a quick swap, reports that came before the former car was forgotten are dropped: they belong to the connection that ended, and the result is a stop or the kept choice. A fix would pass the former car to `charger_unplugged` and change what the detection trusts.
 - [x] The user's choice stands; a found car is dropped on contradicting evidence, never swapped for another
+- [x] A car that tells nothing of itself (no cable sensor, no location) is assumed when every other car was seen to report that it
+  is away after the plug-in, or is plugged in on another charger on evidence (`excluded`, `_assume_by_exclusion`,
+  `_on_another_charger`): user decision after a virtual car had to be chosen while the
+  Tesla was far away. Evidence is a changed location (device tracker) or *Last update* seen after the plug-in, never a state
+  written again (`last_reported`), a state back from unavailable or a person. Not a sample for the log guess, not with a guest
+  suspected, not restored after a short unplug, silent message on the phone. Not tried with a real car: a location that never
+  changes while the car is parked far away is only ruled out by a *Last update* sensor
+- [x] The cable of a car that is surely on another charger no longer drops the assumption, and nothing is assumed while the
+  virtual car is chosen on another charger that has something plugged in
+- [ ] The excluded car is not dropped when another car only says it is home later (only by its cable), kept on purpose
+- [x] `AGENTS.md` (*User decisions*) has the exclusion rule, also the part about a car on another charger
 - [x] Stop at once, the question waits 5 minutes while a car may still report
 - [ ] Not tried with real car integrations: how late their cable sensors report decides how often it works
 - [ ] Not built: the user cannot turn it off other than by leaving a car's cable sensor empty, and nothing shows
@@ -452,20 +464,55 @@ reservation per charger of this branch). Fixed on this branch: live status and t
 explicit guest of 2.0 (`charger_guest()`), only `is_ev_home()`; both now treat a guest like another car on the charger
 (`tests/test_live_status.py`, `tests/test_notices.py`). Still open:
 
-- [ ] A test of island operation with a shared charger (`tests/test_site_island.py` has nothing with `charger_unit`, a guest or two
-  cars on one charger): the charger counted once in `_cars_draw()`/`_check_overload()` and in the `live` capacity (without a phase
-  meter `_ahead_draw` with `_group_members` is used), `_grid_changed` limits only cars with a request above 0 (the idle car of a
-  shared charger has none), and the capacity per hour is `plan_fuse` minus the largest reservation of every *other* charger group.
-- [ ] Docs: "the blueprint" in `docs/chargers.md` (the section "A charger that cannot lower the current while charging") and
-  `docs/charger-control.md` (about line 141) must name the blueprint *charger* (`control_charger.yaml`): *Set charging current* and
-  *Wait between charger commands* exist only there, the blueprint *car* only has *Set charging current in the car*.
-- [ ] Docs: `docs/getting-started.md` (end of "The car's level does not move": "a guest car on the charger cannot be told apart from
-  your own") and the live status text "Not shown with another car on the charger" are written for 1.x. In 2.0 a guest is chosen on
-  the charger and then no notice or live status is made for the own car. Texts in `texts/` and `translations/` need all languages.
+- [x] Tests of island operation with a shared charger (`tests/test_site_island.py`, fake cars with a patched `_charger_group` and
+  `_counted_members`, as in `tests/test_site.py`): the charger counts once in the `live` limit, `_grid_changed` limits only the car
+  that asks for current, and the hour capacity (fuse less the largest reservation of the other chargers ahead) is the same with and
+  without the island. Not covered: `_cars_draw()`/`_check_overload()` with a real shared charger (they run without phase meter in
+  `tests/test_site.py` with the same patches).
+- [x] Docs: the blueprint *charger* is named for *Set charging current*, *Set circuit current* and *Wait between charger commands*
+  (`docs/chargers.md`, `docs/charger-control.md`); *Set charging current in the car* is the blueprint *car*'s.
+- [x] Docs: `docs/getting-started.md` (live status and "The car's level does not move") says that a guest is chosen on the charger
+  (*Guest car*) and that nothing is told for the own car then. There is no such text in `texts/` or `translations/` (docs are English).
 - [ ] `AGENTS.md`: the live status note says "(`is_ev_home`)" and the notice note says a guest car drops or holds the anchor; add
   `charger_guest()` there (tell the user the wording before editing `AGENTS.md`).
 - [ ] Not checked: that curtailment reads `charger_amps_steps` from the right automation (charger or car blueprint) in 2.0, the
   seeded `ha-dev` data for island, curtailment and live status, and the "Read more" text `solar_charging` in full.
+
+## The choose-car line and the charger select of the car (built after the merge of `develop`)
+
+Done: while the question "which car is plugged in?" is open, the *Charger* section of the car dashboards (settings view) says so
+and links to the charger's select (attribute `choose_car_on` of the car's *Chargers* sensor, only for a car that is not plugged in
+on another charger). A car with several chargers has `select.cjp_<car>_charger` (a row in the status card of the overview; the bundled status card got the row option `hide_unavailable`, in both repositories): the charger that has the car as its plugged-in car, or *Not chosen*; choosing a charger is `async_set_active_car`. The
+select was first added and removed with the car's chargers; it is now **always there and `unavailable` with one charger**
+(disabled ones do not count), so a name or an area the user gave it is kept; the dashboard row is always built with
+`hide_unavailable: true` (an option of the bundled status card) and the card leaves it out while it is unavailable. Review findings were fixed (disabled chargers, the choice shown before the move, *Not chosen* only as
+the state, the icon, signal order, the "none" answer). Still open:
+
+- [x] Tests for the choose-car line: `_guess_car` closing the question (`tests/test_history_guess.py`), the answer *Guest car* by
+  button, a car that is no candidate of the charger, the select entity missing (the charger is named without a link)
+  (`tests/test_choose_notification.py`). The car with several chargers is covered in `tests/test_car_charger_select.py`.
+- [x] Tests for the select: a guest's stand-in is *Not chosen*, a choice while nothing is plugged in (shown, lapses), an empty prefix
+  (`select.cjp_charger`), an entity removed by an earlier version comes back unavailable at start, a charger disabled while the car is on it.
+- [x] The three design choices: the choose-car line also right under the status card of the overview, "finding which car is plugged
+  in" (`finding_car_on`, `ChargerUnit.finds_car`: asked-for, no question yet, held, finding on) in both places, and the select as
+  a persistent entity (`unavailable` with one charger, `hide_unavailable` on its row). Tests in `tests/test_choose_notification.py`,
+  `tests/test_car_charger_select.py` and `tests/test_dashboard_bundled_cards.py`. Not seen in a browser: the empty markdown card
+  of the overview takes the same space as the one in the settings view does when nothing is asked
+- [x] A narrower signal for the dashboard state: `SIGNAL_CHARGER_QUESTION` (sent when a question is asked and when it is closed;
+  the cars' *Chargers* sensor listens to it) replaces `SIGNAL_CHARGER_LINKS` there, so nothing reads `automations.yaml` for it.
+- [x] Design (decided by the user): the choose-car line is also right under the status card of the overview, it says "finding which
+  car is plugged in" during the wait, and the select is kept as an entity (`unavailable` with one charger).
+- [x] The backup leaves out the select's state (`select.car_charger`, runtime state, not a setting): `_collect_settings` skips it.
+- [ ] `ha-dev`: no seeded car has several chargers, so the select and a real question (two cars on a charger, as the Tesla and the
+  virtual Citroen: charger 2) were only tested in unit tests. Seed a car with two chargers and try both on the dashboard.
+- [ ] Not checked: the more-info dialog of a select in the status card live (the tap opens it, the dropdown picks the charger).
+  `docs/ai-setup.md` and `docs/ai-upgrade.md` mention the select now.
+
+## Open points from the merge of `develop` (island, live status, curtailment)
+
+(See "From the review of the merge of `develop` ..." above for the first list.) Done: a guest on the charger in live status and in the
+"level does not move" notice, the island test with a shared charger, the docs. Open: the `AGENTS.md` line about `charger_guest()`
+(the wording is shown to the user before it is written), and the seeded `ha-dev` data for island, curtailment and live status.
 
 ## Not yet decided or checked
 

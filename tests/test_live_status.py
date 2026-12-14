@@ -1,5 +1,5 @@
 """The live notification of the charging (engine/control/live_status.py, option notify_live_status, coordinator.py): on by
-default (user decision), started once, updated in place for a new kind of rule, target or 5 points of level, removed when the charging is done,
+default (user decision), started once, updated in place for a new kind of rule, target, departure or 5 points of level, removed when the charging is done,
 the cable is unplugged or the option is turned off, and only ever sent to the Companion App services."""
 from __future__ import annotations
 
@@ -73,8 +73,8 @@ def test_nothing_is_sent_with_the_option_off(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_it_starts_when_the_car_is_plugged_in_with_the_rule_the_level_and_the_target(phone: Phone) -> None:
     [start] = phone.run()
-    assert start["title"] == phone.engine.title
-    assert start["message"] == "☀️Charging on solar power (3680 W)\n40 % → 80 %"
+    assert start["title"] == f"{phone.engine.title}: lader"  # (the test texts are Danish)
+    assert start["message"] == "☀️Charging on solar power (3680 W)\n40 % → mål 80 %"  # (the test texts are Danish)
     assert start["data"] == {"tag": "cjp_cjp_test_charge", "live_update": True, "progress": 40, "progress_max": 80, "critical_text": "40 %"}
     assert phone.engine.live_active
 
@@ -127,6 +127,7 @@ def test_a_level_at_the_target_is_not_done_while_it_still_charges_and_the_bar_en
     phone.run()
     [update] = phone.run(status="charging", level=85.0)  # always charge, a trip or a measurement charges above the max recommended
     assert update["data"]["progress"] == 85 and update["data"]["progress_max"] == 85
+    assert update["message"].endswith("\n85 %") and "mål" not in update["message"]  # the level is not the target
     assert phone.engine.live_active and not phone.engine.live_done
 
 
@@ -174,6 +175,91 @@ def test_an_unplug_between_two_plans_lets_the_next_plug_in_start_again(phone: Ph
     assert not phone.engine.live_done
     phone.engine.charger_plugged = True  # plugged in again before the next plan: the plan never saw it unplugged
     assert len(phone.run(level=40.0)) == 1
+
+
+def test_the_level_lines_come_from_the_texts_of_every_language(phone: Phone) -> None:
+    from custom_components.cable_juice_planner.utils.formatting import load_texts
+
+    words = {"da": "lader", "de": "lädt", "en": "charging", "en-GB": "charging", "pl": "ładowanie", "uk": "заряджання"}
+    departures = {
+        "da": "Afgang {date} kl. {time}", "de": "Abfahrt am {date} um {time}", "en": "Departure {date} at {time}",
+        "en-GB": "Departure {date} at {time}", "pl": "Odjazd {date} o {time}", "uk": "Виїзд {date} о {time}",
+    }
+    for language, goal in {"da": "mål", "de": "Ziel", "en": "target", "en-GB": "target", "pl": "cel", "uk": "ціль"}.items():
+        texts = load_texts(language)
+        assert texts["ui.live_status.title"] == f"{{title}}: {words[language]}", language
+        assert texts["ui.live_status.departure"] == departures[language], language
+        assert texts["ui.live_status.levels"] == f"{{level}} % → {goal} {{target}} %", language
+        assert texts["ui.live_status.level"] == "{level} %", language
+    phone.engine.texts = load_texts("da")
+    [start] = phone.run()
+    assert start["message"].endswith("\n40 % → mål 80 %")
+    [level_only] = phone.run(target=None, level=50.0)
+    assert level_only["message"].endswith("\n50 %")
+
+
+def _at(days: int, hour: int, minute: int = 0) -> datetime.datetime:
+    return datetime.datetime.combine(DAY + datetime.timedelta(days=days), datetime.time(hour, minute))
+
+
+def test_the_next_departure_with_its_date_and_time_is_the_last_line(phone: Phone) -> None:
+    # work_goto is when the car must be ready to drive; the departure as set (work_departure) is what the user knows
+    phone.engine.charging_plan = {0: {"workday": True, "work_goto": _at(1, 6, 40), "work_departure": _at(1, 7, 0)}}
+    [start] = phone.run()
+    assert start["message"] == f"☀️Charging on solar power (3680 W)\n40 % → mål 80 %\nAfgang {_at(1, 7).strftime('%d/%m')} kl. 07:00"
+    assert start["data"]["critical_text"] == "40 %"  # the big number stays the level
+
+
+def test_the_departure_shows_without_a_level_and_a_trip_counts_too(phone: Phone) -> None:
+    phone.engine.charging_plan = {0: {"trip": True, "trip_goto": _at(3, 8, 30)}}
+    [start] = phone.run(level=None)
+    assert start["message"].endswith(f"(3680 W)\nAfgang {_at(3, 8, 30).strftime('%d/%m')} kl. 08:30")
+
+
+def test_the_earliest_departure_after_now_is_shown_and_a_departure_that_has_passed_is_not(phone: Phone) -> None:
+    phone.engine.charging_plan = {
+        0: {"workday": True, "work_goto": _at(0, 8), "work_departure": _at(0, 8)},  # 11:00 now: gone
+        1: {"workday": True, "work_goto": _at(2, 7), "work_departure": _at(2, 7)},
+        2: {"trip": True, "trip_goto": _at(1, 18)},
+    }
+    [start] = phone.run()
+    assert start["message"].endswith(f"Afgang {_at(1, 18).strftime('%d/%m')} kl. 18:00")
+
+
+def test_a_new_departure_updates_the_notification_in_place_and_none_leaves_the_line_out(phone: Phone) -> None:
+    phone.engine.charging_plan = {0: {"workday": True, "work_goto": _at(1, 7), "work_departure": _at(1, 7)}}
+    phone.run()
+    assert phone.run() == []  # the same departure: nothing new
+    phone.engine.charging_plan = {0: {"workday": True, "work_goto": _at(1, 9), "work_departure": _at(1, 9)}}
+    [moved] = phone.run()
+    assert moved["data"]["tag"] == "cjp_cjp_test_charge" and moved["message"].endswith("kl. 09:00")
+    phone.engine.charging_plan = {}
+    [none] = phone.run()
+    assert "Afgang" not in none["message"]
+
+
+def test_a_departure_that_passes_gives_one_update_to_the_next_one_or_to_none(phone: Phone) -> None:
+    phone.engine.charging_plan = {
+        0: {"workday": True, "work_goto": _at(0, 11, 7), "work_departure": _at(0, 11, 7)},  # the plan runs 11:05, 11:10, 11:15
+        1: {"trip": True, "trip_goto": _at(1, 18)},
+    }
+    [start] = phone.run()
+    assert "kl. 11:07" in start["message"]
+    [passed] = phone.run()
+    assert passed["message"].endswith(f"Afgang {_at(1, 18).strftime('%d/%m')} kl. 18:00")
+    assert phone.run() == []
+    phone.engine.charging_plan = {0: {"workday": True, "work_goto": _at(0, 11, 22), "work_departure": _at(0, 11, 22)}}
+    [again] = phone.run()  # 11:20: a new departure
+    assert "kl. 11:22" in again["message"]
+    [last] = phone.run()  # 11:25: the only departure has passed
+    assert "Afgang" not in last["message"] and phone.run() == []
+
+
+def test_no_departure_is_shown_when_the_plan_is_off(phone: Phone, monkeypatch: pytest.MonkeyPatch) -> None:
+    phone.engine.charging_plan = {0: {"workday": True, "work_goto": _at(1, 7), "work_departure": _at(1, 7)}}
+    monkeypatch.setattr(phone.engine, "plan_disabled", lambda: True)  # Always charge / Do not charge
+    [start] = phone.run()
+    assert "Afgang" not in start["message"]
 
 
 def test_a_minus_sign_in_a_price_is_no_new_kind_of_rule() -> None:

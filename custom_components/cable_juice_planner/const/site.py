@@ -107,6 +107,7 @@ METHOD_PLUG_SENSOR = "plug_sensor"
 METHOD_ONLY_CANDIDATE = "only_candidate"
 METHOD_TRIAL_CHARGE = "trial_charge"
 METHOD_HISTORY = "history"
+METHOD_EXCLUDED = "excluded"  # the only car that tells nothing of itself, the others reported being away after the plug-in
 METHOD_GUEST = "guest"  # the user said a guest's car is plugged in
 CAR_NONE = "none"  # the option of the charger's select: no car chosen
 CAR_GUEST = "guest"  # the option of the charger's select: a guest's car, charged by the last chosen car's manual switches
@@ -121,6 +122,8 @@ CHARGER_FACING_ATTRIBUTES = (
 # the sensors that identify a physical charger
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
+# the question "which car is plugged in?" opened or closed: only what shows it (the Chargers sensor of the cars) listens
+SIGNAL_CHARGER_QUESTION = "cable_juice_planner_charger_question"
 CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
 CONF_OTHER_CHARGERS = "other_chargers"  # the same: further chargers the car can use
 CHARGER_KEEP = "keep"  # a car without a charger link: change nothing about which charger it has

@@ -9,6 +9,7 @@
       "selected": "{car} chosen on {charger}",
       "selected_guest": "Guest car on {charger}: charge it with the manual switches of {car}",
       "assumed": "No answer for an hour: {car} is assumed on {charger}, as it usually is at this time of the week. Wrong? Choose the car in the select",
+      "assumed_away": "{car} is assumed on {charger}: the other cars are away from home or plugged in elsewhere. Wrong? Choose the car in the select",
       "guest_moved": "{car} was found at {found}. The guest car at {charger} goes on being charged with the manual switches of {substitute}."
     },
     "charger_upgrade": {
@@ -321,6 +322,12 @@
       "action_open": "Open",
       "action_plan": "Show charging plan",
       "action_manual": "Manual charging"
+    },
+    "live_status": {
+      "title": "{title}: charging",
+      "levels": "{level} % → target {target} %",
+      "level": "{level} %",
+      "departure": "Departure {date} at {time}"
     },
     "startup": {
       "configuration": {
@@ -748,9 +755,10 @@
     "battery_level": "Battery level",
     "planned_charging": "Planned charging",
     "section_chargers": "Charger",
-    "help_chargers": "Shows the chargers this car is linked to. Each charger has its own entry under Settings → Devices & services → Cable Juice Planner, where its sensors and limits can be changed. Cars with the same charger sensors share a charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger. Until it is known, charging is stopped. A car can use several chargers at home: choose them under the car's Charger options. It plans with its default charger and takes over another charger's sensors and limits while it is plugged in there. Give each charger its own automation with the charger's action sensor. When a guest's car is plugged in on a charger, the charger is shown here: the car that was chosen last on it then charges the guest with its manual switches only, and plans nothing for itself meanwhile. While a charger waits for you to choose the plugged-in car (the question on your phone), it is listed here with a link to its select.",
+    "help_chargers": "Shows the chargers this car is linked to. Each charger has its own entry under Settings → Devices & services → Cable Juice Planner, where its sensors and limits can be changed. Cars with the same charger sensors share a charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger. Until it is known, charging is stopped. A car can use several chargers at home: choose them under the car's Charger options. It plans with its default charger and takes over another charger's sensors and limits while it is plugged in there. Give each charger its own automation with the charger's action sensor. When a guest's car is plugged in on a charger, the charger is shown here: the car that was chosen last on it then charges the guest with its manual switches only, and plans nothing for itself meanwhile. While a charger waits for you to choose the plugged-in car (the question on your phone), it is listed here with a link to its select. Before it asks, while the cars are given time to report, it says that the car is being found. The same line is shown under the status on the overview.",
     "guest_on": "Guest car plugged in on:",
     "choose_car_on": "Which car is plugged in? Choose it on:",
+    "finding_car_on": "Finding which car is plugged in on:",
     "section_charger_test": "Test my charger automation",
     "section_price_check": "Price check",
     "price_check_show": "Show the price check",

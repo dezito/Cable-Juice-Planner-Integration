@@ -442,9 +442,12 @@ for it at startup and notify you.
     the time it began and the power before and after. At most once a day each. Not during the charger test.
   - **Live status of the charging** (also default on): one live notification (iPhone Live Activity, Android Live
     Update) while the car is plugged in and not done, with the charging rule, the car's level and its target (the max
-    recommended level; the bar ends at the level when it charges above it, for a trip for instance). Not shown with
-    another car on the charger, and a car without its integration has no level before one is entered. It is
-    updated in place when the kind of rule, the target or the level (5 points) changes, never for a change of power,
+    recommended level; the bar ends at the level when it charges above it, for a trip for instance, and the text then
+    shows the level alone) and the next departure of the plan (date and time as you set it; left out when the plan has
+    none or the charging is *Always charge* or *Do not charge*). Not shown while a
+    guest's car is on the charger (*Guest car*, chosen on the charger) or another car is plugged in on it, and a car without its
+    integration has no level before one is entered. It is
+    updated in place when the kind of rule, the target, the departure or the level (5 points) changes, never for a change of power,
     and removed when the charging is done, the cable is unplugged or the option is turned off. After done, no new one
     starts before the next plug-in; a plug status that is not known changes nothing. It is only sent to the Companion
     App services (`notify.mobile_app_*`, all of them when the notify list is empty), never to another service. It needs
@@ -463,7 +466,7 @@ for it at startup and notify you.
     on *Simulate battery level while charging* (with it on, the plan already follows the meter, and the text says so). Once per time (24 hours); a new level starts again. Never when the car reported
     itself within 30 minutes, when the car is near its charge limit, or when the level or the meter has no number now (a
     remembered one counts for nothing). A restart or a new meter starts the count again, so it delays the notice and never
-    sends a false one. Without a location entity for the car, a guest car on the charger cannot be told apart from your own. It only tells: the plan and the level it uses are the same with or without it.
+    sends a false one. A guest's car cannot be told apart from your own by the location entity alone: choose *Guest car* on the charger when it offers it (only on a charger that more than one car can use, while something is plugged in; the question on the phone has a button for it), and nothing is told for your own car meanwhile. On a charger with one car a guest cannot be told apart from your own. It only tells: the plan and the level it uses are the same with or without it.
   - **Charging loss has risen:** the kWh from the charger per 1 % at 4 kW or more over the last 30 days (at least 3
     measurements and 20 %) is at least 15 % above the months 3 to 6 back (at least 5 measurements and 40 %). Cold
     weather raises it too. When the same months a year earlier (12 and 13 months back) have as many measurements, the

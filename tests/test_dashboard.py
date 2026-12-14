@@ -113,6 +113,21 @@ async def test_the_dashboard_setup_reads_the_integration_of_the_forecast_sensor(
     assert seen == ["forecast_solar"]
 
 
+async def test_the_dashboard_setup_builds_the_row_of_the_cars_charger_select(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The select of the charger the car is on exists only for a car with several chargers and comes and goes without a new
+    dashboard: its row is always built (the status card shows a row only while the entity has a state)."""
+    from custom_components.cable_juice_planner.management import dashboard_build
+
+    seen: list[set[str]] = []
+    monkeypatch.setattr(dashboard_build, "render_dashboard", lambda config, prefix, entry_id, existing, *args: seen.append(set(existing)) or "")
+    monkeypatch.setattr(dashboard_build, "_write_if_changed", lambda path, content: False)
+    hass.data[LOVELACE_DATA] = SimpleNamespace(dashboards={})
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    await dashboard_build.async_setup_dashboard(hass, entry, const.build_config(dict(entry.options)), "test")
+    assert "select.cjp_test_charger" in seen[0] and hass.states.get("select.cjp_test_charger") is None
+
+
 def test_dashboard_for_a_car_without_solar() -> None:
     config = const.build_config({**OPTIONS, "language": "da"})
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.price"}

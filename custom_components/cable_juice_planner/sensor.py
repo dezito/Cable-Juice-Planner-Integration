@@ -27,6 +27,7 @@ from .const import (
     MANUFACTURER,
     SENSOR_DEFS,
     SIGNAL_CHARGER_LINKS,
+    SIGNAL_CHARGER_QUESTION,
     SIGNAL_SITE_UPDATE,
     SIGNAL_UPDATE,
     SITE_ALLOCATED_KEY,
@@ -408,6 +409,17 @@ class CJPCarChargersSensor(CJPLinkSensor):
     def __init__(self, entry, coordinator: CJPCoordinator) -> None:
         super().__init__(entry, "car_chargers", f"sensor.{coordinator.object_prefix}_chargers")
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # a charger that asks which car is plugged in (choose_car_on) changes nothing of the links
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_QUESTION, self._update))
+
     def _names(self) -> list[str]:
         return [charger.title for charger in chargers_of(self.hass, self.entry)]
 
@@ -427,7 +439,16 @@ class CJPCarChargersSensor(CJPLinkSensor):
             if isinstance(getattr(charger, "runtime_data", None), ChargerUnit) and charger.runtime_data.asks_about(self.entry.entry_id)
             and any(car.entry_id == self.entry.entry_id for car in candidate_cars(self.hass, charger.entry_id))
         ]
-        return {"default_charger": titles.get(default), "current_charger": titles.get(current), "guest_on": guest_on, "choose_car_on": choose}
+        # the chargers that look for the car before they ask (the wait for the cars to report, the trial charge)
+        finding = [
+            charger.title for charger in chargers
+            if isinstance(getattr(charger, "runtime_data", None), ChargerUnit) and charger.runtime_data.finds_car(self.entry.entry_id)
+            and any(car.entry_id == self.entry.entry_id for car in candidate_cars(self.hass, charger.entry_id))
+        ]
+        return {
+            "default_charger": titles.get(default), "current_charger": titles.get(current), "guest_on": guest_on,
+            "choose_car_on": choose, "finding_car_on": finding,
+        }
 
 
 class CJPSiteChargersSensor(CJPLinkSensor):

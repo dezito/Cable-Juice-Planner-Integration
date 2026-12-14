@@ -39,6 +39,20 @@ async def _settle(hass: HomeAssistant) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
+async def test_the_charger_the_car_is_on_is_no_setting_of_the_backup(hass: HomeAssistant) -> None:
+    """select.car_charger is where the car is plugged in now (runtime state): never written, so a restore does not look for it."""
+    from homeassistant.helpers import entity_registry as er
+
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for unique_id, entity_id in ((f"{entry.entry_id}_car_charger", "select.cjp_x_charger"), (f"{entry.entry_id}_charging_method", "select.cjp_x_method")):
+        registry.async_get_or_create("select", DOMAIN, unique_id, suggested_object_id=entity_id.split(".")[1], config_entry=entry)
+        hass.states.async_set(entity_id, "Charger 1")
+    settings = backup._collect_settings(hass, entry.entry_id)
+    assert "select.car_charger" not in settings and settings.get("select.charging_method") == "Charger 1"
+
+
 async def test_stored_state_of_an_unloaded_entity(hass: HomeAssistant) -> None:
     mock_restore_cache(hass, [State(SWITCH, "on")])
     assert async_get_stored_state(hass, SWITCH).state.state == "on"

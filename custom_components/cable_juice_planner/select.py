@@ -6,7 +6,6 @@ from typing import Any
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
@@ -42,30 +41,16 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         return
     coordinator: CJPCoordinator = entry.runtime_data
     async_add_entities(CJPSelect(coordinator, key, info) for key, info in SELECT_SETTINGS.items())
-    # the charger of the car is only there while the car has several chargers to choose between (no entity, no tile on the dashboard)
-    charger_select: CJPCarChargerSelect | None = None
-
-    @callback
-    def _sync_charger_select() -> None:
-        nonlocal charger_select
-        several = len([charger for charger in chargers_of(hass, entry) if not charger.disabled_by]) > 1
-        if several and charger_select is None:
-            charger_select = CJPCarChargerSelect(entry, coordinator)
-            async_add_entities([charger_select])
-        elif not several:
-            # the entity goes with its registry entry (also one left from before: it would show as unavailable)
-            registry = er.async_get(hass)
-            if entity_id := registry.async_get_entity_id("select", DOMAIN, f"{entry.entry_id}_car_charger"):
-                registry.async_remove(entity_id)
-            charger_select = None
-
-    _sync_charger_select()
-    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHARGER_LINKS, _sync_charger_select))
+    # the charger of the car is always there, but available only while the car has several chargers to choose between: the
+    # entity is kept (not removed with its registry entry) so that a name or an area the user gave it is not lost when a
+    # charger is added or taken away
+    async_add_entities([CJPCarChargerSelect(entry, coordinator)])
 
 
 class CJPCarChargerSelect(SelectEntity):
-    """The charger a car is plugged in on, and a way to say it (the car's dashboard, the status card of the overview). Only a
-    car with several chargers has it: with one there is nothing to choose.
+    """The charger a car is plugged in on, and a way to say it (the car's dashboard, the status card of the overview). It is
+    available only for a car with several chargers (with one there is nothing to choose): else it is unavailable, and the
+    status card leaves its row out.
 
     The state is the charger that has this car as its plugged-in car and "none" while no charger has (a car alone on its
     default charger is always on it, like on the charger's own select). Choosing a charger is the same as choosing the car on the charger's
@@ -108,6 +93,10 @@ class CJPCarChargerSelect(SelectEntity):
                 label = f"{name} ({number})"
             chargers[label] = charger.entry_id
         return chargers
+
+    @property
+    def available(self) -> bool:
+        return len(self._chargers()) > 1
 
     @property
     def options(self) -> list[str]:
@@ -184,7 +173,7 @@ class CJPActiveCarSelect(SelectEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """How the car was chosen (manual, plug_sensor, only_candidate, ...): None when nothing was chosen by anyone."""
+        """How the car was chosen (manual, plug_sensor, only_candidate, excluded, ...): None when nothing was chosen by anyone."""
         active = active_car_id(self.hass, self.entry.entry_id)
         chosen = self.entry.data.get(CONF_ACTIVE_CAR)
         return {"method": self.entry.data.get(CONF_ACTIVE_CAR_METHOD) if active is not None and active == chosen else None}

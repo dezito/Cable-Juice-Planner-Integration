@@ -180,3 +180,17 @@ def test_the_week_is_a_circle_for_the_log() -> None:
     # Tuesday 00:45 (a week on) is within three hours of Monday 23:30 but not of Monday 12:00
     found = log.same_weekday(now + datetime.timedelta(weeks=0), weeks=12, window_minutes=180)
     assert [item["car"] for item in found] == ["a"]
+
+
+async def test_the_guess_takes_the_question_off_the_dashboards(hass: HomeAssistant, freezer) -> None:
+    from .test_choose_notification import _choose_car_on
+
+    charger, cars = await _setup(hass)
+    _seed(charger, cars[1].entry_id, [1, 2, 3, 4])
+    await _ask(hass, freezer, charger)
+    await hass.async_block_till_done()
+    assert all(value for value in _choose_car_on(hass).values())
+    await _later(hass, freezer, 61)
+    await hass.async_block_till_done()
+    assert active_car_id(hass, charger.entry_id) == cars[1].entry_id and all(value == [] for value in _choose_car_on(hass).values())
+    await _unload(hass, cars)
