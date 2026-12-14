@@ -304,6 +304,12 @@
       "action_plan": "Ladeplan anzeigen",
       "action_manual": "Manuelles Laden"
     },
+    "live_status": {
+      "title": "{title}: lädt",
+      "levels": "{level} % → Ziel {target} %",
+      "level": "{level} %",
+      "departure": "Abfahrt am {date} um {time}"
+    },
     "startup": {
       "configuration": {
         "header": "Konfiguration",

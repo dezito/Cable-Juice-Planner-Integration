@@ -595,10 +595,13 @@ place and extend them to new code:
   not before the 90–100 % level has 3 charges, because the entered level may be wrong. The power never changes the
   virtual level.
 - Live notification of the charging (`engine/control/live_status.py`, option `notify_live_status`, **on by default: user decision**,
-  only in the config flow): one iPhone Live Activity / Android Live Update with the charging rule, the level and the target. It is
+  only in the config flow): one iPhone Live Activity / Android Live Update with the charging rule, the level and the target, and the next departure of the plan (date and
+  time as the user set it, from `ReadinessMixin._departures` like the departure notices, looked up 14 days ahead; left out when the plan
+  has none or is off). Title, level lines and the departure line are the texts `ui.live_status.{title,levels,level,departure}` in every
+  language; when a level over the target is shown (the bar ends at the level) the text is the plain level, never "target". It is
   never sent through `my_notify` (its 1-hour dedupe, and the `send_message` fallback drops `data`): `JobResult.live_updates` goes to
   `notify.mobile_app_*` services only (`CJPCoordinator.live_update_services`), never to a group or another service that would show
-  "clear_notification" as text. Updates only for a new kind of rule (the text without its numbers), a new target or 5 points of
+  "clear_notification" as text. Updates only for a new kind of rule (the text without its numbers), a new target, a new departure or 5 points of
   level; removed (`clear_notification` with the tag, no title) when done, unplugged or the option is turned off. Done = the
   charger says completed, or the level is at the max recommended level with nothing charging and no plan day that charges above it
   (trip); a level over the target while it charges keeps it on (bar ends at the level). Not shown for another car on the charger

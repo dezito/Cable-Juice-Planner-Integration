@@ -420,9 +420,11 @@ for it at startup and notify you.
     the time it began and the power before and after. At most once a day each. Not during the charger test.
   - **Live status of the charging** (also default on): one live notification (iPhone Live Activity, Android Live
     Update) while the car is plugged in and not done, with the charging rule, the car's level and its target (the max
-    recommended level; the bar ends at the level when it charges above it, for a trip for instance). Not shown with
+    recommended level; the bar ends at the level when it charges above it, for a trip for instance, and the text then
+    shows the level alone) and the next departure of the plan (date and time as you set it; left out when the plan has
+    none or the charging is *Always charge* or *Do not charge*). Not shown with
     another car on the charger, and a car without its integration has no level before one is entered. It is
-    updated in place when the kind of rule, the target or the level (5 points) changes, never for a change of power,
+    updated in place when the kind of rule, the target, the departure or the level (5 points) changes, never for a change of power,
     and removed when the charging is done, the cable is unplugged or the option is turned off. After done, no new one
     starts before the next plug-in; a plug status that is not known changes nothing. It is only sent to the Companion
     App services (`notify.mobile_app_*`, all of them when the notify list is empty), never to another service. It needs

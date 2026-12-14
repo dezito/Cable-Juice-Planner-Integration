@@ -304,6 +304,12 @@
       "action_plan": "Показати план заряджання",
       "action_manual": "Ручне заряджання"
     },
+    "live_status": {
+      "title": "{title}: заряджання",
+      "levels": "{level} % → ціль {target} %",
+      "level": "{level} %",
+      "departure": "Виїзд {date} о {time}"
+    },
     "startup": {
       "configuration": {
         "header": "Конфігурація",
