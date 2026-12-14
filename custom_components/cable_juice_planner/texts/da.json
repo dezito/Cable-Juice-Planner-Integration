@@ -304,6 +304,12 @@
       "action_plan": "Vis ladeplanen",
       "action_manual": "Manuel opladning"
     },
+    "live_status": {
+      "title": "{title}: lader",
+      "levels": "{level} % → mål {target} %",
+      "level": "{level} %",
+      "departure": "Afgang {date} kl. {time}"
+    },
     "startup": {
       "configuration": {
         "header": "Konfiguration",

@@ -1,8 +1,9 @@
 """One live notification for the charging (``notify_live_status``): an iPhone Live Activity or an Android Live Update.
 
-While the car is plugged in and not done, the notification shows the charging rule, the battery level and the target. It is
-sent once at the start and updated in place (the same tag) when the kind of rule changes, the target changes or the level has
-moved 5 points; never for a change of power or of a number in the rule text. It is removed (``clear_notification``) when the
+While the car is plugged in and not done, the notification shows the charging rule, the battery level and the target, and the
+next departure of the plan (date and time as the user set it, the one the departure notices use; left out when the plan has none
+or is off). It is sent once at the start and updated in place (the same tag) when the kind of rule changes, the target changes,
+the departure changes or the level has moved 5 points; never for a change of power or of a number in the rule text. It is removed (``clear_notification``) when the
 charging is done or the cable is unplugged, and when the option is turned off. "Done" is the charger saying completed, or the
 level at the target (the max recommended level) with nothing charging and no plan day that charges above it (a trip may);
 a level over the target while it still charges keeps it on, and the bar then ends at the level. After "done" no new one
@@ -14,6 +15,7 @@ restart (or turning the option off, which reloads) can still remove it.
 """
 from __future__ import annotations
 
+import datetime
 import logging
 import math
 import re
@@ -24,6 +26,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # the level moved this many points since the last one sent
 LIVE_LEVEL_STEP = 5.0
+# the plan looks this far ahead for the departure to show (the plan itself is shorter)
+_DEPARTURE_LOOKAHEAD_DAYS = 14
 # the Companion App's tag: letters, digits, hyphens and underscores, 64 characters at most
 LIVE_TAG_MAX = 64
 _NUMBERS = re.compile(r"-?\d+(?:[.,:]\d+)*")
@@ -80,16 +84,19 @@ class ControlLiveStatus:
             self._live_clear()
             self._live_set(done=True)
             return
-        if level is not None and target is not None and level > target:
+        over_target = level is not None and target is not None and level > target
+        if over_target:
             target = level  # it still charges (or a trip needs more): the bar ends at the level, never over 100 %
         if self.live_done:
             return
         text = self.last_charging_rule_text or ""
         kind = rule_kind(text)
+        departure = self._live_next_departure()
         changed = (
             not self.live_active
             or kind != self.live_kind
             or target != self.live_target
+            or departure != self.live_departure
             or (level is not None and (self.live_level is None or abs(level - self.live_level) >= LIVE_LEVEL_STEP))
         )
         if not changed or not text:
@@ -98,13 +105,28 @@ class ControlLiveStatus:
         message = text
         if level is not None and target is not None:
             data.update(progress=int(round(level)), progress_max=int(round(target)), critical_text=f"{level:.0f} %")
-            message = f"{text}\n{level:.0f} % → {target:.0f} %"
+            if over_target:  # the bar ends at the level, but that level is not the target: the text must not call it one
+                message = f"{text}\n{self.t('ui.live_status.level', level=f'{level:.0f}')}"
+            else:
+                message = f"{text}\n{self.t('ui.live_status.levels', level=f'{level:.0f}', target=f'{target:.0f}')}"
         elif level is not None:
             data["critical_text"] = f"{level:.0f} %"
-            message = f"{text}\n{level:.0f} %"
-        self._out.live_updates.append({"message": message, "title": self.title, "data": data})
-        self.live_kind, self.live_target, self.live_level = kind, target, level
+            message = f"{text}\n{self.t('ui.live_status.level', level=f'{level:.0f}')}"
+        if departure is not None:
+            message += "\n" + self.t("ui.live_status.departure", date=departure.strftime("%d/%m"), time=departure.strftime("%H:%M"))
+        self._out.live_updates.append({"message": message, "title": self.t("ui.live_status.title", title=self.title), "data": data})
+        self.live_kind, self.live_target, self.live_level, self.live_departure = kind, target, level, departure
         self._live_set(active=True)
+
+    def _live_next_departure(self) -> datetime.datetime | None:
+        """The next departure in the plan as the user set it (work or trip), the one the departure notices use; None when the plan has none."""
+        if self.plan_disabled():  # Always charge and Do not charge: there is no plan to leave by
+            return None
+        now = self.now()
+        plan = getattr(self, "charging_plan", None) or {}
+        days = [plan[day] for day in sorted(key for key in plan if isinstance(key, int)) if isinstance(plan[day], dict)]
+        found = self._departures(now, days, now + datetime.timedelta(days=_DEPARTURE_LOOKAHEAD_DAYS))
+        return found[0][2] if found else None
 
     def _live_plan_above_target(self) -> bool:
         """A plan day with a trip that charges above the max recommended level (readiness._plan_cap): not done at the target."""
@@ -116,7 +138,7 @@ class ControlLiveStatus:
         if not self.live_active:
             return
         self._out.live_updates.append({"message": "clear_notification", "data": {"tag": live_tag(self.name)}})
-        self.live_kind = self.live_target = self.live_level = None
+        self.live_kind = self.live_target = self.live_level = self.live_departure = None
         self._live_set(active=False)
 
     def _live_set(self, active: bool | None = None, done: bool | None = None) -> None:

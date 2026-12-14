@@ -212,6 +212,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.live_kind: str | None = None
         self.live_target: float | None = None
         self.live_level: float | None = None
+        self.live_departure: datetime.datetime | None = None
         # amps asked for before the site limit (site_limit re-applies them)
         self.requested_charger_amps = [0, 0, 0]
         self.requested_circuit_amps = [0, 0, 0]

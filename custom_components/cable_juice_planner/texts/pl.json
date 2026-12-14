@@ -304,6 +304,12 @@
       "action_plan": "Pokaż plan ładowania",
       "action_manual": "Ręczne ładowanie"
     },
+    "live_status": {
+      "title": "{title}: ładowanie",
+      "levels": "{level} % → cel {target} %",
+      "level": "{level} %",
+      "departure": "Odjazd {date} o {time}"
+    },
     "startup": {
       "configuration": {
         "header": "Konfiguracja",

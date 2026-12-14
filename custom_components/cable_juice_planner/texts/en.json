@@ -304,6 +304,12 @@
       "action_plan": "Show charging plan",
       "action_manual": "Manual charging"
     },
+    "live_status": {
+      "title": "{title}: charging",
+      "levels": "{level} % → target {target} %",
+      "level": "{level} %",
+      "departure": "Departure {date} at {time}"
+    },
     "startup": {
       "configuration": {
         "header": "Configuration",
