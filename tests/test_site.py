@@ -855,6 +855,84 @@ async def test_overload_without_a_car_to_limit_is_not_checked_again(hass: HomeAs
     await site.async_stop()
 
 
+async def _metered_power_site(hass: HomeAssistant, house: float):
+    """Fuse 25 A, margin 1 A (24 A per phase for the cars and the battery), phase sensors in A, both cars asking for 8 A."""
+    phases = {f"phase_l{i}_entity_id": f"sensor.grid_l{i}" for i in (1, 2, 3)}
+    for entity_id in phases.values():
+        hass.states.async_set(entity_id, str(house), {"unit_of_measurement": "A"})
+    site, cars = await _power_site(hass, **phases)
+    site.update_from_result(cars["a"], _result([8, 8, 8]))
+    site.update_from_result(cars["b"], _result([8, 8, 8]))
+    return site, cars
+
+
+async def test_a_phase_between_the_fuse_less_the_margin_and_the_fuse_limits_the_last_car(hass: HomeAssistant) -> None:
+    """Fuse 25 A less 1 A margin: a phase that the cars and the home battery load to more than 24 A is limited at once, not
+    first above 25 A (the margin is not a buffer for the load: the budget of the cars is the same 24 A)."""
+    site, cars = await _metered_power_site(hass, house=20)
+    site._check_overload()
+    assert getattr(cars["b"], "limited", 0) == 0  # 20 A of 24 A
+    hass.states.async_set("sensor.grid_l3", "24", {"unit_of_measurement": "A"})
+    site._check_overload()
+    assert getattr(cars["b"], "limited", 0) == 0  # exactly at the limit is within it
+    hass.states.async_set("sensor.grid_l3", "24.5", {"unit_of_measurement": "A"})  # above 24 A, below the fuse of 25 A
+    site._check_overload()
+    assert cars["b"].limited == 1  # the last car, at once
+    assert getattr(cars["a"], "limited", 0) == 0
+    assert site._overload_recheck is not None  # and checked again while still too much
+    await site.async_stop()
+
+
+async def test_a_load_above_the_fuse_less_the_margin_without_a_car_to_limit_is_not_checked_again(hass: HomeAssistant) -> None:
+    """The house alone (the battery's start before a car has current) above 24 A: nothing for CJP to limit, no endless rechecks."""
+    site, cars = await _metered_power_site(hass, house=24.5)
+    site.update_from_result(cars["a"], _result([0, 0, 0]))
+    site.update_from_result(cars["b"], _result([0, 0, 0]))
+    site._check_overload()
+    assert getattr(cars["a"], "limited", 0) == 0 and getattr(cars["b"], "limited", 0) == 0
+    assert site._overload_recheck is None
+    await site.async_stop()
+
+
+async def test_without_phase_sensors_the_chargers_power_is_checked_against_the_fuse_less_the_margin(hass: HomeAssistant) -> None:
+    """Fuse 25 A, margin 1 A, no phase sensors: the house counts as 0 A and the chargers' power is the measurement."""
+    site, cars = await _power_site(hass)
+    assert not site._metered()
+    site.update_from_result(cars["a"], _result([16, 16, 16]))
+    site.update_from_result(cars["b"], _result([8, 8, 8]))
+    _ramped(site, "a")
+    _ramped(site, "b")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    hass.states.async_set(POWER_B, str(3 * 8 * 230), W)
+    site._check_overload()
+    assert getattr(cars["b"], "limited", 0) == 0  # 24 A of 24 A
+    site.update_from_result(cars["b"], _result([8.5, 8.5, 8.5]))
+    _ramped(site, "b")
+    hass.states.async_set(POWER_B, str(3 * 85 * 23), W)  # 8.5 A: 24.5 A together, above 24 A and below the fuse of 25 A
+    await hass.async_block_till_done()
+    assert cars["b"].limited >= 1  # 24.5 A of 24 A: the last car is limited (by the raise or the power event, both check)
+    assert getattr(cars["a"], "limited", 0) == 0
+    for cancel in site._pending.values():
+        cancel()
+    site._pending.clear()
+    await site.async_stop()
+
+
+async def test_the_overload_check_uses_the_island_limit_less_the_margin(hass: HomeAssistant) -> None:
+    """Islanded the limit is what the system gives without the grid, less the margin (fuse() already holds both)."""
+    site, cars = await _metered_power_site(hass, house=10)
+    site.config["offgrid_limit"] = 12.0
+    site._grid_off = True
+    assert site.islanded() and site.fuse() == [11.0, 11.0, 11.0]
+    before = getattr(cars["b"], "limited", 0)
+    site._last_overload.clear()
+    site._limit_on_overload([11.0, 11.0, 11.0])  # at the limit
+    assert getattr(cars["b"], "limited", 0) == before
+    site._limit_on_overload([11.5, 10.0, 10.0])  # above 11 A, below the island limit of 12 A
+    assert cars["b"].limited == before + 1
+    await site.async_stop()
+
+
 async def test_circuit_sum_is_at_most_the_fuse(circuit_site) -> None:
     """b got the 16 A a doesn't draw: the circuit limit stays at the fuse, so it holds both if a starts."""
     site, cars = circuit_site
@@ -1398,8 +1476,95 @@ async def test_home_battery_first_may_take_what_the_cars_draw(hass: HomeAssistan
     assert site.home_battery_share() == [0.0, 0.0, 0.0]
     # a draw that is not known now gives the battery nothing (no stale reading)
     site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    _ramped(site, "a")  # past the ramp-up: the first minutes of a raise keep the not yet drawn current free, see below
     _make_stale(hass, POWER_A)
     assert site.home_battery_share() == [0.0, 0.0, 0.0]
+    await site.async_stop()
+
+
+async def test_home_battery_first_leaves_the_current_a_car_was_just_given_and_does_not_draw_yet(hass: HomeAssistant) -> None:
+    """A car that was just given 16 A and has not started to draw: a battery that starts now would take current the car draws
+    a minute later, and the phase would go above the fuse less the margin. During the ramp-up the not yet drawn part is kept
+    free; the battery still takes what the car draws."""
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    assert site.home_battery_share() == pytest.approx([-16.0, -16.0, -16.0])  # nothing drawn yet
+    hass.states.async_set(POWER_A, WATT_8A, W)
+    # the 8 A it does not draw yet are kept free (not offset by the 8 A it draws: BattMind's start only sees a phase below 0)
+    assert site.home_battery_share() == pytest.approx([-8.0, -8.0, -8.0])
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx([16.0, 16.0, 16.0])  # all drawn: nothing left to keep free
+    # a reading that is not known now keeps all of it free, like a car ahead of the battery
+    _make_stale(hass, POWER_A)
+    assert site.home_battery_share() == pytest.approx([-16.0, -16.0, -16.0])
+    # past the ramp-up a car that draws less than it was given for good (tapering, full) holds nothing back
+    hass.states.async_set(POWER_A, WATT_8A, W)
+    _ramped(site, "a")
+    assert site.home_battery_share() == pytest.approx([8.0, 8.0, 8.0])
+    # a new raise (a higher request) opens the ramp-up again: 8 A drawn of the 16 A it is given now
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16]))
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    assert site.home_battery_share() == pytest.approx([-8.0, -8.0, -8.0])
+    # a car ahead of the battery (cars first) is not changed by it
+    assert site.home_battery_share("cars_first") == pytest.approx([-8.0, -8.0, -8.0])
+    await site.async_stop()
+
+
+async def test_what_one_car_draws_does_not_cancel_the_current_another_car_was_just_given(hass: HomeAssistant) -> None:
+    """BattMind sees the sum per phase: the 16 A car a draws must not hide that car b was just given 8 A it does not draw yet
+    (the incident: a charging car, a car that starts and the battery's start in the same minute)."""
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    _ramped(site, "a")
+    assert site.home_battery_share() == pytest.approx([16.0, 16.0, 16.0])  # a alone: the battery may take it
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))
+    hass.states.async_set(POWER_B, "0", W)
+    assert site.home_battery_share() == pytest.approx([-8.0, -8.0, -8.0])  # not +8: b's 8 A are kept free
+    _ramped(site, "b")
+    assert site.home_battery_share() == pytest.approx([16.0, 16.0, 16.0])  # b past its ramp-up draws nothing for good
+    await site.async_stop()
+
+
+async def test_a_charger_a_little_under_its_setpoint_does_not_hide_what_the_cars_draw(hass: HomeAssistant) -> None:
+    """A charger draws 15.8 A of the 16 A it was given: 0.2 A kept free is the charger's tolerance, not a reservation, so the
+    battery still gets what the cars draw (a charging battery would else be cut instead of the car limited)."""
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16], urgent=True))
+    hass.states.async_set(POWER_A, str(3 * 158 * 23), W)  # 15.8 A, just raised
+    assert site.home_battery_share() == pytest.approx([15.6, 15.6, 15.6])
+    _ramped(site, "a")
+    assert site.home_battery_share() == pytest.approx([15.8, 15.8, 15.8])
+    # an urgent car that draws 15.8 of its wish of 16 A: the other car's draw (8 A) is not hidden by its 0.2 A either
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))
+    _ramped(site, "b")
+    hass.states.async_set(POWER_B, WATT_8A, W)
+    assert site.home_battery_share("urgent_cars_first") == pytest.approx([7.8, 7.8, 7.8])
+    # more than the tolerance is a reservation: the other car's 8 A do not cancel it
+    hass.states.async_set(POWER_A, str(3 * 150 * 23), W)  # 15 A of 16 A
+    assert site.home_battery_share("urgent_cars_first") == pytest.approx([-1.0, -1.0, -1.0])
+    for cancel in site._pending.values():
+        cancel()
+    site._pending.clear()
+    await site.async_stop()
+
+
+async def test_two_cars_in_their_ramp_up_keep_what_they_do_not_draw_yet_free(hass: HomeAssistant) -> None:
+    """The midnight case: both cars were given current within the ramp-up, one draws all of it and the other nothing yet. The
+    sum of the draws and the reservations is +8 A, but the battery must see a phase below 0."""
+    site, cars = await _battery_site(hass)
+    site.update_from_result(cars["a"], _wish([16, 16, 16], [16, 16, 16]))
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    hass.states.async_set(POWER_B, "0", W)
+    assert site.home_battery_share() == pytest.approx([-8.0, -8.0, -8.0])
+    # urgent cars first: the urgent car b keeps what it asks for, the draw of the other car does not cancel it
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8], urgent=True))
+    _ramped(site, "a")
+    assert site.home_battery_share("urgent_cars_first") == pytest.approx([-8.0, -8.0, -8.0])
+    for cancel in site._pending.values():
+        cancel()
+    site._pending.clear()
     await site.async_stop()
 
 
@@ -1410,6 +1575,10 @@ async def test_a_power_sensor_two_cars_share_gives_the_battery_nothing(hass: Hom
     site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
     site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))
     hass.states.async_set(POWER_A, WATT_16A, W)
+    # just given the current: not known how much of it each draws, so it all stays free for the ramp-up (8 A each)
+    assert site.home_battery_share() == pytest.approx([-16.0, -16.0, -16.0])
+    _ramped(site, "a")
+    _ramped(site, "b")
     assert site.home_battery_share() == [0.0, 0.0, 0.0]
     assert site.home_battery_share("cars_first") == pytest.approx([-16.0, -16.0, -16.0])
     await site.async_stop()
@@ -1447,8 +1616,8 @@ async def test_urgent_cars_first_puts_only_urgent_cars_ahead_of_the_battery(hass
     site.update_from_result(cars["b"], _wish([8, 8, 8], [16, 16, 16]))
     hass.states.async_set(POWER_A, WATT_8A, W)
     hass.states.async_set(POWER_B, WATT_8A, W)
-    # a (urgent) keeps its 8 A more free, b (behind the battery) gives its 8 A
-    assert site.home_battery_share("urgent_cars_first") == pytest.approx([0.0, 0.0, 0.0])
+    # a (urgent) keeps its 8 A more free; what b (behind the battery) draws does not cancel it: BattMind's start sees a phase below 0
+    assert site.home_battery_share("urgent_cars_first") == pytest.approx([-8.0, -8.0, -8.0])
     site.update_from_result(cars["a"], _wish([8, 8, 8], [16, 16, 16], urgent=False))
     for cancel in site._pending.values():
         cancel()
