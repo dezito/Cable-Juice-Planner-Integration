@@ -389,8 +389,18 @@ private agent memory). Update or remove a note when it stops being true.
   own, never unseen defaults), and the informational repair `site_uses_battmind` says so.
 - BattMind calls `CJPSite.home_battery_share(priority)` from the event loop (no I/O) with the priority from its own site
   (an unknown value is `battery_first`). It returns 3 floats per grid phase, or None while the phase sensors don't measure.
-  - A car behind the battery adds min(fresh own-sensor draw, request). A car ahead subtracts max(0, wish − draw). A car
-    outside the meter: ahead −max(wish, careful draw); behind −max(draw − request, 0).
+  - A car behind the battery gives min(fresh own-sensor draw, request). A car ahead keeps free max(0, wish − draw). A car
+    outside the meter: ahead keeps max(wish, careful draw); behind keeps max(draw − request, 0).
+    A behind car that was just raised (`_raised_at`, within `RAMP_UP`) also keeps free what it is given but does not
+    draw yet (max(request − draw, 0)), so a battery that calculates in that window cannot take the current the car
+    is about to draw. Under `battery_first` this is the only reservation for a car behind the battery.
+  - Per phase the result is −(sum of what is kept free) when that is above `SHARE_DEADBAND` (0.5 A, a charger draws a
+    little under its setpoint), else what the cars give less what is kept. A reservation is never offset by another car's
+    draw: BattMind's start only sees `min(share, 0)`, so a net 0 or positive sum would hide it (the incident: a car
+    drawing its 16 A plus a car just given 8 A). BattMind's raise and cut use the whole number, so a battery that is
+    already charging is cut for an overload instead of the car being limited, while a reservation is open (an urgent
+    car's lasting one included under `urgent_cars_first`). One number per phase can't serve both paths; handing BattMind
+    `keep` and `give` separately would, and is open.
   - `wish` is the engine's pre-clamp `requested_charger_amps`, published regardless of `charger_action`, and carried in the
     site handover.
   - CJP's own planning and overload check do not use it. Do not rename the method or keys without changing BattMind.
@@ -912,7 +922,9 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
     overdraw). Without a request: all of it on each phase for the budget
     (`careful`), spread for the overload check (no false limits).
   - Overload is checked on power and status events of the members' chargers
-    and on a raised request, against the raw fuse, limiting the last car with
+    and on a raised request, against the fuse less the margin (`fuse()`, the
+    same limit as the budget; the raw fuse only in `status()`, the
+    `site_fuse_exceeded` repair and the sensors), limiting the last car with
     a request (`OVERLOAD_THROTTLE`), rechecked while over and while a car has a
     request.
   - Open: `ready_to_charge`/`awaiting_start` frees current although a car on
@@ -1530,3 +1542,7 @@ tests `develop` weekly against the newest Home Assistant; it warns and does not 
    and that the AI setup prompt in `docs/ai-setup.md` is still right.
 6. Report which checks ran and their results, and disclose any validation that
    could not be run.
+
+## Lessons learned
+
+When a command or approach fails because of something specific to this repository and you find out why, add one short line here (problem -> solution) so it does not happen again. This file is public: no secrets, personal data, local paths or host details. Ask first if you are unsure. Workspace and tooling lessons belong in the workspace root AGENTS.md, not here.
