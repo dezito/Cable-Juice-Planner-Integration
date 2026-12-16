@@ -27,7 +27,8 @@ class PlugLog:
     """The plug-ins of one charger, newest last."""
 
     def __init__(self, hass: HomeAssistant, charger_id: str) -> None:
-        self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.plug_log.{charger_id}")
+        # named like the other databases of an entry: domain, entry id, what it holds
+        self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.{charger_id}.plug_log")
         self.plug_ins: list[dict[str, Any]] = []
         self.intervals: dict[str, float] = {}  # car entry id -> seconds between the reports of its cable sensor
 

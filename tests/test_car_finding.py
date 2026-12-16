@@ -85,6 +85,11 @@ async def test_the_debug_export_shows_the_plug_ins_without_any_car_id(hass: Home
     await _unload(hass, cars)
 
 
+def test_the_log_file_is_named_like_the_other_databases_of_an_entry(hass: HomeAssistant) -> None:
+    """Domain, entry id, what it holds: `cable_juice_planner.<entry id>.plug_log` in .storage, next to `.<entry id>.health` etc."""
+    assert PlugLog(hass, "01ABC")._store.key == "cable_juice_planner.01ABC.plug_log"
+
+
 def test_the_log_keeps_the_last_plug_ins_and_the_car_of_a_plug_in_whose_choice_was_dropped(hass: HomeAssistant) -> None:
     log = PlugLog(hass, "charger")
     at = dt_util.utcnow()
