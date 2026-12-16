@@ -161,7 +161,9 @@ repair you have not understood:
    be installed over 2.0 and that only older 1.x versions need the charger entries deleted first. Follow Step 7.
 2. *New version of the blueprint* for the earlier blueprint: its name now says *(no longer used)*. Submit replaces
    the blueprint file with the bundled one and reloads the automations that use it; my automations are not changed. If I
-   have edited the file myself, I copy it to another name first.
+   have edited the file myself, I copy it to another name first. This repair only shows while an automation that is
+   switched on uses the earlier blueprint: with all of them switched off it is not shown (and it comes back when one is
+   switched on).
 3. *replace the earlier blueprint*: an automation of the car uses the earlier blueprint. It still works and there is no
    hurry. Go to Step 5.
 4. *is used by several cars*: a charger has more than one car. Explain *Several cars on one charger*: the plugged-in
