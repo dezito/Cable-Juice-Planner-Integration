@@ -205,7 +205,15 @@ the fail-safe in both. Follow *Moving from the earlier blueprint* in charger-con
 - Fail-safe: both blueprints charge with `fail_safe_amps` on `fail_safe_phases` when CJP has not calculated for
   `fail_safe_minutes` or the action is unavailable. Set them to what the car, the charger and its circuit can take.
   Several chargers behind one main fuse go into fail-safe each on its own: their fail-safe currents together must fit
-  within the main fuse (the Fail-safe section of load-balancing.md).
+  within the main fuse (the Fail-safe section of load-balancing.md). Check each block of the file with me: if the
+  earlier automation had no fail-safe values, the block has the blueprint's defaults (16 A on 3 phases), which I may not
+  have chosen, so go through them as the fail-safe bullet of Step 4 in ai-setup.md does, and tell me that *Test my
+  charger automation* does not run the fail-safe. A charger or car that has no new automation has no fail-safe from CJP.
+- **An automation of my own without a fail-safe.** If an automation of mine that reads CJP's sensors (and is not made
+  from the blueprints) has no fail-safe, say so and offer to add one. The simple way is to move it to the two
+  blueprints (ai-setup.md, Step 4). Otherwise it needs a trigger when the charger action stays `unavailable` or
+  `unknown` for some minutes, or its `updated` attribute is older than that, and then it charges with a current I have
+  chosen that the car, the charger and its circuit can take, and notifies me. Never invent the values.
 - With several cars on one charger, decide `fail_safe_car` (*Start the car in fail-safe*, on by default) in each car
   automation with me: turn it off when a car that is not on the charger must not be started. The earlier blueprint
   has no such input, so the automations from the file have it on.

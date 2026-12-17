@@ -160,7 +160,10 @@ commands* of 2 to 5 seconds, because Easee goes through the cloud.
 **A car that charges by itself on plug-in.** Easee resets the charger's limit to its maximum at every plug-in, but
 not the circuit's. With a charger that is alone on its circuit, turn on
 [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped): a stop then
-sets the circuit to 0 A as well, so the car does not charge until the plan asks for it.
+sets the circuit to 0 A as well, so the car does not charge until the plan asks for it. With it on, the closed
+circuit keeps the charger from charging at a stop, so **Start charging** (`resume`) and **Stop charging** (`pause`)
+above are optional for such a charger: fill them in only if the charger itself should be paused and resumed, and try
+the charger without them first.
 
 ## myenergi (zappi)
 

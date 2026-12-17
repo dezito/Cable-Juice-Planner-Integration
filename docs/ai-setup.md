@@ -105,7 +105,7 @@ Ask only when it is unclear:
   charger's action sensors, the charger and the car with their integrations, the charger's fuse/circuit in A
   and phases, which cars use which charger, whether there is a shared circuit, and my notify service. If I
   already have an automation, ask me to paste its YAML (*⋮ → Edit in YAML*) and fix that instead of starting
-  over.
+  over, and check whether it has a fail-safe (Step 4); if it has none, offer to add one.
 - **My automation is made from the earlier blueprint, *Cable Juice Planner - charger control (no longer
   used)*** (`charger_control.yaml`): don't patch it and don't make new ones from it. It still works. Move to the
   two new blueprints as *Moving from the earlier blueprint* in charger-control.md describes: the repair
@@ -255,20 +255,29 @@ use_blueprint:
   while the status of the charger the car is on is one of *States that mean the charger is not ready*. It
   needs the charger's status sensor in CJP; without it, it does nothing.
 - `circuit_actions` only in the automation of the charger that is the circuit master (a single Easee is its own
-  master). Easee: `command_delay` 2–5 s, and enable/disable on the *enabled* switch entity, never the device. An
-  Easee alone on its circuit: suggest *Set circuit limit to 0 A when stopped* (on the charger's *Charger -
-  specifications* page) together with `circuit_actions`, never when another charger is on the same circuit.
-- **Fail-safe**: when CJP has not calculated for `fail_safe_minutes` (default 20, at least 3 × CJP's interval)
-  or the action is unavailable, each automation charges with `fail_safe_amps` (default 16 A) on
-  `fail_safe_phases` (default 3), whatever the plan says, and the car automation also starts the car
-  (`fail_safe_car`, on by default: turn it off when several cars share a charger and a car that is not on it
-  should not be started, but not in a setup where only the car can be controlled, where it is what charges in
-  fail-safe). Set the currents to what the car, the charger and its circuit can take, in both automations.
+  master). Easee: `command_delay` 2–5 s, and enable/disable on the *enabled* switch entity, never the device.
+- An Easee alone on its circuit: suggest the option *Set circuit limit to 0 A when stopped* together with
+  `circuit_actions`, never when another charger is on the same circuit. It is one setting of the charger: say
+  where it is the way *Getting started* does, in the charger's specifications (the page *Charger -
+  specifications* of the charger; the setup of the first car shows the same field while it makes the charger), and
+  don't name another place. With it on, the closed circuit already keeps the charger from charging at a stop, so
+  *Start charging* (resume) and *Stop charging* (pause) are optional for that Easee: offer them as an extra, don't
+  push them, and let me try the charger by hand without them first (rule 3).
+- **Fail-safe: set it up with me, don't leave it at the defaults unseen.** When CJP has not calculated for
+  `fail_safe_minutes` (default 20, at least 3 × CJP's interval) or the action is unavailable, each automation
+  charges with `fail_safe_amps` (default 16 A) on `fail_safe_phases` (default 3), whatever the plan says, and the
+  car automation also starts the car (`fail_safe_car`, on by default: turn it off when several cars share a charger
+  and a car that is not on it should not be started, but not in a setup where only the car can be controlled,
+  where it is what charges in fail-safe). Ask me, for each charger and car, what current and phases the car, the
+  charger and its circuit can take safely, since it charges with that when CJP is down, also when the house is at
+  full load, and write the agreed values into both automations. What I have not confirmed gets a `# TODO`.
   With several chargers behind one main fuse, each charger's automation goes into fail-safe on its own,
   without load balancing: their fail-safe currents together must fit within the main fuse (see the Fail-safe
   section of `load-balancing.md`). Put my notify service in `notify_actions` of the charger automations and
   leave it empty in the car automations (with a car-only setup, put it in the car automation), or I am
-  notified more than once.
+  notified more than once, so that I hear when the fail-safe takes over. A charger or car that Home Assistant
+  cannot command has no fail-safe from CJP: tell me what that means. Tell me that *Test my charger automation*
+  does not run the fail-safe, and never say that it is tested.
 - Mark everything I must check or replace with `# TODO`.
 
 ## Step 5 – Test before it controls the car
