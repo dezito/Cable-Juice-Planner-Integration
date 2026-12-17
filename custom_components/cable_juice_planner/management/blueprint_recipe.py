@@ -18,7 +18,7 @@ from typing import Any
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import yaml as yaml_util
 
-from ..const import DOMAIN
+from ..const import DOMAIN, TITLE
 from .automation_inputs import ACTION_INPUT, CAR_BLUEPRINT_PATH, CHARGER_BLUEPRINT_PATH, LEGACY_BLUEPRINT_PATH
 from .blueprint_install import SOURCE
 
@@ -78,6 +78,20 @@ class Recipe:
 # car's automation reads the charger's from the car's action sensor. Restart and notification are in one automation only
 STATE_ENTITIES = ("charger_status", "power_sensor")
 ONCE = ("restart_actions", "notify_actions")
+
+
+def _alias(title: str) -> str:
+    """The alias of a new automation: Cable Juice Planner - <what it is for>. The title of an entry already starts with the name
+    (Cable Juice Planner (car), Cable Juice Planner – charger): that part is not said twice. Another title is used as it is."""
+    rest = title.strip()
+    if not rest.startswith(TITLE):
+        return f"{TITLE} - {rest}"
+    rest = rest[len(TITLE):].strip()
+    if rest[:1] in ("–", "-", "—"):
+        rest = rest[1:].strip()
+    elif rest.startswith("(") and rest.endswith(")"):
+        rest = rest[1:-1].strip()
+    return f"{TITLE} - {rest}" if rest else TITLE
 
 
 def build_recipe(
@@ -153,7 +167,7 @@ def build_recipe(
             notes.append(f"# {title}: the earlier automations of its cars do not agree. Use ONE of the {len(variants)} automations below for it.")
         for index, inputs in enumerate(variants, start=1):
             suffix = f" ({index})" if len(variants) > 1 else ""
-            out.append(_automation(f"Cable Juice Planner - {title}{suffix}", CHARGER_BLUEPRINT_PATH, sensor, inputs))
+            out.append(_automation(f"{_alias(title)}{suffix}", CHARGER_BLUEPRINT_PATH, sensor, inputs))
         recipe.chargers += 1
     stripped = False
     for inputs, charger in car_parts:
@@ -170,7 +184,7 @@ def build_recipe(
         inputs = kept
         if not any(_filled(inputs.get(key)) for key in (*car_only, *ONCE)):
             continue  # nothing left that is the car's alone
-        out.append(_automation(f"Cable Juice Planner - {car_title}", CAR_BLUEPRINT_PATH, car_sensor, inputs))
+        out.append(_automation(_alias(car_title), CAR_BLUEPRINT_PATH, car_sensor, inputs))
         recipe.cars += 1
     if stripped:
         notes.append("# The status and power entities, and the restart actions and notification of the charger's cars when they are the same, are in the charger's automation only: add the car's own to the car's.")

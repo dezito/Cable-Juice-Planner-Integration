@@ -39,9 +39,9 @@ def _old(sensor: str, **inputs: Any) -> dict:
     return {"id": "1", "alias": "old", "use_blueprint": {"path": LEGACY_BLUEPRINT_PATH, "input": {"action_sensor": sensor, **inputs}}}
 
 
-def _recipe(*old: dict, **more: Any):
+def _recipe(*old: dict, car_title: str = "Car one", charger_title: str = "Charger 1", **more: Any):
     return build_recipe(
-        list(old), car_sensor=CAR, car_title="Car one", charger_sensor=CHARGER, charger_title="Charger 1",
+        list(old), car_sensor=CAR, car_title=car_title, charger_sensor=CHARGER, charger_title=charger_title,
         charger_sensors=(CHARGER,), **more,
     )
 
@@ -102,6 +102,21 @@ def test_the_charger_steps_go_to_the_chargers_automation_and_the_cars_to_the_car
         "charging_states": ["charging"], "fail_safe_minutes": 30, "car_command_delay": 2,
     }
     assert charger["alias"] == "Cable Juice Planner - Charger 1" and car["alias"] == "Cable Juice Planner - Car one"
+
+
+@pytest.mark.parametrize(
+    ("title", "alias"),
+    [
+        ("Cable Juice Planner – Bil: Lader", "Cable Juice Planner - Bil: Lader"),  # the title of a charger entry
+        ("Cable Juice Planner (Tesla)", "Cable Juice Planner - Tesla"),  # the title of a car entry
+        ("Cable Juice Planner", "Cable Juice Planner"),
+        ("Garage", "Cable Juice Planner - Garage"),
+    ],
+)
+def test_the_alias_does_not_say_the_name_twice(title: str, alias: str) -> None:
+    recipe = _recipe(_old(CAR, start_actions=STEP, car_start_actions=OTHER_STEP), car_title=title, charger_title=title)
+    charger, car = _automations(recipe.text)
+    assert charger["alias"] == alias and car["alias"] == alias
 
 
 def test_a_car_without_charger_steps_gets_no_automation_for_the_charger() -> None:
