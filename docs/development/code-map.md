@@ -79,6 +79,7 @@ tests/                                   Pytest suite
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
 ├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
+├── test_recorder_attributes.py          The recorder's 16384-byte attribute limit: every entity class that publishes attributes is MATCH_ALL or listed as small, subclasses keep `description`/`help` out, the UNRECORDED sensors are MATCH_ALL, size through the recorder's own function
 ├── test_analysis.py / test_config_flow.py      Analysis and setup/options
 ├── test_init.py / test_backup.py / test_debug_export.py  Lifecycle and persistence
 ├── test_health_checks.py / test_value_checks.py / test_value_checks_recorder.py / test_site_fuse_check.py  Repairs: health checks, scale of values, main fuse
