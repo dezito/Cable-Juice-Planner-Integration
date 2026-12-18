@@ -676,6 +676,19 @@ async def test_battmind_says_whether_the_system_limits_its_export(hass: HomeAssi
     assert battmind_export_limited(hass) is True  # any of them
 
 
+async def test_a_battmind_flexible_load_entry_is_no_battery(hass: HomeAssistant) -> None:
+    """A flexible-load entry (data.flexible_load) has no solar options: it must never count as a battery with the default off."""
+    MockConfigEntry(domain=BATTMIND_DOMAIN, title="Flexible load", data={"flexible_load": True}, options={}).add_to_hass(hass)
+    assert battmind_export_limited(hass) is None  # alone: CJP's own setting decides
+    MockConfigEntry(domain=BATTMIND_DOMAIN, title="Main fuse", data={"site": True}, options={"solar_export_limited": True}).add_to_hass(hass)
+    assert battmind_export_limited(hass) is None  # main fuse + flexible load: still no battery
+    battery = MockConfigEntry(domain=BATTMIND_DOMAIN, title="Battery", data={}, options={"solar_export_limited": True})
+    battery.add_to_hass(hass)
+    assert battmind_export_limited(hass) is True
+    hass.config_entries.async_update_entry(battery, options={"solar_export_limited": False})
+    assert battmind_export_limited(hass) is False  # the flexible load does not change the battery's own "off"
+
+
 # --- the texts --------------------------------------------------------------------------------------------------------
 
 
