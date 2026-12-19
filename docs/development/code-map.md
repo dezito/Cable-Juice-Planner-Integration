@@ -59,7 +59,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── translations/ texts/                 HA strings and user-facing descriptions
 ├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
 │   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
-├── frontend/                            cjp-cards.js: the dashboard cards (their shared regions are the same file as in BattMind)
+├── frontend/                            cjp-cards.js: the dashboard cards (each repository has its own copy)
 └── manifest.json                        HA integration metadata
 
 tests/                                   Pytest suite
@@ -96,10 +96,9 @@ tests/                                   Pytest suite
 ├── test_dashboard.py                    Dashboard generation and content
 ├── test_dashboard_bundled_cards.py   The generated dashboard uses only the bundled cards and built-in types; the status card in the charging rule's place, the debug tab, the live sensors
 ├── test_dashboard_repair.py          The repair for a saved copy of the dashboard that still uses cards of an earlier version
-├── test_frontend_cards.py               The bundled cards: one URL for every car, unload and reload, the served file, the content hash, the shared regions and the text tables in every language
+├── test_frontend_cards.py               The bundled cards: one URL for every car, unload and reload, the served file, the content hash, the general regions and the text tables in every language
 ├── test_frontend_js.py                  Runs the JavaScript tests in `tests/frontend/` with Node (skipped without Node; `CARDS_JS_RUNTIME`)
-├── test_frontend_shared.py              The shared regions, `tests/frontend/` and `dashboard-cards.md` equal the sibling repository's (when checked out)
-├── frontend/                            JavaScript tests of the dashboard cards (the same folder in both repositories; `README.md` there)
+├── frontend/                            JavaScript tests of the dashboard cards (`README.md` there)
 ├── test_solar_curtailment.py            The test for held-back solar power: start gates, judging, ride and step up, cooldowns, the daily cap, BattMind's export gate, the rule texts
 ├── test_solar_forecast.py               utils/solar_forecast.py (the same file as in BattMind)
 ├── test_consumption_history.py          utils/consumption_history.py (the same file as in BattMind)

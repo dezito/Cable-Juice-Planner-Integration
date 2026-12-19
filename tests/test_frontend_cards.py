@@ -16,9 +16,9 @@ from custom_components.cable_juice_planner.management import frontend as cards
 
 from .conftest import async_setup, async_unload_and_join, make_entry, set_source_states
 
-SHARED = re.compile(r"/\* ---- shared ---- \*/\n(.*?)/\* ---- end shared ---- \*/\n", re.S)
+GENERAL = re.compile(r"/\* ---- general ---- \*/\n(.*?)/\* ---- end general ---- \*/\n", re.S)
 INTEGRATION = re.compile(r"/\* ---- integration ---- \*/\n(.*?)/\* ---- end integration ---- \*/\n", re.S)
-# names of an integration: none may appear in a shared region (the powerRole "powerwall" is a product name and allowed)
+# names of an integration: none may appear in a general region (the powerRole "powerwall" is a product name and allowed)
 FOREIGN = re.compile(
     r"battmind|cjp|Cable Juice|charge_timestamps|battery_level_flow|battery_forecast|charging_watts|charge_plan"
     r"|distance_forecast|powerwall_action|charger_action",
@@ -119,28 +119,31 @@ async def test_missing_file_adds_no_url(
 
 def test_the_file_has_its_regions_once() -> None:
     text = _js()
-    assert len(SHARED.findall(text)) == 2
+    assert len(GENERAL.findall(text)) == 2
     assert len(INTEGRATION.findall(text)) == 1
+    # the general code, the integration's own parts, then the general code again (the second general region is the last)
+    markers = re.findall(r"/\* ---- (general|end general|integration|end integration) ---- \*/", text)
+    assert markers == ["general", "end general", "integration", "end integration", "general", "end general"]
 
 
-def test_the_shared_regions_name_no_integration() -> None:
-    for body in SHARED.findall(_js()):
+def test_the_general_regions_name_no_integration() -> None:
+    for body in GENERAL.findall(_js()):
         found = FOREIGN.search(body)
         assert found is None, found.group(0) if found else ""
 
 
 def test_the_file_names_no_other_integration() -> None:
-    # the lowercase identifier: the header keeps the sentence about BattMind's copy that the shared regions share
-    assert "battmind" not in _js()
+    # no other integration's name, not even in a comment
+    assert "battmind" not in _js().lower()
 
 
 def test_the_elements_are_defined_with_the_cjp_prefix() -> None:
     text = _js()
-    shared = "".join(SHARED.findall(text))
+    general = "".join(GENERAL.findall(text))
     assert "prefix: 'cjp'" in text
     for name in ("chart-card", "template-card", "status-card", "demo-card", "effects-panel"):
-        assert f"`${{P}}-{name}`" in shared, name
-    assert "`ll-strategy-view-${P}-effects`" in shared
+        assert f"`${{P}}-{name}`" in general, name
+    assert "`ll-strategy-view-${P}-effects`" in general
     assert "type: 'cjp-chart-card'" in text
     assert "type: 'cjp-status-card'" in text
 
