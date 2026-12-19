@@ -1418,7 +1418,6 @@ views:
           size:
           - 4
           - 0
-          - 4
           - 0
         stroke:
           curve: straight
@@ -1432,6 +1431,12 @@ views:
           x:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((value - b.getTime()) / 3600000 - 30).toFixed(1).replace('.', ',') + ' °C'; }
+          # one entry per series: a drive shows its value in both units, the averages their own
+          y:
+          - formatter: |
+              EVAL:function (value) { const f = (n, d) => Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); return f(value, 2) + ' @@distance_kwh@@' + (value > 0 ? ' · ' + f(1000 / value, 0) + ' @@drive_temperature_wh@@' : ''); }
+          - {}
+          - {}
       series:
       - entity: sensor.cjp_analysis
         name: '@@drive_temperature_drives@@'
@@ -1451,18 +1456,7 @@ views:
         data_generator: |
           const b = new Date(); b.setHours(0, 0, 0, 0);
           return (entity.attributes.temperature_bins || []).map(x => [b.getTime() + ((x.from + x.to) / 2 + 30) * 3600000, x.km_per_kwh]);
-      # the same in Wh per distance (1000 / the distance per kWh), lighter, on the axis to the right
-      - entity: sensor.cjp_analysis
-        name: '@@drive_temperature_drives@@ · @@drive_temperature_wh@@'
-        yaxis_id: wh
-        unit: ' @@drive_temperature_wh@@'
-        float_precision: 0
-        type: line
-        color: '#8fb8ea'
-        stroke_width: 0
-        data_generator: |
-          const b = new Date(); b.setHours(0, 0, 0, 0);
-          return (entity.attributes.drives || []).filter(d => d.km_per_kwh > 0).map(d => [b.getTime() + (d.temp + 30) * 3600000, 1000 / d.km_per_kwh]).sort((x, y) => x[0] - y[0]);
+      # the average also in Wh per distance (1000 / the distance per kWh), lighter, on the axis to the right
       - entity: sensor.cjp_analysis
         name: '@@drive_temperature_bins@@ · @@drive_temperature_wh@@'
         yaxis_id: wh
@@ -1471,7 +1465,6 @@ views:
         type: line
         color: '#f2a47f'
         stroke_width: 2
-        stroke_dash: 4
         data_generator: |
           const b = new Date(); b.setHours(0, 0, 0, 0);
           return (entity.attributes.temperature_bins || []).filter(x => x.km_per_kwh > 0).map(x => [b.getTime() + ((x.from + x.to) / 2 + 30) * 3600000, 1000 / x.km_per_kwh]);

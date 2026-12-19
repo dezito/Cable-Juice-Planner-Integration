@@ -86,14 +86,27 @@ def _drive_chart(language: str, distance: str) -> dict:
 
 
 @pytest.mark.parametrize(("language", "distance", "units"), [("en", "km", ("km/kWh", "Wh/km")), ("en", "mi", ("Miles/kWh", "Wh/mi")), ("uk", "km", ("км/кВт·год", "Вт·год/км"))])
-def test_the_chart_shows_wh_per_distance_on_an_axis_of_its_own(language: str, distance: str, units: tuple[str, str]) -> None:
+def test_the_chart_shows_the_average_in_wh_per_distance_on_an_axis_of_its_own(language: str, distance: str, units: tuple[str, str]) -> None:
     chart = _drive_chart(language, distance)
     axes = {axis["id"]: axis for axis in chart["yaxis"]}
     assert axes["wh"]["opposite"] is True and not axes["eff"].get("opposite")
     assert (axes["eff"]["apex_config"]["title"]["text"], axes["wh"]["apex_config"]["title"]["text"]) == units
     by_axis = {axis: [s for s in chart["series"] if s["yaxis_id"] == axis] for axis in axes}
-    assert [len(by_axis["eff"]), len(by_axis["wh"])] == [2, 2]
-    assert all(s["unit"].strip() == units[1] and s["name"].endswith(f" · {units[1]}") for s in by_axis["wh"])
-    # one marker size for every series, in the order of the series: points for the drives, none for the averages
-    assert chart["apex_config"]["markers"]["size"] == [4, 0, 4, 0] and [s["stroke_width"] == 0 for s in chart["series"]] == [True, False, True, False]
-    assert all("1000 /" in s["data_generator"] for s in by_axis["wh"]) and all("1000 /" not in s["data_generator"] for s in by_axis["eff"])
+    assert [len(by_axis["eff"]), len(by_axis["wh"])] == [2, 1]
+    (wh,) = by_axis["wh"]
+    assert wh["unit"].strip() == units[1] and wh["name"].endswith(f" · {units[1]}") and wh["stroke_width"] > 0 and "stroke_dash" not in wh
+    # no point series in Wh: the slope label and the trend line of the card take the first point series, which is in the unit of the slope
+    assert chart["apex_config"]["markers"]["size"] == [4, 0, 0] and [s["stroke_width"] == 0 for s in chart["series"]] == [True, False, False]
+    # 1000 / the value, and nothing for a value that is missing, 0 or below
+    assert "1000 /" in wh["data_generator"] and "km_per_kwh > 0" in wh["data_generator"]
+    assert all("1000 /" not in s["data_generator"] for s in by_axis["eff"])
+
+
+@pytest.mark.parametrize(("language", "distance", "units"), [("en", "km", ("km/kWh", "Wh/km")), ("en", "mi", ("Miles/kWh", "Wh/mi")), ("uk", "km", ("км/кВт·год", "Вт·год/км"))])
+def test_the_tooltip_of_a_drive_gives_both_units(language: str, distance: str, units: tuple[str, str]) -> None:
+    """One entry of tooltip.y per series: the drives show both, the two averages their own unit."""
+    tooltip = _drive_chart(language, distance)["apex_config"]["tooltip"]["y"]
+    assert len(tooltip) == 3 and tooltip[1] == {} and tooltip[2] == {}
+    formatter = tooltip[0]["formatter"]
+    assert formatter.lstrip().startswith("EVAL:function") and "1000 / value" in formatter and "value > 0" in formatter
+    assert all(unit in formatter for unit in units)
