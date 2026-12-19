@@ -74,19 +74,26 @@ async def test_the_unit_follows_home_assistant_and_the_language(hass: HomeAssist
     assert f"| {unit} | 250 |" in out
 
 
-def _tooltip_formatter(language: str, distance: str) -> str:
+def _drive_chart(language: str, distance: str) -> dict:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing, "DKK", distance)
+    assert "@@" not in text
     for view in yaml.safe_load(text)["views"]:
         for card in _cards(view):
-            tooltip = (card.get("apex_config") or {}).get("tooltip") or {}
-            if card.get("type") == "custom:cjp-chart-card" and "formatter" in (tooltip.get("x") or {}) and "°C" in tooltip["x"]["formatter"]:
-                return tooltip["y"]["formatter"]
+            if card.get("type") == "custom:cjp-chart-card" and "°C" in str((((card.get("apex_config") or {}).get("tooltip") or {}).get("x") or {}).get("formatter")):
+                return card
     raise AssertionError("the chart of the drives is gone")
 
 
 @pytest.mark.parametrize(("language", "distance", "units"), [("en", "km", ("km/kWh", "Wh/km")), ("en", "mi", ("Miles/kWh", "Wh/mi")), ("uk", "km", ("км/кВт·год", "Вт·год/км"))])
-def test_the_tooltip_of_the_chart_shows_wh_per_distance_too(language: str, distance: str, units: tuple[str, str]) -> None:
-    formatter = _tooltip_formatter(language, distance)
-    assert formatter.lstrip().startswith("EVAL:function") and "1000 / value" in formatter
-    assert all(unit in formatter for unit in units) and "@@" not in formatter
+def test_the_chart_shows_wh_per_distance_on_an_axis_of_its_own(language: str, distance: str, units: tuple[str, str]) -> None:
+    chart = _drive_chart(language, distance)
+    axes = {axis["id"]: axis for axis in chart["yaxis"]}
+    assert axes["wh"]["opposite"] is True and not axes["eff"].get("opposite")
+    assert (axes["eff"]["apex_config"]["title"]["text"], axes["wh"]["apex_config"]["title"]["text"]) == units
+    by_axis = {axis: [s for s in chart["series"] if s["yaxis_id"] == axis] for axis in axes}
+    assert [len(by_axis["eff"]), len(by_axis["wh"])] == [2, 2]
+    assert all(s["unit"].strip() == units[1] and s["name"].endswith(f" · {units[1]}") for s in by_axis["wh"])
+    # one marker size for every series, in the order of the series: points for the drives, none for the averages
+    assert chart["apex_config"]["markers"]["size"] == [4, 0, 4, 0] and [s["stroke_width"] == 0 for s in chart["series"]] == [True, False, True, False]
+    assert all("1000 /" in s["data_generator"] for s in by_axis["wh"]) and all("1000 /" not in s["data_generator"] for s in by_axis["eff"])

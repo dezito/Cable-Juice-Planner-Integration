@@ -55,7 +55,7 @@ def _events(chart):
 
 def test_every_visible_axis_of_a_chart_with_several_axes_has_a_name() -> None:
     several = [chart for chart in _charts() if len(_visible(chart)) > 1]
-    assert len(several) == 2  # the price chart and one more
+    assert len(several) == 3  # the price chart, the battery chart and the drives and temperature chart (km/kWh and Wh/km)
     for chart in several:
         for axis in _visible(chart):
             title = _title(axis)
@@ -77,7 +77,7 @@ def test_no_chart_carries_apexcharts_events() -> None:
 
 def test_the_charts_keep_their_height() -> None:
     heights = [((chart.get("apex_config") or {}).get("chart") or {}).get("height") for chart in _charts() if len(_visible(chart)) > 1]
-    assert heights.count("300px") == 1  # the price chart
+    assert heights.count("300px") == 2  # the price chart and the drives and temperature chart
 
 
 def _series(chart, axis):
