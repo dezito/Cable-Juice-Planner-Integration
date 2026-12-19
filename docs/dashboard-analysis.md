@@ -292,6 +292,19 @@ The error is counted hour by hour and drive by drive, so a type can hit the aver
 each time. When another type is more accurate, a warning shows the numbers behind the suggestion: both
 types' error, how much smaller it is, and what each expected against the actual value.
 
+**Replay on the stored history** (the table under the house consumption, once a day): the plan's own consumption
+forecast is replayed for every stored hour from the days before it and compared with what was measured
+(`engine/analysis/backtest.py`, measures from `utils/forecast_metrics.py`). Display only: it changes neither the
+forecast type nor the plan.
+
+| Row or column | Meaning |
+|---|---|
+| MAE, RMSE | the average error in kWh per hour; RMSE counts large misses more |
+| Skill vs yesterday, Skill vs 7 days ago | 1 − MAE(type) / MAE(naive): 0.30 is 30 % less error than the naive forecast, below 0 worse; a dash when there are fewer than 30 hours or the naive error is 0 |
+| Same hour yesterday, Same hour 7 days ago | the naive forecasts the skills are measured against, with their own error |
+
+The replay is not the live table: it uses every stored day (as many as the settings keep, 56 by default) instead of the last 7 and 30 days, a target hour needs at least 7 earlier days and both naive values, and it also scores hours from the backfill (the statistics imported at start), which the live table does not. The forecast is measured as if it had been made the day before. The oldest targets are forecast from fewer earlier days, and a target with fewer than 28 earlier days has fewer than 4 days of its weekday, so every day is used: about half of the targets. Nothing is corrected, because the plan has no correction for the house consumption. A target with no usable history is skipped, never scored as 0. Few target hours give noisy figures.
+
 One forecast type (*Settings → Forecasts → Forecast type*) is used for the house consumption, km/kWh and the
 fallback prices alike, so the two tables can point at different types. Pick the one that is most accurate
 where it matters most to you: without solar, the house consumption is not used.

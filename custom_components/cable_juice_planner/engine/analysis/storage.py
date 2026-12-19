@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...utils.helpers import days_between, reset_time_to_hour
+from .backtest import clean_consumption_backtest
 from .helpers import ANALYSIS_DAYS, ANALYSIS_MIN_KM, ANALYSIS_MIN_PERCENT, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, _is_num, evaluate_price_day, hourly_prices
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ class AnalysisStorage:
         self.analysis_db.setdefault("price_days", {})
         self.analysis_db.setdefault("consumption_days", {})
         self.analysis_db.setdefault("efficiency_drives", [])
+        self.analysis_db["consumption_backtest"] = clean_consumption_backtest(self.analysis_db.get("consumption_backtest"))
 
     def _analysis_ts(self, moment: datetime.datetime | None = None) -> float:
         moment = moment or self.now()

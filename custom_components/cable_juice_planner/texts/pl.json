@@ -1192,6 +1192,13 @@
     "fri": "Pt",
     "sat": "Sob",
     "sun": "Nd",
-    "forecast_weekday_intro": "Błąd na godzinę według dnia tygodnia w kWh, ostatnie {days} dni (⭐ najdokładniejszy typ w danym dniu tygodnia):"
+    "forecast_weekday_intro": "Błąd na godzinę według dnia tygodnia w kWh, ostatnie {days} dni (⭐ najdokładniejszy typ w danym dniu tygodnia):",
+    "forecast_backtest_intro": "Odtworzenie na zapisanej historii",
+    "forecast_skill_yesterday": "Skill względem wczoraj",
+    "forecast_skill_week": "Skill względem 7 dni temu",
+    "forecast_naive_yesterday": "Naiwna: ta sama godzina wczoraj",
+    "forecast_naive_week": "Naiwna: ta sama godzina 7 dni temu",
+    "forecast_backtest_note": "Wiersze naiwne są miarą i nie mają skilla. Myślnik w kolumnie skill oznacza za mało danych do oceny: poniżej 30 godzin albo zerowy błąd prognozy naiwnej.",
+    "forecast_backtest_explain": "**Odtworzenie na zapisanej historii** (tabela pod zużyciem domu): prognoza planu jest liczona dla każdej zapisanej godziny z wcześniejszych dni i porównywana ze zmierzoną wartością. Jest mierzona tak, jakby prognozę zrobiono dzień wcześniej. **Błąd (MAE)** to średni błąd w kWh na godzinę, **RMSE** to to samo, przy czym duże odchylenia liczą się mocniej. **Skill** porównuje każdy typ z dwiema prognozami naiwnymi: ta sama godzina 7 dni temu i ta sama godzina wczoraj; 0,30 to 30 % mniej błędu, poniżej 0 oznacza gorzej niż prognoza naiwna. Odtworzenie różni się od bieżących wyników zużycia domu w trzech punktach: (1) używa wszystkich zapisanych dni (tyle, ile zachowuje ustawienie, domyślnie 56) zamiast ostatnich 7 i 30 dni; (2) godzina wymaga co najmniej 7 wcześniejszych dni i obu wartości naiwnych; (3) liczy też godziny z uzupełnienia historii (statystyki importowane przy starcie), czego bieżące wyniki nie robią. Z tego wynika, że najstarsze cele są prognozowane z mniejszej liczby dni, a cele z mniej niż 28 wcześniejszymi dniami mają mniej niż 4 dni tego samego dnia tygodnia, więc używany jest każdy dzień; dotyczy to około połowy celów. Ani tabela, ani odtworzenie nie korygują zużycia domu, bo plan tego nie robi. Mało godzin daje niepewne wyniki, dlatego skill pokazywany jest od 30 godzin. Liczone jest raz na dobę i nie zmienia planu ani typu prognozy."
   }
 }

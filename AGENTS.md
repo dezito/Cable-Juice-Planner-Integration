@@ -534,6 +534,13 @@ place and extend them to new code:
   row, and the replaced row is not part of that hour's forecast. Locked by `tests/test_dst_regression.py`.
 - `utils/forecast_metrics.py` with `tests/test_forecast_metrics.py` is byte-identical with BattMind (stdlib only, imports
   nothing from the integration); change both together.
+- The consumption forecast measurement (`engine/analysis/backtest.py`, stored as `analysis_db["consumption_backtest"]`, shown as the
+  replay table on the analysis page) is display-only: it never changes the plan, the forecast type or any other analysis value.
+  It measures the pure forecast with the plan's own function (`get_forecast_value()`, `max(..., 0)`, `weekday_rows()`), so a
+  change to the plan's forecast changes the measurement with it. It runs once a day from `hour_end`, uses only rows of
+  strictly earlier dates, and skips a target for every type when a row or a naive baseline is missing; missing data never
+  becomes a number. The stored result is sanitised on load; one bad value drops the whole result. The shared module
+  `utils/forecast_metrics.py` stays byte-identical with BattMind.
 - At every start (`coordinator/refresh.py` `_async_power_values_backfill()`, in the background after the triggers;
   optional, a failure is only logged) the days the consumption history lacks are filled from the hourly means of the long-term statistics
   (`power_values_backfill()` in `engine/energy/power.py`). The values are made by `derive_power_values()`, the same

@@ -1192,6 +1192,13 @@
     "fri": "Fr",
     "sat": "Sa",
     "sun": "So",
-    "forecast_weekday_intro": "Fehler pro Stunde nach Wochentag in kWh, die letzten {days} Tage (⭐ der genaueste Typ an diesem Wochentag):"
+    "forecast_weekday_intro": "Fehler pro Stunde nach Wochentag in kWh, die letzten {days} Tage (⭐ der genaueste Typ an diesem Wochentag):",
+    "forecast_backtest_intro": "Nachberechnung mit den gespeicherten Daten",
+    "forecast_skill_yesterday": "Skill gegenüber gestern",
+    "forecast_skill_week": "Skill gegenüber vor 7 Tagen",
+    "forecast_naive_yesterday": "Naiv: gleiche Stunde gestern",
+    "forecast_naive_week": "Naiv: gleiche Stunde vor 7 Tagen",
+    "forecast_backtest_note": "Die naiven Zeilen sind der Maßstab und haben keinen Skill. Ein Gedankenstrich in einer Skill-Spalte heißt: zu wenig zum Beurteilen, weniger als 30 Stunden oder kein Fehler in der naiven Prognose.",
+    "forecast_backtest_explain": "**Nachberechnung mit den gespeicherten Daten** (die Tabelle unter dem Hausverbrauch): Die Prognose des Plans wird für jede gespeicherte Stunde aus den Tagen davor gerechnet und mit dem Gemessenen verglichen. Sie wird so gemessen, als sei die Prognose am Tag davor gemacht worden. **Fehler (MAE)** ist der durchschnittliche Fehler in kWh pro Stunde, **RMSE** dasselbe, wobei große Abweichungen stärker zählen. **Skill** vergleicht jeden Prognosetyp mit zwei naiven Prognosen, der gleichen Stunde vor 7 Tagen und der gleichen Stunde gestern: 0,30 heißt 30 % weniger Fehler, unter 0 ist schlechter als die naive Prognose. Die Nachberechnung unterscheidet sich von den laufenden Werten des Hausverbrauchs in drei Punkten: (1) sie nutzt alle gespeicherten Tage (so viele, wie in den Einstellungen behalten werden, Standard 56) statt der letzten 7 und 30 Tage; (2) eine Stunde braucht mindestens 7 frühere Tage und beide naiven Werte; (3) sie wertet auch Stunden aus der Nachfüllung (beim Start importierte Statistiken) aus, die laufende Werte nicht nutzen. Daraus folgt: Die ältesten Ziele werden aus weniger Tagen vorhergesagt, und Ziele mit weniger als 28 früheren Tagen haben weniger als 4 Tage desselben Wochentags und nutzen deshalb alle Tage; das betrifft etwa die Hälfte der Ziele. Weder Tabelle noch Nachberechnung korrigieren den Hausverbrauch, weil der Plan das nicht tut. Wenige Stunden ergeben unsichere Werte, deshalb wird Skill erst ab 30 Stunden gezeigt. Sie wird einmal am Tag berechnet und ändert weder den Plan noch den Prognosetyp."
   }
 }
