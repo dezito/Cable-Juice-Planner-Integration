@@ -23,7 +23,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   │                                    (the runner is `coordinator/charger_test.py`; the seams are in `actions.py`, `schedule.py`, `events.py`)
 │   ├── energy/                          Prices, solar, forecasts, and power inputs (`meter_check.py`: does the house sensor include the charger?)
 │   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary; `guest_move.py`: a guest's charge that cars handed over is folded into the last car's guest entry)
-│   ├── analysis/                        Economy/forecast analysis and published results
+│   ├── analysis/                        Economy/forecast analysis and published results (`backtest.py`: the consumption forecast replayed on the stored history, once a day, display only)
 │   ├── economy.py                       Monthly charging economy comparison
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
@@ -51,6 +51,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── utils/                               Shared utilities and datetime/time platform implementations
 │   ├── battmind.py                      BattMind's main fuse read from its entry's options by key (no import of BattMind): the values the site uses while it protects the main fuse, else None
 │   ├── consumption_history.py           The rows of a consumption history the forecast reads: the same weekday once there are 4, else every day (the same file in both repositories)
+│   ├── forecast_metrics.py              The consumption forecast measures (MAE, RMSE, bias, the naive baselines d-1 and d-7, skill) and the backtest (`backtest()`, used by engine/analysis/backtest.py), stdlib only (the same file in both repositories)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
 │   └── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
@@ -81,6 +82,7 @@ tests/                                   Pytest suite
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
 ├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
+├── test_recorder_attributes.py          The recorder's 16384-byte attribute limit: every entity class that publishes attributes is MATCH_ALL or listed as small, subclasses keep `description`/`help` out, the UNRECORDED sensors are MATCH_ALL, size through the recorder's own function
 ├── test_analysis.py / test_config_flow.py      Analysis and setup/options
 ├── test_init.py / test_backup.py / test_debug_export.py  Lifecycle and persistence
 ├── test_health_checks.py / test_value_checks.py / test_value_checks_recorder.py / test_site_fuse_check.py  Repairs: health checks, scale of values, main fuse
@@ -103,6 +105,8 @@ tests/                                   Pytest suite
 ├── test_solar_curtailment.py            The test for held-back solar power: start gates, judging, ride and step up, cooldowns, the daily cap, BattMind's export gate, the rule texts
 ├── test_solar_forecast.py               utils/solar_forecast.py (the same file as in BattMind)
 ├── test_consumption_history.py          utils/consumption_history.py (the same file as in BattMind)
+├── test_forecast_metrics.py             utils/forecast_metrics.py (the same file as in BattMind)
+├── test_forecast_backtest.py            The consumption forecast replayed on the stored history: the planner's forecasters, the sanitized stored result, once a day, the autumn and spring hours, display only
 ├── test_consumption_backfill.py         The consumption history filled from the long-term statistics at start, and read by weekday by the solar surplus and the forecast analysis
 ├── test_refresh_power_units.py          Power sensors in any unit read from the statistics and states: the charging loss, the What-if, the consumption history's start fill on the real recorder
 ├── test_solar_forecast_sources.py       The solar forecast of the snapshot: Solcast, Forecast.Solar, Helios Forecast, debug replay

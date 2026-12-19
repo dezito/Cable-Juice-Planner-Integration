@@ -1217,6 +1217,13 @@
     "fri": "Fri",
     "sat": "Sat",
     "sun": "Sun",
-    "forecast_weekday_intro": "Error per hour by weekday in kWh, the last {days} days (⭐ the most accurate type on that weekday):"
+    "forecast_weekday_intro": "Error per hour by weekday in kWh, the last {days} days (⭐ the most accurate type on that weekday):",
+    "forecast_backtest_intro": "Replay on the stored history",
+    "forecast_skill_yesterday": "Skill vs yesterday",
+    "forecast_skill_week": "Skill vs 7 days ago",
+    "forecast_naive_yesterday": "Naive: same hour yesterday",
+    "forecast_naive_week": "Naive: same hour 7 days ago",
+    "forecast_backtest_note": "The naive rows are the yardstick and have no skill. A dash in a skill column means too little to judge: fewer than 30 hours, or no error in the naive forecast.",
+    "forecast_backtest_explain": "**Replay on the stored history** (the table under the house consumption): the plan\u0027s forecast is made for every stored hour from the days before it and compared with what was measured. It is measured as if the forecast had been made the day before. **Error (MAE)** is the average error in kWh per hour, **RMSE** the same with large misses counting more. **Skill** compares each type with two naive forecasts, the same hour 7 days ago and the same hour yesterday: 0.30 is 30 % less error, below 0 is worse than the naive forecast. The replay differs from the running figures for the house consumption in three ways: (1) it uses every stored day (as many as the settings keep, 56 by default) instead of the last 7 and 30 days; (2) an hour needs at least 7 earlier days and both naive values; (3) it also scores hours from the backfill (the statistics imported at start), which the running figures do not. So the oldest targets are forecast from fewer earlier days, and a target with fewer than 28 earlier days has fewer than 4 days of the same weekday and uses every day, which is about half of the targets. Neither the table nor the replay corrects the house consumption, because the plan does not correct it. Few hours give noisy figures, so a skill is only shown from 30 hours. It is calculated once a day and changes neither the plan nor the forecast type."
   }
 }

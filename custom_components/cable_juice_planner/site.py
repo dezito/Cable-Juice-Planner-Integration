@@ -81,7 +81,8 @@ SITE_RELEASE_SECONDS = 30
 SITE_GRID_OFF = "site_grid_off"  # hass.data[DOMAIN]: (grid sensor, it said off, monotonic time) for the site after a reload
 SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at, wish)
 OVERLOAD_THROTTLE = 20  # s between two overload reactions for the same car
-RAMP_UP = 120  # s after a car ahead got more current, before only its measured draw counts (no phase sensors)
+SHARE_DEADBAND = 0.5  # A: current kept free for a car below this is a charger's tolerance, not a reservation (home_battery_share)
+RAMP_UP = 120  # s after a car ahead got more current, before only its measured draw counts (no phase sensors); also what home_battery_share keeps free for a car behind the battery
 OVERDRAW_SHARE = 0.1  # charger power up to this share above what it was given is the voltage, not an overdraw
 # a charger status or power sensor that has not reported for this long frees no current (a lost cloud push keeps the
 # last value: a car that starts would not be seen)
@@ -971,17 +972,20 @@ class CJPSite:
         priority: BattMind's main fuse's home battery priority (HOME_BATTERY_PRIORITIES; another value: the default). A car
         behind the battery adds what it draws now, at most what it was given per phase: the
         battery may take that, and the overload check then limits the car (it can't limit a draw above what the car was
-        given, e.g. charging without a rule). A car ahead takes off what its plan asks for and doesn't draw yet, so the
-        battery leaves room for it to start. A car outside the phase meter is not in what the sensors show, so BattMind's
+        given, e.g. charging without a rule). While the car was just given (more) current (RAMP_UP), the part of it that it
+        does not draw yet is kept free as well, so the battery does not start on current the car is about to draw. A car
+        ahead takes off what its plan asks for and doesn't draw yet, so the battery leaves room for it to start. A car outside the phase meter is not in what the sensors show, so BattMind's
         room already holds its current: a car ahead takes off all it wants or draws, a car behind what it draws above what
-        it was given. None while the phase sensors don't measure: BattMind then has no measurement either. Called from the
-        event loop, no I/O."""
+        it was given. Per phase: minus what is kept free when any is, else what the cars give: a reservation is never offset
+        by what another car draws (BattMind's start only sees a phase below 0). None while the phase sensors don't
+        measure: BattMind then has no measurement either. Called from the event loop, no I/O."""
         if not self._metered():
             return None
         if priority not in HOME_BATTERY_PRIORITIES:
             priority = DEFAULT_HOME_BATTERY_PRIORITY
-        share = [0.0, 0.0, 0.0]
         counted = {coordinator.entry.entry_id for coordinator in self._counted_members()}
+        keep = [0.0, 0.0, 0.0]  # current kept free per phase (positive): a reservation is never offset by another car's draw
+        give = [0.0, 0.0, 0.0]  # what the cars behind the battery draw, up to what they were given
         for entry_id, coordinator in list(self.members.items()):
             request = self.requests.get(entry_id) or [0.0, 0.0, 0.0]
             # a car not calculated since a reload counts with what it was given
@@ -992,16 +996,25 @@ class CJPSite:
                     continue  # another car of its shared charger stands for what the charger draws (_cars_draw): once
                 draw = self._cars_draw([coordinator])  # counted carefully: what it was given without a reading
                 if ahead:
-                    share = [s - max(w, d) for s, w, d in zip(share, wish, draw)]
+                    keep = [k + max(w, d) for k, w, d in zip(keep, wish, draw)]
                 else:
-                    share = [s - max(d - r, 0.0) for s, d, r in zip(share, draw, request)]
+                    keep = [k + max(d - r, 0.0) for k, d, r in zip(keep, draw, request)]
                 continue
             draw = self._fresh_draw(coordinator, counted)
             if ahead:
-                share = [s - max(w - d, 0.0) for s, w, d in zip(share, wish, draw)]
-            else:
-                share = [s + min(d, r) for s, d, r in zip(share, draw, request)]
-        return share
+                keep = [k + max(w - d, 0.0) for k, w, d in zip(keep, wish, draw)]
+                continue
+            give = [g + min(d, r) for g, d, r in zip(give, draw, request)]
+            if time.monotonic() - self._raised_at.get(entry_id, float("-inf")) < RAMP_UP:
+                # a car behind the battery that was just given (more) current has not ramped up yet: the battery takes what it
+                # draws now (up to what it was given) but not the rest of what it was given, or the battery starts on current
+                # the car then draws and the phase goes above the fuse less the margin. Only for the ramp-up: a car that
+                # draws less than it was given for good (a charger that tapers, a full battery) holds nothing back
+                keep = [k + max(r - d, 0.0) for k, d, r in zip(keep, draw, request)]
+        # BattMind's start only sees a phase below 0, its raise and cut use the whole number: where more than the dead band
+        # is kept free that is all the battery gets (what the cars draw would cancel it, and a start would take the room), else
+        # what the cars give less what is kept (a charger draws a little under its setpoint: that must not hide the draw)
+        return [-k if k > SHARE_DEADBAND else g - k for k, g in zip(keep, give)]
 
     # ------------------------------------------------------------------ #
     # Capacity for one car (called by the coordinator before each job)
@@ -1327,14 +1340,18 @@ class CJPSite:
             self._power_unsub = _unsub
 
     def _limit_on_overload(self, measured: list[float] | None) -> None:
-        """A phase above the fuse limits the last charging car at once."""
+        """A phase above the fuse less the margin limits the last charging car at once.
+
+        The margin is not a buffer the cars may use for a while: the plan, the live budget (fuse() in snapshot_for) and this
+        check all use the fuse less the margin, so what the cars and the home battery draw together is limited to it as fast
+        as the phase sensors report (a phase between that and the raw fuse used to wait for the next calculation)."""
         if measured is None:
             return
-        fuses = self.raw_fuses()
+        fuses = self.fuse()
         if not any(m > f for m, f in zip(measured, fuses)):
             return
-        # still above the fuse after the reaction (or throttled): check again, while there is a car to limit (the house
-        # alone above the fuse is nothing CJP can change)
+        # still above the limit after the reaction (or throttled): check again, while there is a car to limit (the house
+        # alone above it is nothing CJP can change)
         if any(sum(self.requests.get(entry_id) or [0]) > 0 for entry_id in self.members):
             self._schedule_overload_recheck()
         for entry_id in reversed(self.order()):
@@ -1344,7 +1361,7 @@ class CJPSite:
                 return
             self._last_overload[entry_id] = time.monotonic()
             coordinator = self.members[entry_id]
-            _LOGGER.warning("Site: phase current %s A above the fuse %s A, limiting %s", [round(m, 1) for m in measured], fuses, coordinator.prefix)
+            _LOGGER.warning("Site: phase current %s A above the fuse less the margin %s A, limiting %s", [round(m, 1) for m in measured], fuses, coordinator.prefix)
             coordinator.async_site_limit()
             return
 

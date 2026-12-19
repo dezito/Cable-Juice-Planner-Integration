@@ -313,6 +313,7 @@ class ControlEvents:
         self.record_daily_odometer()
         self.update_learned_workplan()
         self.analysis_record_planned()
+        self.forecast_backtest_update()
         self.analysis_record_prices()
         self.economy_store_prices()
 

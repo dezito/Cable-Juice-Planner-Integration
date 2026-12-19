@@ -1727,7 +1727,7 @@ views:
       heading_style: subtitle
       icon: mdi:chart-timeline-variant
     - type: custom:cjp-markdown-card
-      content: "<details><summary>@@read_more@@</summary>\n\n@@forecast_explain@@\n\n</details>"
+      content: "<details><summary>@@read_more@@</summary>\n\n@@forecast_explain@@\n\n@@forecast_backtest_explain@@\n\n</details>"
       grid_options:
         columns: full
     - type: entities
@@ -1770,13 +1770,27 @@ views:
         {%- endmacro %}
         {% set c, d = f.consumption or {}, f.drives or {} %}
         {% set weekday_data = (c.weekdays or []) | selectattr('days') | list | count > 0 %}
-        {% if c.last_30 or d.all or weekday_data -%}
+        {% if c.last_30 or d.all or weekday_data or (c.backtest and c.backtest.n) -%}
         {% if c.last_30 -%}
         **@@forecast_consumption_intro@@** ({{ c.last_30.hours }} @@hours@@)
         {% set msg %}@@forecast_better@@{% endset %}
         {% set auto_msg %}@@forecast_auto_on@@{% endset %}
         {% set waiting_msg %}@@forecast_auto_waiting@@{% endset %}
         {{ table(c.last_7, c.last_30, c.best, c.selected or f.selected, c.auto_waiting, '@@forecast_avg_kwh@@', '7 @@days@@', '30 @@days@@', msg, auto_msg, waiting_msg | replace('{days}', f.auto_min_days | string)) }}
+        {%- endif %}
+        {% set bt = c.backtest %}
+        {% if bt and bt.n -%}
+        **@@forecast_backtest_intro@@** ({{ bt.days }} @@days@@, {{ bt.n }} @@hours@@)
+
+        | @@forecast_type@@ | @@mae@@ | RMSE | @@forecast_skill_yesterday@@ | @@forecast_skill_week@@ |
+        |:---|---:|---:|---:|---:|
+        {% for kind, label in labels.items() -%}
+        | {{ label }} | {{ n(bt.kinds[kind].mae, 3) }} | {{ n(bt.kinds[kind].rmse, 3) }} | {{ n(bt.kinds[kind].skill_yesterday) }} | {{ n(bt.kinds[kind].skill_last_week) }} |
+        {% endfor -%}
+        | @@forecast_naive_yesterday@@ | {{ n(bt.baselines.yesterday.mae, 3) }} | {{ n(bt.baselines.yesterday.rmse, 3) }} | – | – |
+        | @@forecast_naive_week@@ | {{ n(bt.baselines.last_week.mae, 3) }} | {{ n(bt.baselines.last_week.rmse, 3) }} | – | – |
+
+        @@forecast_backtest_note@@
         {%- endif %}
         {% if weekday_data %}
         {% set names = ['@@monday@@', '@@tuesday@@', '@@wednesday@@', '@@thursday@@', '@@friday@@', '@@saturday@@', '@@sunday@@'] %}

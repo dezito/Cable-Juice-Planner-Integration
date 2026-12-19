@@ -111,7 +111,7 @@ overloaded phase limits the last car at once.
   by itself, the overload check below limits the car behind, as fast as the status or power sensor reports.
   If the sensors stop reporting, the car ahead counts with its current again after 5 minutes: CJP checks every
   30 seconds and limits the car behind when that is too much for the fuse.
-- **Overload:** if a phase exceeds the fuse – measured by the phase sensors, or without them the sum of the
+- **Overload:** if a phase exceeds the fuse less the margin (the same limit the cars' budget uses) – measured by the phase sensors, or without them the sum of the
   chargers' power (counted the same careful way) – the charging car with the lowest priority is limited at
   once, and checked again every 21 seconds while it is still too much. Without phase sensors (or when one has
   no number or has not reported for 5 minutes; the house then counts as above), the reaction comes when a charger's power or status changes or a car ahead gets more current,
@@ -173,7 +173,7 @@ Nothing is protected less because of it, the charger's draw is only added where 
 
 - **Overload:** its draw (from its *Charging power* sensor, counted the same careful way as without phase sensors, and with
   what the car was given when there is no fresh reading) is added to the measured phase current, and the check also runs
-  when its power or status changes or its current is raised. The last charging car is limited at once if the sum is above the fuse.
+  when its power or status changes or its current is raised. The last charging car is limited at once if the sum is above the fuse less the margin.
 - **House:** the car's draw is no longer taken off the measured phase current to get the house, since the sensors never
   held it. The house forecast does the same (it is updated when a car joins, e.g. after you changed the setting). If
   an inside and an outside car share one power sensor, nothing is taken off for either (the house counts higher).
@@ -204,13 +204,14 @@ may use. **Home battery priority** on BattMind's main fuse decides that:
 
 | Choice | The battery's grid charging … |
 |---|---|
-| Home battery first (default) | may take the current that charging cars draw now, up to what they were given. The phase then goes above the fuse, and the overload check above limits the last charging car; at its next calculation it gets only what the battery left |
-| Urgent cars first, then the home battery | leaves room for an urgent car (under its daily minimum or with a trip soon), and may take the current of the other cars |
+| Home battery first (default) | may take the current that charging cars draw now, up to what they were given, but not the current a car was given a moment ago (under 2 minutes) and does not draw yet. The phase can then go above the fuse less the margin, and the overload check above limits the last charging car; at its next calculation it gets only what the battery left |
+| Urgent cars first, then the home battery | leaves room for an urgent car (under its daily minimum or with a trip soon), and may take the current of the other cars (not what they were just given and do not draw yet, as above; and none of it on a phase where more than 0.5 A is kept free for an urgent car) |
 | Cars first | gets only what the house and the cars leave, and keeps free what a car's plan asks for but does not draw yet (it was limited or stopped for lack of room, or is starting) |
 
 A car counts with what its own *Charging power* sensor shows, and only with a reading from the last 5 minutes. Without one,
-or with a sensor the cars of two chargers share (it shows both), a car behind the battery gives it nothing, and a car ahead of it keeps all
-it asks for free. A car gives at most what it was given: what it draws above that (e.g. charging without a rule) gives
+or with a sensor the cars of two chargers share (it shows both), a car behind the battery gives it nothing (during the first 2 minutes after
+it was given current, all it was given is kept free), and a car ahead of it keeps all it asks for free. Current that is kept free
+for one car (more than 0.5 A, a charger draws a little under its setpoint) is never offset by what another car draws: while it is kept free on a phase, the battery gets no current from the cars on that phase. That holds for a battery that is already charging too: it is cut for the overload instead of the car being limited, until the car draws what it was given (at most 2 minutes after a raise). A car gives at most what it was given: what it draws above that (e.g. charging without a rule) gives
 nothing, the overload check can't take it back. A car outside the phase sensors (*Phase sensors include this car's charger* off) is not in what BattMind
 measures: ahead of the battery all it asks for or draws is kept free, behind it what it draws above what it was given is.
 A shared charger counts once: only the car on it asks for current, the others ask for nothing and keep nothing free (while
@@ -221,8 +222,15 @@ give the battery nothing. Outside the phase sensors what the charger draws is co
 While the phase sensors measure nothing, BattMind does not charge from the grid.
 
 With *Home battery first* (and for the cars that are not urgent with *Urgent cars first*), the battery takes the cars'
-current by at most 2 A per phase a minute (also when it starts), so a phase can briefly be up to 2 A above the main fuse, until the overload check has limited the car (at once when the phase
-sensors report, at most 21 seconds after an earlier limit of the same car).
+current by at most 2 A per phase a minute (also when it starts), so a phase can briefly be above the main fuse less the margin, until the overload check has limited the car (at once when the phase
+sensors report, at most 21 seconds after an earlier limit of the same car). The protection is reactive: it can't promise that a phase never goes above the limit. The
+margin is what absorbs that, so a margin of a few amps is wise when the home battery charges from the grid.
+
+CJP limits a car to the same amps on all of the phases it charges on (the busiest phase decides), so it never hands a
+3-phase car 16/16/5 A. Different amps per phase would not help with the chargers tested: an Easee Home with a 3-phase Tesla
+given 16/10/6 A per phase (`set_circuit_dynamic_limit`) reported an output limit of 6 A and the car drew about 6 A on all three phases,
+so the lowest phase decides. Other chargers and cars are not tested.
+CJP does not move a 1-phase car to another phase: it charges on the charger's L1 (see *Phase order*).
 
 The cars' calculation does not change: the battery's charging is part of the house's consumption, as before. With *Home
 battery first* that matters more, though: the house forecast learns the hours the battery filled the phases, so the cars

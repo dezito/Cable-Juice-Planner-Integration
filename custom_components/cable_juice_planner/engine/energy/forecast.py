@@ -23,6 +23,13 @@ from ...utils.helpers import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def planner_consumption(rows: list, day: datetime.datetime, forecast_type: str, get_forecast_value) -> float:
+    """The house consumption of an hour that the solar surplus takes off: the forecast of the rows of the same weekday once there are
+    enough (utils/consumption_history.py), never below 0. A falling trend over few rows (4 of a weekday) can reach below 0: never more
+    surplus than the sun gives. The backtest tests compare the replay with this function (tests/test_forecast_backtest.py)."""
+    return max(get_forecast_value(weekday_rows(rows, day), forecast_type), 0.0)
+
+
 def weather_values() -> list:
     output = []
     for condition in WEATHER_CONDITION_DICT.values():
@@ -190,10 +197,8 @@ class EnergyForecast:
                     if date not in hour_prices or date in forecast:  # the repeated hour of the autumn: the first row, like the weather
                         continue
                     watt = round(data["pv_estimate"] * 1000.0, 0)
-                    # the same weekday's rows of the hour once there are enough (utils/consumption_history.py)
-                    rows = weekday_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0]), date)
-                    # a falling trend over few rows (4 of a weekday) can reach below 0: never more surplus than the sun gives
-                    consumption = max(self.get_forecast_value(rows, self.consumption_forecast_type), 0.0)
+                    # the house consumption of the hour: the same weekday's rows once there are enough (planner_consumption)
+                    consumption = planner_consumption(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0]), date, self.consumption_forecast_type, self.get_forecast_value)
                     available_kwh = round(max(watt - consumption, 0.0) / 1000.0, 3)
                     # hour_prices are sell prices already (ev.py calculated the sell price of them a second time)
                     forecast[date] = (available_kwh, self.sell_value(hour_averages.get(date, hour_prices[date])))  # (a row off the hour: its own price)

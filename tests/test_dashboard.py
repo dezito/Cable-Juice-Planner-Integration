@@ -1334,6 +1334,75 @@ async def test_forecast_accuracy_by_weekday_renders_in_every_language(hass: Home
         assert texts["forecast_no_data"].split("{")[0] in out and texts["weekday"] not in out, language
 
 
+def _replay_forecast() -> dict:
+    """A stored replay (engine/analysis/backtest.py): EMA has a skill against yesterday, trend a negative one, average none."""
+    def measures(mae: float, skill: float | None) -> dict:
+        return {"mae": mae, "rmse": mae * 2, "bias": -0.01, "skill_yesterday": skill, "skill_last_week": None}
+    return {"date": "2026-12-18", "n": 40, "days": 12, "min_history": 7,
+            "kinds": {"ema": measures(0.007, 0.25), "trend": measures(0.009, -0.1), "average": measures(0.008, None)},
+            "baselines": {"yesterday": {"mae": 0.01, "rmse": 0.02, "bias": 0.0}, "last_week": {"mae": 0.011, "rmse": 0.022, "bias": 0.0}}}
+
+
+async def test_the_replay_table_renders_in_every_language_with_dashes_and_no_gaps(hass: HomeAssistant) -> None:
+    """The replay table under the house consumption: MAE, RMSE, the skills and the two naive rows as one table (no blank line
+    inside it), a missing figure as a dash; absent without a stored replay."""
+    from homeassistant.helpers.template import Template  # noqa: PLC0415
+
+    from custom_components.cable_juice_planner.utils.formatting import load_texts  # noqa: PLC0415
+
+    existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
+    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+        text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
+        content = next(card["content"] for card in _cards(yaml.safe_load(text)) if "c.backtest" in str(card.get("content", "")))
+        sensor = re.search(r"states\.(sensor\.\w+)\.attributes\.forecast", content).group(1)
+        texts = {key.removeprefix("dashboard."): value for key, value in load_texts(language).items() if key.startswith("dashboard.")}
+        forecast = {"selected": "ema", "auto": False, "auto_min_days": 7, "auto_min_drives": 10, "drives": {"all": None}}
+        hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": {**_weekday_forecast(), "backtest": _replay_forecast()}}})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert "@@" not in out and "{{" not in out, language
+        lines = out.splitlines()
+        head = next(number for number, line in enumerate(lines) if texts["forecast_backtest_intro"] in line)
+        assert lines[head] == f"**{texts['forecast_backtest_intro']}** (12 {texts['days']}, 40 {texts['hours']})", language
+        start = next(number for number in range(head, len(lines)) if lines[number].startswith("|:---|"))
+        rows = lines[start + 1:start + 6]
+        assert all(row.startswith("| ") for row in rows), language  # contiguous: no blank line between the five rows
+        assert rows[0] == "| EMA | 0.007 | 0.014 | 0.25 | – |", language
+        assert rows[1] == "| Trend | 0.009 | 0.018 | -0.1 | – |", language
+        assert rows[2] == f"| {texts['forecast_average']} | 0.008 | 0.016 | – | – |", language
+        assert rows[3] == f"| {texts['forecast_naive_yesterday']} | 0.01 | 0.02 | – | – |", language
+        assert rows[4] == f"| {texts['forecast_naive_week']} | 0.011 | 0.022 | – | – |", language
+        assert texts["forecast_backtest_note"] in out, language
+        consumption = {**_weekday_forecast(), "backtest": None}
+        hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": consumption}})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert texts["forecast_backtest_intro"] not in out and texts["forecast_naive_week"] not in out, language
+
+async def test_the_replay_card_shows_on_its_own_and_not_at_zero_hours(hass: HomeAssistant) -> None:
+    """The replay alone (no running figures, the first day after a backfill) shows its table; with zero hours it is hidden, and with the
+    running figures present it is hidden at zero hours too (the no-data line only when nothing at all is shown)."""
+    from homeassistant.helpers.template import Template  # noqa: PLC0415
+
+    from custom_components.cable_juice_planner.utils.formatting import load_texts  # noqa: PLC0415
+
+    existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
+    text = render_dashboard(const.build_config({**OPTIONS, "language": "en"}), "tesla", "entry1", existing)
+    content = next(card["content"] for card in _cards(yaml.safe_load(text)) if "c.backtest" in str(card.get("content", "")))
+    sensor = re.search(r"states\.(sensor\.\w+)\.attributes\.forecast", content).group(1)
+    texts = {key.removeprefix("dashboard."): value for key, value in load_texts("en").items() if key.startswith("dashboard.")}
+    forecast = {"selected": "ema", "auto": False, "auto_min_days": 7, "auto_min_drives": 10, "drives": {"all": None}}
+    empty = {"selected": "ema", "best": None, "auto_waiting": False, "weekday_days": 56, "weekdays": [{"weekday": day, "days": 0} for day in range(7)]}
+
+    def render(consumption: dict) -> str:
+        hass.states.async_set(sensor, "0", {"forecast": {**forecast, "consumption": consumption}})
+        return Template(content, hass).async_render(parse_result=False)
+
+    alone = render({**empty, "last_7": None, "last_30": None, "backtest": _replay_forecast()})
+    assert texts["forecast_backtest_intro"] in alone and texts["forecast_no_data"].split("{")[0] not in alone
+    zero = render({**empty, "last_7": None, "last_30": None, "backtest": {**_replay_forecast(), "n": 0}})
+    assert texts["forecast_backtest_intro"] not in zero and texts["forecast_no_data"].split("{")[0] in zero
+    weekdays_zero = render({**_weekday_forecast(), "backtest": {**_replay_forecast(), "n": 0}})
+    assert texts["forecast_backtest_intro"] not in weekdays_zero
+
 def test_forecast_accuracy_has_a_chart_per_day_and_one_per_weekday_monday_first() -> None:
     """Like BattMind: the house consumption forecast's error per day (the last 30 days in a 31-day window) and per weekday, the weekday labels counted
     from the chart's own start (where the generators put the points), a tick a day."""

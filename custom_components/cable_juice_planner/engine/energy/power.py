@@ -63,6 +63,13 @@ def derive_power_values(home: dict, consumption: float, ignored: float, charging
     }
 
 
+def _same_clock_hour(row, now: datetime.datetime) -> bool:
+    """A stored row measured in the same local date and clock hour as now."""
+    if not (isinstance(row, (list, tuple)) and row and isinstance(row[0], datetime.datetime)):
+        return False
+    return reset_time_to_hour(row[0]) == reset_time_to_hour(now)
+
+
 class EnergyPower:
     """Power measurements and the power database."""
 
@@ -294,16 +301,17 @@ class EnergyPower:
             return
         if len(self.power_values_db) == 0:
             self.load_power_values_db(None)
-        hour = self.now().hour
+        now = self.now()
+        hour = now.hour
         keep = self.config["database"]["power_values_db_data_to_save"]
         for key, value in data.items():
-            if key not in self.power_values_db[hour]:
-                self.power_values_db[hour][key] = []
+            # one row per clock hour: the repeated hour of the autumn change runs hour_end twice and the second pass replaces
+            # the first (as BattMind does). The replaced row is also left out of the forecast of this hour: it is this hour.
+            rows = [row for row in self.power_values_db[hour].get(key, []) if not _same_clock_hour(row, now)]
             if key == "power_consumption_without_all_exclusion":
                 # judged with the rows the forecast of this hour reads: the same weekday's once there are enough
-                self.analysis_consumption_forecast(weekday_rows(self.power_values_db[hour][key], self.now()), value)
-            self.power_values_db[hour][key].insert(0, [self.now(), value])
-            self.power_values_db[hour][key] = self.power_values_db[hour][key][:keep]
+                self.analysis_consumption_forecast(weekday_rows(rows, now), value)
+            self.power_values_db[hour][key] = [[now, value], *rows][:keep]
         self.mark_dirty("power_values")
 
     def power_values_backfill(self, statistics: dict, optional_ids: list | tuple = (), mixed_flow_hours: list | tuple = ()) -> int:

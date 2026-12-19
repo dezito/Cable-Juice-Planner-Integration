@@ -12,6 +12,8 @@ from homeassistant.core import HomeAssistant
 BATTMIND_DOMAIN = "battmind"
 # BattMind marks its main fuse entry with this in the entry's data
 BATTMIND_SITE_FLAG = "site"
+# ... and its flexible load entry (a controllable load, no battery) with this
+BATTMIND_FLEXIBLE_LOAD_FLAG = "flexible_load"
 BATTMIND_PROTECTION = "fuse_protection"
 # what the site takes from BattMind's main fuse; the rest of its options stay its own
 BATTMIND_NUMBERS = ("fuse_l1", "fuse_l2", "fuse_l3", "margin", "voltage")
@@ -33,16 +35,23 @@ def battmind_site_entry(hass: HomeAssistant) -> ConfigEntry | None:
     return None
 
 
+def is_battmind_battery_entry(entry: ConfigEntry) -> bool:
+    """A BattMind battery entry: neither the main fuse (``site``) nor a flexible load (``flexible_load``). Only these carry
+    the solar options; counting the others would read their missing options as a battery that is off."""
+    return not entry.data.get(BATTMIND_SITE_FLAG) and not entry.data.get(BATTMIND_FLEXIBLE_LOAD_FLAG)
+
+
 def battmind_export_limited(hass: HomeAssistant) -> bool | None:
     """BattMind's setup option "the system limits export" (``solar_export_limited``; off by default there): None without a
-    BattMind battery entry (its main fuse entry has no solar options), True when one says the system limits its export,
-    else False. BattMind is the master of CJP's curtailment test of the solar charging (user decision: it is the house part):
-    True runs the test and False blocks it; without BattMind the same option of CJP's own setup (``solar_export_limited``,
-    hidden in the flow when BattMind is installed) decides. A value that is no bool counts as BattMind's default (False)."""
+    BattMind battery entry (its main fuse and flexible load entries have no solar options), True when one says the system
+    limits its export, else False. BattMind is the master of CJP's curtailment test of the solar charging (user decision: it
+    is the house part): True runs the test and False blocks it; without BattMind the same option of CJP's own setup
+    (``solar_export_limited``, hidden in the flow when BattMind is installed) decides. A value that is no bool counts as
+    BattMind's default (False)."""
     flags = [
         entry.options.get(BATTMIND_EXPORT_LIMITED) is True
         for entry in hass.config_entries.async_entries(BATTMIND_DOMAIN)
-        if not entry.data.get(BATTMIND_SITE_FLAG) and entry.disabled_by is None
+        if is_battmind_battery_entry(entry) and entry.disabled_by is None
     ]
     return any(flags) if flags else None
 

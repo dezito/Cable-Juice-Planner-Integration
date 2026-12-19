@@ -395,8 +395,18 @@ private agent memory). Update or remove a note when it stops being true.
   own, never unseen defaults), and the informational repair `site_uses_battmind` says so.
 - BattMind calls `CJPSite.home_battery_share(priority)` from the event loop (no I/O) with the priority from its own site
   (an unknown value is `battery_first`). It returns 3 floats per grid phase, or None while the phase sensors don't measure.
-  - A car behind the battery adds min(fresh own-sensor draw, request). A car ahead subtracts max(0, wish − draw). A car
-    outside the meter: ahead −max(wish, careful draw); behind −max(draw − request, 0).
+  - A car behind the battery gives min(fresh own-sensor draw, request). A car ahead keeps free max(0, wish − draw). A car
+    outside the meter: ahead keeps max(wish, careful draw); behind keeps max(draw − request, 0).
+    A behind car that was just raised (`_raised_at`, within `RAMP_UP`) also keeps free what it is given but does not
+    draw yet (max(request − draw, 0)), so a battery that calculates in that window cannot take the current the car
+    is about to draw. Under `battery_first` this is the only reservation for a car behind the battery.
+  - Per phase the result is −(sum of what is kept free) when that is above `SHARE_DEADBAND` (0.5 A, a charger draws a
+    little under its setpoint), else what the cars give less what is kept. A reservation is never offset by another car's
+    draw: BattMind's start only sees `min(share, 0)`, so a net 0 or positive sum would hide it (the incident: a car
+    drawing its 16 A plus a car just given 8 A). BattMind's raise and cut use the whole number, so a battery that is
+    already charging is cut for an overload instead of the car being limited, while a reservation is open (an urgent
+    car's lasting one included under `urgent_cars_first`). One number per phase can't serve both paths; handing BattMind
+    `keep` and `give` separately would, and is open.
   - `wish` is the engine's pre-clamp `requested_charger_amps`, published regardless of `charger_action`, and carried in the
     site handover.
   - A shared charger counts once. A car away from it (`charger_away`, also while no car is known) publishes request and
@@ -572,6 +582,17 @@ place and extend them to new code:
   a value set after that is never changed. It is not in `upgrade_options()`, which runs on every save. An export writes
   the options in that form (`upgrade_history_days(entry.options, entry.minor_version)`), also for an entry not migrated
   yet. The consumption forecast of an hour is never below 0 (a falling trend over 4 weekday rows can point there).
+- Clock-hour histories (`power_values_db`) hold one row per local date and clock hour; a repeated autumn hour replaces its first
+  row, and the replaced row is not part of that hour's forecast. Locked by `tests/test_dst_regression.py`.
+- `utils/forecast_metrics.py` with `tests/test_forecast_metrics.py` is byte-identical with BattMind (stdlib only, imports
+  nothing from the integration); change both together.
+- The consumption forecast measurement (`engine/analysis/backtest.py`, stored as `analysis_db["consumption_backtest"]`, shown as the
+  replay table on the analysis page) is display-only: it never changes the plan, the forecast type or any other analysis value.
+  It measures the pure forecast with the plan's own function (`get_forecast_value()`, `max(..., 0)`, `weekday_rows()`), so a
+  change to the plan's forecast changes the measurement with it. It runs once a day from `hour_end`, uses only rows of
+  strictly earlier dates, and skips a target for every type when a row or a naive baseline is missing; missing data never
+  becomes a number. The stored result is sanitised on load; one bad value drops the whole result. The shared module
+  `utils/forecast_metrics.py` stays byte-identical with BattMind.
 - At every start (`coordinator/refresh.py` `_async_power_values_backfill()`, in the background after the triggers;
   optional, a failure is only logged) the days the consumption history lacks are filled from the hourly means of the long-term statistics
   (`power_values_backfill()` in `engine/energy/power.py`). The values are made by `derive_power_values()`, the same
@@ -964,7 +985,9 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
     overdraw). Without a request: all of it on each phase for the budget
     (`careful`), spread for the overload check (no false limits).
   - Overload is checked on power and status events of the members' chargers
-    and on a raised request, against the raw fuse, limiting the last car with
+    and on a raised request, against the fuse less the margin (`fuse()`, the
+    same limit as the budget; the raw fuse only in `status()`, the
+    `site_fuse_exceeded` repair and the sensors), limiting the last car with
     a request (`OVERLOAD_THROTTLE`), rechecked while over and while a car has a
     request.
   - Open: `ready_to_charge`/`awaiting_start` frees current although a car on
