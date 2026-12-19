@@ -530,6 +530,10 @@ place and extend them to new code:
   a value set after that is never changed. It is not in `upgrade_options()`, which runs on every save. An export writes
   the options in that form (`upgrade_history_days(entry.options, entry.minor_version)`), also for an entry not migrated
   yet. The consumption forecast of an hour is never below 0 (a falling trend over 4 weekday rows can point there).
+- Clock-hour histories (`power_values_db`) hold one row per local date and clock hour; a repeated autumn hour replaces its first
+  row, and the replaced row is not part of that hour's forecast. Locked by `tests/test_dst_regression.py`.
+- `utils/forecast_metrics.py` with `tests/test_forecast_metrics.py` is byte-identical with BattMind (stdlib only, imports
+  nothing from the integration); change both together.
 - At every start (`coordinator/refresh.py` `_async_power_values_backfill()`, in the background after the triggers;
   optional, a failure is only logged) the days the consumption history lacks are filled from the hourly means of the long-term statistics
   (`power_values_backfill()` in `engine/energy/power.py`). The values are made by `derive_power_values()`, the same
