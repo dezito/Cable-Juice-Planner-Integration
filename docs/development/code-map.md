@@ -49,6 +49,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── utils/                               Shared utilities and datetime/time platform implementations
 │   ├── battmind.py                      BattMind's main fuse read from its entry's options by key (no import of BattMind): the values the site uses while it protects the main fuse, else None
 │   ├── consumption_history.py           The rows of a consumption history the forecast reads: the same weekday once there are 4, else every day (the same file in both repositories)
+│   ├── forecast_metrics.py              The consumption forecast measures (MAE, RMSE, bias, the naive baselines d-1 and d-7, skill) and the pure-forecast backtest (`backtest()`), stdlib only; not used by Cable Juice Planner yet (the same file in both repositories)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
 │   └── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
@@ -102,6 +103,7 @@ tests/                                   Pytest suite
 ├── test_solar_curtailment.py            The test for held-back solar power: start gates, judging, ride and step up, cooldowns, the daily cap, BattMind's export gate, the rule texts
 ├── test_solar_forecast.py               utils/solar_forecast.py (the same file as in BattMind)
 ├── test_consumption_history.py          utils/consumption_history.py (the same file as in BattMind)
+├── test_forecast_metrics.py             utils/forecast_metrics.py (the same file as in BattMind)
 ├── test_consumption_backfill.py         The consumption history filled from the long-term statistics at start, and read by weekday by the solar surplus and the forecast analysis
 ├── test_refresh_power_units.py          Power sensors in any unit read from the statistics and states: the charging loss, the What-if, the consumption history's start fill on the real recorder
 ├── test_solar_forecast_sources.py       The solar forecast of the snapshot: Solcast, Forecast.Solar, Helios Forecast, debug replay
