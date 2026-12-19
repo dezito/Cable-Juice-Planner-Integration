@@ -170,6 +170,8 @@ km/kWh against the outdoor temperature, from the drives (unplugging to plugging 
 temperature's statistics – and how much more energy per km the car uses at 0 °C than at 20 °C. Below it: with
 [*Adjust driving efficiency to temperature*](temperature-efficiency.md) on, the km/kWh the plan uses for each planned
 drive at its forecast temperature next to the learned one, or why the learned one is used.
+The tables and the tooltip of the chart show the efficiency both as km/kWh and as Wh/km (mi/kWh and Wh/mi when Home
+Assistant uses miles).
 
 <details markdown="1">
 <summary>Screenshot</summary>
