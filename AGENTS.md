@@ -426,11 +426,10 @@ private agent memory). Update or remove a note when it stops being true.
   (`battmind-cards.js` / `cjp-cards.js`, `battmind-*` / `cjp-*` elements). They ship inside the integration and
   are loaded with `frontend.add_extra_js_url`; never publish them as a separate HACS/marketplace card and never write
   Lovelace resources (user decision).
-- BattMind and Cable Juice Planner each have their own copy (user decision). They must look and behave the same:
-  general changes (style, effects, chart engine, tooltip, zoom, bug fixes, in-card texts) are made in both
-  repositories in the same change, inside the `/* ---- shared ---- */` regions. Only integration-specific parts
-  (status tiles, insights, calendar, demo scenarios, element names) differ. The other copy lives in the sibling
-  repository; compare the shared regions before finishing.
+- BattMind and Cable Juice Planner each have their own cards file and develop it independently (user decision): a change
+  to one is not made in the other. Inside each file, `/* ---- general ---- */` marks the general card code and
+  `/* ---- integration ---- */` the integration's own parts; no integration name may appear in a general region
+  (`tests/test_frontend_cards.py`).
 - The overview has no separate card for `sensor.<prefix>_current_charging_rule`: the status card sits in its place
   and the charging history (`sensor.<prefix>_charging_history`) where the status section was (user decision).
 - The overview has a Read more only where it had one before the port (BattMind's overview has none, and no Status
@@ -442,9 +441,8 @@ private agent memory). Update or remove a note when it stops being true.
 - The generated dashboard uses only the integration's own cards and Home Assistant's built-in cards and badges:
   no third-party cards (Mushroom, Timer Bar, card-mod, ApexCharts, Config Template) and no `card_mod` styling
   (user decision).
-- `tests/test_frontend_shared.py` compares the shared regions, `tests/frontend/` and
-  `docs/development/dashboard-cards.md` with the sibling repository when it is checked out; `tests/test_frontend_js.py`
-  runs the JavaScript tests (Node, or `CARDS_JS_RUNTIME`). Run both before finishing a change to the cards.
+- `tests/test_frontend_js.py` runs the JavaScript tests (Node, or `CARDS_JS_RUNTIME`). Run it before finishing a change
+  to the cards.
 - Details: `docs/development/dashboard-cards.md`.
 
 ### HACS default-catalog review

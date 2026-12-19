@@ -2,9 +2,10 @@
  * renderer (no chart library), a config-template-card replacement, a status card, the demo cards and effect
  * switches of the debug tab, and the debug tab's view strategy.
  *
- * The code between the shared markers is the same in BattMind and Cable Juice Planner and must stay so: a general
- * change is made in both repositories. Each integration's own parts are in the integration region below (the SPEC
- * object). See docs/development/dashboard-cards.md.
+ * The code between the general markers is general dashboard code. This repository has its own copy of these cards and
+ * develops them on its own: a change is made here when this integration needs it, not synchronised with another
+ * repository. The integration's own parts are in the integration region below (the SPEC object). No integration name
+ * may appear in a general region (tests/test_frontend_cards.py). See docs/development/dashboard-cards.md.
  *
  * Supported apexcharts-card options: series (data_generator, data, type line/area/column, curve, color, opacity,
  * stroke_width, stroke_dash, unit, float_precision, yaxis_id, extend_to, group_by, color_threshold, show.*),
@@ -14,7 +15,7 @@
  * markers.size/discrete, dataLabels.enabled, tooltip.enabledOnSeries/x.format/x.formatter/y.formatter, xaxis.labels.format/
  * formatter, xaxis.tickAmount, legend.show, fill gradient colorStops, noData.text).
  */
-/* ---- shared ---- */
+/* ---- general ---- */
 const H = 3600000, DAY = 86400000;
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const PALETTE = ['#2a8cff', '#22c55e', '#f5a524', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
@@ -2326,7 +2327,7 @@ class EffectsViewStrategy extends HTMLElement {
     return { type: 'sections', sections: [{ type: 'grid', cards: [{ type: 'markdown', content: (DEBUG_OFF_TXT[lang] || DEBUG_OFF_TXT.en).replace('{e}', `\`${DEBUG_SWITCH}\``) }] }] };
   }
 }
-/* ---- end shared ---- */
+/* ---- end general ---- */
 /* ---- integration ---- */
 /* Cable Juice Planner's own parts: its sensors and plan attributes, the status tiles and plan boxes, and the demo data
    of the debug tab. */
@@ -2396,7 +2397,7 @@ const demoHistory = (msg) => {
 
 const SPEC = {
   prefix: 'cjp',
-  // the config entry domain: the registry lookup of an entry's sensors (findIntegration in the shared code)
+  // the config entry domain: the registry lookup of an entry's sensors (findIntegration in the general code)
   domain: 'cable_juice_planner',
   label: 'Cable Juice Planner',
   // the rule sensor of a car: sensor.cjp_current_charging_rule (the car without a prefix) or sensor.cjp_<prefix>_current_charging_rule;
@@ -2411,7 +2412,7 @@ const SPEC = {
   planSeries: /battery_forecast/,
   // the sensors the status card's visual editor offers for its live values
   statusLive: ['soc', 'charger_power'],
-  // the chart presets: the integration's own, built by the shared preset code
+  // the chart presets: the integration's own, built by the general preset code
   presets: {},
   // the default base of the integration's sensors (sensor.cjp_x): the presets are written with these names
   baseDefault: 'cjp',
@@ -2649,12 +2650,12 @@ for (const [lang, add] of Object.entries({
   "en-GB": {"u_dist":"km","u_dist_kwh":"Km/kWh","preset_drive_temperature":"Km/kWh against the outdoor temperature"},
 })) PRESET_TXT[lang] = Object.assign(PRESET_TXT[lang] || {}, add);
 /* ---- end generated presets ---- */
-/* the integration's texts join the shared tables */
+/* the integration's texts join the general tables */
 for (const [name, table] of [['LTXT', LTXT], ['STATUS_TXT', STATUS_TXT], ['INSIGHT_TXT', INSIGHT_TXT], ['PRESET_TXT', PRESET_TXT]]) {
   for (const [lang, add] of Object.entries(SPEC.txt[name] || {})) table[lang] = Object.assign(table[lang] || {}, add);
 }
 /* ---- end integration ---- */
-/* ---- shared ---- */
+/* ---- general ---- */
 const P = SPEC.prefix;
 const defs = [[`${P}-chart-card`, EmChartCard], [`${P}-template-card`, EmTemplateCard], [`${P}-status-card`, EmStatusCard], [`${P}-demo-card`, EmDemoCard],
   [`${P}-effects-panel`, EmEffectsPanel], [`${P}-heading-card`, HeadingCard], [`${P}-markdown-card`, MarkdownCard], [`${P}-progress-card`, ProgressCard],
@@ -2703,4 +2704,4 @@ for (const c of SPEC.cards) {
 }
 window[`__${P}Cards`] = { evalVariables, resolveTemplates, fmtDate, parseDur, historyToChart, findIntegration, expandPreset, cardForm, presets: SPEC.presets || {}, presetTxt: PRESET_TXT, demoStates: SPEC.demo.states, demoView: SPEC.demo.view, demoHistory: SPEC.demo.history };
 console.info(`%c ${SPEC.label.toUpperCase()} CARDS `, 'background:#2a8cff;color:#fff;font-weight:700');
-/* ---- end shared ---- */
+/* ---- end general ---- */
