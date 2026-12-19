@@ -12,7 +12,7 @@ from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
 from ..charger_unit import charger_entries, charger_key, new_charger_data, with_charger_limits
-from ..const import CIRCUIT_ENTITY_KEYS, FLOW_STEPS, CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
+from ..const import AI_SETUP_URL, CIRCUIT_ENTITY_KEYS, FLOW_STEPS, CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from ..utils.battmind import battmind_site
@@ -171,7 +171,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
                 vol.Optional("dashboard_icon", description={"suggested_value": dashboard_icon(None)}): SELECTORS["dashboard_icon"],
             }
         )
-        return self.async_show_form(step_id="instance", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="instance", data_schema=schema, errors=errors, description_placeholders={"ai_setup_url": AI_SETUP_URL})
 
     async def _async_legacy_or_next(self) -> ConfigFlowResult:
         self._legacy_sources = await self.hass.async_add_executor_job(find_legacy_sources, self.hass.config.config_dir)

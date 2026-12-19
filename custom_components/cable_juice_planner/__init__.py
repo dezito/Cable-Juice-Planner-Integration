@@ -26,7 +26,7 @@ from .management.automation_inputs import automations_using_entity
 from .management.blueprint_recipe import recipe_name, remove_recipe
 from .management.backup import BACKUP_DIR, async_export, async_get_stored_state, async_import
 from .charger_unit import ChargerUnit, async_link_car, async_refresh_devices, async_unlink_charger, car_automation_issue_id, car_label, old_blueprint_issue_id, reload_key, shared_issue_id
-from .upgrade_notice import async_note_upgraded_car
+from .upgrade_notice import async_note_upgraded_car, refresh_stored_notice
 from .const import (
     CONF_ENTITY_PREFIX,
     CONF_NEEDS_CHARGER,
@@ -132,6 +132,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if CJPConfigFlow.MINOR_VERSION < CHARGER_UNITS_MINOR:
         # the notice of 2.0 about the conversion to charger entries has no text in a version that does not know chargers
         ir.async_delete_issue(hass, DOMAIN, "cjp_upgrade_charger_units")
+    else:
+        refresh_stored_notice(hass)
 
     async def _debug_info(call: ServiceCall) -> ServiceResponse:
         output = {}

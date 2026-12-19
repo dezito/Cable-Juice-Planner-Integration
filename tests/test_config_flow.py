@@ -46,6 +46,7 @@ async def _start_instance(hass: HomeAssistant, prefix: str = "flow", **extra):
     assert result["menu_options"] == ["instance", "site"]
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "instance"})
     assert result["step_id"] == "instance"
+    assert result["description_placeholders"]["ai_setup_url"].endswith("/docs/ai-setup.md")
     return await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: prefix, "language": "da", **extra})
 
 

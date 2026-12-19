@@ -18,7 +18,7 @@ from homeassistant.core import Event, callback
 from homeassistant.helpers import issue_registry as ir
 
 from ..charger_unit import CAR_CANNOT_START, candidate_cars, car_automation_issue_id, duplicated_charger_sensor, old_blueprint_issue_id
-from ..const import CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, CONF_ENTITY_PREFIX, DOMAIN, normalize_prefix, normalize_state, object_prefix
+from ..const import AI_UPGRADE_URL, CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, CONF_ENTITY_PREFIX, DOMAIN, normalize_prefix, normalize_state, object_prefix
 from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CAR_BLUEPRINT_PATH, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, blueprint_inputs_of, has_steps, status_aliases
 from ..management.blueprint_recipe import build_recipe, legacy_automations, recipe_name, remove_recipe, write_recipe
 
@@ -127,7 +127,7 @@ class CoordinatorStatusStates:
         names = "\n".join(f"- {automation.get('alias') or automation.get('id') or '?'}" for automation in mine)
         ir.async_create_issue(
             self.hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="old_blueprint_in_use",
-            translation_placeholders={"car": self.entry.title, "automations": names, "file": name},
+            translation_placeholders={"car": self.entry.title, "automations": names, "file": name, "ai_upgrade_url": AI_UPGRADE_URL},
         )
 
     def _charger_owners(

@@ -16,7 +16,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .const import DOMAIN, normalize_language
+from .const import AI_UPGRADE_URL, DOMAIN, normalize_language
 from .utils.formatting import load_texts, translate
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,6 +45,22 @@ async def async_note_linked_car(hass: HomeAssistant, car_id: str, charger_title:
     await _async_show(hass)
 
 
+def refresh_stored_notice(hass: HomeAssistant) -> None:
+    """Give the notice a version of 2.0 stored before the link to the upgrade prompt the placeholder its text now has.
+
+    The repair is persistent: after a restart it comes back with the placeholders stored with it, and the text of the translations
+    would show {ai_upgrade_url} (the notice is only made again by a migration). Whether it was ignored is kept by the registry.
+    """
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, NOTICE_ID)
+    stored = (issue.translation_placeholders if issue else None) or {}
+    if issue is None or "ai_upgrade_url" in stored:
+        return
+    ir.async_create_issue(
+        hass, DOMAIN, NOTICE_ID, is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.WARNING,
+        translation_key=NOTICE_KEY, translation_placeholders={**stored, "ai_upgrade_url": AI_UPGRADE_URL},
+    )
+
+
 async def _async_show(hass: HomeAssistant) -> None:
     items = list(_upgraded(hass).values())
     if not items:
@@ -70,6 +86,6 @@ async def _async_show(hass: HomeAssistant) -> None:
     )
     ir.async_create_issue(
         hass, DOMAIN, NOTICE_ID, is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.WARNING,
-        translation_key=NOTICE_KEY, translation_placeholders={"cars": cars},
+        translation_key=NOTICE_KEY, translation_placeholders={"cars": cars, "ai_upgrade_url": AI_UPGRADE_URL},
     )
     persistent_notification.async_create(hass, t("notification_message", cars=cars), title=t("notification_title"), notification_id=NOTICE_ID)

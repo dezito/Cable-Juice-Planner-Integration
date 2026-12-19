@@ -53,6 +53,7 @@ async def test_an_automation_of_the_earlier_blueprint_raises_a_repair_with_the_n
     issue = _issue(hass, car)
     assert issue is not None and issue.translation_key == "old_blueprint_in_use" and not issue.is_fixable
     assert issue.translation_placeholders["automations"] == "- Citroën"
+    assert issue.translation_placeholders["ai_upgrade_url"].endswith("/docs/ai-upgrade.md")
     name = issue.translation_placeholders["file"]
     assert name == "cable_juice_planner_one_blueprint_setup.yaml"
     recipe = (tmp_path / name).read_text(encoding="utf-8")

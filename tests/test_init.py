@@ -767,6 +767,7 @@ def _upgrade_notice(hass: HomeAssistant):
     issue = ir.async_get(hass).async_get_issue(DOMAIN, "cjp_upgrade_charger_units")
     if issue is not None:
         assert issue.is_persistent and not issue.is_fixable and issue.translation_key == "charger_upgrade"
+        assert issue.translation_placeholders["ai_upgrade_url"].endswith("/docs/ai-upgrade.md")
     return issue
 
 
