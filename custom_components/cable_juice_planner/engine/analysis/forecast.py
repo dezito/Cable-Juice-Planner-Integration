@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 import logging
 from ...const import price_decimals, price_scale
+from .backtest import clean_consumption_backtest, replay
 from .helpers import ANALYSIS_DAYS, FORECAST_WEEKDAY_DAYS, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, FORECAST_AUTO_MIN_DRIVES, FORECAST_DRIVES, FORECAST_DRIVES_RECENT, FORECAST_TYPES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MAX, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, _is_num, _num, auto_forecast_choice
 
 _LOGGER = logging.getLogger(__name__)
@@ -132,6 +133,23 @@ class AnalysisForecast:
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Recording the km/kWh forecast failed")
 
+    def forecast_backtest_update(self) -> None:
+        """hour_end: the consumption forecast replayed on the stored history, once a day (display only: backtest.py)."""
+        today = self.now().date().isoformat()
+        try:
+            stored = self.analysis_db.get("consumption_backtest")
+            if isinstance(stored, dict) and stored.get("date") == today:
+                return
+            self.analysis_db["consumption_backtest"] = {"date": today, **replay(self.power_values_db, self.get_forecast_value)}
+            self.mark_dirty("analysis")
+        except Exception:  # noqa: BLE001
+            # a failure that repeats every hour is logged with its traceback once a day, the rest at debug level
+            if getattr(self, "_backtest_failed_on", None) == today:
+                _LOGGER.debug("Replaying the consumption forecast failed again", exc_info=True)
+            else:
+                self._backtest_failed_on = today
+                _LOGGER.exception("Replaying the consumption forecast failed")
+
     def _consumption_errors(self, days: int, weekday: int | None = None) -> dict | None:
         """Each type's error forecasting the house consumption over the closed days of the last days (of one weekday,
         Monday 0, when given)."""
@@ -259,6 +277,8 @@ class AnalysisForecast:
                 "best": best(consumption_30),
                 "selected": self.consumption_forecast_type,
                 "auto_waiting": auto and self.forecast_type_auto["consumption"] is None,
+                # the replay of the planner's forecast on the stored history (backtest.py), None until it has run
+                "backtest": clean_consumption_backtest(self.analysis_db.get("consumption_backtest")),
                 # each closed day of the last 30 for the chart (31 days to the end of today): each type's error per hour (kWh)
                 "days": self._consumption_days(30),
                 # the same per weekday (Monday 0), the last 8 weeks: the forecast of an hour reads the same weekday

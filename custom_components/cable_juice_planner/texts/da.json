@@ -1192,6 +1192,13 @@
     "fri": "Fre",
     "sat": "Lør",
     "sun": "Søn",
-    "forecast_weekday_intro": "Fejl pr. time pr. ugedag i kWh, de sidste {days} dage (⭐ den mest præcise type på den ugedag):"
+    "forecast_weekday_intro": "Fejl pr. time pr. ugedag i kWh, de sidste {days} dage (⭐ den mest præcise type på den ugedag):",
+    "forecast_backtest_intro": "Gentagelse på de gemte data",
+    "forecast_skill_yesterday": "Skill mod i går",
+    "forecast_skill_week": "Skill mod for 7 dage siden",
+    "forecast_naive_yesterday": "Naiv: samme time i går",
+    "forecast_naive_week": "Naiv: samme time for 7 dage siden",
+    "forecast_backtest_note": "De naive rækker er målestokken og har ingen skill. En tankestreg i en skill-kolonne betyder for lidt til at vurdere: under 30 timer, eller ingen fejl i den naive prognose.",
+    "forecast_backtest_explain": "**Gentagelse på de gemte data** (tabellen under husforbruget): planens prognose laves for hver gemt time ud fra de foregående dage og sammenlignes med det målte. Den måles, som om prognosen var lavet dagen før. **Fejl (MAE)** er den gennemsnitlige fejl i kWh pr. time, **RMSE** det samme, hvor store afvigelser vejer tungere. **Skill** sammenligner hver type med to naive prognoser: samme time for 7 dage siden og samme time i går. 0,30 er 30 % mindre fejl, under 0 er dårligere end den naive prognose. Gentagelsen adskiller sig fra de løbende tal for husforbruget på tre måder: (1) den bruger alle gemte dage (så mange, som indstillingerne gemmer, standard 56) i stedet for de sidste 7 og 30 dage; (2) en time kræver mindst 7 foregående dage og begge naive værdier; (3) den tæller også timer fra backfill (statistikker hentet ved start), som de løbende tal ikke gør. Det betyder, at de ældste mål forudsiges ud fra færre dage, og at mål med under 28 foregående dage får under 4 af samme ugedag og derfor bruger alle dage, ca. halvdelen af målene. Hverken tabellen eller gentagelsen korrigerer husforbruget, fordi planen ikke gør det. Få timer giver usikre tal, og skill vises først fra 30 timer. Den beregnes én gang i døgnet og ændrer hverken planen eller prognosetypen."
   }
 }
