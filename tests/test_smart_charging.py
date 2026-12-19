@@ -68,7 +68,7 @@ def _set_prices(snap, day: datetime.date, price_of_hour) -> None:
         (datetime.time(7), None, datetime.time(7)),
     ],
 )
-@pytest.mark.parametrize("day", [DAY, datetime.date(2026, 10, 25), datetime.date(2027, 3, 28)], ids=["ordinary", "clocks back", "clocks forward"])
+@pytest.mark.parametrize("day", [DAY, datetime.date(2026, 10, 25), datetime.date(2027, 3, 28), datetime.date(2027, 10, 31)], ids=["ordinary", "clocks back", "clocks forward", "clocks back 2027"])
 def test_the_deadline_is_the_work_departure_or_seven_and_an_earlier_trip(day: datetime.date, work, trip, expected: datetime.time) -> None:
     deadline = smart_deadline(day, None if work is None else _at(day, work.hour, work.minute), None if trip is None else _at(day, trip.hour, trip.minute))
     assert deadline == datetime.datetime.combine(day, expected)
