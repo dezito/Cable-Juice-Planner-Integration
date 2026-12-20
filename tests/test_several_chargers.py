@@ -775,6 +775,12 @@ async def test_a_guests_stand_in_found_on_another_charger_hands_the_guest_to_ano
 
     car, third, first, second = await _guest_on_first_charger(hass, with_second_car=True)
     assert first.data[CONF_GUEST] is True and active_car_id(hass, first.entry_id) == car.entry_id
+    # the other car takes the guest over only when it has started: on a slow machine the start is still running after the setup
+    for _ in range(20):
+        if car.runtime_data.started and third.runtime_data.started:
+            break
+        await _settle(hass)
+    assert car.runtime_data.started and third.runtime_data.started
     hass.states.async_set(CHARGER_STATUS, "awaiting_start")  # the guest is plugged in on charger 1
     # so the car is free to be found on charger 2 (a stand-in only), as long as another car can take the guest
     assert second.runtime_data._plugged_elsewhere(car.entry_id) is True  # not for a guess or a restore
@@ -782,7 +788,13 @@ async def test_a_guests_stand_in_found_on_another_charger_hands_the_guest_to_ano
     with patch.object(first.runtime_data._coordinator(), "_async_notify", new=AsyncMock()) as sent:
         async_set_active_car(hass, second, car.entry_id)  # the car is home again and plugged in on charger 2
         # what the car still closes of the guest's charge is booked as the guest's, although it is no longer the stand-in
-        assert car.runtime_data.guest_handed_over is True and car.runtime_data.charger_guest() is True
+        diagnosis = (
+            f"started car/third={car.runtime_data.started}/{third.runtime_data.started}, handed over={car.runtime_data.guest_handed_over}, "
+            f"charger_was_away={car.runtime_data.engine.charger_was_away}, charger_away={car.runtime_data.charger_away()}, "
+            f"active car on charger 1={active_car_id(hass, first.entry_id)} (car {car.entry_id}, third {third.entry_id}), "
+            f"third plugged elsewhere={first.runtime_data._plugged_elsewhere(third.entry_id)}"
+        )
+        assert car.runtime_data.guest_handed_over is True and car.runtime_data.charger_guest() is True, diagnosis
         await _settle(hass)
     assert active_car_id(hass, second.entry_id) == car.entry_id and second.data.get(CONF_GUEST) is None
     # the guest goes on with the other car's manual switch, the car's own is off, and the user is told
