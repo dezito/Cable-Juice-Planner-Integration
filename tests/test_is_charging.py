@@ -29,6 +29,14 @@ pytestmark = pytest.mark.usefixtures("charges_at_max")
 MOMENTS = ("_charger_restart_enabled_seen_at", "_charger_restart_waiting_since", "_charger_test_released_at", "_charger_restart_marked_at", "_charger_restart_stopped_at", "_charger_restart_started_at")
 
 
+@pytest.fixture(autouse=True)
+def no_live_triggers(monkeypatch) -> None:
+    """The tests run the cron jobs by hand (_cron) and move the restart's moments with _pass. The coordinator's own triggers
+    (every 5th minute, hour_end at minute 59) run on the real clock: one that fires between a _pass and the run after it
+    ends the session or counts the grace from another moment, and the test fails only when it runs across such a minute."""
+    monkeypatch.setattr("custom_components.cable_juice_planner.coordinator.events.async_track_time_change", lambda *args, **kwargs: (lambda: None))
+
+
 async def _entry(hass: HomeAssistant, options: dict | None = None):
     set_source_states(hass, charger_status="awaiting_start")  # plugged in, the plan says charge, the car does not
     entry = make_entry(options=options)

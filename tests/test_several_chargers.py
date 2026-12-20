@@ -37,6 +37,13 @@ def own_config_dir(hass: HomeAssistant, tmp_path) -> None:
     hass.config.config_dir = str(tmp_path)
 
 
+@pytest.fixture(autouse=True)
+def no_live_triggers(monkeypatch) -> None:
+    """The cars' own triggers (every 5th minute, hour_end at minute 59) run on the real clock. The tests move cars and write
+    their links step by step: a job that starts in the middle of a step makes the test fail only when it runs across such a minute."""
+    monkeypatch.setattr("custom_components.cable_juice_planner.coordinator.events.async_track_time_change", lambda *args, **kwargs: (lambda: None))
+
+
 def _other_states(hass: HomeAssistant, status: str, kwh: float = 500.0) -> None:
     hass.states.async_set(OTHER_STATUS, status)
     hass.states.async_set(OTHER_POWER, "0", {"unit_of_measurement": "W", "device_class": "power"})
@@ -229,8 +236,10 @@ async def test_a_car_away_on_another_charger_is_only_moved_when_that_charger_is_
     assert current_charger_id(car) == other and car.options["charger_power_entity_id"] == OTHER_POWER
 
     await _choose(hass, car, mine, [])
-    assert car.data[CONF_CHARGERS] == [mine] and CONF_CURRENT_CHARGER not in car.data
-    assert car.options["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"]
+    # the state in the message: the move to the default charger and the options flow both write the car's links
+    state = f"mine={mine} other={other} data={dict(car.data)} power={car.options['charger_power_entity_id']}"
+    assert car.data[CONF_CHARGERS] == [mine] and CONF_CURRENT_CHARGER not in car.data, state
+    assert car.options["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"], state
 
     await async_unload_and_join(hass, car)
 
