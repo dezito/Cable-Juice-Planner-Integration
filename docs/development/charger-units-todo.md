@@ -43,16 +43,15 @@ A charger has at most one active car, a car is active on at most one charger.
 
 ## Blocks merging
 
-- [ ] **Point the raw links back to `main` when 2.0 is merged:** `docs/ai-setup.md` and `docs/ai-upgrade.md` link the docs and the
-  blueprints at `.../Cable-Juice-Planner-Integration/feature/charger-units/` during the beta (`main` has neither the two new blueprints
-  nor *Moving from the earlier blueprint*); change them, `RAW` in `tests/test_ai_setup.py` and `tests/test_ai_upgrade.py`, and `DOCS_URL` in
-  `const/base.py` (the links to the two prompt pages in the first set-up page and in the repairs *charger_upgrade* and *old_blueprint_in_use*), to `main`.
-  Delete the branch only after that.
-- [ ] **BattMind takes a charger entry for a car** (`coordinator/data.py` `_ev_charging_snapshot`, and
-  `utils/cjp.py`): it must skip entries with `charger_unit` in their data, released no later than this,
-  with a test. Needs a change in the BattMind repository. User decision: do not change BattMind yet.
-  This is only that filter, not a restructuring of BattMind (no separate battery or inverter entries).
-  It affects every installation with both integrations, also with a single charger and home battery.
+- [x] **The raw links point to `main`:** `docs/ai-setup.md` and `docs/ai-upgrade.md` link the docs and the blueprints at
+  `.../Cable-Juice-Planner-Integration/main/` (during the beta they pointed at `feature/charger-units`), and so do `RAW` in
+  `tests/test_ai_setup.py` and `tests/test_ai_upgrade.py` and `DOCS_URL` in `const/base.py` (the links to the two prompt pages in the
+  first set-up page and in the repairs *charger_upgrade* and *old_blueprint_in_use*). The links only work once `main` has 2.0: the
+  two new blueprints and *Moving from the earlier blueprint* are not on it before then.
+- [x] **BattMind takes a charger entry for a car:** BattMind skips entries with `charger_unit` in their data (`utils/cjp.py`
+  `is_cjp_car_entry`, used by `coordinator/data.py` `_ev_charging_snapshot` and the charger sensors), with tests
+  (`test_cjp_chargers.py`). In the BattMind repository since 7301520; it must be released no later than 2.0. It is only that
+  filter, not a restructuring of BattMind (no separate battery or inverter entries).
 - [x] Going back to an older version: done on `develop` (commits `dfe87b8`, `2ddd704`) and merged into this branch. Only a 1.x
   release that has it can be installed over 2.0; it must be released before 2.0 is stable. See "Going back to 1.x" below.
 

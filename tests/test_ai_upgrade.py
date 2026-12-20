@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "ai-upgrade.md"
 SOURCES = ROOT / "custom_components" / "cable_juice_planner"
-RAW = "https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/"
+RAW = "https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/"
 # the repairs the prompt walks through, by their key in strings.json
 REPAIRS = (
     "charger_upgrade",

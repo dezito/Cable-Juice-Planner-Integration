@@ -18,7 +18,7 @@ DOCS = ROOT / "docs"
 PAGE = DOCS / "ai-setup.md"
 # the blueprints a new automation is made from; charger_control.yaml (the earlier one) is no longer used
 BLUEPRINTS = ("control_charger.yaml", "control_car.yaml")
-RAW = "https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/feature/charger-units/"
+RAW = "https://raw.githubusercontent.com/dezito/Cable-Juice-Planner-Integration/main/"
 
 
 def _text() -> str:
