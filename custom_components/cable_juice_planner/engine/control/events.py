@@ -145,6 +145,7 @@ class ControlEvents:
         self.restore_preheat(runtime.get("preheat"))
         plugged = runtime.get("charger_plugged")
         self.charger_plugged = plugged if isinstance(plugged, bool) else None
+        self.charger_was_away = runtime.get("charger_was_away") is True
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then
@@ -371,7 +372,7 @@ class ControlEvents:
         if old_value in CHARGER_CHARGING_STATUS and value in CHARGER_COMPLETED_STATUS:
             # hour_end ends CJP's session at minute 59 until the next cron: done while CJP still asks for charge counts too
             asked = self.charger_action == "charge" and not self.charger_hold_active()
-            if not self.is_ev_configured() and (self.current_charging_session["start"] or asked):
+            if not self.is_ev_configured() and not self.charger_guest() and (self.current_charging_session["start"] or asked):
                 full, learn = self.judge_virtual_charge_done()
                 if learn:
                     self.complete_virtual_charge_power()
@@ -403,6 +404,9 @@ class ControlEvents:
             self.drop_virtual_charge_power()  # also an unplug across unavailable or a restart
             self.set_setting("allow_manual_charging_now", False)
             self.set_setting("allow_manual_charging_solar", False)
+            # really unplugged, not another car taking a shared charger
+            if self._out is not None and self._snap is not None and not self._snap.charger_away:
+                self._out.charger_unplugged = True
         self.charger_plugged = plugged
         if not plugged:
             self._live_set(done=False)  # the next plug-in may start the live notification again, also when it comes between two plans
@@ -424,13 +428,15 @@ class ControlEvents:
         # what the meter shows after the last entry belongs to this connection: booked now, not into the next one
         self.book_unbooked_charging(force=True)
         self.wake_up_ev()
-        self.power_connected_trigger(value)
+        if not self.charger_guest():
+            self.power_connected_trigger(value)
 
     def charger_connected(self, value) -> None:
         """state_trigger_charger_port, after waiting for the car."""
         if not self.is_ev_home():
             return
-        self.power_connected_trigger(value)
+        if not self.charger_guest():  # a guest's plug-in is not this car's: no drive is closed, no battery level asked
+            self.power_connected_trigger(value)
         self.charge_if_needed()
 
     def power_connected_trigger(self, value, from_car: bool = False) -> None:
@@ -443,6 +449,8 @@ class ControlEvents:
         self.notify_battery_under_daily_battery_level()
 
     def notify_set_battery_level(self) -> None:
+        if self.charger_guest():
+            return
         if self.battery_simulation_enabled:
             self.notify_check_battery_level()
             return

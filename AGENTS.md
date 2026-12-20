@@ -257,6 +257,8 @@ These rules apply to code, tests, documentation, and the dashboard.
 Agents record lasting decisions and findings for this repository here (not in
 private agent memory). Update or remove a note when it stops being true.
 
+- Charger-units refactor (`feature/charger-units`): plan, decisions and status in
+  `docs/development/charger-units-todo.md`.
 - Window values (`engine/history/history.py`, `History._interpolate`) hold every sensor state until the next row
   (`hold=True`). Never draw lines between rows: a sensor writes a row only when its state changes, so lines turned a
   power that jumps between 0 and several kW into far too much energy. A row that is no finite number ends the hold
@@ -281,10 +283,13 @@ private agent memory). Update or remove a note when it stops being true.
   `markdown="1"`. A new page goes into the index `docs/README.md` and into the menu. `tests/test_docs_site.py` checks this.
   A heading (not the title) whose emoji has the invisible variation selector U+FE0F has an `<a id="…"></a>` line before it,
   with the anchor without that character, so the same link works on the site and on github.com.
-- `docs/ai-setup.md` holds a prompt that users paste into an AI chat to set up CJP and the charger automation. With
+- `docs/ai-setup.md` holds a prompt that users paste into an AI chat to set up CJP and the charger and car automations. With
   every change to the code, check that the prompt is still right: its steps, setup fields, defaults, pitfalls, links,
-  the blueprint path and the list of blueprint inputs. `tests/test_ai_setup.py` checks the input list, the linked files
-  and the blueprint path; the rest is checked by hand.
+  the blueprint paths and the lists of blueprint inputs. `tests/test_ai_setup.py` checks the input lists, the linked
+  files, the blueprint paths and names and the variables it names; the rest is checked by hand.
+  `docs/ai-upgrade.md` is the same for an upgrade from 1.x to 2.x: with every change to the upgrade, the repairs
+  and their titles, the blueprint migration or the downgrade support, check that it is still right.
+  `tests/test_ai_upgrade.py` checks its links, blueprint names, repair titles and versions.
 - README/docs audience: first-time installs, possibly migrating from PyScript. The HACS integration is new, so no release notes or "changed since" text
   about removed/renamed entities between development versions. Detailed docs
   live in `docs/` (English); the README is a short landing page that links into
@@ -354,7 +359,8 @@ private agent memory). Update or remove a note when it stops being true.
   its source (the integration's `strings.json` or `const.py`) and a test in `tests/test_ev_wake_away.py`.
 - The charger blueprint's "States that mean charging" and "States that mean done" count for CJP's own status entity
   (`management/automation_inputs.py` `status_aliases`, `coordinator/status_states.py`): only when that entity is among the
-  automation's status entities, read only from `automations.yaml`. They can only add states: the built in states always
+  automation's status entities, or the automation is made from the car blueprint (it reads the charger's status from the
+  car's action sensor), read only from `automations.yaml`. They can only add states: the built in states always
   win, a state listed as both is dropped, and no data or fault state is mapped. "States that mean the charger is not
   ready" is not used, because it also holds states CJP reads as plugged in (`awaiting_start`). The mapping happens at
   the boundary (snapshot, history buffers, status events, the recorder history, repairs, load balancing) through
@@ -403,6 +409,15 @@ private agent memory). Update or remove a note when it stops being true.
     `keep` and `give` separately would, and is open.
   - `wish` is the engine's pre-clamp `requested_charger_amps`, published regardless of `charger_action`, and carried in the
     site handover.
+  - A shared charger counts once. A car away from it (`charger_away`, also while no car is known) publishes request and
+    wish 0. The fresh draw of the charger's shared power sensor counts only for the car that stands for it
+    (`_counted_members()`); its other cars get 0, so a stale request of the car that was on it before gives nothing. It
+    is 0 where the phases are not sure (a positive share on a phase nobody frees is an overload): a guest's car
+    (`charger_guest`, any charger), a charger whose cars charge on different phases (`_mixed_phases`, also with a car
+    chosen: it may not be the one plugged in; `_candidates_mixed` also counts a car that can use it and is on another
+    charger now, by its options), or whose cars disagree on `charger_in_phase_meter`. A sensor shared with a
+    car of another charger shows both: 0. Outside the meter only the counted car is taken off (its `_cars_draw` holds the
+    charger's whole draw).
   - CJP's own planning and overload check do not use it. Do not rename the method or keys without changing BattMind.
 - Forecasts from other integrations are fetched before the job lock.
 
@@ -469,6 +484,19 @@ Points a HACS reviewer raised; check every change against them.
   reads `automations.yaml` (read only) and raises the non-fixable repair
   `blueprint_single_entity_inputs` listing the automations, checked after
   start and on `automation_reloaded`.
+- Blueprints: `control_charger.yaml` (one automation per charger, on the
+  charger's action sensor) and `control_car.yaml` (one per car, on the car's;
+  it reads the charger's status and power from the sensor's attributes) split
+  the earlier `charger_control.yaml`, which still works. Its name and
+  description say "(no longer used)" and nothing else in it changes: a change
+  opens `blueprint_update` for every installed copy (a user decision, accepted),
+  and while it is open the charger power units are limited to W and kW. The
+  three share their input names, so the readers in
+  `management/automation_inputs.py` take a set of paths (`BLUEPRINT_PATHS`);
+  a new blueprint needs its path there and the same input names. The repair
+  `old_blueprint_in_use` and `management/blueprint_recipe.py` only read
+  `automations.yaml`; the split setup goes to a file of its own in the config
+  folder.
 
 ### Home Assistant quality scale
 
@@ -511,6 +539,11 @@ place and extend them to new code:
   learned distance. Days off stay days off for the charging method.
 - When the sell price is missing, an empty price history for the hour is no price: the solar value falls on to a fixed
   price as it is, else the buy price of now, 0 only when that is unknown too (user decision).
+- A car can use several chargers, only at home on the same grid connection. Every charger has its own action sensor,
+  with one charger automation per physical charger; the car's own commands stay in the car's automation (user decision).
+- A car has the sensors, limits and settings of one charger at a time and returns to its default charger at the unplug.
+- The only car that can use a charger is taken to be what is plugged in there, unless it is plugged in elsewhere.
+  "none" is offered on a further charger, not on the car's default one while it is the only car there.
 - In the solar forecast an hour without price history takes the hour's listed sell price, then a fixed price, then that
   hour's buy price less the refund, 0 only when none is known (user decision).
 - A charge without a known cost counts its kWh with a cost of 0 in the monthly summary's deviations (user decision).
@@ -518,6 +551,25 @@ place and extend them to new code:
   charge/stop, phase amps, charging_limit, event entity for wake_up/preheat).
 - `power_values_to_db` / `load_power_values_db` only need a configured,
   available house consumption entity, not solar+Solcast (deliberate).
+- The solar charging trigger is the car's own lowest solar step (volts × amps × phases).
+- On a charger several cars use, no car is assumed at once. The plugged-in car is chosen by the user, or found on its
+  own evidence: its cable sensor seen going to plugged near the charger's plug-in, its location home, and no other car
+  reporting. Only after an hour without an answer to the question is the car that is nearly always the one at this time
+  of the week assumed from the plug-in log (method `history`; user decision): at least 3 samples, 70 % and twice the
+  next car, the car home, started, not on another charger, its cable not said out since the plug-in. The one car that tells nothing of itself (no cable
+  sensor and no location) is assumed at once (method `excluded`; user decision) when every other car was seen to report away
+  after the plug-in: a changed device-tracker location or last-update time, never a state written again, one back from
+  unavailable or a person's place, and not with a cable seen near the plug-in, a guest suspected or the finding off. A car is also ruled out when it is
+  surely plugged in on another charger (that charger loaded, its status plugged, the car chosen by the user, found from its
+  cable sensor, or alone on its default charger; never an assumed car, a guest's charge or a further charger's only candidate),
+  and a cable seen near the plug-in blocks the rule also then. The assumption is no
+  sample for the log guess. The user's choice
+  is not changed until the unplug. Until the car is known, and again after every unplug, charging stops and the user is
+  notified (after 5 minutes while a car may still report). Just before the question, a trial charge (6 A, 2 to 4
+  minutes, once per plug-in, `car_active: false`, always ended by a stop) may wake the cars so that they report; it is
+  never made with a grid connection (load balancing cannot count it), without the automation's amps steps, after a
+  restart or with finding off. The question has three buttons at most (Android shows three). Each car keeps its own
+  automation; all publish the active car's charger decision.
 - Consumption forecast by weekday (user decisions): the three forecast types stay; the rows of an hour are those of the
   same weekday once at least `WEEKDAY_MIN_DAYS` (4) of them have a number, else every day's (`weekday_rows()` in
   `utils/consumption_history.py`, byte-identical with BattMind, with `tests/test_consumption_history.py`). Every reader of
@@ -624,7 +676,7 @@ place and extend them to new code:
   level; removed (`clear_notification` with the tag, no title) when done, unplugged or the option is turned off. Done = the
   charger says completed, or the level is at the max recommended level with nothing charging and no plan day that charges above it
   (trip); a level over the target while it charges keeps it on (bar ends at the level). Not shown for another car on the charger
-  (`is_ev_home`) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
+  (`is_ev_home`, or `charger_guest()`: a guest's car chosen on the charger) and no level for a virtual car whose level was not entered. After done none before the next plug-in (an unplug is
   also seen by `track_charger_plugged`); an unknown plug status changes nothing; no level or target means no progress bar, never 0. The only
   state kept over a restart is whether one is on the phone (`live_status`), so it can still be removed. Not tried on a real phone.
 - Level that does not move (`notices.py` `_notice_level_stuck`, option `notify_level_stuck`, on by default like the other notices): the
@@ -632,7 +684,7 @@ place and extend them to new code:
   `LEVEL_STUCK_MINUTES` of charging (both in `const/base.py`). It is a notice only: nothing in the plan reads it and the level the
   plan uses is the same with or without it (tested). The anchor (car level, meter, since) is `level_watch`, in memory and apart from
   `battery_simulation` (that one rises with the meter by design and only exists with its option); the level is read with
-  `try_history=False`, never the remembered one. A new level, another or lower meter, an unplug, a guest car, a car within 1 % of
+  `try_history=False`, never the remembered one. A new level, another or lower meter, an unplug, a guest car (`is_ev_home()` or `charger_guest()`), a car within 1 % of
   its charge limit, a car that reported itself within `LEVEL_STUCK_ALIVE_MINUTES`, a charger that does not charge, a preheating,
   an unknown level or meter, and a restart drop or hold the anchor: it can only send from an anchor it made itself. The time is the
   minutes the charger charged (at most two cron intervals per look; split windows with a sleeping car in between never add up to a
@@ -1360,7 +1412,13 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
 - `blueprint_automation_lost` needs the automation to have been seen on first,
   so users with their own automation never get it. Automations without an
   `id` or outside `automations.yaml` (packages, YAML mode) are not found. A
-  registry-disabled automation counts as off.
+  registry-disabled automation counts as off. The charger blueprint's and the
+  car blueprint's automations are each judged on their own action sensor (seen
+  on once per sensor, `blueprint_seen_sensors` in the health store); the earlier
+  blueprint's are one group, and an automation of it that is on satisfies every
+  sensor and the other way round. An automation that can't be judged holds back
+  only its own group; a sensor that is no longer the car's is forgotten with its
+  repair.
 - `charger_not_following` gets its events (`gave_up`, `no_rule`) from the
   engine through `JobResult.charger_problems`. Events while a charger test
   holds the charger and within `NOT_FOLLOWING_AFTER_TEST` minutes
@@ -1559,7 +1617,7 @@ tests `develop` weekly against the newest Home Assistant; it warns and does not 
 4. Run relevant Home Assistant/HACS validation for metadata or packaging
    changes, if available.
 5. Check translations, documentation, and compatibility requirements above,
-   and that the AI setup prompt in `docs/ai-setup.md` is still right.
+   and that the AI prompts in `docs/ai-setup.md` and `docs/ai-upgrade.md` are still right.
 6. Report which checks ran and their results, and disclose any validation that
    could not be run.
 

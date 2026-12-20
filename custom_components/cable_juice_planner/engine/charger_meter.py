@@ -49,6 +49,7 @@ class ChargerMeterSource:
     charger_meter_source: dict | None = None
     charger_meter_loaded: bool = False  # the record is loaded (startup): only then is the meter compared at the start of a job
     charger_meter_changed_at_start: bool = False  # committed during this start: virtual EV measurements loaded after it are dropped again
+    charger_was_away: bool = False  # runtime record: another car, or none known, was on the shared charger
 
     def charger_meter_state(self) -> dict | None:
         """The record for the runtime state."""
@@ -104,7 +105,9 @@ class ChargerMeterSource:
         """Compare the configured kWh meter with the record (run in a job, before any history is counted)."""
         configured = self._configured_charger_meter()
         source = self.charger_meter_source
-        if source is None or not configured:
+        # away from the charger nothing is counted, and the car may come back to another charger with its own meter
+        # (charger_unit.py): _charger_taken_back starts the count at the one that is configured then
+        if source is None or not configured or self.charger_was_away:
             return
         current = self._current_registry_id()
         if not source["entity_id"]:
@@ -118,6 +121,131 @@ class ChargerMeterSource:
         reading = self._charger_meter_reading()
         if reading is not None:
             self._charger_meter_changed(configured, reading, current)
+
+    # ------------------------------------------------------------------ #
+    # A charger several cars use (charger_unit.py)
+    # ------------------------------------------------------------------ #
+
+    def charger_elsewhere(self) -> bool:
+        """What the charger measures is not this car's: it is away from it, or its meter count has not started again."""
+        return self.charger_was_away or bool(self._snap is not None and self._snap.charger_away)
+
+    def sync_charger_presence(self) -> None:
+        """Run at the start of a job: close what is open when the car loses the charger, and start counting the meter
+        again when it gets it, so another car's charging is never booked to this one."""
+        if self._snap is None or self._snap.charger_away == self.charger_was_away:
+            return
+        if self._snap.charger_away:
+            self._charger_taken_away()
+        else:
+            self._charger_taken_back()
+
+    def _charger_taken_away(self) -> None:
+        # booked now: the meter still shows this car's charging
+        try:
+            if self.current_charging_session.get("start") is not None:
+                self.stop_current_charging_session()
+            self._book_unbooked_charging(force=True)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not book the charging before the car left the charger: %s %s", err, type(err))
+        self._close_session_as_it_is()
+        self._mark_last_entry_closed()
+        if self.is_calculating_charging_loss():
+            self._stop_charging_loss("The charger was disconnected before charging completed")
+        self.charger_was_away = True
+        self.mark_dirty("runtime")
+
+    def _close_session_as_it_is(self) -> None:
+        """A session that could not be closed (the meter can't be read): end it with what the meter last counted, never
+        with a later reading, which would hold another car's charging. Without a counted reading (a planned hour holds
+        the plan's kWh until it ends) its kWh come from the charger's power, which was this car's then, all as grid
+        power. Without either the entry goes."""
+        start = self.current_charging_session.get("start")
+        if start is None:
+            return
+        entry = self.charging_history_db.get(start)
+        if isinstance(entry, dict):
+            begin, end = entry.get("start_charger_meter"), entry.get("end_charger_meter")
+            counted = end - begin if _finite(begin) and _finite(end) else 0.0
+            if counted <= 0.1:
+                counted = self._book_from_power(start, entry)
+            if counted > 0.1:
+                entry["ended"] = self.now().strftime("%H:%M")
+            else:
+                del self.charging_history_db[start]
+            self.mark_dirty("charging_history")
+        self.reset_current_charging_session()
+
+    def _close_open_entry_of_a_car_away(self, key: datetime.datetime, entry: dict) -> None:
+        """An entry still open at a start while the car is away from the charger (history/load.py): it ends with what the meter
+        counted until the last save, never with the meter now, which holds another car's charging. Nothing counted: it goes."""
+        begin, end = entry.get("start_charger_meter"), entry.get("end_charger_meter")
+        if _finite(begin) and _finite(end) and end - begin > 0.1:
+            entry["ended"] = self.now().strftime("%H:%M")
+            entry["left_charger"] = True
+        else:
+            del self.charging_history_db[key]
+        self.mark_dirty("charging_history")
+
+    def _book_from_power(self, start: datetime.datetime, entry: dict) -> float:
+        """Write the session's kWh and cost from the charger's average power since it started; returns the kWh, 0 when it cannot
+        be priced."""
+        try:
+            now = self.now()
+            power_id = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
+            kw = abs(float(self.history.get_average_value(power_id, start, now, convert_to="kW", error_state=0.0)))
+            kwh = round(kw * max((now - start).total_seconds(), 0.0) / 3600, 3)
+            if not _finite(kwh) or kwh <= 0.1:
+                return 0.0
+            price = entry.get("unit")
+            if not _finite(price) or price == 0:
+                # an entry's unit of 0 is "no price known" (a failed or unpriced hour), not free charging
+                price = self._highest_buy_price(start, now)
+            if not _finite(price):
+                # no price at all: nothing is booked (not a cost of 0, which would look like free charging)
+                _LOGGER.warning("No price for the session of %s: its charging is not booked", start)
+                return 0.0
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not read the charger's power for the session of %s: %s %s", start, err, type(err))
+            return 0.0
+        entry.update(
+            kWh=kwh, kWh_from_grid=kwh, kWh_from_local_energy=0.0, solar_kwh_of_local_energy=0.0, powerwall_kwh_of_local_energy=0.0,
+            cost=round(kwh * price, 3), unit=round(price, 3), percentage=round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
+        )
+        if _finite(entry.get("start_charger_meter")):
+            entry["end_charger_meter"] = entry["start_charger_meter"] + kwh
+        return kwh
+
+    def _mark_last_entry_closed(self) -> None:
+        """A restart in the same clock hour reopens the newest entry (history/load.py): not one the car left the charger
+        after, it would count what the next car charges."""
+        keys = [key for key in self.charging_history_db if isinstance(key, datetime.datetime)]
+        if keys and isinstance(entry := self.charging_history_db[max(keys)], dict):
+            entry["left_charger"] = True
+            self.mark_dirty("charging_history")
+
+    def _charger_taken_back(self) -> None:
+        """The count starts at the meter's reading now. Without one the car stays away until it can be read."""
+        if configured := self._configured_charger_meter():
+            reading = self._charger_meter_reading()
+            if reading is None:
+                return
+            source = self.charger_meter_source or {}
+            registry_id = self._current_registry_id()
+            if registry_id is None and source.get("entity_id") == configured:
+                registry_id = source.get("registry_id")
+            self.charger_meter_source = {"entity_id": configured, "registry_id": registry_id, "since": self.now().replace(tzinfo=None), "baseline": reading}
+            if self.is_calculating_charging_loss():
+                self.charging_loss_charger_begin_kwh = reading
+        anchor = self.virtual_charge_anchor
+        if isinstance(anchor, dict) and anchor.get("meter") is not None:
+            self.virtual_charge_anchor = {**anchor, "meter": None}
+        self.drop_virtual_charge_power()
+        if self.battery_simulation and (kwh := self.charger_meter_kwh()) is not None:
+            simulation = self.battery_simulation
+            self.battery_simulation = {**simulation, "base": simulation["level"], "meter": kwh, "counted": simulation["kwh"]}
+        self.charger_was_away = False
+        self.mark_dirty("runtime")
 
     def _meter_changed(self, current_registry_id: str | None) -> bool:
         """The configured entity is another one than the recorded one, and not a rename of it (the same registry id on both sides)."""
@@ -157,13 +285,16 @@ class ChargerMeterSource:
 
     def _stop_charging_loss_on_change(self) -> None:
         """A measurement that counted the old meter is stopped, as when the charger's meter is unavailable: reset, switched off, told."""
+        self._stop_charging_loss(self.t('ui.calculate_charging_loss.meter_changed'))
+
+    def _stop_charging_loss(self, reason: str) -> None:
         self.charging_loss_car_begin_battery_level = 0.0
         self.charging_loss_car_begin_kwh = 0.0
         self.charging_loss_charger_begin_kwh = 0.0
         self.charging_loss_charging_completed = False
         self.mark_dirty("runtime")
         self.set_setting("calculate_charging_loss", False)
-        message = f"{self.t('ui.calculate_charging_loss.failed')}:\n{self.t('ui.calculate_charging_loss.meter_changed')}"
+        message = f"{self.t('ui.calculate_charging_loss.failed')}:\n{reason}"
         self.my_notify(message, title=f"{self.title} {self.t('ui.calculate_charging_loss.failed_title')}", always=True, persistent_notification=True)
 
     def _current_registry_id(self) -> str | None:

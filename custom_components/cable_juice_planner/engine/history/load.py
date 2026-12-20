@@ -43,10 +43,13 @@ class HistoryLoad:
             last_key, last_value = sorted(self.charging_history_db.items(), key=lambda item: item[0], reverse=True)[0]
             if hours_between(now, last_key) == 0 and now.hour == last_key.hour:
                 try:
-                    if "charging_session" in last_value:
+                    # not after the car left a shared charger (charger_meter.py): the meter now holds another car's kWh
+                    if "charging_session" in last_value and not last_value.get("left_charger") and not self.charger_elsewhere():
                         self.current_charging_session = last_value["charging_session"]
                         self.charging_history_db[last_key]["ended"] = ">"
                         _LOGGER.info("Adding last charging session to CURRENT_CHARGING_SESSION:\n %s", pformat(self.current_charging_session, width=200, compact=True))
+                    elif "charging_session" in last_value and last_value.get("ended") == ">" and self.charger_elsewhere():
+                        self._close_open_entry_of_a_car_away(last_key, last_value)
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.error("Cant add last charging session to CURRENT_CHARGING_SESSION: %s (%s)", err, last_value)
 

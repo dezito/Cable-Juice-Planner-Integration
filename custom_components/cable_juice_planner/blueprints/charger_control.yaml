@@ -1,6 +1,12 @@
 blueprint:
-  name: Cable Juice Planner - charger control
+  name: Cable Juice Planner - charger control (no longer used)
   description: >
+    **No longer used.** Make new automations from **Cable Juice Planner - charger** (one per
+    charger) and **Cable Juice Planner - car** (one per car) instead. Automations made from
+    this blueprint keep working with no change; Cable Juice Planner shows a repair with the
+    setup split in the two new blueprints, to paste into new automations.
+
+
     Carries out Cable Juice Planner's actions on the charger and/or the car: enable/disable,
     start/stop, charging current per phase and the car's charge limit. Create one automation
     per car – select the car's "Charger action".
@@ -88,7 +94,10 @@ blueprint:
             The car's sensor.cjp_<prefix>_charger_action. The charging current per phase and
             the charge limit are read from its attributes (phase_1_amps, phase_2_amps,
             phase_3_amps, charging_limit). The automation runs when its decision attribute
-            changes: once per change, with everything that changed in that run.
+            changes: once per change, with everything that changed in that run. For one
+            automation per physical charger, choose the charger's
+            sensor.cjp_charger_<n>_charger_action instead and fill in only the charger's
+            actions: it never commands a car.
           selector:
             entity:
               filter:
@@ -610,6 +619,9 @@ variables:
     {% set enabled = state_attr(action_sensor, 'charger_enabled') %}
     {{ enabled is none or enabled | bool(true) }}
   charging_limit: "{{ state_attr(action_sensor, 'charging_limit') | int(0) }}"
+  # false only on a charger several cars share, while this car is not the one on it: the car then gets no commands
+  # (missing = true: a car alone on its charger, and an older integration)
+  car_active: "{{ state_attr(action_sensor, 'car_active') is not sameas false }}"
   fail_safe: >
     {% set s = states[action_sensor] %}
     {% if s is none %}
@@ -671,10 +683,14 @@ variables:
       {% if after.get('stop_request') | int(0) > before.get('stop_request') | int(0) %}
         {% set ns.items = ns.items + ['stop'] %}
       {% endif %}
+      {# the car got the shared charger: it has had none of the commands yet #}
+      {% if before.get('car_active') is sameas false and after.get('car_active') is not sameas false %}
+        {% set ns.items = ns.items + ['car'] %}
+      {% endif %}
     {% endif %}
     {{ ns.items }}
   # a new action (or Home Assistant start / back from unavailable): the whole start or stop
-  whole_decision: "{{ trigger.id in ['start', 'fail_safe'] or 'action' in changed }}"
+  whole_decision: "{{ trigger.id in ['start', 'fail_safe'] or 'action' in changed or 'car' in changed }}"
   # ---- preheating (the preheat attributes of the action sensor: off, on or stop) ----
   preheat_climates: !input preheat_climate
   preheat_hvac_mode: !input preheat_hvac_mode
@@ -776,7 +792,7 @@ actions:
               - &car_amps
                 if:
                   - condition: template
-                    value_template: "{{ max_phase > 0 }}"
+                    value_template: "{{ car_active and max_phase > 0 }}"
                 then:
                   # pause after another command to the car (Wait between car commands), reused below
                   - &car_pause
@@ -814,8 +830,12 @@ actions:
                              and [car_start_delay, car_command_delay if car_sent else 0] | max > 0 }}
                     then:
                       - delay: "{{ [car_start_delay, car_command_delay if car_sent else 0] | max }}"
-                  - continue_on_error: true
-                    sequence: !input car_start_actions
+                  - if:
+                      - condition: template
+                        value_template: "{{ car_active }}"
+                    then:
+                      - continue_on_error: true
+                        sequence: !input car_start_actions
                   # a car told to charge before the charger gives power may give up: start once more
                   - if:
                       - condition: template
@@ -839,8 +859,12 @@ actions:
                           - *pause
                           - continue_on_error: true
                             sequence: !input start_actions
-                          - continue_on_error: true
-                            sequence: !input car_start_actions
+                          - if:
+                              - condition: template
+                                value_template: "{{ car_active }}"
+                            then:
+                              - continue_on_error: true
+                                sequence: !input car_start_actions
               # notify when the fail-safe starts and at most once an hour while it lasts
               - if:
                   - condition: template
@@ -952,7 +976,7 @@ actions:
                 then:
                   - if:
                       - condition: template
-                        value_template: "{{ charging_limit > 0 }}"
+                        value_template: "{{ car_active and charging_limit > 0 }}"
                     then:
                       - continue_on_error: true
                         sequence: !input car_limit_actions
@@ -977,8 +1001,13 @@ actions:
                 else:
                   - continue_on_error: true
                     sequence: !input stop_actions
-                  - continue_on_error: true
-                    sequence: !input car_stop_actions
+                  - &car_stop
+                    if:
+                      - condition: template
+                        value_template: "{{ car_active }}"
+                    then:
+                      - continue_on_error: true
+                        sequence: !input car_stop_actions
                   - *pause
                   - continue_on_error: true
                     sequence: !input amps_actions
@@ -1005,8 +1034,7 @@ actions:
                         then:
                           - continue_on_error: true
                             sequence: !input stop_actions
-                          - continue_on_error: true
-                            sequence: !input car_stop_actions
+                          - *car_stop
                           - *pause
                           - continue_on_error: true
                             sequence: !input amps_actions
@@ -1014,7 +1042,7 @@ actions:
             else:
               - if:
                   - condition: template
-                    value_template: "{{ 'limit' in changed and charging_limit > 0 }}"
+                    value_template: "{{ car_active and 'limit' in changed and charging_limit > 0 }}"
                 then:
                   - continue_on_error: true
                     sequence: !input car_limit_actions
@@ -1050,8 +1078,7 @@ actions:
                       - delay: "{{ command_delay }}"
                   - continue_on_error: true
                     sequence: !input stop_actions
-                  - continue_on_error: true
-                    sequence: !input car_stop_actions
+                  - *car_stop
                   - *pause
                   - continue_on_error: true
                     sequence: !input amps_actions

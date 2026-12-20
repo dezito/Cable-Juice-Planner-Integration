@@ -28,7 +28,8 @@ Every interval CJP calculates the surplus and turns it into amps:
   starts over, and with 0 only the last planning interval counts.
 - **Allowed difference:** how many watts above (+) or below (−) the surplus the car may charge (default
   −100 W: stay a little below, so nothing is bought). One exception: while CJP waits before a stop (see
-  [limiting starts and stops](#limiting-starts-and-stops)).
+  [limiting starts and stops](#limiting-starts-and-stops)). It counts only once the surplus is at least a
+  fifth of the car's lowest step (volts × amps × phases; 276 W for 6 A on 1 phase at 230 V).
 
 ### See the steps for your setup
 

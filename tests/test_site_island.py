@@ -17,6 +17,7 @@ from custom_components.cable_juice_planner.site import SITE_GRID_OFF, SITE_RELEA
 
 from .conftest import make_site_entry
 from .test_site import (
+    FakeCar,
     POWER_A,
     STATUS_A,
     W,
@@ -328,3 +329,67 @@ def test_the_two_fields_are_part_of_the_site_page() -> None:
     assert saved["grid_available_entity_id"] == GRID and saved["offgrid_limit"] == 8.0
     cleared = site_options({"offgrid_limit": 0})
     assert cleared["grid_available_entity_id"] == "" and cleared["offgrid_limit"] == 0.0
+
+
+async def _shared_island_site(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, state: str = "on"):
+    """Cars a (active) and b on one charger, car c on its own; fuse 25 A, island limit 10 A, margin 1 A."""
+    _grid(hass, state)
+    site = CJPSite(hass, make_site_entry(fuse_l1=25, fuse_l2=25, fuse_l3=25, margin=1, **ISLAND))
+    cars = {"a": FakeCar("a", 1), "b": FakeCar("b", 2), "c": FakeCar("c", 3)}
+    for car in cars.values():
+        site.register(car)
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared" if car.entry.entry_id in ("a", "b") else car.entry.entry_id)
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"], cars["c"]])
+    site._read_grid()
+    return site, cars
+
+
+def _live(site, cars, name: str) -> list[float]:
+    return site.snapshot_for(cars[name], dt_util.now().replace(tzinfo=None))["live"]
+
+
+async def test_a_shared_charger_is_counted_once_in_the_island_limit(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """a (active) and b share a charger: while islanded a's request counts once against the island limit, and b, which never
+    charges at the same time, is not held back by it (it stands in for the same charger)."""
+    site, cars = await _shared_island_site(hass, monkeypatch, "off")
+    assert site.islanded()
+    site.update_from_result(cars["a"], {"reservation": {}, "request": [6, 6, 6], "urgent": False})
+    site.update_from_result(cars["b"], {"reservation": {}, "request": [6, 6, 6], "urgent": False})  # b's old request, not drawn
+    _ramped(site, "a")
+    _ramped(site, "b")
+    assert _live(site, cars, "b") == [9.0, 9.0, 9.0]  # the island limit less the margin; a's 6 A is the same charger
+    assert _live(site, cars, "c") == [3.0, 3.0, 3.0]  # 9 A less a's 6 A, counted once (not 12 A for a and b)
+    await site.async_stop()
+
+
+async def test_going_into_island_operation_limits_only_the_cars_that_ask_for_current(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The idle car of a shared charger asks for nothing: only the charging car is limited at once, every car is recalculated."""
+    site, cars = await _shared_island_site(hass, monkeypatch)
+    await site.async_start()
+    site.update_from_result(cars["a"], {"reservation": {}, "request": [16, 16, 16], "urgent": False})
+    await hass.async_block_till_done()
+    _drop_pending(site)
+    _grid(hass, "off")
+    await hass.async_block_till_done()
+    assert site.islanded()
+    assert cars["a"].limited == 1 and getattr(cars["b"], "limited", 0) == 0 and getattr(cars["c"], "limited", 0) == 0
+    assert set(site._pending) == {"a", "b", "c"}
+    await site.async_stop()
+
+
+async def test_the_hours_of_a_shared_charger_are_planned_the_same_with_and_without_the_island(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Capacity per hour is the fuse less the largest reservation of every other charger ahead: a and b reserve the charger once
+    (the larger one, not the sum), the island limit (a live limit only) does not change it."""
+    site, cars = await _shared_island_site(hass, monkeypatch)
+    now = dt_util.now().replace(tzinfo=None)
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    for name, amps in (("a", 16), ("b", 10), ("c", 8)):
+        site.update_from_result(cars[name], {"reservation": {hour: [amps] * 3}, "request": [0, 0, 0], "urgent": False})
+    capacity = {name: site.snapshot_for(cars[name], now)["hour_capacity"][hour] for name in cars}
+    # a and b: nothing ahead on another charger; c: 24 A less the shared charger's 16 A (the larger of the two, not 26 A)
+    assert capacity == {"a": [24.0] * 3, "b": [24.0] * 3, "c": [8.0] * 3}
+    _grid(hass, "off")
+    site._read_grid()
+    assert site.islanded()
+    assert {name: site.snapshot_for(cars[name], now)["hour_capacity"][hour] for name in cars} == capacity
+    await site.async_stop()

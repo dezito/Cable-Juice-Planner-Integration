@@ -181,6 +181,12 @@ views:
       - entity: sensor.bil_lader_status
         name:
           type: entity
+      # the charger the car is plugged in on (a tap opens the choice of the charger when it is not known); the entity is
+      # unavailable, and the row left out, while the car has only one charger
+      - entity: select.cjp_charger
+        hide_unavailable: true
+        name:
+          type: entity
       - entity: sensor.cjp_estimated_range
         name:
           type: entity
@@ -189,6 +195,11 @@ views:
           type: entity
       grid_options: &id001
         columns: full
+    # which car is plugged in: the question while a charger waits for the choice, or that the car is being found (the same line
+    # as under the chargers in the settings, empty when nothing is asked)
+    - type: custom:cjp-markdown-card
+      content: "{% set find = state_attr('sensor.cjp_chargers', 'finding_car_on') or [] %}{% if find %}🔎 **@@finding_car_on@@** {{ find | join(', ') }}\n\n{% endif %}{% set ask = state_attr('sensor.cjp_chargers', 'choose_car_on') or [] %}{% if ask %}👉 **@@choose_car_on@@** {% for c in ask %}{% if c.select %}[{{ c.charger }}](/config/entities?search={{ c.select }}){% else %}{{ c.charger }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}"
+      grid_options: *id001
     # forced charging: only while the battery is under the daily minimum
     # (the simulated battery level instead of the car's when it is on, see dashboard_build)
     - type: conditional
@@ -924,6 +935,25 @@ views:
   - type: grid
     cards:
     - type: custom:cjp-heading-card
+      heading: '@@section_chargers@@'
+      heading_style: subtitle
+      icon: mdi:ev-station
+    - type: custom:cjp-markdown-card
+      content: "<details><summary>@@read_more@@</summary>\n\n@@help_chargers@@\n\n</details>"
+      grid_options: *id001
+    - type: entities
+      show_header_toggle: false
+      entities:
+      - entity: sensor.cjp_chargers
+        name:
+          type: entity
+      grid_options: *id001
+    - type: custom:cjp-markdown-card
+      content: "{% set find = state_attr('sensor.cjp_chargers', 'finding_car_on') or [] %}{% if find %}🔎 **@@finding_car_on@@** {{ find | join(', ') }}\n\n{% endif %}{% set ask = state_attr('sensor.cjp_chargers', 'choose_car_on') or [] %}{% if ask %}👉 **@@choose_car_on@@** {% for c in ask %}{% if c.select %}[{{ c.charger }}](/config/entities?search={{ c.select }}){% else %}{{ c.charger }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}\n\n{% endif %}{% set guest = state_attr('sensor.cjp_chargers', 'guest_on') or [] %}{% if guest %}**@@guest_on@@** {{ guest | join(', ') }}{% endif %}"
+      grid_options: *id001
+  - type: grid
+    cards:
+    - type: custom:cjp-heading-card
       heading: '@@section_charger_test@@'
       heading_style: subtitle
       icon: mdi:test-tube
@@ -1319,9 +1349,10 @@ views:
         {% if f -%}
         @@drive_temperature_fit_1@@ **{{ (f.per_degree | abs) | round(2) }} @@distance_kwh@@** @@drive_temperature_fit_2@@
 
-        | -10 °C | 0 °C | 10 °C | 20 °C |
-        |---:|---:|---:|---:|
-        | {{ f.at_minus_10 }} | {{ f.at_0 }} | {{ f.at_10 }} | {{ f.at_20 }} |
+        | | -10 °C | 0 °C | 10 °C | 20 °C |
+        |:---|---:|---:|---:|---:|
+        | @@distance_kwh@@ | {{ f.at_minus_10 }} | {{ f.at_0 }} | {{ f.at_10 }} | {{ f.at_20 }} |
+        | @@drive_temperature_wh@@ | {{ (1000 / f.at_minus_10) | round(0) | int if f.at_minus_10 is number and f.at_minus_10 > 0 else '–' }} | {{ (1000 / f.at_0) | round(0) | int if f.at_0 is number and f.at_0 > 0 else '–' }} | {{ (1000 / f.at_10) | round(0) | int if f.at_10 is number and f.at_10 > 0 else '–' }} | {{ (1000 / f.at_20) | round(0) | int if f.at_20 is number and f.at_20 > 0 else '–' }} |
 
         @@drive_temperature_cold_1@@ **{{ ((f.cold_cost or 0) * 100) | round(0) }} %** @@drive_temperature_cold_2@@
         {%- else -%}
@@ -1340,7 +1371,7 @@ views:
         | @@drive_temperature_plan_drive@@ | @@drive_temperature_plan_forecast@@ | @@drive_temperature_plan_learned@@ | @@drive_temperature_plan_used@@ |
         |:---|---:|---:|---:|
         {% for d in adj.drives_used -%}
-        | {{ d.start[8:10] }}/{{ d.start[5:7] }} {{ d.start[11:16] }}{{ ('–' ~ ((d.end[8:10] ~ '/' ~ d.end[5:7] ~ ' ') if d.end[:10] != d.start[:10] else '') ~ d.end[11:16]) if d.end else '' }} | {{ (d.temp ~ ' °C') if d.temp is not none else '–' }} | {{ d.learned if d.learned is not none else '–' }} | {{ ('**' ~ d.km_per_kwh ~ '**') if d.km_per_kwh is not none else ((d.learned if d.learned is not none else '–') ~ ' (' ~ reasons.get(d.reason, d.reason) ~ ')') }} |
+        | {{ d.start[8:10] }}/{{ d.start[5:7] }} {{ d.start[11:16] }}{{ ('–' ~ ((d.end[8:10] ~ '/' ~ d.end[5:7] ~ ' ') if d.end[:10] != d.start[:10] else '') ~ d.end[11:16]) if d.end else '' }} | {{ (d.temp ~ ' °C') if d.temp is not none else '–' }} | {{ (d.learned ~ ' (' ~ ((1000 / d.learned) | round(0) | int) ~ ' @@drive_temperature_wh@@)') if d.learned else '–' }} | {{ ('**' ~ d.km_per_kwh ~ '** (' ~ ((1000 / d.km_per_kwh) | round(0) | int) ~ ' @@drive_temperature_wh@@)') if d.km_per_kwh else ((d.learned if d.learned is not none else '–') ~ ' (' ~ reasons.get(d.reason, d.reason) ~ ')') }} |
         {% endfor -%}
         {%- else -%}
         @@drive_temperature_plan_none@@
@@ -1360,8 +1391,19 @@ views:
       now:
         show: false
       yaxis:
-      - min: 0
+      - id: eff
+        min: 0
         decimals: 1
+        apex_config:
+          title:
+            text: '@@distance_kwh@@'
+      - id: wh
+        opposite: true
+        min: 0
+        decimals: 0
+        apex_config:
+          title:
+            text: '@@drive_temperature_wh@@'
       all_series_config:
         unit: ' @@distance_kwh@@'
         float_precision: 2
@@ -1376,6 +1418,7 @@ views:
           size:
           - 4
           - 0
+          - 0
         stroke:
           curve: straight
         dataLabels:
@@ -1388,9 +1431,16 @@ views:
           x:
             formatter: |
               EVAL:function (value) { const b = new Date(); b.setHours(0, 0, 0, 0); return ((value - b.getTime()) / 3600000 - 30).toFixed(1).replace('.', ',') + ' °C'; }
+          # one entry per series: a drive shows its value in both units, the averages their own
+          y:
+          - formatter: |
+              EVAL:function (value) { const f = (n, d) => Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); return f(value, 2) + ' @@distance_kwh@@' + (value > 0 ? ' · ' + f(1000 / value, 0) + ' @@drive_temperature_wh@@' : ''); }
+          - {}
+          - {}
       series:
       - entity: sensor.cjp_analysis
         name: '@@drive_temperature_drives@@'
+        yaxis_id: eff
         type: line
         color: '#2a78d6'
         stroke_width: 0
@@ -1399,12 +1449,25 @@ views:
           return (entity.attributes.drives || []).map(d => [b.getTime() + (d.temp + 30) * 3600000, d.km_per_kwh]).sort((x, y) => x[0] - y[0]);
       - entity: sensor.cjp_analysis
         name: '@@drive_temperature_bins@@'
+        yaxis_id: eff
         type: line
         color: '#eb6834'
         stroke_width: 2
         data_generator: |
           const b = new Date(); b.setHours(0, 0, 0, 0);
           return (entity.attributes.temperature_bins || []).map(x => [b.getTime() + ((x.from + x.to) / 2 + 30) * 3600000, x.km_per_kwh]);
+      # the average also in Wh per distance (1000 / the distance per kWh), lighter, on the axis to the right
+      - entity: sensor.cjp_analysis
+        name: '@@drive_temperature_bins@@ · @@drive_temperature_wh@@'
+        yaxis_id: wh
+        unit: ' @@drive_temperature_wh@@'
+        float_precision: 0
+        type: line
+        color: '#f2a47f'
+        stroke_width: 2
+        data_generator: |
+          const b = new Date(); b.setHours(0, 0, 0, 0);
+          return (entity.attributes.temperature_bins || []).filter(x => x.km_per_kwh > 0).map(x => [b.getTime() + ((x.from + x.to) / 2 + 30) * 3600000, 1000 / x.km_per_kwh]);
       grid_options:
         columns: full
   # learned driving distance per weekday (engine/distance.py): entered number against the learned_distance attribute

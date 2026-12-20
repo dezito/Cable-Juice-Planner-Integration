@@ -30,6 +30,10 @@ class ControlActions:
                 power_dict[watt] = {"amp": float(i), "phase": charger["charging_phases"], "watt": watt}
         return power_dict
 
+    def solar_min_watt(self) -> float:
+        """The lowest power this car charges the sun with: volt x amps x phases of its first step."""
+        return min((watt for watt in self.charging_power_dict() if watt > 0.0), default=float(self.max_watt_charging))
+
     def charging_amps_table(self) -> str | None:
         """Explanation and markdown table of the solar charging steps (None without solar).
 
@@ -390,8 +394,8 @@ class ControlActions:
         Nothing is sent to the car integration: the user's automation (the charger
         blueprint) sets the limit from sensor.<prefix>_charging_limit.
         """
-        if not self.is_ev_configured():
-            return
+        if not self.is_ev_configured() or self.charger_guest():
+            return  # a guest's car is not this car: its limit is not set
         if not self.ready_to_charge():
             return
         if self.sensor_states.get("charging_limit") != value:
@@ -401,7 +405,7 @@ class ControlActions:
         self.set_attr("charger_action", "charging_limit", value)
 
     def wake_up_ev(self) -> None:
-        if not self.is_ev_configured():
+        if not self.is_ev_configured() or self.charger_guest():
             return
         if minutes_between(self.last_wake_up_datetime, self.now()) <= 14:
             _LOGGER.debug("Wake up call already called")

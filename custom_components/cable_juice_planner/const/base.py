@@ -3,6 +3,11 @@ from __future__ import annotations
 DOMAIN = "cable_juice_planner"
 MANUFACTURER = "dezito"
 TITLE = "Cable Juice Planner"
+# The pages with the AI prompts, linked from the first set-up page and the upgrade repairs ({ai_setup_url}, {ai_upgrade_url}
+# in the translations: hassfest wants no URL in them). The beta is on the feature branch: `main` has neither page yet.
+DOCS_URL = "https://github.com/dezito/Cable-Juice-Planner-Integration/blob/feature/charger-units/docs/"
+AI_SETUP_URL = DOCS_URL + "ai-setup.md"
+AI_UPGRADE_URL = DOCS_URL + "ai-upgrade.md"
 
 CONF_ENTITY_PREFIX = "entity_prefix"
 DEFAULT_ENTITY_PREFIX = ""  # optional; entity ids are cjp_<prefix>_<key> (cjp_<key> without)

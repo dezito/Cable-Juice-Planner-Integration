@@ -79,12 +79,63 @@ SITE_ISLANDED_KEY = "site_islanded"
 SITE_STATUSES = ("active", "no_sensors", "no_measurement", "overloaded", "islanded")
 SIGNAL_SITE_UPDATE = "cable_juice_planner_site_update"
 
-
 # --------------------------------------------------------------------------- #
-# Charger entries (Cable Juice Planner 2.0). This version does not set them up; it only has to tell them apart, so that a
-# setup that went back from 2.0 keeps working: its car entries run as before and the charger entries are left untouched
+# Charger entries (charger_unit.py)
 # --------------------------------------------------------------------------- #
-CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger (2.0)
+CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger
+CONF_CHARGER_NUMBER = "number"
+CONF_CHARGER_ENTITIES = "entities"  # kept in data, never in options: other code reads the options of car entries
+CONF_CHARGER_LIMITS = "limits"  # only the limits that are set (keys of CHARGER_LIMIT_KEYS)
+CONF_CHARGER_SETTINGS = "settings"  # charger data: the CHARGER_SHARED_KEYS a car on it had, for a car moved to it
+CONF_NO_CAR = "no_car"  # charger data: the user said its one car, which has other chargers too, is not what is plugged in
+CONF_CHARGERS = "chargers"  # car entry data: the entry ids of its chargers
+CONF_DEFAULT_CHARGER = "default_charger"  # the one the user chose; also where the car is, unless CONF_CURRENT_CHARGER says else
+CONF_CURRENT_CHARGER = "current_charger"  # car entry data: another of its chargers, whose sensors and limits it has now
+CONF_NEEDS_CHARGER = "needs_charger"  # car entry data: not linked yet
+CONF_ACTIVE_CAR = "active_car"  # charger entry data: the car chosen as plugged in, on a charger several cars use
+CONF_ACTIVE_CAR_AUTO = "active_car_auto"  # charger entry data: that choice was found from the car's cable sensor
+CONF_ACTIVE_CAR_METHOD = "active_car_method"  # charger entry data: how that choice was made (METHOD_*)
+CONF_CHOSEN_AT = "chosen_at"  # charger entry data: when the user chose a car while nothing was plugged in (ISO time)
+CONF_GUEST = "guest_charging"  # charger entry data: a guest's car is plugged in; CONF_ACTIVE_CAR is the last chosen car, whose manual switches decide
+CONF_GUEST_MOVED = "guest_moved_from"  # charger entry data: [{"car", "since", "until", "to"}] cars that handed the guest over: their guest charge goes to the last one
+CONF_LAST_CAR = "last_car"  # charger entry data: the car that was chosen last (not as a guest): the guest charges as that car
+NOTIFY_BUTTONS = 3  # the answer buttons of the question "which car?": the Android companion app shows at most 3 actions
+CONF_FIND_CAR_AUTO = "find_car_auto"  # charger entry data: choose the car from the cars' own reports, the trial charge and the log
+# how the car on a charger was chosen: the user, the cable sensor of the car, the only car there is, the trial charge, the log
+METHOD_MANUAL = "manual"
+METHOD_PLUG_SENSOR = "plug_sensor"
+METHOD_ONLY_CANDIDATE = "only_candidate"
+METHOD_TRIAL_CHARGE = "trial_charge"
+METHOD_HISTORY = "history"
+METHOD_EXCLUDED = "excluded"  # the only car that tells nothing of itself, the others reported being away after the plug-in
+METHOD_GUEST = "guest"  # the user said a guest's car is plugged in
+CAR_NONE = "none"  # the option of the charger's select: no car chosen
+CAR_GUEST = "guest"  # the option of the charger's select: a guest's car, charged by the last chosen car's manual switches
+# what a car publishes for the charger (the user's charger automation reads it): on a charger several cars use, every one
+# of them publishes the active car's. The charge limit and the requests to the car are not here: they are each car's own
+CHARGER_PHASE_SENSORS = ("charger_phase_1_amps", "charger_phase_2_amps", "charger_phase_3_amps", "charging_watts")
+CHARGER_FACING_SENSORS = ("charger_action", *CHARGER_PHASE_SENSORS)
+CHARGER_FACING_ATTRIBUTES = (
+    "charger_enabled", "stop_request", "mode", "updated", "site_limited", "site_available", "circuit_chargers",
+    "phase_1_amps", "phase_2_amps", "phase_3_amps", "circuit_phase_1_amps", "circuit_phase_2_amps", "circuit_phase_3_amps",
+)
+# the sensors that identify a physical charger
+CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
+SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
+# the question "which car is plugged in?" opened or closed: only what shows it (the Chargers sensor of the cars) listens
+SIGNAL_CHARGER_QUESTION = "cable_juice_planner_charger_question"
+CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
+CONF_OTHER_CHARGERS = "other_chargers"  # the same: further chargers the car can use
+CHARGER_KEEP = "keep"  # a car without a charger link: change nothing about which charger it has
+# settings of the physical charger that each car keeps in its options; the charger's pages change them for all its cars
+CHARGER_SPEC_SHARED_KEYS = ("power_voltage", "close_circuit_on_stop", "charger_in_house_meter")
+CHARGER_BALANCING_SHARED_KEYS = ("site_phase_order", "charger_in_phase_meter")  # only with a grid connection
+CHARGER_SHARED_KEYS = (*CHARGER_SPEC_SHARED_KEYS, *CHARGER_BALANCING_SHARED_KEYS)
+# what a car linked to a charger still has on its own charger pages
+CAR_SPEC_KEYS = ("charging_phases", "charging_max_amp", "charging_loss")
+CAR_BALANCING_KEYS = ("site_priority",)
+# a switch the cars of a charger disagree on: left as each car has it unless the user picks a value
+SWITCH_KEEP, SWITCH_ON, SWITCH_OFF = "keep", "on", "off"
 
 
 def is_charger_entry(entry) -> bool:

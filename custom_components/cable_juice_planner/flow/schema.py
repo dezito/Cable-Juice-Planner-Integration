@@ -67,6 +67,7 @@ SPOT_PRICE_PROVIDERS = ("spotforecast", "elprognos", "wattcast")
 ENERGIDATASERVICE_URL = "https://github.com/MTrab/energidataservice"  # {eds_url} in the step descriptions
 EV_REQUIRED = ("usable_battery_level_entity_id", "estimated_battery_range_entity_id", "odometer_entity_id")
 CONFIG_FLOW_STEPS = [
+    "choose_charger",  # only shown when a charger exists
     "charger",
     "charger_specs",
     "load_balancing",
@@ -166,6 +167,7 @@ SELECTORS: dict[str, Any] = {
     "charging_limit_entity_id": _entity(["number", "sensor"]),
     "location_entity_id": _entity(["device_tracker", "person"]),
     "last_update_entity_id": _entity("sensor", device_class="timestamp"),
+    "reread_at_plugin": BOOLEAN,
     "climate_entity_id": _entity(["climate", "switch", "button", "input_boolean", "input_button"]),
     "battery_size": _number(1, 250, 0.1, "kWh"),
     "last_charging_hour_before_departure_buffer": _number(0, 12, 1, "h"),

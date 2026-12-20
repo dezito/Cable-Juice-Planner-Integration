@@ -26,8 +26,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
+from ..charger_unit import async_forget_unplugged_car, current_charger_id
 from ..const import (
     CONF_CAR_NAME,
+    CONF_CHARGER_NUMBER,
+    CONF_CHARGERS,
     CONF_ENTITY_PREFIX,
     DOMAIN,
     HISTORY_BUFFER_HOURS,
@@ -213,6 +216,20 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     def site(self):
         return self.hass.data.get(DOMAIN, {}).get("site")
 
+    @property
+    def charger_action_sensor(self) -> str:
+        """The action sensor of the charger the car is on, "" without one: an automation of it acts on this car's decisions."""
+        return self._action_sensor_of(current_charger_id(self.entry))
+
+    @property
+    def charger_action_sensors(self) -> list[str]:
+        """The action sensors of every charger the car can use."""
+        return [sensor for charger_id in self.entry.data.get(CONF_CHARGERS) or [] if (sensor := self._action_sensor_of(charger_id))]
+
+    def _action_sensor_of(self, charger_id: str | None) -> str:
+        charger = self.hass.config_entries.async_get_entry(charger_id) if charger_id else None
+        return f"sensor.cjp_charger_{charger.data.get(CONF_CHARGER_NUMBER)}_charger_action" if charger is not None else ""
+
     def _lower_priority_chargers(self) -> list[str]:
         """The chargers of the cars with a lower priority than this one, from the options of the config entries."""
         return lower_priority_charger_power_entities(
@@ -291,10 +308,9 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             if key in result.attributes:
                 self.attributes[key] = result.attributes[key]
         if self.site is not None:
-            if result.site is not None:
-                self.site.update_from_result(self, result.site)
+            patched = result.site is not None and self.site.update_from_result(self, result.site)
             # a shared circuit: its sum replaces the own circuit limit before the action is published
-            if self.site.circuit_patch(self):
+            if self.site.circuit_patch(self) or patched:
                 keys.add("charger_action")
         self.last_job = {
             "job": job_name,
@@ -316,6 +332,8 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             self.async_set_setting(key, value, source="engine")
         for event_type, data in result.events:
             async_dispatcher_send(self.hass, self.signal, ("event", event_type, data))
+        if result.charger_unplugged:
+            async_forget_unplugged_car(self.hass, self.entry)
         if self.health_watcher is not None:
             try:
                 for kind in result.charger_problems:

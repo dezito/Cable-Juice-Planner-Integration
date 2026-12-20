@@ -11,7 +11,8 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from ..const import ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, is_car_entry, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, object_prefix, price_scale
+from ..charger_unit import cars_of, charger_entries, charger_key, current_charger_id, shared_values, with_charger_limits
+from ..const import CAR_BALANCING_KEYS, CAR_SPEC_KEYS, CHARGER_BALANCING_SHARED_KEYS, CHARGER_KEEP, CHARGER_SPEC_SHARED_KEYS, CONF_DEFAULT_CHARGER, CONF_CHARGERS, CONF_CHARGER_ENTITIES, CONF_CHOSEN_CHARGER, CONF_OTHER_CHARGERS, ENTITY_OPTION_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CIRCUIT, CONF_CIRCUITS, CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, is_car_entry, object_prefix, price_scale
 from ..site import charger_devices, circuit_of, update_circuits
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
@@ -43,6 +44,10 @@ class CJPFlowPages:
     _options: dict[str, Any]
     _queue: list[str]
     _providers: list[str]
+    # the existing charger chosen on the choose charger page, None for another one (or a page not shown)
+    _charger_links: tuple[str, list[str], str] | None = None  # default, further ones, the one the car's sensors are of
+    # an existing charger was chosen: the car's pages then ask only for what is the car's (not the charger's)
+    _car_only: bool = False
     # the solar forecast chosen on the page before the solar page (not stored); None when that page was not shown
     _solar_source: str | None = None
     # why the price provider page is shown again (a price page was sent without a required sensor)
@@ -77,7 +82,81 @@ class CJPFlowPages:
         """The entry being changed (None while a new car is set up)."""
         return None
 
+    def _selectable_chargers(self) -> list[ConfigEntry]:
+        """The chargers a car can be given: those with a complete set of sensors."""
+        return [entry for entry in charger_entries(self.hass) if charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {})]  # type: ignore[attr-defined]
+
+    def _changed_car(self):
+        """The car being changed (None for a new car)."""
+        entry_id = self._this_entry_id()
+        return self.hass.config_entries.async_get_entry(entry_id) if entry_id else None  # type: ignore[attr-defined]
+
+    async def async_step_choose_charger(self, user_input=None) -> ConfigFlowResult:
+        """Choose one of the chargers (its sensors are copied to the car). A new one is added as an entry of its own.
+
+        The car is linked from its sensors when it is set up (charger_unit.async_link_car), not here."""
+        chargers = {entry.entry_id: entry for entry in self._selectable_chargers()}
+        # an existing car without a charger link can keep what it has: Submit must never move it to someone else's charger
+        car = self._changed_car()
+        default = car.data.get(CONF_DEFAULT_CHARGER) if car is not None else None
+        current = current_charger_id(car) if car is not None else None  # whose sensors the car has now
+        extra = [] if self._new_entry or default in chargers else [CHARGER_KEEP]
+        # further chargers are chosen for a car that exists, when there is more than one to choose
+        several = not self._new_entry and len(chargers) > 1
+        # a charger removed while the page was open: the page again, with what there is now
+        if user_input is not None and (user_input.get(CONF_CHOSEN_CHARGER) in chargers or user_input.get(CONF_CHOSEN_CHARGER) in extra):
+            choice = user_input[CONF_CHOSEN_CHARGER]
+            self._charger_links = None
+            self._car_only = False
+            if chosen := chargers.get(choice):
+                self._queue = [step for step in self._queue if step != "charger"]
+                picked = user_input.get(CONF_OTHER_CHARGERS) or []
+                others = [entry_id for entry_id in chargers if entry_id in picked and entry_id != chosen.entry_id]
+                # a car with several chargers is moved between them once it is set up again, with what it charged
+                # booked (charger_unit.async_move_car): its sensors are never changed under it here
+                linked = (car.data.get(CONF_CHARGERS) or []) if car is not None else []
+                stays = current == chosen.entry_id or ((bool(others) or len(linked) > 1) and current is not None)
+                if car is not None:
+                    self._charger_links = (chosen.entry_id, others, current if stays else chosen.entry_id)
+                if stays:
+                    # nothing is copied over what the car has
+                    self._car_only = True
+                else:
+                    self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
+                    self._options = with_charger_limits(self._options, chosen)
+                    common = shared_values(self.hass, chosen.entry_id)  # type: ignore[attr-defined]
+                    self._options.update(common)
+                    # the charger's settings are only left off the car's pages when its cars give them all: else
+                    # (no cars, or they disagree) the full pages show what the car gets, never a silent default
+                    needed = [*CHARGER_SPEC_SHARED_KEYS, *(CHARGER_BALANCING_SHARED_KEYS if self._site_exists() else ())]
+                    self._car_only = all(key in common for key in needed) and bool(cars_of(self.hass, chosen.entry_id))  # type: ignore[attr-defined]
+            return await self._async_next()
+        options = [selector.SelectOptionDict(value=entry_id, label=entry.title) for entry_id, entry in chargers.items()]
+        options.extend(selector.SelectOptionDict(value=value, label=value) for value in extra)
+        # a new car has no preselection: two cars share a charger only when the user says so
+        preselected = None if self._new_entry else default if default in chargers else CHARGER_KEEP
+        fields: dict = {
+            (vol.Required(CONF_CHOSEN_CHARGER) if preselected is None else vol.Required(CONF_CHOSEN_CHARGER, default=preselected)): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.LIST, translation_key="choose_charger")
+            )
+        }
+        if several:
+            linked = (car.data.get(CONF_CHARGERS) or []) if car is not None else []
+            # a suggestion, not a default: an emptied list must stay empty
+            suggested = [entry_id for entry_id in chargers if entry_id in linked and entry_id != default]
+            fields[vol.Optional(CONF_OTHER_CHARGERS, description={"suggested_value": suggested})] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[selector.SelectOptionDict(value=entry_id, label=entry.title) for entry_id, entry in chargers.items()],
+                    multiple=True, mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+        return self.async_show_form(step_id="choose_charger", data_schema=vol.Schema(fields), description_placeholders=self._placeholders())  # type: ignore[attr-defined]
+
     def _page_enabled(self, step: str) -> bool:
+        if step == "choose_charger":
+            # a restored backup and an import bring their own sensors
+            own = getattr(self, "_restore_backup", None) is not None or getattr(self, "_legacy_prefix", None) is not None
+            return not own and bool(self._selectable_chargers())
         if step == "load_balancing":
             return self._site_exists()
         if step == "prices_energidataservice":
@@ -139,6 +218,8 @@ class CJPFlowPages:
     def _page_keys(self, step: str) -> list[str]:
         """The fields of a page; the fee page also asks for the VAT and the surcharge when a wholesale price provider is chosen."""
         keys = FLOW_STEPS[step]
+        if self._car_only and step == "charger_specs":
+            return list(CAR_SPEC_KEYS)
         if step == "price_fees" and any(name in self._providers for name in SPOT_PRICE_PROVIDERS):
             return [*keys, "spot_vat", "spot_surcharge"]
         return keys
@@ -481,8 +562,9 @@ class CJPFlowPages:
         return await self._async_page("charger_specs", user_input)
 
     async def async_step_load_balancing(self, user_input=None) -> ConfigFlowResult:
-        """Priority, phase order and the chargers sharing the car's circuit."""
-        keys = FLOW_STEPS["load_balancing"]
+        """Priority, phase order and the chargers sharing the car's circuit (only the priority for a linked charger,
+        whose own pages have the rest)."""
+        keys = list(CAR_BALANCING_KEYS) if self._car_only else FLOW_STEPS["load_balancing"]
         own = self._own_charger_devices()
         site = self._site_entry()
         current = self._circuit if self._circuit is not None else circuit_of(site.options.get(CONF_CIRCUITS) if site else [], own)
@@ -491,6 +573,9 @@ class CJPFlowPages:
         if user_input is not None:
             values = normalize_input(keys, user_input)
             selected = [device for device in user_input.get(CONF_CIRCUIT) or [] if device]
+            if self._car_only:
+                self._options.update(values)
+                return await self._async_next()
             if selected and not own:
                 errors[CONF_CIRCUIT] = "circuit_no_charger_device"
             elif selected and not own & set(selected):
@@ -501,9 +586,9 @@ class CJPFlowPages:
                 return await self._async_next()
             values_for_form.update(values)
             current = selected
-        schema = build_schema(keys, values_for_form).extend(
-            {vol.Optional(CONF_CIRCUIT, description={"suggested_value": current}): self._circuit_selector()}
-        )
+        schema = build_schema(keys, values_for_form)
+        if not self._car_only:
+            schema = schema.extend({vol.Optional(CONF_CIRCUIT, description={"suggested_value": current}): self._circuit_selector()})
         return self.async_show_form(  # type: ignore[attr-defined]
             step_id="load_balancing",
             data_schema=schema,

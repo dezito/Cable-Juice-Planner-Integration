@@ -60,6 +60,13 @@ class CoordinatorData:
         for entity_id in self.price_entities:
             if (state := self.hass.states.get(entity_id)) is not None:
                 states[entity_id] = state.state
+        # a shared charger that another car (or none known) is on: this car sees nothing plugged in
+        away = self.charger_away()
+        if away:
+            charger = self.config["charger"]["entity_ids"]
+            for field, unplugged in (("status_entity_id", "disconnected"), ("cable_connected_entity_id", "off")):
+                if charger.get(field):
+                    states[charger[field]] = unplugged
         self._prune_buffers()
         # like sun.get_astral_observer (HA 2026.10+), built here so older HA versions work too
         observer = astral.Observer(self.hass.config.latitude, self.hass.config.longitude, self.hass.config.elevation)
@@ -81,6 +88,8 @@ class CoordinatorData:
             charger_amps_steps=getattr(self, "charger_amps_steps", None),
             export_limited=battmind_export_limited(self.hass),
             charger_meter_registry_id=self._charger_meter_registry_id(),
+            charger_away=away,
+            charger_guest=self.charger_guest(),
         )
         # like the shared price cache of the PyScript version: refreshed at most once an hour
         if include_prices and (not self._price_snapshot_time or time.monotonic() - self._price_snapshot_time > PRICE_SNAPSHOT_SECONDS):

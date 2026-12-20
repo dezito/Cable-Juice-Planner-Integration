@@ -11,14 +11,15 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
-from ..const import CONF_ENTITY_PREFIX, CONF_SITE, is_car_entry, is_charger_entry, SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
+from ..charger_unit import charger_entries, charger_key, new_charger_data, with_charger_limits
+from ..const import AI_SETUP_URL, CIRCUIT_ENTITY_KEYS, FLOW_STEPS, CONF_CHARGER_ENTITIES, CONF_CHARGER_UNIT, CONF_ENTITY_PREFIX, CONF_NEEDS_CHARGER, CONF_SITE, is_car_entry, is_charger_entry,SITE_DEFAULTS, SITE_TITLE, DEFAULT_ENTITY_PREFIX, DOMAIN, SENSOR_DEFS, dashboard_icon, default_options, CONF_CAR_NAME, instance_title, normalize_prefix, object_prefix, normalize_language
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from ..utils.battmind import battmind_site
 from .energy_prefs import async_energy_suggestions
 from .pages import CJPFlowPages
 from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
-from .schema import CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
+from .schema import build_schema, CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
 ENERGY_OPTION_KEYS = {
@@ -32,7 +33,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
     """Handle the Cable Juice Planner config flow."""
 
     VERSION = 2
-    MINOR_VERSION = 8
+    MINOR_VERSION = 9
     _new_entry = True
 
     def __init__(self) -> None:
@@ -58,6 +59,12 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
             return CJPChargerOptionsFlow()
         return CJPOptionsFlow()
 
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
+        """A charger entry, made by charger_unit.py (never started by the user)."""
+        if not (import_data.get("data") or {}).get(CONF_CHARGER_UNIT):
+            return self.async_abort(reason="unknown")
+        return self.async_create_entry(title=import_data["title"], data=import_data["data"])
+
     def _placeholders(self) -> dict[str, str]:
         return {"prefix": self._prefix}
 
@@ -73,10 +80,30 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         return found
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A car/charger, or the shared grid connection (once) for load balancing."""
-        if self._site_exists():
+        """A car, another charger (once there is one: the first car makes it) or the shared grid connection (once)."""
+        options = ["instance"]
+        if charger_entries(self.hass):
+            options.append("new_charger")
+        if not self._site_exists():
+            options.append("site")
+        if options == ["instance"]:
             return await self.async_step_instance()
-        return self.async_show_menu(step_id="user", menu_options=["instance", "site"])
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_new_charger(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A charger of its own, from its sensors. Cars then choose it."""
+        keys = FLOW_STEPS["charger"]
+        values: dict[str, Any] = {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = normalize_input(keys, user_input)
+            key = charger_key(values)
+            if any(charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key for entry in charger_entries(self.hass)):
+                errors["base"] = "charger_exists"
+            else:
+                data = new_charger_data(self.hass, {field: values.get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
+                return self.async_create_entry(title=data["title"], data=data["data"])
+        return self.async_show_form(step_id="new_charger", data_schema=build_schema(keys, values), errors=errors)
 
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._site_exists():
@@ -144,7 +171,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
                 vol.Optional("dashboard_icon", description={"suggested_value": dashboard_icon(None)}): SELECTORS["dashboard_icon"],
             }
         )
-        return self.async_show_form(step_id="instance", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="instance", data_schema=schema, errors=errors, description_placeholders={"ai_setup_url": AI_SETUP_URL})
 
     async def _async_legacy_or_next(self) -> ConfigFlowResult:
         self._legacy_sources = await self.hass.async_add_executor_job(find_legacy_sources, self.hass.config.config_dir)
@@ -215,6 +242,10 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         title = instance_title(self._prefix, self._car_name)
         self._save_circuit()
         self._apply_price_scale()
+        # the car has the limits of the charger its sensors belong to from its first setup (not an old copy of a backup)
+        key = charger_key(self._options)
+        charger = next((entry for entry in charger_entries(self.hass) if key and charger_key(entry.data.get(CONF_CHARGER_ENTITIES) or {}) == key), None)
+        self._options = with_charger_limits(self._options, charger)
         return self.async_create_entry(
             title=title,
             data={
@@ -223,6 +254,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
                 "legacy_prefix": self._legacy_prefix,
                 "initial_settings": self._initial_settings,
                 "restore_backup": self._restore_backup,
+                CONF_NEEDS_CHARGER: True,
             },
             options=self._options,
         )

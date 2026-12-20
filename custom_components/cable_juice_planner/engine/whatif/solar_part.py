@@ -52,7 +52,7 @@ class WhatIfSolar:
         """CJP's charging sessions as the comparison needs them (UTC seconds)."""
         sessions = []
         for key, value in self.charging_history_db.items():
-            if not isinstance(key, datetime.datetime) or not isinstance(value, dict):
+            if not isinstance(key, datetime.datetime) or not isinstance(value, dict) or value.get("guest"):
                 continue
             local = key if key.tzinfo is None else key.astimezone(self._snap.tz).replace(tzinfo=None)
             ended = value.get("ended")

@@ -511,7 +511,7 @@ class Loss:
             self.mark_dirty("charging_loss")
 
     def _record_virtual_charge_power(self) -> None:
-        if self.is_ev_configured():
+        if self.is_ev_configured() or self.charger_guest():
             return
         self._watch_virtual_charge_meter()
         if self.charger_action != "charge" or self.charger_hold_active():

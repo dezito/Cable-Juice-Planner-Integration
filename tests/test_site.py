@@ -17,6 +17,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.cable_juice_planner import const
+from custom_components.cable_juice_planner.charger_unit import async_set_charger
+from custom_components.cable_juice_planner.const import CONF_CHARGER_ENTITIES, CONF_DEFAULT_CHARGER
 from custom_components.cable_juice_planner.const import CONF_CIRCUITS, DOMAIN, SITE_SENSORS
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.site import (
@@ -212,6 +214,35 @@ async def test_cars_on_one_circuit_publish_the_sum(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("charges_at_max")
+async def test_the_charger_limit_lowers_a_car_and_leaves_the_rest_to_the_car_behind(hass: HomeAssistant) -> None:
+    """A 16 A car on a charger limited to 10 A never asks for more; the other car gets what is left of 24 A."""
+    site, car_a, car_b = await _setup_two_cars(hass)
+    charger = hass.config_entries.async_get_entry(car_a.data[CONF_DEFAULT_CHARGER])
+    async_set_charger(hass, charger, charger.data[CONF_CHARGER_ENTITIES], {"charging_max_amp": 10.0})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass)
+    assert car_a.options["charging_max_amp"] == MOCK_OPTIONS.get("charging_max_amp", car_a.options.get("charging_max_amp"))  # the car keeps its own
+    assert _amps(hass, "a") == [10, 10, 10]
+    assert _amps(hass, "b") == [14, 14, 14]
+    await _unload(hass, car_a, car_b, site)
+
+
+@pytest.mark.usefixtures("charges_at_max")
+async def test_a_charger_limited_to_one_phase_asks_current_on_one_phase_only(hass: HomeAssistant) -> None:
+    """A 3-phase car on a charger limited to 1 phase asks for L1 only, so the car behind gets more on L2 and L3."""
+    site, car_a, car_b = await _setup_two_cars(hass)
+    charger = hass.config_entries.async_get_entry(car_a.data[CONF_DEFAULT_CHARGER])
+    async_set_charger(hass, charger, charger.data[CONF_CHARGER_ENTITIES], {"charging_phases": 1.0})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass)
+    assert car_a.runtime_data.config["charger"]["charging_phases"] == 1.0
+    amps = _amps(hass, "a")
+    assert amps[0] == 16 and not any(amps[1:])
+    assert _amps(hass, "b")[0] == 8  # what is left of 24 A on L1
+    await _unload(hass, car_a, car_b, site)
+
+
+@pytest.mark.usefixtures("charges_at_max")
 async def test_without_a_circuit_each_car_keeps_its_own_limit(hass: HomeAssistant) -> None:
     site, car_a, car_b = await _setup_two_cars(hass)
     assert _circuit(hass, "a") == ([16, 16, 16], None)
@@ -252,6 +283,84 @@ async def fake_site(hass: HomeAssistant):
     for car in cars.values():
         site.register(car)
     yield site, cars
+    await site.async_stop()
+
+
+@pytest.fixture
+async def shared_charger_site(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch):
+    """Cars a (active) and b on one charger, car c on its own."""
+    site = CJPSite(hass, make_site_entry(fuse_l1=25, fuse_l2=25, fuse_l3=25, margin=1))
+    cars = {"a": FakeCar("a", 1), "b": FakeCar("b", 2), "c": FakeCar("c", 3)}
+    for car in cars.values():
+        site.register(car)
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared" if car.entry.entry_id in ("a", "b") else car.entry.entry_id)
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"], cars["c"]])
+    yield site, cars
+    await site.async_stop()
+
+
+async def test_the_cars_of_one_charger_reserve_it_once(shared_charger_site) -> None:
+    site, cars = shared_charger_site
+    hour = dt_util.now().replace(tzinfo=None, minute=0, second=0, microsecond=0)
+    for name, amps in (("a", 16), ("b", 10)):
+        site.update_from_result(cars[name], {"reservation": {hour: [amps] * 3}, "request": [0, 0, 0], "urgent": False})
+    now = dt_util.now().replace(tzinfo=None)
+    # the car on its own charger: the most one of the two reserved, not the sum
+    assert site.snapshot_for(cars["c"], now)["hour_capacity"][hour] == [8.0, 8.0, 8.0]
+    # the car behind on the same charger: they never charge at the same time
+    assert site.snapshot_for(cars["b"], now)["hour_capacity"][hour] == [24.0, 24.0, 24.0]
+
+
+async def test_the_active_car_is_not_limited_by_the_other_car_of_its_charger(shared_charger_site) -> None:
+    site, cars = shared_charger_site
+    site.update_from_result(cars["a"], {"reservation": {}, "request": [16, 16, 16], "urgent": False})
+    now = dt_util.now().replace(tzinfo=None)
+    assert site.snapshot_for(cars["b"], now)["live"] == [24.0, 24.0, 24.0]
+    assert site.snapshot_for(cars["c"], now)["live"] == [8.0, 8.0, 8.0]
+
+
+@pytest.mark.parametrize(("phases_b", "unknown", "house"), [(3, True, [8.0, 8.0, 8.0]), (1, True, [24.0, 24.0, 24.0]), (1, False, [8.0, 8.0, 8.0])])
+async def test_unlike_cars_with_none_chosen_take_nothing_off_the_house(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, phases_b: int, unknown: bool, house: list[float]
+) -> None:
+    """Which phases a shared charger draws on is not known: nothing is taken off a phase it may not use."""
+    site = CJPSite(hass, make_site_entry(phase_l1_entity_id="sensor.l1", phase_l2_entity_id="sensor.l2", phase_l3_entity_id="sensor.l3"))
+    cars = [FakeCar("a", 1), FakeCar("b", 2, phases=phases_b)]
+    for car in cars:
+        car.config["charger"].update(power_voltage=230.0, charging_max_amp=16, entity_ids={"charger_power_entity_id": "sensor.shared_power"})
+        site.register(car)
+        site.requests[car.entry.entry_id] = [0.0, 0.0, 0.0]
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars[0]])
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_source", lambda *_: ("a", unknown))
+    for phase in (1, 2, 3):
+        hass.states.async_set(f"sensor.l{phase}", "24", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.shared_power", "11040", {"unit_of_measurement": "W"})
+
+    assert site._house() == house
+    await site.async_stop()
+
+
+@pytest.mark.parametrize("unknown", [False, True])
+async def test_a_shared_chargers_overdraw_stays_on_the_chosen_cars_phase(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, unknown: bool
+) -> None:
+    site = CJPSite(hass, make_site_entry())
+    cars = [FakeCar("a", 1, phases=1), FakeCar("b", 2, phases=3)]
+    for car in cars:
+        car.config["charger"].update(power_voltage=230.0, charging_max_amp=16, entity_ids={"charger_power_entity_id": "sensor.shared_power"})
+        site.register(car)
+    site.requests.update({"a": [6.0, 0.0, 0.0], "b": [0.0, 0.0, 0.0]})
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars[0]])
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_source", lambda *_: ("a", unknown))
+    hass.states.async_set("sensor.shared_power", "3680", {"unit_of_measurement": "W"})
+
+    for draw in (site._ahead_draw(cars[0]), site._cars_draw()):
+        if unknown:
+            assert draw[1] > 0.0 and draw[2] > 0.0
+        else:
+            assert [round(a, 1) for a in draw] == [15.4, 0.0, 0.0]  # all of it above the margin on its own phase
     await site.async_stop()
 
 
@@ -998,12 +1107,29 @@ async def test_circuit_sum_reaches_every_car_of_it(hass: HomeAssistant, circuit_
     assert signals == ["charger_action"]
     assert [cars["a"].attributes["charger_action"][f"circuit_phase_{i}_amps"] for i in (1, 2, 3)] == [16, 22, 16]
     assert cars["a"].attributes["charger_action"]["circuit_chargers"] == ["a", "b"]
-    assert site.circuit_patch(cars["b"]) is True
+    assert site.circuit_patch(cars["b"]) is False  # b was patched by its own update
     assert cars["b"].attributes["charger_action"]["circuit_phase_2_amps"] == 22
     assert site.circuit_patch(cars["b"]) is False  # unchanged
     assert site.circuit_members("c") == []
     assert site.circuit_patch(cars["c"]) is False
     assert cars["c"].attributes == {}
+
+
+async def test_the_car_that_publishes_has_the_new_circuit_sum_when_the_other_cars_of_it_are_told(hass: HomeAssistant, circuit_site) -> None:
+    """A car on the same charger reads the publisher's circuit values: it must not be told before they are the new ones."""
+    site, cars = circuit_site
+    seen = []
+
+    @callback
+    def _signal(key) -> None:
+        seen.append(cars["a"].attributes["charger_action"]["circuit_phase_1_amps"])
+
+    async_dispatcher_connect(hass, cars["b"].signal, _signal)
+    site.update_from_result(cars["b"], _result([6, 0, 0]))
+    seen.clear()
+    assert site.update_from_result(cars["a"], _result([10, 0, 0])) is True
+    assert seen == [16]  # 10 of its own and 6 of b's, not the 6 of before
+    assert site.update_from_result(cars["a"], _result([10, 0, 0])) is False  # unchanged: the car's own sensor is not refreshed again
 
 
 async def test_circuit_is_zero_when_nobody_on_it_charges(circuit_site) -> None:
@@ -1666,6 +1792,144 @@ async def test_the_wishes_survive_a_reload_of_the_site(hass: HomeAssistant) -> N
     assert again.home_battery_share("cars_first") == pytest.approx([-16.0, -16.0, -16.0])
     await again.async_stop()
     hass.data.get(DOMAIN, {}).pop("site_handover", None)
+
+
+@pytest.mark.parametrize(
+    ("in_meter", "mixed", "battery_first", "cars_first"),
+    [
+        # the charger's sensor shows the car on it: behind the battery a gives the 8 A it was given of its 16 A, ahead of it
+        # a draws more than it wishes for, so nothing more is kept free
+        (True, False, [8.0, 8.0, 8.0], [0.0, 0.0, 0.0]),
+        # its cars charge on different phases: the car chosen may not be the one plugged in (a 1-phase car's 16 A spread
+        # over a's 3 phases is room on two phases nobody frees), so nothing given, all a wants kept free
+        (True, True, [0.0, 0.0, 0.0], [-8.0, -8.0, -8.0]),
+        # outside the meter the charger's draw is taken off once (48 A less 10 % of the 24 A given over 3 phases is 15.2 A):
+        # behind what it draws above the 8 A a was given, ahead all of it
+        (False, False, [-7.2, -7.2, -7.2], [-15.2, -15.2, -15.2]),
+    ],
+)
+async def test_the_cars_of_a_shared_charger_count_once_for_the_home_battery(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, in_meter: bool, mixed: bool, battery_first: list, cars_first: list
+) -> None:
+    """a is on the charger, b is away from it (it asks for nothing and wishes for nothing): the charger counts once."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_A)  # one charger: one power sensor
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"]])
+    monkeypatch.setattr(site, "_mixed_phases", lambda car: mixed)
+    for car in cars.values():
+        car.site_in_phase_meter = in_meter
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([0, 0, 0], [0, 0, 0]))
+    _ramped(site, "a")
+    hass.states.async_set(STATUS_A, "charging")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx(battery_first)
+    assert site.home_battery_share("cars_first") == pytest.approx(cars_first)
+    await site.async_stop()
+
+
+async def test_only_the_car_on_a_shared_charger_gives_its_draw_to_the_home_battery(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Right after the car on the charger changed, the other may still have what it was given: the charger's draw is
+    given once, by the car that stands for it."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_A)
+    monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+    monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"]])
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([8, 8, 8], [8, 8, 8]))  # not calculated since a came on the charger
+    _ramped(site, "a")
+    _ramped(site, "b")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx([8.0, 8.0, 8.0])
+    await site.async_stop()
+
+
+@pytest.mark.parametrize(
+    ("phases", "mixed"),
+    [
+        ([3, 3], False),
+        ([3, None], False),  # not set: the default 3 phases
+        ([3, 1], True),  # e.g. a 1-phase car that can use the charger and is on another one now
+        ([3, "x"], True),  # can't be read: not sure
+    ],
+)
+async def test_the_cars_that_can_use_a_charger_tell_whether_its_phases_are_sure(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, phases: list, mixed: bool
+) -> None:
+    site, cars = await _battery_site(hass)
+    candidates = [SimpleNamespace(options={} if value is None else {"charging_phases": value}) for value in phases]
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.current_charger_id", lambda entry: "charger_x")
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.candidate_cars", lambda _hass, charger_id: candidates)
+    cars["a"].entry.data = {}
+    assert site._candidates_mixed(cars["a"]) is mixed
+    # a car without a charger: nothing to compare
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.current_charger_id", lambda entry: None)
+    assert site._candidates_mixed(cars["a"]) is False
+    await site.async_stop()
+
+
+@pytest.mark.parametrize("case", ["guest", "meter_disagrees", "other_charger", "candidate_elsewhere"])
+async def test_a_charger_whose_phases_are_not_sure_gives_the_home_battery_nothing(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """a gets 8 A and its charger's sensor shows 16 A a phase: where it may be another car or another phase, nothing."""
+    site, cars = await _battery_site(hass)
+    _powered(cars["b"], POWER_A, STATUS_A)
+    if case == "other_charger":
+        # b is on another charger that has the same sensor (it shows both); a's charger is shared with a car not here
+        monkeypatch.setattr(site, "_charger_group", lambda car: "shared" if car is cars["a"] else "other")
+        monkeypatch.setattr(site, "_group_members", lambda car: [car])
+        monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"], cars["b"]])
+    else:
+        monkeypatch.setattr(site, "_charger_group", lambda car: "shared")
+        monkeypatch.setattr(site, "_counted_members", lambda: [cars["a"]])
+    if case == "guest":
+        # a guest's car charges as a, on phases nobody knows
+        cars["a"].entry.data = {}
+        monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_guest", lambda _hass, entry: entry.entry_id == "a")
+    if case == "meter_disagrees":
+        cars["b"].site_in_phase_meter = False  # the cars of the charger do not agree whether the phase sensors measure it
+    if case == "candidate_elsewhere":
+        # a car with other phases that can use the charger is on another one now: it may be the one plugged in here
+        monkeypatch.setattr(site, "_candidates_mixed", lambda car: True)
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    site.update_from_result(cars["b"], _wish([0, 0, 0], [0, 0, 0]))
+    _ramped(site, "a")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == [0.0, 0.0, 0.0]
+    await site.async_stop()
+
+
+@pytest.mark.parametrize(
+    ("charger_data", "car_data", "share"),
+    [
+        # a guest's car is plugged in on a's own charger (not shared) and charges as a: its phases are not known
+        ({const.CONF_GUEST: True, const.CONF_ACTIVE_CAR: "a"}, None, [0.0, 0.0, 0.0]),
+        # no guest: a counts with what its charger's sensor shows, at most the 8 A it was given
+        ({}, None, [8.0, 8.0, 8.0]),
+        # the guest charges as another car: a is on its charger itself
+        ({const.CONF_GUEST: True, const.CONF_ACTIVE_CAR: "other"}, None, [8.0, 8.0, 8.0]),
+        # a car without a charger: nothing to ask, no error
+        ({const.CONF_GUEST: True, const.CONF_ACTIVE_CAR: "a"}, {}, [8.0, 8.0, 8.0]),
+    ],
+)
+async def test_a_guest_on_a_cars_own_charger_gives_the_home_battery_nothing(
+    hass: HomeAssistant, charger_data: dict, car_data: dict | None, share: list
+) -> None:
+    """With Home Assistant's real config entries: the charger entry says a guest's car is plugged in."""
+    site, cars = await _battery_site(hass)
+    charger = MockConfigEntry(domain=DOMAIN, data=charger_data, entry_id="charger_a")
+    charger.add_to_hass(hass)
+    # the car's entry is not added: no other car can use its charger, which is not shared
+    cars["a"].entry = MockConfigEntry(
+        domain=DOMAIN, entry_id="a", data={CONF_DEFAULT_CHARGER: "charger_a"} if car_data is None else car_data
+    )
+    site.update_from_result(cars["a"], _wish([8, 8, 8], [8, 8, 8]))
+    _ramped(site, "a")
+    hass.states.async_set(POWER_A, WATT_16A, W)
+    assert site.home_battery_share() == pytest.approx(share)
+    await site.async_stop()
 
 
 async def test_the_home_battery_share_follows_the_charger_phase_order(hass: HomeAssistant) -> None:

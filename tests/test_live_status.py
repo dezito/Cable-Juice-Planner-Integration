@@ -149,6 +149,18 @@ def test_a_car_that_is_not_home_is_not_shown(phone: Phone, monkeypatch: pytest.M
     assert phone.run(level=70.0) == []
 
 
+def test_a_guest_on_the_charger_of_a_car_that_is_home_is_not_shown(phone: Phone, monkeypatch: pytest.MonkeyPatch) -> None:
+    """2.0 knows the guest (chosen on the charger): the own car is home and the charger is plugged in, but it is not its charge."""
+    phone.run()
+    assert phone.engine.is_ev_home()
+    monkeypatch.setattr(phone.engine, "charger_guest", lambda: True)
+    [gone] = phone.run()
+    assert gone["message"] == CLEAR and not phone.engine.live_done
+    assert phone.run(level=70.0) == []
+    monkeypatch.setattr(phone.engine, "charger_guest", lambda: False)  # the guest is gone: the own car's charge shows again
+    assert len(phone.run(level=71.0)) == 1
+
+
 def test_a_car_without_its_integration_and_without_an_entered_level_has_no_progress_bar(phone: Phone, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(phone.engine, "ev_configured", False)
     [start] = phone.run(level=0.0)  # the virtual car counts from 0 % when no level was entered

@@ -150,6 +150,26 @@ def test_the_status_card_lists_the_status_entities_without_the_old_options() -> 
     assert status["entities"][0]["entity"] == "sensor.ev_battery_level"
     assert "state_color" not in status and "show_header_toggle" not in status
     assert "card_mod" not in status
+    # the charger the car is plugged in on: a row of the status card (the select exists for a car with several chargers; the
+    # dashboard is built with its id as existing, async_setup_dashboard adds it, the card hides a row without a state)
+    with_select, *_ = _views(_render("da", True, False, extra=("select.cjp_tesla_charger",)))
+    shown = [row["entity"] for row in with_select["sections"][1]["cards"][0]["entities"]]
+    assert shown[shown.index("sensor.charger_status") + 1] == "select.cjp_tesla_charger"
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_overview_says_that_the_car_is_being_found_or_waits_for_a_choice_and_hides_the_charger_row_of_a_one_charger_car(language: str) -> None:
+    overview, *_ = _views(_render(language, True, False, extra=("select.cjp_tesla_charger", "sensor.cjp_tesla_chargers")))
+    cards = overview["sections"][1]["cards"]
+    status, line = cards[0], cards[1]
+    # the select is unavailable for a car with one charger: the row is left out then (the bundled card knows the option)
+    row = next(row for row in status["entities"] if row["entity"] == "select.cjp_tesla_charger")
+    assert row["hide_unavailable"] is True and "hide_unavailable" in CARDS_JS.read_text(encoding="utf-8")
+    # right under the status: the car is being found (a charger waits for the cars to report), or which car is plugged in
+    assert line["type"] == "custom:cjp-markdown-card"
+    content = line["content"]
+    assert "'finding_car_on'" in content and "'choose_car_on'" in content and "sensor.cjp_tesla_chargers" in content
+    assert "@@" not in content and "\n\n{% endif %}" in content  # a paragraph of its own for each line
 
 
 def _charts_with_live(analysis: dict[str, Any]) -> list[dict[str, Any]]:

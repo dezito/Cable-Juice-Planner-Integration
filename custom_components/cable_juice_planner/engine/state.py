@@ -42,6 +42,12 @@ class Snapshot:
     export_limited: bool | None = None
     # the entity registry id of the configured charger kWh meter (None: not known); a rename of the same sensor keeps its count
     charger_meter_registry_id: str | None = None
+    # the charger is shared with other cars and this one is not on it (another one is, or none is chosen): the status and
+    # cable entities in states already say unplugged, and what the charger measures is not this car's (charger_meter.py)
+    charger_away: bool = False
+    # a guest's car is plugged in on the charger this car was chosen last on: nothing is planned, learned or sent to the car;
+    # the manual charging switches charge it (charger_unit.py)
+    charger_guest: bool = False
 
 
 @dataclass
@@ -67,5 +73,7 @@ class JobResult:
     # whether the house consumption sensor includes the charger, for the repair "charger_outside_house_meter"
     # (engine/energy/meter_check.py charger_meter_verdict); None: not judged in this job
     charger_meter: dict[str, Any] | None = None
+    # the car was on the charger and it was unplugged: on a shared charger the choice of car no longer holds
+    charger_unplugged: bool = False
     worker_thread: str = ""
     duration: float = 0.0

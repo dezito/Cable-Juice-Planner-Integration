@@ -39,6 +39,20 @@ async def _settle(hass: HomeAssistant) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
+async def test_the_charger_the_car_is_on_is_no_setting_of_the_backup(hass: HomeAssistant) -> None:
+    """select.car_charger is where the car is plugged in now (runtime state): never written, so a restore does not look for it."""
+    from homeassistant.helpers import entity_registry as er
+
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for unique_id, entity_id in ((f"{entry.entry_id}_car_charger", "select.cjp_x_charger"), (f"{entry.entry_id}_charging_method", "select.cjp_x_method")):
+        registry.async_get_or_create("select", DOMAIN, unique_id, suggested_object_id=entity_id.split(".")[1], config_entry=entry)
+        hass.states.async_set(entity_id, "Charger 1")
+    settings = backup._collect_settings(hass, entry.entry_id)
+    assert "select.car_charger" not in settings and settings.get("select.charging_method") == "Charger 1"
+
+
 async def test_stored_state_of_an_unloaded_entity(hass: HomeAssistant) -> None:
     mock_restore_cache(hass, [State(SWITCH, "on")])
     assert async_get_stored_state(hass, SWITCH).state.state == "on"
@@ -236,13 +250,13 @@ async def test_restoring_an_old_backup_without_a_country_puts_the_entry_in_denma
     assert loaded_entry.options["price_country"] == "DK"
 
 
-@pytest.mark.parametrize(("version", "expected"), [(None, 56), (7, 56), (8, 15), ("8", 56), (True, 56)], ids=["missing", "old", "current", "text", "bool"])
+@pytest.mark.parametrize(("version", "expected"), [(None, 56), (7, 56), (8, 15), (9, 15), ("8", 56), (True, 56)], ids=["missing", "old", "released", "current", "text", "bool"])
 async def test_restoring_a_backup_upgrades_the_old_default_consumption_history(hass: HomeAssistant, config_dir: Path, loaded_entry, version, expected) -> None:
     """A backup written before 2.8 (no or no valid "options_version") with 15 days gets 56; from 2.8 its 15 is the user's."""
     response = await hass.services.async_call(DOMAIN, "export_data", {}, blocking=True, return_response=True)
     path = config_dir.parent / next(iter(response["files"].values()))
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["options_version"] == 8
+    assert data["options_version"] == 9  # (the entry has been migrated to the charger entries, 2.9)
     data["options"]["power_values_db_data_to_save"] = 15
     if version is None:
         data.pop("options_version")

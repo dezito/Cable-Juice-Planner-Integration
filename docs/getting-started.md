@@ -70,6 +70,28 @@ Forecast.Solar and Helios Forecast.
 
 ### Charger
 
+Once a car has its status, power, kWh meter and lifetime kWh meter sensors, CJP makes a **charger
+entry** from them by itself; cars with the same four sensors share one entry. The first car sets the
+sensors on the pages below. After that:
+
+- **The charger's gear** has *Charger - sensors*, *Charger - specifications* (voltage, circuit limit
+  0 A when stopped, *in house meter*, and the charger's own limit of phases and max. amps) and, with a
+  [shared grid connection](load-balancing.md), *Load balancing* (phase order, *in phase meter* and the
+  chargers on the same circuit). A change applies to all cars using the charger. A setting the cars
+  disagree on is empty, or *as each car has it*, until you choose a value. CJP uses the lowest of the
+  car's phases and amps and the charger's limit (empty: no limit).
+- **A car's gear → Charger** chooses among the chargers, then asks only for what is the car's: phases, max.
+  amps, charging loss and its load balancing priority. When the chosen charger has no settings its cars
+  agree on, the full pages are shown.
+- **Another charger** is added as an entry of its own: *Add entry* → *Charger*, with its sensors.
+- **A new car** chooses one of the chargers; the sensor page is only there for the very first car.
+
+The charger shows its cars (`sensor.cjp_charger_<number>_cars`), the car its chargers
+(`sensor.cjp_<prefix>_chargers`), and with a grid connection the chargers are connected through it
+(`sensor.cjp_site_chargers`). A charger entry you delete is not made again. With several cars on one
+charger entry CJP must know which of them is plugged in: see
+[Several cars on one charger](charger-control.md#several-cars-on-one-charger).
+
 | Field | How to set it |
 |---|---|
 | Status | the charger's status sensor (`charging`, `completed`, `awaiting_start`, `disconnected` …; case does not matter). Other states for charging or done can be added in the [charger blueprint](charger-control.md#charging-state) |
@@ -77,7 +99,7 @@ Forecast.Solar and Helios Forecast.
 | kWh meter | if the charger's kWh meter updates slowly (e.g. Easee), make a *Riemann sum integral* (left) of the power sensor and use it. If you later set another sensor (a new charger or a replaced meter; renaming the same sensor is not a change), CJP counts from its first reading, whether it reads higher or lower: the charging before the change is not counted, and no reading of the old meter is subtracted from the new one. See *A changed kWh meter* in [how it works](how-it-works.md) |
 | Voltage, phases, max. amps | e.g. 230 V (the default), 3 phases, 16 A: limits how many kWh fit in an hour. The voltage also turns the charger's power into amps for the [load balancing](load-balancing.md), and the [charger test](charger-control.md#test-your-charger-automation) tells you when the power shows another one. An entry still at 240 V, the default of earlier versions, gets a repair that sets 230 V when you submit it; ignore it if your grid really has 240 V |
 | Charging loss | in percent, 0 or negative: −5 means 5 % is lost. CJP can [measure it](charging-loss.md) |
-| Set circuit limit to 0 A when stopped | off by default. Turn it on only when this charger is alone on its circuit: a stop then sets the circuit limit to 0 A too, so a car that starts by itself on plug-in (Easee resets the charger's limit then) does not charge. See [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) |
+| Set circuit limit to 0 A when stopped | on the charger's *Charger - specifications* page (the setup of the first car shows the same field). Off by default. Turn it on only when this charger is alone on its circuit: a stop then sets the circuit limit to 0 A too, so a car that starts by itself on plug-in (Easee resets the charger's limit then) does not charge. See [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) |
 | Charger enabled, cable connected, CO₂ | optional. *Charger enabled* is a switch or sensor showing whether the charger is on, and the action sensor asks you to turn it on when it is off. *Cable connected* is only used when the charger has no status sensor. *CO₂* is an optional sensor for the CO₂ figures |
 
 ### EV (optional)
@@ -427,8 +449,9 @@ for it at startup and notify you.
     Update) while the car is plugged in and not done, with the charging rule, the car's level and its target (the max
     recommended level; the bar ends at the level when it charges above it, for a trip for instance, and the text then
     shows the level alone) and the next departure of the plan (date and time as you set it; left out when the plan has
-    none or the charging is *Always charge* or *Do not charge*). Not shown with
-    another car on the charger, and a car without its integration has no level before one is entered. It is
+    none or the charging is *Always charge* or *Do not charge*). Not shown while a
+    guest's car is on the charger (*Guest car*, chosen on the charger) or another car is plugged in on it, and a car without its
+    integration has no level before one is entered. It is
     updated in place when the kind of rule, the target, the departure or the level (5 points) changes, never for a change of power,
     and removed when the charging is done, the cable is unplugged or the option is turned off. After done, no new one
     starts before the next plug-in; a plug status that is not known changes nothing. It is only sent to the Companion
@@ -448,7 +471,7 @@ for it at startup and notify you.
     on *Simulate battery level while charging* (with it on, the plan already follows the meter, and the text says so). Once per time (24 hours); a new level starts again. Never when the car reported
     itself within 30 minutes, when the car is near its charge limit, or when the level or the meter has no number now (a
     remembered one counts for nothing). A restart or a new meter starts the count again, so it delays the notice and never
-    sends a false one. Without a location entity for the car, a guest car on the charger cannot be told apart from your own. It only tells: the plan and the level it uses are the same with or without it.
+    sends a false one. A guest's car cannot be told apart from your own by the location entity alone: choose *Guest car* on the charger when it offers it (only on a charger that more than one car can use, while something is plugged in; the question on the phone has a button for it), and nothing is told for your own car meanwhile. On a charger with one car a guest cannot be told apart from your own. It only tells: the plan and the level it uses are the same with or without it.
   - **Charging loss has risen:** the kWh from the charger per 1 % at 4 kW or more over the last 30 days (at least 3
     measurements and 20 %) is at least 15 % above the months 3 to 6 back (at least 5 measurements and 40 %). Cold
     weather raises it too. When the same months a year earlier (12 and 13 months back) have as many measurements, the
@@ -495,11 +518,13 @@ Then set the battery levels: **min. daily battery level** (e.g. 30 %) and **max.
 ## 5. Control the charger
 
 CJP only publishes what should happen: `sensor.cjp_<prefix>_charger_action` (`charge` or `stop`) with the
-current per phase and the charge limit. The blueprint that comes with the integration turns it into commands:
+current per phase and the charge limit. The two blueprints that come with the integration turn it into commands, one
+for the charger and one for the car:
 
-1. *Settings → Automations & scenes → Blueprints* → **Cable Juice Planner - charger control** → **Create automation**.
-2. Select the car's **Charger action**.
-3. Fill in the actions for your charger and/or car. See [Charger and car control](charger-control.md).
+1. *Settings → Automations & scenes → Blueprints* → **Cable Juice Planner - charger** → **Create automation**. Select
+   the charger's **Charger action** (`sensor.cjp_charger_<number>_charger_action`). One automation per charger.
+2. The same with **Cable Juice Planner - car**: select the car's **Charger action**. One automation per car.
+3. Fill in the actions for your charger and car. See [Charger and car control](charger-control.md#the-blueprints).
 
 > [!TIP]
 > Start with the automation **off** and watch `sensor.cjp_<prefix>_charger_action` for a day or two. When

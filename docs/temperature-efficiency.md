@@ -56,5 +56,5 @@ learned one. The learned km/kWh stays the base.
 ## On the dashboard
 
 *Analysis → Driving and temperature* shows below the line whether the switch is on and, for each planned drive, the
-forecast temperature, the learned km/kWh and the km/kWh the plan uses – or why the learned one is used. The same
-data is the `temperature_adjustment` attribute of `sensor.cjp_<prefix>_km_per_kwh`.
+forecast temperature, the learned km/kWh and the km/kWh the plan uses (each also as Wh/km) – or why the learned one is
+used. The same data is the `temperature_adjustment` attribute of `sensor.cjp_<prefix>_km_per_kwh`.

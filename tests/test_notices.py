@@ -830,6 +830,17 @@ def test_nothing_is_told_when_the_level_may_stand_still_or_is_not_known(later: d
     assert car.titled(STUCK) == []
 
 
+def test_a_guest_charging_on_the_charger_of_a_car_that_is_home_is_not_its_stuck_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The guest's energy counts on the charger's meter while the own car (home, no cable sensor) stands still: no notice."""
+    car = _anchored()
+    monkeypatch.setattr(car.engine, "charger_guest", lambda: True)
+    _span(car, _at(10, 0), 180, 0.0, 15.0, level=40)
+    assert car.titled(STUCK) == []
+    monkeypatch.setattr(car.engine, "charger_guest", lambda: False)  # the guest leaves: counted again from here
+    _span(car, _at(13, 0), 125, 15.0, 27.0, level=40)
+    assert len(car.titled(STUCK)) == 1
+
+
 def test_a_car_at_its_charge_limit_stands_still_and_is_not_told() -> None:
     car = _anchored(level=79, states={})  # the car's limit is 80: it stops by itself, 1 % below it counts as there
     _span(car, _at(10, 0), 180, 0.0, 15.0, level=79)

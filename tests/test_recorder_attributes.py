@@ -25,7 +25,7 @@ from homeassistant.core import Event, State
 from homeassistant.helpers.entity import Entity
 
 from custom_components.cable_juice_planner import sensor as sensor_platform
-from custom_components.cable_juice_planner.const import SENSOR_DEFS
+from custom_components.cable_juice_planner.const import CHARGER_PHASE_SENSORS, SENSOR_DEFS
 from custom_components.cable_juice_planner.entity import CJPEntity
 
 PACKAGE = "custom_components.cable_juice_planner"
@@ -52,6 +52,11 @@ SMALL_ATTRIBUTES = {
     # last_drive_efficiency_data of drive_efficiency_last_battery_level (9 fields). A new growing attribute belongs on a key of UNRECORDED.
     "CJPSensor": "scalar attributes of the keys outside sensor.UNRECORDED (price breakdown strings, learned distance, ...) and the bounded dicts above",
     "CJPActionSensor": "charger_action: mode, amps of the phases and the circuit, preheat times, decision string; 'updated' excluded",
+    "CJPChargerFacingSensor": "as CJPSensor: the amps of the phases and the power of the plugged-in car, scalars",
+    "CJPChargerActionSensor": "charger_unit_action: mode, amps of the phases and the circuit, the decision string and the label of the car; 'updated' excluded",
+    "CJPChargerCarsSensor": "the cars of one charger (name and a flag each, about 100 bytes per car) and the charger's entity ids (a handful)",
+    "CJPCarChargersSensor": "the titles of the chargers of one car and the chargers that look for or ask about the car (about 150 bytes per charger)",
+    "CJPActiveCarSelect": "one string: how the plugged-in car was chosen",
     "CJPNumber": "settings entity: description/help only (excluded)",
     "CJPSelect": "settings entity: description/help only (excluded)",
     "CJPSwitch": "settings entity: description/help only (excluded)",
@@ -162,11 +167,11 @@ async def test_unrecorded_keys_are_match_all_sensors(monkeypatch: pytest.MonkeyP
 
         return type(real.__name__, (real,), {"__init__": __init__})
 
-    for name in ("CJPSensor", "CJPActionSensor", "CJPUnrecordedSensor", "CJPChargerTestSensor"):
+    for name in ("CJPSensor", "CJPActionSensor", "CJPUnrecordedSensor", "CJPChargerTestSensor", "CJPChargerFacingSensor"):
         monkeypatch.setattr(sensor_platform, name, spy(getattr(sensor_platform, name)))
     monkeypatch.setattr(sensor_platform, "requirement_met", lambda *_: True)  # every key of SENSOR_DEFS is created
     entities: list = []
-    entry = SimpleNamespace(runtime_data=SimpleNamespace(), entry_id="entry")
+    entry = SimpleNamespace(runtime_data=SimpleNamespace(object_prefix="cjp"), entry_id="entry")
     await sensor_platform.async_setup_entry(None, entry, lambda new, *_: entities.extend(new))  # type: ignore[arg-type]
 
     routed = {key: real for real, key in created}
@@ -177,7 +182,9 @@ async def test_unrecorded_keys_are_match_all_sensors(monkeypatch: pytest.MonkeyP
         assert MATCH_ALL in _effective(routed[key]), f"sensor {key} is in UNRECORDED but routed to {routed[key].__name__}, which records its attributes"
     assert MATCH_ALL in _effective(routed["charger_test"]), "the charger test sensor (markdown of every step) must be MATCH_ALL"
     for key, real in routed.items():
-        if key not in sensor_platform.UNRECORDED and key not in ("charger_test", "charger_action"):
+        if key in CHARGER_PHASE_SENSORS:
+            assert real.__name__ == "CJPChargerFacingSensor", f"sensor {key} follows the plugged-in car but is routed to {real.__name__}"
+        elif key not in sensor_platform.UNRECORDED and key not in ("charger_test", "charger_action"):
             assert real is sensor_platform.CJPSensor.__mro__[1], f"sensor {key} is routed to {real.__name__}, not the plain sensor"
 
 

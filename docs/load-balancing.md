@@ -209,11 +209,16 @@ may use. **Home battery priority** on BattMind's main fuse decides that:
 | Cars first | gets only what the house and the cars leave, and keeps free what a car's plan asks for but does not draw yet (it was limited or stopped for lack of room, or is starting) |
 
 A car counts with what its own *Charging power* sensor shows, and only with a reading from the last 5 minutes. Without one,
-or with a sensor two cars share (it shows both), a car behind the battery gives it nothing (during the first 2 minutes after
+or with a sensor the cars of two chargers share (it shows both), a car behind the battery gives it nothing (during the first 2 minutes after
 it was given current, all it was given is kept free), and a car ahead of it keeps all it asks for free. Current that is kept free
 for one car (more than 0.5 A, a charger draws a little under its setpoint) is never offset by what another car draws: while it is kept free on a phase, the battery gets no current from the cars on that phase. That holds for a battery that is already charging too: it is cut for the overload instead of the car being limited, until the car draws what it was given (at most 2 minutes after a raise). A car gives at most what it was given: what it draws above that (e.g. charging without a rule) gives
 nothing, the overload check can't take it back. A car outside the phase sensors (*Phase sensors include this car's charger* off) is not in what BattMind
 measures: ahead of the battery all it asks for or draws is kept free, behind it what it draws above what it was given is.
+A shared charger counts once: only the car on it asks for current, the others ask for nothing and keep nothing free (while
+none is known, none does). Its *Charging power* sensor shows the car on it, so that car counts with it as above, but
+only where its phases are sure: a charger that cars charging on different numbers of phases can use (the car chosen may
+not be the one plugged in, also when one of them is on another charger now), a guest's car (on any charger), or cars of one charger that don't agree whether the phase sensors include it,
+give the battery nothing. Outside the phase sensors what the charger draws is counted once.
 While the phase sensors measure nothing, BattMind does not charge from the grid.
 
 With *Home battery first* (and for the cars that are not urgent with *Urgent cars first*), the battery takes the cars'
@@ -254,11 +259,15 @@ with a shared grid connection (the *Load balancing* page); without one every car
 
 ## Shared circuit (e.g. Easee master)
 
+With [charger entries](getting-started.md#charger) the circuit is chosen on the charger's *Load balancing* page.
+When a charger's *sensors* page replaces the circuit's device with one that is in no circuit, the circuit
+follows. In every other case the circuits stay as chosen here: check them after changing a charger's sensors.
+
 Some chargers share one circuit limit: with Easee, the circuit (set on the master) limits the current per phase
-for all its chargers, and each charger has its own charging current. If every car's automation set the
+for all its chargers, and each charger has its own charging current. If every automation set the
 circuit, they would overwrite each other.
 
-**Setup:** on one car's *Load balancing* page, select the car's own charger and the other chargers of the circuit
+**Setup:** on a charger's *Load balancing* page, select the charger itself and the other chargers of the circuit
 under **Chargers on the same circuit**. The page shows each charger of the circuit and the cars using it. The
 circuit is stored once in the shared grid connection, so the other cars of the circuit show the same selection;
 a change made from one car (adding or removing a charger, or clearing the field) applies to all of them. A car
@@ -280,7 +289,7 @@ charger entities have no device cannot be linked. A charger can be on one circui
   when that doesn't fit (e.g. 1-phase solar charging while the car ahead charges on 3 phases). A car whose
   charger only charges on 1 phase is not switched and doesn't decide it.
 - In the [blueprint](charger-control.md#shared-circuit), fill in **Set circuit current** only in the automation
-  of the car whose charger is the master; leave it empty in the others.
+  of the charger that is the master; leave it empty in the others.
 - A linked circuit is never changed by
   [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) (the option for
   a charger that is alone on its circuit): its limit is the sum above.
@@ -288,16 +297,18 @@ charger entities have no device cannot be linked. A charger can be on one circui
 ## Fail-safe
 
 Load balancing runs inside Cable Juice Planner. When CJP stops calculating (or its action is unavailable) for
-**Fail-safe after** minutes (default 20), the [charger control blueprint](charger-control.md#fail-safe) takes over
-and charges with its **Fail-safe charging current** on **Fail-safe phases** (default 16 A on 3 phases), whatever the
-plan says. Every car's automation does that on its own, and nothing keeps the cars within the main fuse any more:
-the fail-safe currents of all the cars that are plugged in, together with the house, must fit within the fuse on
-every phase. Set **Fail-safe charging current** and **Fail-safe phases** in each car's automation so that they do:
-a lower current, or fewer phases, the more cars share the fuse.
+**Fail-safe after** minutes (default 20), the [blueprints](charger-control.md#fail-safe) take over: the charger's
+automation charges with its **Fail-safe charging current** on **Fail-safe phases** (default 16 A on 3 phases), whatever
+the plan says, and the car's automation starts its car with the car's own fail-safe current (*Start the car in fail-safe*). Every charger's
+automation does that on its own, and nothing keeps the chargers within the main fuse any more: the fail-safe currents
+of all the chargers with a car plugged in, together with the house, must fit within the fuse on every phase. Set
+**Fail-safe charging current** and **Fail-safe phases** in each charger's and each car's automation so that they do:
+a lower current, or fewer phases, the more chargers share the fuse. A charger and a car that cannot set the
+current give no fail-safe current to count: the car charges with what the charger gives, which also counts against the fuse.
 
 On a [shared circuit](#shared-circuit-eg-easee-master) the circuit limit in fail-safe is the fail-safe current of the
-automation that sets it (the master's), which the circuit's chargers share. Each charger's own limit is still its
-automation's fail-safe current.
+charger automation that sets it (the master's), which the circuit's chargers share. Each charger's own limit is still
+its automation's fail-safe current.
 
 ## Sensors
 
@@ -306,6 +317,7 @@ automation's fail-safe current.
 | `sensor.cjp_site_available_l1` … `_l3` | current per phase not given to any car (the `cars` attribute shows the order, each car's request, what is available to it now – where unused current of the cars ahead counts – and the cars sharing its circuit) |
 | `sensor.cjp_site_house_l1` … `_l3` | the house's current per phase, excluding the cars |
 | `sensor.cjp_site_grid_l1` … `_l3` | the current per phase at the main meter: the phase sensors as they are, the house and the cars together, which is what the main fuse carries. **Unavailable** without phase sensors, without a fresh reading on every phase and during island operation: never 0 and never the whole fuse |
+| `sensor.cjp_site_chargers` | the [charger entries](getting-started.md#charger) behind the grid connection |
 | `sensor.cjp_site_status` | **Protecting the fuse** (`active`: the phase sensors measure), **No phase sensors** (`no_sensors`: the chargers' power sensors are the measurement), **No measurement** (`no_measurement`: a phase sensor has no fresh number, or is in an energy or reactive power unit, which is no measurement), **Over the fuse** (`overloaded`: a phase shows more than its main fuse) or **Island operation** (`islanded`). The fuse (the island limit during island operation), the margin and whether BattMind's main fuse is used as attributes |
 | `sensor.cjp_site_load` | how much of the main fuse the busiest phase uses (%), above 100 when it is over. **Unavailable** without a fresh reading on every phase, without phase sensors when a phase's main fuse is 0 and during island operation: never 0 and never the whole fuse |
 | `sensor.cjp_site_members` | how many cars are behind the main fuse, their prefixes in order as the `cars` attribute |

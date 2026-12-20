@@ -15,20 +15,27 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cable_juice_planner.const import CONF_ENTITY_PREFIX, DOMAIN, is_car_entry, is_charger_entry
 from custom_components.cable_juice_planner.const.config import build_config
 from custom_components.cable_juice_planner.diagnostics import async_get_config_entry_diagnostics
+from custom_components.cable_juice_planner.flow.entry import CJPConfigFlow
 from custom_components.cable_juice_planner.management import backup
 from custom_components.cable_juice_planner.management.backup import BACKUP_DIR, async_export
-from custom_components.cable_juice_planner.management.downgrade import async_check_downgrade, async_restore_before_upgrade, downgrade_issue_id
+from custom_components.cable_juice_planner.management.downgrade import CHARGER_UNITS_MINOR, async_check_downgrade, async_restore_before_upgrade, downgrade_issue_id
 from custom_components.cable_juice_planner.repairs import async_create_fix_flow
 from custom_components.cable_juice_planner.utils.chargers import lower_priority_charger_power_entities, own_meter_chargers_ahead
 
 from .conftest import MOCK_OPTIONS, async_unload_and_join, make_entry, make_site_entry, set_source_states
+
+# Marks of the tests that only hold for the 1.x code on develop (it does not know chargers) and the ones that only hold from the
+# version that makes them (2.0), where the repair has nothing to offer (it only comes for a version below CHARGER_UNITS_MINOR)
+KNOWS_CHARGERS = CJPConfigFlow.MINOR_VERSION >= CHARGER_UNITS_MINOR
+only_1x = pytest.mark.skipif(KNOWS_CHARGERS, reason="1.x behaviour: this version knows chargers")
+only_2x = pytest.mark.skipif(not KNOWS_CHARGERS, reason="2.0 behaviour: this version does not know chargers")
 
 CHARGER_DATA = {"charger_unit": True, "number": 1, "entities": {"status_entity_id": "sensor.charger_status"}}
 
@@ -44,6 +51,7 @@ def test_the_entries_are_told_apart() -> None:
     assert [is_car_entry(e) for e in (charger, site, car)] == [False, False, True]
 
 
+@only_1x
 async def test_a_charger_entry_is_not_set_up_and_says_why(hass: HomeAssistant, caplog) -> None:
     charger = make_charger_entry()
     charger.add_to_hass(hass)
@@ -78,6 +86,7 @@ def config_dir(hass: HomeAssistant, tmp_path: Path) -> Path:
     return tmp_path / BACKUP_DIR
 
 
+@only_1x
 async def test_a_car_of_2_0_loads_and_keeps_its_links_and_options(hass: HomeAssistant, config_dir: Path) -> None:
     """The entry is at minor version 9, newer than this version knows: it loads, and nothing is rewritten or lowered, also
     not by an export and an import of its data (what 1.x does with a car: backup, restore, options pages)."""
@@ -117,6 +126,7 @@ def test_the_limits_of_the_charger_that_2_0_copied_into_the_car_are_kept(options
     assert (config["charger"]["charging_max_amp"], config["charger"]["charging_phases"]) == (amps, phases)
 
 
+@only_1x
 async def test_a_car_linked_to_a_charger_that_is_gone_and_a_site_of_2_0_load_untouched(hass: HomeAssistant) -> None:
     set_source_states(hass)
     car = make_entry()
@@ -138,6 +148,7 @@ async def test_a_car_linked_to_a_charger_that_is_gone_and_a_site_of_2_0_load_unt
     await async_unload_and_join(hass, car)
 
 
+@only_1x
 async def test_the_notice_of_2_0_about_charger_entries_is_removed(hass: HomeAssistant) -> None:
     """It is a persistent repair that has no text in this version."""
     ir.async_create_issue(hass, DOMAIN, "cjp_upgrade_charger_units", is_persistent=True, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="charger_upgrade")
@@ -147,6 +158,7 @@ async def test_the_notice_of_2_0_about_charger_entries_is_removed(hass: HomeAssi
     assert ir.async_get(hass).async_get_issue(DOMAIN, "cjp_upgrade_charger_units") is None
 
 
+@only_1x
 async def test_the_options_of_a_charger_entry_cannot_be_opened(hass: HomeAssistant) -> None:
     charger = make_charger_entry()
     charger.add_to_hass(hass)
@@ -154,6 +166,7 @@ async def test_the_options_of_a_charger_entry_cannot_be_opened(hass: HomeAssista
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "charger_needs_newer_version"
 
 
+@only_1x
 async def test_the_diagnostics_of_a_charger_entry_do_not_need_a_coordinator(hass: HomeAssistant) -> None:
     charger = make_charger_entry()
     charger.add_to_hass(hass)
@@ -223,6 +236,7 @@ def _downgrade_issue(hass: HomeAssistant, car):
     return ir.async_get(hass).async_get_issue(DOMAIN, downgrade_issue_id(car.entry_id))
 
 
+@only_1x
 async def test_a_car_upgraded_by_2_0_with_its_backup_still_there_gets_the_repair(hass: HomeAssistant, config_dir: Path) -> None:
     car, _charger, name = await _car_upgraded_by_2_0(hass, config_dir)
     issue = _downgrade_issue(hass, car)
@@ -232,6 +246,7 @@ async def test_a_car_upgraded_by_2_0_with_its_backup_still_there_gets_the_repair
     await async_unload_and_join(hass, car)
 
 
+@only_1x
 async def test_no_repair_without_the_backup_or_for_a_car_this_version_knows(hass: HomeAssistant, config_dir: Path) -> None:
     car, _charger, _name = await _car_upgraded_by_2_0(hass, config_dir, backup=False)
     assert _downgrade_issue(hass, car) is None  # nothing to restore
@@ -246,6 +261,7 @@ async def test_no_repair_without_the_backup_or_for_a_car_this_version_knows(hass
     await async_unload_and_join(hass, other)
 
 
+@only_1x
 async def test_the_repair_is_for_the_backup_of_its_own_car_and_the_newest_one(hass: HomeAssistant, config_dir: Path) -> None:
     other = make_entry("other")
     other.add_to_hass(hass)
@@ -259,6 +275,7 @@ async def test_the_repair_is_for_the_backup_of_its_own_car_and_the_newest_one(ha
     await async_unload_and_join(hass, car)
 
 
+@only_1x
 async def test_the_repair_restores_the_state_before_the_upgrade_and_puts_the_entry_back(hass: HomeAssistant, config_dir: Path) -> None:
     car, charger, name = await _car_upgraded_by_2_0(hass, config_dir)
     issue = _downgrade_issue(hass, car)
@@ -279,6 +296,7 @@ async def test_the_repair_restores_the_state_before_the_upgrade_and_puts_the_ent
     await async_unload_and_join(hass, car)
 
 
+@only_1x
 async def test_removing_the_car_removes_the_repair(hass: HomeAssistant, config_dir: Path) -> None:
     car, _charger, _name = await _car_upgraded_by_2_0(hass, config_dir)
     assert _downgrade_issue(hass, car) is not None
@@ -286,6 +304,7 @@ async def test_removing_the_car_removes_the_repair(hass: HomeAssistant, config_d
     assert _downgrade_issue(hass, car) is None
 
 
+@only_1x
 async def test_a_restore_that_cannot_be_done_aborts_and_leaves_the_car_as_it_is(hass: HomeAssistant, config_dir: Path) -> None:
     car, _charger, name = await _car_upgraded_by_2_0(hass, config_dir)
     issue = _downgrade_issue(hass, car)
@@ -299,8 +318,6 @@ async def test_a_restore_that_cannot_be_done_aborts_and_leaves_the_car_as_it_is(
 
 
 async def test_a_car_that_is_not_set_up_is_not_restored(hass: HomeAssistant, config_dir: Path) -> None:
-    from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
-
     car, _charger, name = await _car_upgraded_by_2_0(hass, config_dir)
     await async_unload_and_join(hass, car)  # (a disabled entry is the same: its databases would wait in memory for a restart)
     with pytest.raises(HomeAssistantError) as err:
@@ -309,6 +326,7 @@ async def test_a_car_that_is_not_set_up_is_not_restored(hass: HomeAssistant, con
     assert car.minor_version == 9 and car.options["power_values_db_data_to_save"] == 20
 
 
+@only_1x
 async def test_the_newest_backup_of_the_car_is_the_one_offered(hass: HomeAssistant, config_dir: Path) -> None:
     car, _charger, first = await _car_upgraded_by_2_0(hass, config_dir)
     await asyncio.sleep(1.1)  # (the file name has the second)
@@ -327,4 +345,21 @@ async def test_the_issue_is_kept_and_not_raised_for_2_0_itself(hass: HomeAssista
     assert _downgrade_issue(hass, car) is None
     await async_check_downgrade(hass, car, 8)
     assert _downgrade_issue(hass, car) is not None
+    await async_unload_and_join(hass, car)
+
+
+@only_2x
+async def test_2_0_keeps_its_upgrade_notice_over_a_restart_and_offers_no_restore(hass: HomeAssistant, config_dir: Path) -> None:
+    """The same code runs in 2.0: setting it up must not delete its own notice (async_setup does that for 1.x only), raise no
+    repair for a car at its own version, and a restore from a stale repair is refused and leaves the car as it is."""
+    from custom_components.cable_juice_planner.upgrade_notice import NOTICE_ID  # noqa: PLC0415
+
+    ir.async_create_issue(hass, DOMAIN, NOTICE_ID, is_persistent=True, severity=ir.IssueSeverity.WARNING, translation_key="charger_upgrade", is_fixable=False)
+    car, _charger, _name = await _car_upgraded_by_2_0(hass, config_dir)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, NOTICE_ID) is not None
+    assert _downgrade_issue(hass, car) is None
+    before = (dict(car.data), dict(car.options), car.minor_version)
+    with pytest.raises(Exception):  # noqa: B017, PT011 - the refusal of a restore this version cannot make
+        await async_restore_before_upgrade(hass, car.entry_id, "x.json", CJPConfigFlow.MINOR_VERSION)
+    assert (dict(car.data), dict(car.options), car.minor_version) == before
     await async_unload_and_join(hass, car)

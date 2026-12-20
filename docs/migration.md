@@ -18,7 +18,7 @@ PyScript files but never changes them, and stores its own data in `.storage`.
    - the values from `input_boolean/input_number/input_select/input_datetime.<name>_*` and the template
      sensors are copied to the new entities
 2. **Create the automations** on the [action entities](charger-control.md#the-action-entities), e.g. with the
-   [blueprint](charger-control.md#the-blueprint), but keep them off as long as the PyScript version controls
+   [blueprint](charger-control.md#the-blueprints), but keep them off as long as the PyScript version controls
    the charger. The new entities start with `cjp_` and don't collide with the PyScript version's `ev_*`.
 3. **Compare the plans** for a few days.
 4. **Switch over:** remove `pyscript/ev.py` and `packages/ev.yaml`, restart, and turn the automations on.
@@ -36,7 +36,7 @@ PyScript files but never changes them, and stores its own data in `.storage`.
 | `input_datetime.ev_last_full_charge` | `sensor.cjp_last_full_charge` (set by the integration) |
 | `input_button.ev_*` | `button.cjp_*` |
 | Charging commands (`charge_switch`, `charging_amps`, `wake_up`, dynamic limits, …) | [Action entities](charger-control.md#the-action-entities) + automation |
-| Other cars on the charger | [Shared grid connection](load-balancing.md) |
+| Other cars on the charger | [Several cars on one charger](charger-control.md#several-cars-on-one-charger): the plugged-in car is found or chosen on the charger. Several cars with a charger each on one main fuse: [Shared grid connection](load-balancing.md) |
 | `pyscript.ev_manual_add_public_charging_session` | `cable_juice_planner.manual_add_public_charging_session` |
 | Update scripts and `shell_command` | HACS |
 

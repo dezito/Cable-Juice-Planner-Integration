@@ -502,7 +502,7 @@ def wire_charger(
         amps = [int(state.attributes.get(f"phase_{index}_amps") or 0) for index in (1, 2, 3)]
         held = [
             getattr(entry.runtime_data.engine, "_charger_hold", None)
-            for entry in hass.config_entries.async_entries(DOMAIN) if getattr(entry, "runtime_data", None)
+            for entry in hass.config_entries.async_entries(DOMAIN) if hasattr(getattr(entry, "runtime_data", None), "engine")
         ]
         if status_on_stop is not None and any(held):
             # only the test's own charge and stop (not the plan's before the test). This runs in a worker thread (a plain
@@ -522,7 +522,7 @@ def wire_charger(
             limits.append((state.state, limit))
         car = hass.states.get(EV_LIMIT)
         # only the limits of the test's limit step (the plan's own, sent with a new charge, is not what is tested here)
-        engines = [entry.runtime_data.engine for entry in hass.config_entries.async_entries(DOMAIN) if getattr(entry, "runtime_data", None)]
+        engines = [entry.runtime_data.engine for entry in hass.config_entries.async_entries(DOMAIN) if hasattr(getattr(entry, "runtime_data", None), "engine")]
         testing = any("limit" in (getattr(engine, "_charger_hold", None) or {}) for engine in engines)
         if limit and testing and car is not None and car.state != str(limit) and limit_follows(limit):
             hass.states.async_set(EV_LIMIT, str(limit), dict(car.attributes))

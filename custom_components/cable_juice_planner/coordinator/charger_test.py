@@ -195,7 +195,8 @@ class CoordinatorChargerTest:
                 status, reason = "failed", (begin or {}).get("reason") or "internal_error"
                 return
             found = await self.hass.async_add_executor_job(
-                automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action"
+                automations_using_blueprint, self.hass.config.path(AUTOMATION_CONFIG_PATH), f"sensor.{self.object_prefix}_charger_action",
+                self.charger_action_sensor,
             )
             # the current can be set when the automation has steps for it; without the automation in the file it is assumed
             # when the plan steps by amps (solar), and not otherwise

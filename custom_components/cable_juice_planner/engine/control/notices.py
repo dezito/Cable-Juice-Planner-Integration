@@ -482,6 +482,7 @@ class ControlNotices:
             or (reported is not None and reported < LEVEL_STUCK_ALIVE_MINUTES)
             or not self._battery_simulation_connected()
             or not self.is_ev_home()
+            or self.charger_guest()
             or level >= self._battery_simulation_ceiling()
         ):
             # a new level (or a report, a new meter, an unplug ...): count again from here, and a new stop may be told again

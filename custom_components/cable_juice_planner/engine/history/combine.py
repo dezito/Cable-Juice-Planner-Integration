@@ -117,6 +117,7 @@ class HistoryCombine:
                     end_charger_meter = None
                     odometer = None
                     charging_type: list = []
+                    guest = bool(data.get("guest"))  # a guest's car (charger_unit.py): never merged with the car's own charging
 
                     if "start_charger_meter" in data and "end_charger_meter" in data:
                         start_charger_meter = data["start_charger_meter"]
@@ -135,6 +136,8 @@ class HistoryCombine:
                             if x + 1 > sorted_db_length:
                                 break
                             next_when, next_data = sorted_db[x]
+                            if bool(next_data.get("guest")) != guest:
+                                break
                             if days_between(when, now) > 7:
                                 if days_between(when, next_when) != 0:
                                     break
@@ -186,12 +189,14 @@ class HistoryCombine:
                         combined_db[started]["odometer"] = odometer
                     if charging_type:
                         combined_db[started]["charging_type"] = charging_type
+                    if guest:
+                        combined_db[started]["guest"] = True
                     if charging_session:
                         combined_db[started]["charging_session"] = charging_session
                     if started == when:
                         # kept until it is merged by day: booked after the fact at the price of its own intervals (unbooked.py),
                         # and what the monthly summary counted of the session (deviations.py)
-                        for marker in ("booked_late", "deviation"):
+                        for marker in ("booked_late", "deviation", "left_charger", "guest_from"):  # left_charger: see charger_meter.py, guest_from: guest_move.py
                             if data.get(marker):
                                 combined_db[started][marker] = data[marker]
 
@@ -225,6 +230,8 @@ class HistoryCombine:
                 if month not in total["cost"]:
                     for key in ("cost", "public_cost", "kwh", "percentage", "kWh_from_public", "kWh_from_local_energy", "charging_kwh_day", "charging_kwh_night", "km"):
                         total[key][month] = 0.0
+                if data.get("guest"):
+                    continue  # a guest's charging is in the list, not in the car's monthly sums (cost, kWh, km per kWh)
                 total["cost"][month] += data.get("cost", 0.0)
                 total["kwh"][month] += data.get("kWh", 0.0)
                 total["percentage"][month] += data.get("percentage", 0.0)
@@ -382,8 +389,8 @@ class HistoryCombine:
         again from the meter now: never from an older meter, whose kWh may be another car's or already counted (a less
         favourable level, at most one cron of charging). base is the level the count started from: 0 % is the level of an
         unplugged car, no level entered (the departure notices need a real level). An unknown meter changes nothing."""
-        if self.is_ev_configured() or not self.current_charging_session.get("start") or self.charger_meter_pending():
-            return  # a changed kWh meter not read yet: nothing is counted from the old one
+        if self.is_ev_configured() or not self.current_charging_session.get("start") or self.charger_meter_pending() or self.charger_guest():
+            return  # a changed kWh meter not read yet: nothing is counted from the old one (nor from a guest's car)
         now = self.now()
         past = now - datetime.timedelta(minutes=self.config["cron_interval"])
         charger = self.config["charger"]["entity_ids"]
@@ -488,7 +495,8 @@ class HistoryCombine:
             price = round(price, 3)
             cost = round(kwh * price, price_decimals(self.config))
             entry = db[when]
-            entry["percentage"] = round(added_percentage, 1)
+            # a guest's car has its own battery: what this car's battery would have gained is not booked
+            entry["percentage"] = 0.0 if entry.get("guest") else round(added_percentage, 1)
             entry["kWh"] = round(kwh, 3)
             entry["kWh_from_grid"] = round(max(kwh - kwh_from_local_energy, 0.0), 3)
             entry["kWh_from_local_energy"] = round(kwh_from_local_energy, 3)
@@ -528,7 +536,9 @@ class HistoryCombine:
                         del db[when]
                         update_entity = True
 
-            if session["start"] is not None and charging_type != session["charging_type"]:
+            # a guest's car and the car's own are never one session, also when both charge "manual"
+            guest_changed = bool(charging_data) and bool(charging_data.get("guest")) != bool(session.get("guest"))
+            if session["start"] is not None and (charging_type != session["charging_type"] or guest_changed):
                 added_kwh, when = get_current_statistic(True)
                 self.charging_power_to_emulated_battery_level()
                 if added_kwh <= 0.1 and f"{emoji_parse({'charging_error': True})}" not in session["emoji"]:
@@ -540,7 +550,7 @@ class HistoryCombine:
                 self.reset_current_charging_session()
                 session = self.current_charging_session
 
-            if session["start"] is None and charging_data:
+            if session["start"] is None and charging_data and not self.charger_elsewhere():
                 # what the meter shows after the newest entry is booked first, at its own time and price: the session starts
                 # from the end meter of that entry, so it does not take the energy of another time into its own price
                 self.book_unbooked_charging(force=True, at_session_start=True)
@@ -552,6 +562,7 @@ class HistoryCombine:
                     raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available, cannot start charging session")
                 start_charger_meter = float(start_charger_meter)
                 session["charging_type"] = charging_type
+                session["guest"] = bool(charging_data.get("guest"))
                 session["start"] = start
                 session["start_charger_meter"] = start_charger_meter
 
@@ -586,6 +597,7 @@ class HistoryCombine:
                     "start_charger_meter": start_charger_meter,
                     "end_charger_meter": start_charger_meter,
                     "charging_type": charging_type,
+                    **({"guest": True} if charging_data.get("guest") else {}),
                 }
                 odometer_entity = self.config["ev_car"]["entity_ids"]["odometer_entity_id"]
                 if odometer_entity:

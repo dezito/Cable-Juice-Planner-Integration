@@ -36,12 +36,13 @@ Want to see how CJP compares with EV Smart Charging, ha-evcc and provider soluti
 
 <!-- ha-marketplace:exclude-end -->
 
-**How it works:** prices, solar and car → **plan** → [charger action entities](#how-to-control-the-charger-and-the-car) → the included **blueprint** → your charger and car.
-CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automation
-applies it. The [blueprint](docs/charger-control.md#the-blueprint) with a fail-safe does that for you.
+**How it works:** prices, solar and car → **plan** → [charger action entities](#how-to-control-the-charger-and-the-car) → the included **blueprints** → your charger and car.
+CJP does not send commands to the charger or the car itself: it publishes what should happen, and your automations
+apply it. The [blueprints](docs/charger-control.md#the-blueprints) – one for the charger, one for the car, each with a
+fail-safe – do that for you.
 
 <p align="center">
-  <img src="docs/images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, charger and car, and the safety nets" width="100%">
+  <img src="docs/images/how-cjp-works.svg" alt="How CJP plans a charge in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprints, charger and car, and the safety nets" width="100%">
 </p>
 
 > [!NOTE]
@@ -128,7 +129,7 @@ The complete list is in [Features and charging rules](docs/features.md).
 
 ### Works with any charger and car
 
-CJP does not depend on a specific charger or car integration. The [blueprint](docs/charger-control.md#the-blueprint)
+CJP does not depend on a specific charger or car integration. The [blueprint](docs/charger-control.md#the-blueprints)
 lets you pick the actions your own integrations offer for *start/stop*, *charging current*, *charge limit* and
 *enable/disable*, so you set up the control yourself in the automation editor – typically with a few
 actions:
@@ -158,7 +159,7 @@ load balancing can't regulate the current. See [Charger and car control](docs/ch
    [![Open your Home Assistant and add Cable Juice Planner.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=cable_juice_planner)
 
    or **Settings → Devices & services → Add integration → Cable Juice Planner**.
-3. Create the automation that controls the charger, e.g. with the [blueprint](docs/charger-control.md#the-blueprint).
+3. Create the automation that controls the charger, e.g. with the [blueprint](docs/charger-control.md#the-blueprints).
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -194,9 +195,9 @@ Everything can be changed afterwards under **Configure** on the integration, via
 | `event.cjp_<prefix>_ev_request` | `wake_up`, `preheat_start` (data: `departure`, `departure_at`, `until`, `defrost`) and `preheat_stop` (data: `departure`, `departure_at`) |
 
 The easiest way is the **blueprint** that is installed with the integration
-(*Settings → Automations & scenes → Blueprints → Cable Juice Planner - charger control*): one automation per
-car, with a section for the charger and one for the car, preheating and wake-up of the car, and a fail-safe
-that charges at a fixed current if the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
+(*Settings → Automations & scenes → Blueprints*): *Cable Juice Planner - charger* (one automation per charger) and
+*Cable Juice Planner - car* (one per car, with preheating and wake-up of the car), so it does not matter which charger a
+car is plugged in, and a fail-safe that charges at a fixed current if the integration stops. See [Charger and car control](docs/charger-control.md) for every input, typical
 setups and examples.
 
 Find a ready-made setup for your charger and car, or share your own, under
@@ -230,6 +231,7 @@ The settings, results and services are listed in [Entities and services](docs/re
 A backup is one JSON file in `/config/cable_juice_planner_backups/` with the databases, the settings (switches, numbers, ...) and the configuration from the setup. The folder is included in Home Assistant's own backups.
 
 - **When you delete a car**, a backup is saved automatically (`…_deleted.json`) before the databases are removed.
+- **When you update to a version that migrates a car's stored setup** (for example the one that adds charger entries), each car is backed up first (`…_before_migration.json`). If the backup fails, the migration still goes on and the failure is logged. A repair (Settings → Repairs) then says once what was done and what is new (the cars with their charger and backup, the charger pages, the charger action sensors, how a plugged-in car is found); it is only made for a setup that is upgraded, never for a new car, and it stays, also over a restart, until you ignore it. A notification (the bell) with the same title, the cars and a pointer to the repair is made at the same time; like any notification it is gone after a restart. Restore a car with the import under **Configure → Backup**; the backup holds the car's options, settings and databases. The new charger entries are not removed by that, and 1.x versions older than 1.3.4 can't use them: delete them by hand first if you go back to one of those. 1.3.4 and newer can be installed over them: see *Going back from version 2.0 to version 1.x* in the [troubleshooting](docs/faq-troubleshooting.md) page first.
 - **Export** (administrators) with the *Export data* button on the device, under **Configure → Backup** or with `cable_juice_planner.export_data`.
 - **Import into a new car**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
 - **Import into an existing car** under **Configure → Backup** or with `cable_juice_planner.import_data` (`file: cjp_tesla_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
@@ -268,7 +270,7 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
    circuit stays at 0 A otherwise.
 3. **HACS** → Cable Juice Planner → ⋮ → **Remove**, then restart Home Assistant.
 4. Optional: delete what is left in the config folder: `cable_juice_planner_backups/`, `cable_juice_planner_debug/`,
-   `blueprints/automation/cable_juice_planner/` and `cable_juice_planner_<prefix>.log`.
+   `blueprints/automation/cable_juice_planner/`, `cable_juice_planner_<prefix>.log` and `cable_juice_planner_<prefix>_blueprint_setup.yaml`.
 
 ## Support
 
