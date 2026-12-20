@@ -571,7 +571,7 @@ async def test_solar_added_again_brings_the_solar_switches_back_as_they_were(has
     hass.states.async_set("sensor.solar", "0", {"unit_of_measurement": "W", "device_class": "power"})
     entry = make_entry(options={**MOCK_OPTIONS, "production_entity_id": "sensor.solar"})
     await async_setup(hass, entry)
-    for key, service in (("solar_charging", "turn_on"), ("solar_phase_damping", "turn_off")):
+    for key, service in (("solar_charging", "turn_off"), ("solar_phase_damping", "turn_off")):
         await hass.services.async_call("switch", service, {"entity_id": f"switch.{OBJECT_PREFIX}_{key}"}, blocking=True)
 
     for production in ("", "sensor.solar"):
@@ -579,7 +579,8 @@ async def test_solar_added_again_brings_the_solar_switches_back_as_they_were(has
         await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
 
-    assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging").state == "on"
+    # both are on by default: "off" after the reload can only be what the user set, restored
+    assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging").state == "off"
     assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_phase_damping").state == "off"
     await async_unload_and_join(hass, entry)
 
