@@ -193,7 +193,9 @@ class BasePriceProvider:
         return True
 
     def _get_cached_entity_state(self, entity_id):
-        return self.shared_data["values"].get(entity_id, 0.0)
+        """The number the snapshot kept for a tariff sensor; None when it kept none (the snapshot gives NaN for a selected sensor
+        without a number, so None is a sensor that is not in it at all). Never 0: a missing tariff is unknown, not free."""
+        return self.shared_data["values"].get(entity_id)
 
     def get_buy_real_prices(self):
         return self.buy_real_prices
@@ -371,12 +373,20 @@ class CombinedPriceProvider(BasePriceProvider):
             if state is None or getattr(state, "state", None) in ("unavailable", "unknown"):
                 unavailable.append(entity_id)  # the self test of the providers can't judge it
             if state is None:
+                if entity_id in tariff_entities:
+                    values[entity_id] = math.nan  # a selected tariff sensor that is gone: the tariff is unknown, not 0
                 continue
             attributes[entity_id] = dict(state.attributes)
             if entity_id in tariff_entities:
                 value = float_or_none(state.state)
-                values[entity_id] = value if value is not None else 0.0
+                # unavailable, unknown or text: the tariff is unknown, not 0. NaN (like NaN or infinity from the sensor itself)
+                # gives a sell price that is dropped (_combine), not a too high one
+                values[entity_id] = value if value is not None else math.nan
         return {"attributes": attributes, "values": values, "unavailable": unavailable}
+
+    def has_unknown_tariff(self, get_state: GetState) -> bool:
+        """True while a tariff sensor you selected gives no number (snapshot() has NaN for it): the sell prices that need it are dropped."""
+        return any(math.isnan(value) for value in self.snapshot(get_state)["values"].values())
 
     def price_unit_divisors(self, get_state: GetState) -> dict[str, float | None]:
         """{entity_id: divisor} of the Energy Price Forecast, Energi Data Service, EPEX Spot, GE-Spot and Nord Pool sensors whose recorded history (the statistics

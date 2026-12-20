@@ -708,12 +708,14 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   net tariff, system tariff, electricity tax and surcharge, so all are subtracted, and the net and system tariff
   once more as selling costs. Key mapping as Energi Data Service: distribution -> `tariffs`, nettariff ->
   `transmissions_nettarif`. The distribution sensor only has today's periods; other days use the same time of
-  day from the latest known day (0 = too high a sell price). It is still 0 without a distribution sensor, when
-  it is unavailable, when its `prices` attribute has no valid rows, or for a time before its first row on the
-  latest known day (`_get_distribution_price()` in `prices/stromligning.py`).
-- Missing tariff sensors (unavailable at startup) count as 0, which makes the sell price too high: net and system
-  tariff are in the price and subtracted again as selling costs. Both are a known, unfixed breach of the
-  no-favourable-default rule, same as in BattMind.
+  day from the latest known day (0 = too high a sell price). A tariff sensor that is not selected is 0 (the sell
+  price is then too high by that tariff, twice for net and system tariff: select all five). A selected one that
+  gives no number (gone, unavailable, unknown, text), a distribution sensor whose `prices` attribute has no valid
+  rows, or a time before its first row on the latest known day is an unknown tariff: NaN (`_get_distribution_price()`
+  in `prices/stromligning.py`, `snapshot()` in `prices/base.py`), which drops the sell price instead of making it
+  too high (user decision, same as in BattMind). While a selected tariff is unknown at a read, the prices are read
+  again at the next cron runs, at most 3 times an hour (`_read_prices_again_when_a_tariff_is_unknown()` in
+  `coordinator/events.py`), before the full read at minute 2.
 - Energi Data Service: a sell sensor with a `tariffs` attribute includes them. A sell sensor without it is a raw
   price (tariffs in the price = 0); the selling costs (net and system tariff) then come from the buy sensor's
   `tariffs` attribute (`get_sell_costs()` / `eds_sell_costs()`).
