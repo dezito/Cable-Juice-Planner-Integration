@@ -88,6 +88,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self.restore_settings: dict[str, str] = {}
         self.setting_limits: dict[str, dict[str, float]] = {}
         self.started = False
+        self._unloaded = False  # async_unload has begun: its worker is shut down, so a job that was waiting can not be run
         self.ignore_next_update = False
         # the repairs of the health checks (management/health_checks.py), set up in async_setup (lifecycle)
         self.health_watcher: HealthWatcher | None = None
@@ -278,7 +279,18 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         return dt_util.now().replace(tzinfo=None, microsecond=0)
 
     def _background(self, coro, name: str) -> None:
-        self.entry.async_create_background_task(self.hass, coro, name=f"cjp_{self.prefix}_{name}")
+        self.entry.async_create_background_task(self.hass, self._unless_unloaded(coro), name=f"cjp_{self.prefix}_{name}")
+
+    async def _unless_unloaded(self, coro):
+        """A background job that was waiting (for the job lock, or the snapshot) while the unload shut its worker down finds no
+        executor to run on, before Home Assistant cancels the tasks of the entry: that is the end of the job, not an error."""
+        try:
+            return await coro
+        except RuntimeError:
+            if not self._unloaded:
+                raise
+            _LOGGER.debug("A job of %s was cut short by the unload", self.prefix)
+            return None
 
     # ------------------------------------------------------------------ #
     # Setup / unload

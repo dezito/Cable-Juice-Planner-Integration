@@ -211,6 +211,7 @@ class CoordinatorLifecycle:
         self._background(self._async_startup(), "startup")
 
     async def async_unload(self) -> None:
+        self._unloaded = True
         if self.site is not None:
             self.site.unregister(self.entry.entry_id)
         if self._started_unsub:

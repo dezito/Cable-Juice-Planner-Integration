@@ -1,6 +1,7 @@
 """A car that can use several chargers: its default one, and the one whose sensors it has now."""
 from __future__ import annotations
 
+import asyncio
 import datetime
 
 import pytest
@@ -1019,4 +1020,34 @@ async def test_a_car_with_an_open_session_is_tried_again(hass: HomeAssistant) ->
     await async_move_guest_history(hass, first.entry_id, 1)
     assert CONF_GUEST_MOVED not in first.data and third.runtime_data.engine.charging_history_db[a_key]["kWh"] == 5.0
     await async_unload_and_join(hass, third)
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_job_that_waited_for_the_unload_ends_quietly(hass: HomeAssistant) -> None:
+    """A job started by a signal (a car moved, a charger link changed) can still be waiting for the job lock or the snapshot when the
+    car is unloaded and its worker is shut down: it ends with the unload, and is no error that is only reported when the task is
+    collected (in some other test). A RuntimeError of a coordinator that is not unloaded is still raised."""
+    set_source_states(hass)
+    car = make_entry("one")
+    await async_setup(hass, car)
+    coordinator = car.runtime_data
+
+    async def refused():
+        raise RuntimeError("cannot schedule new futures after shutdown")
+
+    with pytest.raises(RuntimeError):
+        await coordinator._unless_unloaded(refused())
+    coordinator._unloaded = True
+    assert await coordinator._unless_unloaded(refused()) is None
+    coordinator._unloaded = False
+    # the real case: a job waits for the job lock, the coordinator is unloaded (its worker is shut down), the lock is let go
+    await coordinator._job_lock.acquire()
+    waiting = hass.async_create_task(coordinator._unless_unloaded(coordinator.async_run_job("recalculate")))
+    for _ in range(5):  # it reaches the lock (not async_block_till_done: that would wait for it)
+        await asyncio.sleep(0)
+    assert not waiting.done()
+    await coordinator.async_unload()
+    assert coordinator._unloaded is True  # the unload sets it before anything is shut down
+    coordinator._job_lock.release()
+    assert await waiting is None
     await async_unload_and_join(hass, car)
