@@ -4,10 +4,12 @@ from __future__ import annotations
 import datetime
 import zoneinfo
 import math
+from types import SimpleNamespace
 
 import pytest
 
 from custom_components.cable_juice_planner.const import build_config, default_options
+from custom_components.cable_juice_planner.coordinator.events import CoordinatorEvents
 from custom_components.cable_juice_planner.prices import (
     EnergiDataServicePriceProvider,
     StromligningPriceProvider,
@@ -246,10 +248,11 @@ def _sell_with_tariffs(day: datetime.date):
     return lambda hour: SPOT[day] + DISTRIBUTION[hour] + sum(FLAT_TARIFFS.values())
 
 
-def _stromligning(sell_fee: float = 0.03, quarter: bool = False) -> StromligningPriceProvider:
-    """quarter: 15-minute sell prices (the distribution tariff stays per hour)."""
+def _stromligning_setup(sell_fee: float = 0.03, quarter: bool = False) -> tuple[dict, dict, dict]:
+    """(config, attributes, values) of a Strømligning with every tariff sensor selected; quarter: 15-minute sell prices
+    (the distribution tariff stays per hour)."""
     sell_rows = _quarter_rows if quarter else _rows
-    provider = StromligningPriceProvider(_config(**{
+    config = _config(**{
         "stromligning_buy_current_price": "sensor.buy",
         "stromligning_sell_current_price": "sensor.sell",
         "stromligning_sell_tomorrow_available": "binary_sensor.sell_tomorrow",
@@ -259,20 +262,22 @@ def _stromligning(sell_fee: float = 0.03, quarter: bool = False) -> Stromligning
         "stromligning_sell_systemtariff": "sensor.sell_systemtariff",
         "stromligning_sell_surcharge": "sensor.sell_surcharge",
         "sell_fee": sell_fee,
-    }))
-    _load(
-        provider,
-        {
-            "sensor.buy": {"prices": _rows(TODAY, lambda hour: 4.0)},
-            "sensor.sell": {"prices": sell_rows(TODAY, _sell_with_tariffs(TODAY))},
-            "binary_sensor.sell_tomorrow": {"forecast_data": False, "prices": sell_rows(TOMORROW, _sell_with_tariffs(TOMORROW))},
-            # like the real sensor: only today's distribution tariffs
-            "sensor.sell_distribution": {"prices": _rows(TODAY, DISTRIBUTION.get)},
-            **{entity_id: {} for entity_id in FLAT_TARIFFS},
-        },
-        dict(FLAT_TARIFFS),
-    )
-    return provider
+    })
+    attributes = {
+        "sensor.buy": {"prices": _rows(TODAY, lambda hour: 4.0)},
+        "sensor.sell": {"prices": sell_rows(TODAY, _sell_with_tariffs(TODAY))},
+        "binary_sensor.sell_tomorrow": {"forecast_data": False, "prices": sell_rows(TOMORROW, _sell_with_tariffs(TOMORROW))},
+        # like the real sensor: only today's distribution tariffs
+        "sensor.sell_distribution": {"prices": _rows(TODAY, DISTRIBUTION.get)},
+        **{entity_id: {} for entity_id in FLAT_TARIFFS},
+    }
+    return config, attributes, dict(FLAT_TARIFFS)
+
+
+def _stromligning(sell_fee: float = 0.03, quarter: bool = False) -> StromligningPriceProvider:
+    """quarter: 15-minute sell prices (the distribution tariff stays per hour)."""
+    config, attributes, values = _stromligning_setup(sell_fee, quarter)
+    return _load(StromligningPriceProvider(config), attributes, values)
 
 
 @pytest.mark.parametrize("day", [TODAY, TOMORROW])
@@ -295,6 +300,137 @@ def test_stromligning_tariffs_use_the_keys_of_energi_data_service() -> None:
     assert tariffs["elafgift"] == pytest.approx(0.008)
     assert tariffs["surcharge"] == pytest.approx(0.04)
     assert tariffs["tariff_sum"] == pytest.approx(0.9358 + 0.043 + 0.072 + 0.008 + 0.04)
+
+
+# --- a selected tariff sensor that gives no number is an unknown tariff, not 0 (a sell price that is too high) ---
+
+# the tariff key of each flat tariff sensor in the options, and in the tariffs of the provider (same keys as Energi Data Service)
+FLAT_TARIFF_KEYS = {
+    "sensor.sell_tax": ("stromligning_sell_electricity_tax", "elafgift"),
+    "sensor.sell_nettariff": ("stromligning_sell_nettariff", "transmissions_nettarif"),
+    "sensor.sell_systemtariff": ("stromligning_sell_systemtariff", "systemtarif"),
+    "sensor.sell_surcharge": ("stromligning_sell_surcharge", "surcharge"),
+}
+
+
+def _combined(config: dict, attributes: dict, values: dict):
+    """The combined provider of a Strømligning snapshot (what the coordinator makes of the states)."""
+    provider = create_price_provider(config)
+    provider.set_now(NOW)
+    provider.set_snapshot({"attributes": attributes, "values": values, "unavailable": []})
+    assert provider.get_buy_prices()  # the buy prices are not tariffs: they stay whatever a tariff does
+    return provider
+
+
+def _sell_prices(config: dict, attributes: dict, values: dict) -> dict:
+    return _combined(config, attributes, values).get_sell_prices()
+
+
+def test_stromligning_with_every_tariff_gives_sell_prices() -> None:
+    prices = _sell_prices(*_stromligning_setup())
+    assert len(prices) == 48 and all(math.isfinite(price) for price in prices.values())
+
+
+@pytest.mark.parametrize("entity_id", sorted(FLAT_TARIFFS))
+def test_a_selected_tariff_sensor_that_gave_no_number_drops_the_sell_prices(entity_id: str) -> None:
+    """NaN (what the snapshot makes of unavailable, unknown and text) and a sensor that has no value at all are the same: an
+    unknown tariff, never 0. Every sell price of the hours is dropped, not made too high."""
+    config, attributes, values = _stromligning_setup()
+    assert _sell_prices(config, attributes, {**values, entity_id: math.nan}) == {}
+    del values[entity_id]
+    assert _sell_prices(config, attributes, values) == {}
+    # the provider itself marks the hours with NaN (the combined provider drops them), also the tariffs it reports
+    provider = _load(StromligningPriceProvider(config), attributes, values)
+    assert provider.sell_real_prices and all(math.isnan(price) for price in provider.sell_real_prices.values())
+    assert math.isnan(provider.get_tariffs(17, 4, timestamp=_at(17))["tariff_sum"])
+
+
+@pytest.mark.parametrize("entity_id", sorted(FLAT_TARIFFS))
+def test_a_tariff_sensor_that_is_not_selected_is_0_as_the_user_set_it_up(entity_id: str) -> None:
+    config, attributes, values = _stromligning_setup()
+    option, tariff_key = FLAT_TARIFF_KEYS[entity_id]
+    config["prices"]["entity_ids"][option] = ""
+    del values[entity_id]
+    attributes.pop(entity_id)
+    combined = _combined(config, attributes, values)
+    assert len(combined.get_sell_prices()) == 48 and all(math.isfinite(price) for price in combined.get_sell_prices().values())
+    provider = _load(StromligningPriceProvider(config), attributes, values)
+    tariffs = provider.get_tariffs(17, 4, timestamp=_at(17))
+    assert tariffs[tariff_key] == 0.0 and math.isfinite(tariffs["tariff_sum"])
+
+
+def test_a_distribution_sensor_that_is_not_selected_is_0_as_the_user_set_it_up() -> None:
+    config, attributes, values = _stromligning_setup()
+    config["prices"]["entity_ids"]["stromligning_sell_distribution"] = ""
+    del attributes["sensor.sell_distribution"]
+    prices = _sell_prices(config, attributes, values)
+    assert len(prices) == 48 and all(math.isfinite(price) for price in prices.values())
+    assert _load(StromligningPriceProvider(config), attributes, values).get_tariffs(17, 4, timestamp=_at(17))["tariffs"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        None,
+        {},
+        {"prices": []},
+        {"prices": [{"start": "not a time", "price": 0.3}, {"start": "2026-10-30T00:00:00+01:00", "price": "x"}]},
+        {"prices": [{"start": "2026-10-30T00:00:00+01:00", "price": True}]},
+    ],
+    ids=["sensor gone", "no prices attribute", "no rows", "no valid rows", "a bool is no price"],
+)
+def test_a_selected_distribution_sensor_without_valid_rows_drops_the_sell_prices(rows) -> None:
+    config, attributes, values = _stromligning_setup()
+    if rows is None:
+        del attributes["sensor.sell_distribution"]
+    else:
+        attributes["sensor.sell_distribution"] = rows
+    assert _sell_prices(config, attributes, values) == {}
+    assert math.isnan(_load(StromligningPriceProvider(config), attributes, values).get_tariffs(17, 4, timestamp=_at(17))["tariffs"])
+
+
+def test_hours_before_the_first_distribution_row_of_the_latest_day_have_no_sell_price_the_others_do() -> None:
+    """The sensor's rows start at 05:00: 03:00 (today, and the day after it that takes today's periods) has no tariff, so no
+    sell price, never 0; the hours from 05:00 keep theirs."""
+    config, attributes, values = _stromligning_setup()
+    attributes["sensor.sell_distribution"] = {"prices": [row for row in _rows(TODAY, DISTRIBUTION.get) if int(row["start"][11:13]) >= 5]}
+    prices = _sell_prices(config, attributes, values)
+    assert _at(3) not in prices and _at(3, day=TOMORROW) not in prices
+    assert _at(17) in prices and _at(17, day=TOMORROW) in prices
+    assert prices[_at(17)] == pytest.approx(round(SPOT[TODAY] - 0.03 - 0.043 - 0.072, 2), abs=1e-9)
+
+
+@pytest.mark.parametrize(("state", "expected"), [("0.05", 0.05), ("unavailable", None), ("unknown", None), ("abc", None), ("", None), (None, None)])
+def test_the_snapshot_gives_nan_for_a_selected_tariff_sensor_without_a_number(state, expected) -> None:
+    """None is a sensor that is gone (no state at all). A tariff sensor that is not selected is not in the snapshot."""
+    provider = _both_providers()
+    nettariff = "sensor.sell_nettariff"
+    snapshot = provider.snapshot(({nettariff: _State(state)} if state is not None else {}).get)
+    assert set(snapshot["values"]) == {nettariff}
+    value = snapshot["values"][nettariff]
+    assert value == pytest.approx(expected) if expected is not None else math.isnan(value)
+
+
+@pytest.mark.parametrize("entity_id", sorted(FLAT_TARIFFS))
+@pytest.mark.parametrize("state", ["unavailable", "unknown", "abc", None], ids=["unavailable", "unknown", "text", "gone"])
+def test_a_tariff_sensor_without_a_number_in_the_states_drops_the_sell_prices(entity_id: str, state) -> None:
+    """From the Home Assistant states to the plan's sell prices: only the sell prices go, the buy prices stay."""
+    config, attributes, values = _stromligning_setup()
+    states = {key: _State("1.0", attribute) for key, attribute in attributes.items()}
+    states.update({key: _State(str(value)) for key, value in values.items()})
+    if state is None:
+        del states[entity_id]
+    else:
+        states[entity_id] = _State(state)
+    provider = create_price_provider(config)
+    provider.set_now(NOW)
+    provider.set_snapshot(provider.snapshot(states.get))
+    assert provider.get_buy_prices()
+    assert provider.get_sell_prices() == {}
+    # and with a number again the prices are back
+    states[entity_id] = _State(str(values[entity_id]))
+    provider.set_snapshot(provider.snapshot(states.get))
+    assert len(provider.get_sell_prices()) == 48
 
 
 class _Provider(BasePriceProvider):
@@ -498,3 +634,45 @@ def test_combined_sell_forecast_without_the_adder(fixed: float, sign: float) -> 
     without = provider.get_sell_forecast_prices(adder=False)[timestamp]
     assert with_adder == pytest.approx(1.5 + sign * 2 / 30, abs=0.006)
     assert without == pytest.approx(1.5, abs=0.011)
+
+
+def test_a_tariff_is_unknown_while_a_selected_tariff_sensor_gives_no_number() -> None:
+    provider = _both_providers()
+    nettariff = "sensor.sell_nettariff"
+    assert not provider.has_unknown_tariff({nettariff: _State("0.05")}.get)
+    for state in ("unavailable", "unknown", "abc"):
+        assert provider.has_unknown_tariff({nettariff: _State(state)}.get), state
+    assert provider.has_unknown_tariff({}.get)  # the sensor is gone
+    assert not create_price_provider(build_config({**default_options(), "stromligning_buy_current_price": "sensor.stromligning"})).has_unknown_tariff({}.get)
+
+
+def _events_double(provider, started: list, **extra):
+    states = {"sensor.sell_nettariff": _State("unknown")}
+    return SimpleNamespace(
+        price_provider=provider, hass=SimpleNamespace(states=SimpleNamespace(get=states.get)), _price_retries=0, **extra
+    )
+
+
+def test_the_prices_are_read_again_at_the_next_runs_while_a_tariff_is_unknown_but_only_3_times_an_hour() -> None:
+    started: list[str] = []
+    double = _events_double(_both_providers(), started, _background=lambda coroutine, name: started.append("read"), async_run_job=lambda *args, **kwargs: None)
+    for _ in range(5):
+        CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    assert started == ["read"] * 3
+    CoordinatorEvents._handle_price_update(double, None)  # the full read at minute 2 starts the count again
+    assert double._price_retries == 0
+    started.clear()
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    assert started == ["read"]
+
+
+def test_the_prices_are_not_read_again_when_every_tariff_has_a_number_or_the_provider_fails() -> None:
+    started: list[str] = []
+    double = _events_double(_both_providers(), started, _background=lambda coroutine, name: started.append("read"), async_run_job=lambda *args, **kwargs: None)
+    double.hass.states.get = {"sensor.sell_nettariff": _State("0.05")}.get
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    double.price_provider = None
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    double.price_provider = SimpleNamespace(has_unknown_tariff=lambda get_state: 1 / 0)
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    assert started == [] and double._price_retries == 0

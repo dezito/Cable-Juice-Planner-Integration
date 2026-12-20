@@ -760,12 +760,14 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   net tariff, system tariff, electricity tax and surcharge, so all are subtracted, and the net and system tariff
   once more as selling costs. Key mapping as Energi Data Service: distribution -> `tariffs`, nettariff ->
   `transmissions_nettarif`. The distribution sensor only has today's periods; other days use the same time of
-  day from the latest known day (0 = too high a sell price). It is still 0 without a distribution sensor, when
-  it is unavailable, when its `prices` attribute has no valid rows, or for a time before its first row on the
-  latest known day (`_get_distribution_price()` in `prices/stromligning.py`).
-- Missing tariff sensors (unavailable at startup) count as 0, which makes the sell price too high: net and system
-  tariff are in the price and subtracted again as selling costs. Both are a known, unfixed breach of the
-  no-favourable-default rule, same as in BattMind.
+  day from the latest known day (0 = too high a sell price). A tariff sensor that is not selected is 0 (the sell
+  price is then too high by that tariff, twice for net and system tariff: select all five). A selected one that
+  gives no number (gone, unavailable, unknown, text), a distribution sensor whose `prices` attribute has no valid
+  rows, or a time before its first row on the latest known day is an unknown tariff: NaN (`_get_distribution_price()`
+  in `prices/stromligning.py`, `snapshot()` in `prices/base.py`), which drops the sell price instead of making it
+  too high (user decision, same as in BattMind). While a selected tariff is unknown at a read, the prices are read
+  again at the next cron runs, at most 3 times an hour (`_read_prices_again_when_a_tariff_is_unknown()` in
+  `coordinator/events.py`), before the full read at minute 2.
 - Energi Data Service: a sell sensor with a `tariffs` attribute includes them. A sell sensor without it is a raw
   price (tariffs in the price = 0); the selling costs (net and system tariff) then come from the buy sensor's
   `tariffs` attribute (`get_sell_costs()` / `eds_sell_costs()`).
@@ -1332,7 +1334,7 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   gives the entered times. The times the plan uses are part of the plan hash (`WORKPLAN_TIMES`). The learned values are
   shown as the attributes `learned_time` and `learned_days` of the `time` entities and in the Analysis section.
 - Adjust driving efficiency to temperature (`engine/temperature_efficiency.py`, switch `temperature_efficiency`, default
-  off, requires EV): only the planner converts km to battery % with the adjusted km/kWh, through the `*_for()` helpers in
+  on, requires EV): only the planner converts km to battery % with the adjusted km/kWh, through the `*_for()` helpers in
   `engine/battery.py` (a guard test in `tests/test_temperature_efficiency.py` lists the allowed callers); measurements,
   the range, the drive efficiency, the startup info and the What-if keep the learned km/kWh. Each learned
   `km_kwh_efficiency_db` entry is moved from the temperature of its analysis drive (ended within 600 s) to the forecast
@@ -1517,6 +1519,15 @@ not depend on the run being slow: wait for real conditions or real time, not a
 fixed number of `sleep(0)` yields. When calling the test venv's Python
 directly, put `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript
 import with `../ha-dev/dev.ps1 import-legacy` before adding the integration.
+
+Switches whose default was changed to on and that every car has (`DEFAULT_ON_SWITCHES` in `tests/test_engine.py`:
+`learn_soc_charge_power`, `auto_forecast_type`) are pinned off by `snapshot()` under the settings of a test, so a test that
+does not set them keeps the plan it locks. The others need a car, solar or a Powerwall and are only in the settings when a
+test sets them. A test of one of them sets it; a test of the default behaviour asks for `features_off=False`. The reference
+scenarios (`tests/test_reference_scenarios.py`) are the exception: they run with `features_off=False`, so they lock the plan
+with those two on. `solar_charging`, `learn_driving_distance` and `temperature_efficiency` are not in the settings of the engine
+tests (the engine reads a missing switch as off), so no scenario covers their default. When a default changes, measure each default-on switch alone before taking new values over, and write
+the reason next to `EXPECTED`.
 
 Home Assistant version for tests (user decision): tests always run against the
 newest released Home Assistant Core, not the production installation's version

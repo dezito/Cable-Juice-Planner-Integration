@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -115,6 +116,8 @@ class StromligningPriceProvider(BasePriceProvider):
         return {**values, "tariff_sum": sum(values.values())}
 
     def _get_distribution_price(self, timestamp) -> float:
+        if not self.sell_distribution:
+            return 0.0  # not selected: nothing to take off, as the user set it up
         if not self._distribution_loaded:
             self._distribution_loaded = True
             self._distribution_prices = {}
@@ -122,22 +125,25 @@ class StromligningPriceProvider(BasePriceProvider):
                 for raw in self._get_entity_attr(self.sell_distribution).get("prices", []):
                     row_timestamp = price_timestamp(raw.get("start"), self.tz)
                     price = raw.get("price")
-                    if isinstance(row_timestamp, datetime.datetime) and isinstance(price, (int, float)):
+                    if isinstance(row_timestamp, datetime.datetime) and isinstance(price, (int, float)) and not isinstance(price, bool):
                         self._distribution_prices[row_timestamp] = price
         result = self.get_price_at_timestamp(self._distribution_prices, timestamp)
         if result is None and self._distribution_prices:
             # The sensor only has today's tariffs, but tomorrow's and the forecast prices include
-            # them too. The tariff follows the time of day: use the latest known day's period
-            # (0 would make the sell price too high; it still is 0 without the sensor or before its first row).
+            # them too. The tariff follows the time of day: use the latest known day's period.
             latest = max(self._distribution_prices).date()
             result = self.get_price_at_timestamp(self._distribution_prices, datetime.datetime.combine(latest, timestamp.time()))
-        return result["price"] if result is not None else 0.0
+        # a selected sensor that is gone or unavailable, has no valid rows, or has no row for this time of day on the latest
+        # known day: an unknown tariff, not 0 (0 would make the sell price too high). NaN drops the sell price (_combine)
+        return result["price"] if result is not None else math.nan
 
     def _get_entity_state(self, entity_id) -> float:
-        if not entity_id or not self._entity_exists(entity_id):
-            return 0.0
+        if not entity_id:
+            return 0.0  # a tariff sensor the user did not select: nothing to take off, as the user set it up
         value = self._get_cached_entity_state(entity_id)
-        return value if isinstance(value, (int, float)) else 0.0
+        # a selected sensor that gives no number (gone, unavailable, unknown, text) is an unknown tariff, not 0: NaN (like NaN or
+        # infinity from the sensor itself) drops the sell price instead of making it too high
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else math.nan
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Flow time and repairs: no provider exists yet, so these read the options / the registry themselves - here, in prices/

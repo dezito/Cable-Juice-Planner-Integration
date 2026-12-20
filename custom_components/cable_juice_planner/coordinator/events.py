@@ -35,6 +35,11 @@ from .constants import BATTERY_LEVEL_WAIT, CHARGE_TRIGGER_KEYS, PUBLIC_CHARGING_
 _LOGGER = logging.getLogger(__name__)
 
 
+# a tariff sensor that gave no number when the prices were read (starting up, or just updating) drops the sell prices that need it:
+# they are read again at the next cron runs, this many times before the next full read at minute 2
+PRICE_RETRIES_PER_HOUR = 3
+
+
 class CoordinatorEvents:
     """Triggers, charger and meter changes, settings changes and button presses."""
 
@@ -42,13 +47,14 @@ class CoordinatorEvents:
     # the guest it charged was handed to another car (charger_unit.async_hand_over_guest): what it still books of that charge
     # (the open session, the last kWh the meter shows) is the guest's, until it has let go of the charger
     guest_handed_over = False
+    _price_retries = 0
 
     def _register_triggers(self) -> None:
         interval = min(int(self.config["cron_interval"]), 15)
         track = partial(async_track_time_change, self.hass)
         self._unsubs.append(track(self._handle_cron, minute=f"/{interval}", second=0))
         self._unsubs.append(track(self._job_handler("hour_end", include_forecast=True), minute=59, second=0))
-        self._unsubs.append(track(self._job_handler("price_update", include_prices=True), minute=2, second=0))
+        self._unsubs.append(track(self._handle_price_update, minute=2, second=0))
         self._unsubs.append(track(self._job_handler("append_prices"), hour=5, minute=0, second=0))
         self._unsubs.append(track(self._economy_daily, hour=3, minute=41, second=0))
         self._unsubs.append(track(self._analysis_daily, hour=3, minute=47, second=0))
@@ -122,8 +128,28 @@ class CoordinatorEvents:
         return _handler
 
     @callback
+    def _handle_price_update(self, _now: datetime.datetime) -> None:
+        self._price_retries = 0
+        self._background(self.async_run_job("price_update", include_prices=True), "price_update")
+
+    @callback
     def _handle_cron(self, _now: datetime.datetime) -> None:
+        self._read_prices_again_when_a_tariff_is_unknown()
         self._background(self.async_run_job("cron", include_forecast=True), "cron")
+
+    def _read_prices_again_when_a_tariff_is_unknown(self) -> None:
+        """Without this the sell prices stay dropped until minute 2 of the next hour. A tariff sensor that stays unknown (disabled,
+        gone) is read this few times an hour: the repair names it."""
+        if self._price_retries >= PRICE_RETRIES_PER_HOUR:
+            return
+        try:
+            provider = self.price_provider
+            unknown = provider is not None and provider.has_unknown_tariff(self.hass.states.get) is True
+        except Exception:  # noqa: BLE001
+            return
+        if unknown:
+            self._price_retries += 1
+            self._background(self.async_run_job("price_update", include_prices=True), "price_update")
 
     @callback
     def _dispatch_state_change(self, listeners: dict[str, Callable], event: Event) -> None:

@@ -99,6 +99,18 @@ def _price_rows(day: datetime.date, base: float) -> list[dict]:
     return rows
 
 
+# The switches whose default was changed to on and that every car has (the others, which need a car, solar or a Powerwall, are only
+# in the settings when a test sets them). The helper pins them off under the settings of a test, so a test that does not
+# set them still plans as the plan did before they were on by default; a test of one of them sets it, and the tests of
+# the defaults ask for features_off=False.
+DEFAULT_ON_SWITCHES = ("learn_soc_charge_power", "auto_forecast_type")
+
+
+def test_the_switches_whose_default_was_changed_are_on_by_default() -> None:
+    for key in (*DEFAULT_ON_SWITCHES, "solar_charging", "learn_driving_distance", "temperature_efficiency"):
+        assert const.SWITCH_SETTINGS[key]["default"] is True, key
+
+
 def snapshot(
     now: datetime.datetime,
     *,
@@ -109,6 +121,7 @@ def snapshot(
     settings: dict | None = None,
     site: dict | None = None,
     circuit_linked: bool = False,
+    features_off: bool = True,
 ) -> Snapshot:
     tomorrow = now.date() + datetime.timedelta(days=1)
     price = {
@@ -134,7 +147,7 @@ def snapshot(
     return Snapshot(
         now=now,
         tz=TZ,
-        settings={**default_settings(), **(settings or {})},
+        settings={**default_settings(), **(dict.fromkeys(DEFAULT_ON_SWITCHES, False) if features_off else {}), **(settings or {})},
         states=states,
         attributes={"sensor.price": price},
         units={"sensor.charger_power": "W", "sensor.consumption": "W"},

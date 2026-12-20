@@ -312,7 +312,7 @@ One forecast type (*Settings → Forecasts → Forecast type*) is used for the h
 fallback prices alike, so the two tables can point at different types. Pick the one that is most accurate
 where it matters most to you: without solar, the house consumption is not used.
 
-With **Choose the forecast type automatically** on (off by default; the switch is in this section and under
+With **Choose the forecast type automatically** on (on by default; the switch is in this section and under
 *Settings → Forecasts*), the house consumption and km/kWh each use their own most accurate type instead, as
 which type is best can change over time (e.g. into winter):
 
@@ -366,7 +366,7 @@ figures come from the hourly statistics. The points are for reading only: the pl
 nothing else. A learned limit is a point in the graph as well as a line, so a single learned band is visible.
 
 With *Learn charge power by battery level* enabled, the planner applies the learned limit to price intervals that cross a
-trained band, while keeping the existing charger and site limits. The switch is off by default, and this
+trained band, while keeping the existing charger and site limits. The switch is on by default, and this
 estimate does not control the charger. Until a band has its own measurements, stable hourly long-term
 statistics give start values, marked 📊 in the table. They have no phase data, so they only count where the
 phase count is certain (a 1-phase charger, or above 3.8 kW on a 3-phase charger). Own measurements always win.
