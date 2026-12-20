@@ -17,21 +17,21 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "forced_charging_daily_battery_level": {"default": False},
     "allow_manual_charging_now": {"default": False},
     "allow_manual_charging_solar": {"default": False},
-    "solar_charging": {"default": False, "requires": "solar"},
+    "solar_charging": {"default": True, "requires": "solar"},
     # solar charging goes from 1 to 3 phases only when the surplus lasts (damp_solar_phases); on by default (user decision)
     "solar_phase_damping": {"default": True, "requires": "solar"},
     # solar charging waits before a stop for too little surplus (can buy grid power) and before the start after it; on by
     # default (user decision)
     "solar_start_stop_damping": {"default": True, "requires": "solar"},
     "cheap_grid_charging": {"default": False},
-    "learn_driving_distance": {"default": False, "requires": "ev"},
+    "learn_driving_distance": {"default": True, "requires": "ev"},
     "workplan_charging": {"default": False},
     # off: the plan counts on no driving on the days without work (on by default: that is what it always did)
     "offday_driving": {"default": True},
     # the plan uses the earlier of the entered and the learned departure and the later homecoming (engine/workplan.py)
     "learn_departure_time": {"default": False},
     # the plan's driving at the forecast outdoor temperature, never more km/kWh than learned (engine/temperature_efficiency.py)
-    "temperature_efficiency": {"default": False, "requires": "ev"},
+    "temperature_efficiency": {"default": True, "requires": "ev"},
     "trip_preheat": {"default": False},
     **{f"workday_{day}": {"default": False} for day in WEEKDAYS},
     **{f"preheat_{day}": {"default": False} for day in WEEKDAYS},
@@ -39,61 +39,204 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # the plan uses the continuously measured charging loss instead of the configured one
     "use_measured_charging_loss": {"default": False, "requires": "ev"},
     # also without a car integration (the virtual EV has its own learner, engine/soc_power.py)
-    "learn_soc_charge_power": {"default": False},
-    "powerwall_discharge_above_needed": {"default": False, "requires": "powerwall_level"},
+    "learn_soc_charge_power": {"default": True},
+    "powerwall_discharge_above_needed": {
+        "default": False,
+        "requires": "powerwall_level",
+    },
     # correct the price forecast with its measured bias (engine/analysis)
     "price_forecast_correction": {"default": True},
     # the house consumption and km/kWh use the forecast type that hit best lately (engine/analysis)
-    "auto_forecast_type": {"default": False},
+    "auto_forecast_type": {"default": True},
     # What-if smart charging days when what_if_day_selection is "selected": the day the car leaves
     **{f"what_if_day_{day}": {"default": False} for day in WEEKDAYS},
 }
 
 
-def _level(default: float, config: str | None = None, icon_min: int = 10) -> dict[str, Any]:
-    return {"min": icon_min, "max": 100, "step": 5, "mode": "box", "unit": "%", "default": default, "config": config}
+def _level(
+    default: float, config: str | None = None, icon_min: int = 10
+) -> dict[str, Any]:
+    return {
+        "min": icon_min,
+        "max": 100,
+        "step": 5,
+        "mode": "box",
+        "unit": "%",
+        "default": default,
+        "config": config,
+    }
 
 
 def _distance(config: str) -> dict[str, Any]:
-    return {"min": 0, "max": 500, "step": 5, "mode": "box", "unit": "{distance}", "default": 50.0, "config": config}
+    return {
+        "min": 0,
+        "max": 500,
+        "step": 5,
+        "mode": "box",
+        "unit": "{distance}",
+        "default": 50.0,
+        "config": config,
+    }
 
 
 NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
-    "preheat_minutes_before": {"min": 0, "max": 60, "step": 5, "mode": "slider", "unit": "min", "default": 0.0},
-    "typical_daily_distance": _distance("ev_car.typical_daily_distance_non_working_day"),
-    **{f"workday_distance_needed_{day}": _distance(f"ev_car.workday_distance_needed_{day}") for day in WEEKDAYS},
+    "preheat_minutes_before": {
+        "min": 0,
+        "max": 60,
+        "step": 5,
+        "mode": "slider",
+        "unit": "min",
+        "default": 0.0,
+    },
+    "typical_daily_distance": _distance(
+        "ev_car.typical_daily_distance_non_working_day"
+    ),
+    **{
+        f"workday_distance_needed_{day}": _distance(
+            f"ev_car.workday_distance_needed_{day}"
+        )
+        for day in WEEKDAYS
+    },
     "min_daily_battery_level": _level(30.0, "ev_car.min_daily_battery_level"),
     "min_trip_battery_level": _level(25.0, "ev_car.min_trip_battery_level"),
-    "min_charge_limit_battery_level": _level(50.0, "ev_car.min_charge_limit_battery_level"),
-    "max_recommended_charge_limit_battery_level": _level(90.0, "ev_car.max_recommended_charge_limit_battery_level"),
-    "very_cheap_grid_charging_max_battery_level": _level(70.0, "ev_car.very_cheap_grid_charging_max_battery_level"),
-    "ultra_cheap_grid_charging_max_battery_level": _level(90.0, "ev_car.ultra_cheap_grid_charging_max_battery_level"),
+    "min_charge_limit_battery_level": _level(
+        50.0, "ev_car.min_charge_limit_battery_level"
+    ),
+    "max_recommended_charge_limit_battery_level": _level(
+        90.0, "ev_car.max_recommended_charge_limit_battery_level"
+    ),
+    "very_cheap_grid_charging_max_battery_level": _level(
+        70.0, "ev_car.very_cheap_grid_charging_max_battery_level"
+    ),
+    "ultra_cheap_grid_charging_max_battery_level": _level(
+        90.0, "ev_car.ultra_cheap_grid_charging_max_battery_level"
+    ),
     # without a car integration the battery level the user enters, with one and
     # simulate_battery_level_while_charging the simulated level (engine/battery.py)
-    "battery_level": {"min": 0, "max": 100, "step": 1, "mode": "box", "unit": "%", "default": 0.0, "requires": "virtual_battery_level"},
-    "completed_battery_level": {"min": 0, "max": 100, "step": 1, "mode": "box", "unit": "%", "default": 100.0, "requires": "no_ev"},
-    "estimated_total_range": {"min": 0, "max": 1000, "step": 1, "mode": "box", "unit": "{distance}", "default": 0.0, "requires": "no_ev"},
-    "trip_charge_procent": {"min": 0, "max": 100, "step": 5, "mode": "slider", "unit": "%", "default": 0.0},
-    "trip_range_needed": {"min": 0, "max": 1000, "step": 5, "mode": "slider", "unit": "{distance}", "default": 0.0},
-    "full_charge_recommended": {"min": 0, "max": 60, "step": 1, "mode": "slider", "unit": "d", "default": 0.0},
-    "ev_charge_after_powerwall_battery_level": {"min": 0, "max": 100, "step": 1, "mode": "slider", "unit": "%", "default": 0.0, "config": "solar.ev_charge_after_powerwall_battery_level", "requires": "powerwall_level"},
-    "public_charging_session_cost": {"min": -2, "max": 5000, "step": 0.01, "mode": "box", "unit": "{valuta}", "default": 0.0, "requires": "public_charging"},
+    "battery_level": {
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "mode": "box",
+        "unit": "%",
+        "default": 0.0,
+        "requires": "virtual_battery_level",
+    },
+    "completed_battery_level": {
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "mode": "box",
+        "unit": "%",
+        "default": 100.0,
+        "requires": "no_ev",
+    },
+    "estimated_total_range": {
+        "min": 0,
+        "max": 1000,
+        "step": 1,
+        "mode": "box",
+        "unit": "{distance}",
+        "default": 0.0,
+        "requires": "no_ev",
+    },
+    "trip_charge_procent": {
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "mode": "slider",
+        "unit": "%",
+        "default": 0.0,
+    },
+    "trip_range_needed": {
+        "min": 0,
+        "max": 1000,
+        "step": 5,
+        "mode": "slider",
+        "unit": "{distance}",
+        "default": 0.0,
+    },
+    "full_charge_recommended": {
+        "min": 0,
+        "max": 60,
+        "step": 1,
+        "mode": "slider",
+        "unit": "d",
+        "default": 0.0,
+    },
+    "ev_charge_after_powerwall_battery_level": {
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "mode": "slider",
+        "unit": "%",
+        "default": 0.0,
+        "config": "solar.ev_charge_after_powerwall_battery_level",
+        "requires": "powerwall_level",
+    },
+    "public_charging_session_cost": {
+        "min": -2,
+        "max": 5000,
+        "step": 0.01,
+        "mode": "box",
+        "unit": "{valuta}",
+        "default": 0.0,
+        "requires": "public_charging",
+    },
     # 0 disables the Economy comparison with an ideal all-inclusive monthly charging fee
-    "subscription_monthly_price": {"min": 0, "max": 5000, "step": 0.01, "mode": "box", "unit": "{valuta}", "default": 0.0},
+    "subscription_monthly_price": {
+        "min": 0,
+        "max": 5000,
+        "step": 0.01,
+        "mode": "box",
+        "unit": "{valuta}",
+        "default": 0.0,
+    },
     # What-if Scenario A: the period and the battery level at the first plug-in (0 = read it from Home Assistant's history).
     # Its target is what_if_max_recommended_battery_level below (shared with Scenario B)
-    "what_if_days": {"min": 7, "max": 365, "step": 1, "mode": "box", "unit": "d", "default": 30.0},
-    "what_if_start_battery_level": {"min": 0, "max": 100, "step": 1, "mode": "box", "unit": "%", "default": 0.0},
+    "what_if_days": {
+        "min": 7,
+        "max": 365,
+        "step": 1,
+        "mode": "box",
+        "unit": "d",
+        "default": 30.0,
+    },
+    "what_if_start_battery_level": {
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "mode": "box",
+        "unit": "%",
+        "default": 0.0,
+    },
     # What-if Scenario B: the alternative daily homecoming reserve and maximum recommended level (0 = the live setting);
     # the maximum is also the level Smart and charging at once charge to in Scenario A
-    "what_if_min_daily_battery_level": {"min": 0, "max": 100, "step": 5, "mode": "box", "unit": "%", "default": 0.0},
-    "what_if_max_recommended_battery_level": {"min": 0, "max": 100, "step": 5, "mode": "box", "unit": "%", "default": 0.0},
+    "what_if_min_daily_battery_level": {
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "mode": "box",
+        "unit": "%",
+        "default": 0.0,
+    },
+    "what_if_max_recommended_battery_level": {
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "mode": "box",
+        "unit": "%",
+        "default": 0.0,
+    },
 }
 
 # the What-if settings only feed a simulation: changing one must not recalculate the live plan
 WHAT_IF_SETTING_KEYS = (
-    "what_if_days", "what_if_start_battery_level", "what_if_day_selection",
-    "what_if_min_daily_battery_level", "what_if_max_recommended_battery_level",
+    "what_if_days",
+    "what_if_start_battery_level",
+    "what_if_day_selection",
+    "what_if_min_daily_battery_level",
+    "what_if_max_recommended_battery_level",
     *(f"what_if_day_{day}" for day in WEEKDAYS),
 )
 
@@ -105,9 +248,15 @@ CHARGING_METHOD_FREMSYNET = "fremsynet"  # the price forecasts over the coming d
 CHARGING_METHOD_SMART = "smart"  # to the maximum recommended level in the cheapest hours before the next departure
 CHARGING_METHOD_WEEKLY = "weekly"  # optimal weekly charging
 CHARGING_METHOD_ALWAYS = "always"  # charge whenever plugged in, to the max recommended level, whatever the price
-CHARGING_METHOD_OFF = "off"  # charge nothing (only the manual charging switches still charge)
+CHARGING_METHOD_OFF = (
+    "off"  # charge nothing (only the manual charging switches still charge)
+)
 # the methods the plan books hours for; with the two others it books none (the control decides alone)
-PLANNING_METHODS = [CHARGING_METHOD_FREMSYNET, CHARGING_METHOD_SMART, CHARGING_METHOD_WEEKLY]
+PLANNING_METHODS = [
+    CHARGING_METHOD_FREMSYNET,
+    CHARGING_METHOD_SMART,
+    CHARGING_METHOD_WEEKLY,
+]
 CHARGING_METHODS = [*PLANNING_METHODS, CHARGING_METHOD_ALWAYS, CHARGING_METHOD_OFF]
 DEFAULT_CHARGING_METHOD = CHARGING_METHOD_FREMSYNET
 # Smart charges to the maximum recommended level before the next departure: the earliest of the work plan's and the trip's
@@ -116,10 +265,19 @@ SMART_DEFAULT_DEPARTURE_TIME = datetime.time(7)
 # the select settings that are shown with the charging rules, not as configuration
 PRIMARY_SELECT_SETTINGS = ("charging_method",)
 SELECT_SETTINGS: dict[str, dict[str, Any]] = {
-    "charging_method": {"options": CHARGING_METHODS, "default": DEFAULT_CHARGING_METHOD},
-    "forecast_type": {"options": FORECAST_TYPE_OPTIONS, "default": "EMA (Exponential Moving Average)"},
+    "charging_method": {
+        "options": CHARGING_METHODS,
+        "default": DEFAULT_CHARGING_METHOD,
+    },
+    "forecast_type": {
+        "options": FORECAST_TYPE_OPTIONS,
+        "default": "EMA (Exponential Moving Average)",
+    },
     # the days Scenario A charges "smart" on; the others are charged immediately in both calculations
-    "what_if_day_selection": {"options": ["all", "work_plan", "monday_friday", "weekend", "selected"], "default": "all"},
+    "what_if_day_selection": {
+        "options": ["all", "work_plan", "monday_friday", "weekend", "selected"],
+        "default": "all",
+    },
 }
 
 TIME_SETTINGS: dict[str, dict[str, Any]] = {
@@ -136,7 +294,13 @@ DATETIME_SETTINGS: dict[str, dict[str, Any]] = {
 # run_what_if: the What-if view's Scenario A (daily smart charging to the maximum recommended level)
 # run_what_if_settings: its Scenario B (the daily homecoming reserve and maximum recommended level)
 # run_what_if_no_solar: its Scenario D (the planned charging from the grid only, no solar)
-BUTTON_KEYS = ("enforce_planning", "trip_reset", "run_what_if", "run_what_if_settings", "run_what_if_no_solar")
+BUTTON_KEYS = (
+    "enforce_planning",
+    "trip_reset",
+    "run_what_if",
+    "run_what_if_settings",
+    "run_what_if_no_solar",
+)
 # only with a car integration (the charging loss is measured with its battery level)
 EV_BUTTON_KEYS = ("recalculate_charging_loss",)
 VIRTUAL_BUTTON_KEYS = ("reset_charging_curve",)  # only without a car integration

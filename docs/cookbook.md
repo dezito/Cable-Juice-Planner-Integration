@@ -31,7 +31,7 @@ Settings for typical setups.
 - While it charges, CJP counts the level up from the charger's kWh meter, also across hours and when it charges
   slowly; entering a level starts the count again from it, and unplugging ends it. Without an entered level the
   count starts at 0 %, and the departure notifications are not sent.
-- Cars charge slower near full. *Learn charge power by battery level* (off by default) lets the plan count on that,
+- Cars charge slower near full. *Learn charge power by battery level* (on by default) lets the plan count on that,
   learned [from finished charges](how-it-works.md#without-a-car-integration) with a 10 % safety margin on the power. It
   needs 3 finished charges, so let the car charge full now and then, and keep *Completed charging battery level* where
   the car really stops. The plan still starts from the virtual level, so enter it as exactly as you can. *Reset

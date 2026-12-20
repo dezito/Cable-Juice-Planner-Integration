@@ -41,7 +41,7 @@ def _run(hour: int, *, quarters: bool = False, **kwargs):
     now = datetime.datetime.combine(DAY, datetime.time(hour, 30))
 
     def snap() -> Snapshot:
-        result = snapshot(now, **kwargs)
+        result = snapshot(now, features_off=False, **kwargs)
         return _quarters(result) if quarters else result
 
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
@@ -79,6 +79,11 @@ SCENARIOS = {
     ),
 }
 
+# Locked with the default-on switches that every car has in their default state (snapshot(features_off=False)): learn_soc_charge_power
+# and auto_forecast_type. Only learn_soc_charge_power moves a scenario (fremsynet_quarters): the charge power by battery level moves
+# kWh between two charge quarters (25 01:30 2.49 -> 2.76, 25 04:30 2.36 -> 2.09), the total is the same. solar_charging,
+# learn_driving_distance and temperature_efficiency need solar or a car and are not in the settings of these scenarios (the engine reads
+# a missing switch as off), so their default is not covered by any scenario.
 EXPECTED: dict[str, dict] = {
     "fremsynet_hourly": {
         "action": "stop", "limit": None,
@@ -94,8 +99,8 @@ EXPECTED: dict[str, dict] = {
                    "23 03:30": (2.76, 0.68), "23 04:15": (2.76, 0.79), "23 04:30": (2.76, 0.69), "23 05:15": (2.76, 0.8),
                    "23 05:30": (2.76, 0.7), "23 06:15": (2.76, 0.81), "23 06:30": (2.76, 0.71), "24 00:30": (2.76, 0.82),
                    "24 01:30": (2.76, 0.83), "24 02:30": (2.76, 0.84), "24 03:30": (2.76, 0.85), "24 04:30": (2.08, 0.86),
-                   "25 00:30": (2.76, 1.05), "25 01:30": (2.49, 1.06), "25 02:30": (2.76, 1.07), "25 03:30": (2.76, 1.08),
-                   "25 04:30": (2.36, 1.09)},
+                   "25 00:30": (2.76, 1.05), "25 01:30": (2.76, 1.06), "25 02:30": (2.76, 1.07), "25 03:30": (2.76, 1.08),
+                   "25 04:30": (2.09, 1.09)},
     },
     "weekly_hourly": {
         "action": "stop", "limit": None,

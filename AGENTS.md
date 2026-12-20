@@ -1282,7 +1282,7 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   gives the entered times. The times the plan uses are part of the plan hash (`WORKPLAN_TIMES`). The learned values are
   shown as the attributes `learned_time` and `learned_days` of the `time` entities and in the Analysis section.
 - Adjust driving efficiency to temperature (`engine/temperature_efficiency.py`, switch `temperature_efficiency`, default
-  off, requires EV): only the planner converts km to battery % with the adjusted km/kWh, through the `*_for()` helpers in
+  on, requires EV): only the planner converts km to battery % with the adjusted km/kWh, through the `*_for()` helpers in
   `engine/battery.py` (a guard test in `tests/test_temperature_efficiency.py` lists the allowed callers); measurements,
   the range, the drive efficiency, the startup info and the What-if keep the learned km/kWh. Each learned
   `km_kwh_efficiency_db` entry is moved from the temperature of its analysis drive (ended within 600 s) to the forecast
@@ -1461,6 +1461,15 @@ not depend on the run being slow: wait for real conditions or real time, not a
 fixed number of `sleep(0)` yields. When calling the test venv's Python
 directly, put `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript
 import with `../ha-dev/dev.ps1 import-legacy` before adding the integration.
+
+Switches whose default was changed to on and that every car has (`DEFAULT_ON_SWITCHES` in `tests/test_engine.py`:
+`learn_soc_charge_power`, `auto_forecast_type`) are pinned off by `snapshot()` under the settings of a test, so a test that
+does not set them keeps the plan it locks. The others need a car, solar or a Powerwall and are only in the settings when a
+test sets them. A test of one of them sets it; a test of the default behaviour asks for `features_off=False`. The reference
+scenarios (`tests/test_reference_scenarios.py`) are the exception: they run with `features_off=False`, so they lock the plan
+with those two on. `solar_charging`, `learn_driving_distance` and `temperature_efficiency` are not in the settings of the engine
+tests (the engine reads a missing switch as off), so no scenario covers their default. When a default changes, measure each default-on switch alone before taking new values over, and write
+the reason next to `EXPECTED`.
 
 Home Assistant version for tests (user decision): tests always run against the
 newest released Home Assistant Core, not the production installation's version
