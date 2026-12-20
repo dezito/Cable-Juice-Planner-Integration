@@ -1,5 +1,24 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Wybierz samochód przy {charger}",
+      "message": "Do {charger} podłączono samochód, ale nie wiadomo który. Ładowanie jest zatrzymane, dopóki nie wybierzesz samochodu.",
+      "message_guest": "Do {charger} podłączono samochód. Ładowarka pobierała prąd podczas krótkiego ładowania próbnego, ale żaden z twoich samochodów się nie zgłosił, więc może to być auto gościa. Ładowanie jest zatrzymane, dopóki nie wybierzesz.",
+      "action": "Wybierz samochód",
+      "guest": "Auto gościa",
+      "selected": "Wybrano {car} na {charger}",
+      "selected_guest": "Auto gościa na {charger}: ładuj je ręcznymi przełącznikami {car}",
+      "assumed": "Brak odpowiedzi od godziny: na {charger} przyjęto {car}, bo zwykle to ono jest podłączone o tej porze tygodnia. To błąd? Wybierz auto na liście wyboru",
+      "assumed_away": "Na {charger} przyjęto {car}: pozostałe auta są poza domem lub podłączone do innej ładowarki. To błąd? Wybierz auto na liście wyboru",
+      "guest_moved": "Znaleziono {car} przy {found}. Auto gościa przy {charger} jest dalej ładowane ręcznymi przełącznikami {substitute}."
+    },
+    "charger_upgrade": {
+      "car_line": "- **{car}** – ładowarka: {charger}; kopia zapasowa: {backup}",
+      "pending": "jeszcze niepołączony (samochód potrzebuje wszystkich czujników ładowarki)",
+      "no_backup": "brak (nie udało się jej wykonać, zobacz log)",
+      "notification_title": "Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek",
+      "notification_message": "Aktualizacja zamieniła Twoją konfigurację automatycznie. Samochód z własną ładowarką nie wymaga od Ciebie niczego.\n\n**Co zostało zrobione**\n{cars}\n\nCo nowego i jak ponownie skonfigurować automatyzacje, opisuje wpis *Cable Juice Planner: Twoja konfiguracja została zamieniona na osobne wpisy ładowarek* w **Ustawienia → System → Problemy**."
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "km/kWh",
@@ -431,7 +450,8 @@
       "calculated": "Straty ładowania obliczone na {percentage}%",
       "failed": "Nie udało się obliczyć strat ładowania",
       "failed_title": "Błąd",
-      "meter_changed": "Licznik kWh ładowarki został zmieniony. Uruchom obliczanie ponownie."
+      "meter_changed": "Licznik kWh ładowarki został zmieniony. Uruchom obliczanie ponownie.",
+      "other_charger": "Straty \u0142adowania s\u0105 mierzone tylko na domy\u015blnej \u0142adowarce samochodu. Uruchom obliczanie, gdy samoch\u00f3d jest przy niej."
     },
     "site": {
       "limited": "Rozdział mocy: {amps} A na {phases} fazach",
@@ -695,7 +715,7 @@
     "charging_loss": "Obliczanie straty ładowania – najlepszy wynik przy ładowaniu od niskiego poziomu (np. 10 %) do 100 %:\n1. Rozładuj auto jak najbardziej (maks. 20 %).\n2. Ustaw żądany limit ładowania w aucie i Maksymalny zalecany limit ładowania (teraz {max_recommended_charge_limit_battery_level} %, co najmniej 90 %).\n3. Włącz Obliczanie straty ładowania i pozwól autu zgłosić pełne naładowanie.\n4. Wynik zostanie automatycznie zapisany w opcjach i dostaniesz powiadomienie.\n• Użyj zmierzonej straty ładowania: tylko z integracją samochodu. Plan używa mierzonej na bieżąco straty ładowania (patrz Analiza) zamiast ustawionej. Bez pomiarów używana jest ustawiona.",
     "cheap_limits": "Poziom ładowania przy tanich cenach:\n• Bardzo tanio: gdy cena jest najwyżej równa średniej najtańszych znanych cen nadchodzącego tygodnia, ładuj do {very_cheap_grid_charging_max_battery_level} %.\n• Ekstremalnie tanio: gdy cena jest jeszcze o 25 % niższa, ładuj do {ultra_cheap_grid_charging_max_battery_level} %.\nUżywane przez zaplanowane godziny ładowania w tych cenach i zawsze, gdy włączone jest \"Ładuj przy tanim prądzie\". W godzinach, w których według planu auto jest w pracy lub w podróży, ładowanie nie jest planowane.",
     "battery_levels": "Ustawienia poziomu baterii:\n• Minimalny dzienny poziom baterii ({min_daily_battery_level} %): po powrocie z pracy lub codziennej jazdy.\n• Minimalny poziom baterii w podróży ({min_trip_battery_level} %): po powrocie z podróży.\n• Minimalny limit ładowania ({min_charge_limit_battery_level} %): najniższy limit ładowania, na jaki pozwala auto.\n• Maksymalny zalecany limit ładowania ({max_recommended_charge_limit_battery_level} %): zalecenie producenta.",
-    "preheat": "Podgrzewanie auta przed wyjazdem do pracy i w podróż:\n• Podgrzej X minut przed ({preheat_minutes_before} min): na tyle przed wyjazdem zaczyna się podgrzewanie; 0 min je wyłącza. Przy mrozie czas jest dwukrotnie dłuższy.\n• Kiedy: dni pracy wybiera się przełącznikiem podgrzewania danego dnia tygodnia w sekcji Plan pracy, podróże przełącznikiem podgrzewania podróży w sekcji Podróż na stronie Przegląd.\n• Wymaga: Ładowanie wg planu pracy jest włączone (także dla podróży), a auto jest w domu i podłączone do ładowarki.\n• Wykonuje: sekcja Preheating and wake-up blueprintu sterowania ładowarką albo własna automatyzacja na zdarzenie ev_request auta (nie obie).",
+    "preheat": "Podgrzewanie auta przed wyjazdem do pracy i w podróż:\n• Podgrzej X minut przed ({preheat_minutes_before} min): na tyle przed wyjazdem zaczyna się podgrzewanie; 0 min je wyłącza. Przy mrozie czas jest dwukrotnie dłuższy.\n• Kiedy: dni pracy wybiera się przełącznikiem podgrzewania danego dnia tygodnia w sekcji Plan pracy, podróże przełącznikiem podgrzewania podróży w sekcji Podróż na stronie Przegląd.\n• Wymaga: Ładowanie wg planu pracy jest włączone (także dla podróży), a auto jest w domu i podłączone do ładowarki.\n• Wykonuje: sekcja Preheating and wake-up blueprintu samochodu (Cable Juice Planner - car) albo własna automatyzacja na zdarzenie ev_request auta (nie obie).",
     "powerwall": "Ustawienia baterii domowej:\n• Nadwyżka słoneczna ładuje auto dopiero, gdy bateria domowa jest powyżej limitu (teraz {ev_charge_after_powerwall_battery_level} %).\n• Użyj baterii domowej dla auta: wymaga włączonego ładowania słonecznego i rozładowania baterii domowej powyżej potrzeb; używana jest tylko energia powyżej limitu.\nUtwórz automatyzację, która blokuje rozładowanie baterii domowej podczas ładowania auta i zezwala na nie tylko, gdy przełącznik jest włączony, a bateria jest powyżej limitu.",
     "virtual_ev": "Wirtualne EV (bez integracji auta):\n• Wirtualny poziom baterii EV: ustaw aktualny poziom baterii auta przy podłączaniu.\n• Poziom baterii po zakończeniu ładowania: poziom, przy którym auto kończy ładowanie.\n• Wirtualny maksymalny zasięg EV: realistyczny maksymalny zasięg auta.",
     "simulated_battery_level": "Symulowany poziom baterii (auto wolno aktualizuje poziom baterii):\n• Poziom baterii auta: wartość ostatnio zgłoszona przez auto.\n• Symulowany poziom baterii: ostatnia wartość auta plus to, co licznik kWh ładowarki naliczył od tego czasu, po odjęciu strat ładowania. Plan i akcje ładowarki używają tej wartości.\n• Gdy auto zgłosi nowy poziom baterii, symulacja jest korygowana do wartości auta (może więc lekko skoczyć) i dalej rośnie od tego miejsca.\n• Możesz sam wpisać rzeczywisty poziom baterii auta w Symulowany poziom baterii, np. przy podłączaniu, gdy wartość auta jest opóźniona. Symulacja rośnie dalej od tej wartości, aż auto zgłosi nową. Przy podłączeniu powiadomienie zapyta, czy wartość się zgadza.\n• Symulacja zatrzymuje się 1 % poniżej limitu ładowania auta, aby to auto potwierdziło zakończenie ładowania.\n• Jeśli przy każdej korekcie mocno skacze, strata ładowania jest źle ustawiona: zmierz ją w sekcji Strata ładowania.\nWłączasz i wyłączasz w opcjach integracji w sekcji Auto - czujniki.",
@@ -734,6 +754,11 @@
     "battery_chart_title": "Bateria i plan ładowania",
     "battery_level": "Poziom baterii",
     "planned_charging": "Planowane ładowanie",
+    "section_chargers": "Ładowarka",
+    "help_chargers": "Pokazuje ładowarki przypisane do tego samochodu. Każda ładowarka ma własny wpis w Ustawienia → Urządzenia oraz usługi → Cable Juice Planner, gdzie można zmienić jej czujniki i limity. Samochody z tymi samymi czujnikami ładowarki współdzielą ją: podłączony jest rozpoznawany po swoim czujniku kabla i lokalizacji albo wybierasz go na ładowarce. Dopóki nie jest znany, ładowanie jest zatrzymane. Samochód może korzystać z kilku ładowarek w domu: wybierz je w opcjach ładowarki samochodu. Planuje z domyślną ładowarką i przejmuje czujniki oraz limity innej, dopóki jest do niej podłączony. Każdej ładowarce daj osobną automatyzację z jej czujnikiem akcji. Gdy do ładowarki podłączono auto gościa, ładowarka jest tu pokazana: auto wybrane tam ostatnio ładuje wtedy gościa tylko swoimi przełącznikami ręcznymi i nic sobie nie planuje. Gdy ładowarka czeka, aż wybierzesz podłączone auto (pytanie na telefonie), jest tu pokazana z linkiem do wyboru auta. Zanim zapyta, gdy samochody mają czas się zgłosić, pokazuje, że auto jest ustalane. Ta sama linia jest pod statusem na przeglądzie.",
+    "guest_on": "Auto gościa podłączone do:",
+    "choose_car_on": "Które auto jest podłączone? Wybierz je przy:",
+    "finding_car_on": "Ustalam, które auto jest podłączone przy:",
     "section_charger_test": "Przetestuj moją automatyzację ładowarki",
     "section_price_check": "Kontrola cen",
     "price_check_show": "Pokaż kontrolę cen",
@@ -1053,6 +1078,7 @@
     "drive_temperature_no_data": "Za mało przejazdów z temperaturą – potrzeba co najmniej 5 przejazdów w różnych temperaturach",
     "drive_temperature_title": "{distance_kwh} w zależności od temperatury zewnętrznej",
     "drive_temperature_drives": "Przejazdy",
+    "drive_temperature_wh": "Wh/{distance}",
     "drive_temperature_bins": "Średnia na 5 °C",
     "drive_temperature_plan_off": "**Dostosuj efektywność jazdy do temperatury** jest wyłączone: plan używa wyuczonej {distance_kwh} dla każdej jazdy.",
     "drive_temperature_plan_waiting": "**Dostosuj efektywność jazdy do temperatury** jest włączone, ale plan używa wyuczonej {distance_kwh}:",
@@ -1114,7 +1140,7 @@
     "section_capacity": "Pojemność baterii",
     "capacity_title": "kWh z ładowarki na 1 % w miesiącu",
     "capacity_explain": "*Jeśli wartość z latami spada, bateria mieści mniej: mniej kWh wypełnia 1 % (albo spadła strata ładowania). Jeśli rośnie, wzrosła strata ładowania. Zimą jest wyższa, bo auto zużywa energię na ogrzewanie baterii. Porównuj więc ten sam miesiąc rok do roku i tę samą grupę mocy.*\n\nKarty zoomu pod wykresem wybierają 3, 6 lub 12 miesięcy.",
-    "drive_temperature_explain": "*Każda jazda od odłączenia do ponownego podłączenia, z temperaturą zewnętrzną (średnia, gdy auta nie było) i {distance_kwh} z licznika kilometrów i poziomu baterii (z rozmiarem baterii ustawionym w CJP). Pomarańczowa linia to średnia na 5 °C. Trend pokazuje, jak {distance_kwh} zmienia się na stopień i ile kosztuje zimno. Jazdy poniżej 5 {distance} lub poniżej 2 % baterii są pomijane. Za pierwszym razem jazdy są odczytywane z historii Home Assistant (ostatnie dni), potem zapisywana jest każda jazda. Gdy **Dostosuj efektywność jazdy do temperatury** jest włączone, tabela poniżej pokazuje {distance_kwh}, której plan używa dla każdej planowanej jazdy przy jej prognozowanej temperaturze, obok wyuczonej, lub dlaczego używana jest wyuczona (przełącznik i jego zasady: Ustawienia, Uczenie).*\n\nWykres ma znacznik *Dziś x °C* przy aktualnej temperaturze na zewnątrz. Punkty mają przerywaną linię trendu z nachyleniem na stopień jako etykietą.",
+    "drive_temperature_explain": "*Każda jazda od odłączenia do ponownego podłączenia, z temperaturą zewnętrzną (średnia, gdy auta nie było) i {distance_kwh} z licznika kilometrów i poziomu baterii (z rozmiarem baterii ustawionym w CJP). Pomarańczowa linia to średnia na 5 °C. Trend pokazuje, jak {distance_kwh} zmienia się na stopień i ile kosztuje zimno. Jazdy poniżej 5 {distance} lub poniżej 2 % baterii są pomijane. Za pierwszym razem jazdy są odczytywane z historii Home Assistant (ostatnie dni), potem zapisywana jest każda jazda. Gdy **Dostosuj efektywność jazdy do temperatury** jest włączone, tabela poniżej pokazuje {distance_kwh}, której plan używa dla każdej planowanej jazdy przy jej prognozowanej temperaturze, obok wyuczonej, lub dlaczego używana jest wyuczona (przełącznik i jego zasady: Ustawienia, Uczenie).*\n\nWykres ma znacznik *Dziś x °C* przy aktualnej temperaturze na zewnątrz. Punkty mają przerywaną linię trendu z nachyleniem na stopień jako etykietą. Tabele i wykres pokazują {distance_kwh} także jako Wh/{distance}: jaśniejsza linia na prawej osi to średnia na 5 °C, a przejazd pokazuje obie wartości w podpowiedzi.",
     "departures_explain": "*Przy każdym wyjeździe z planu pracy poziom baterii, z jakim auto odjechało, jest porównywany z wymaganiem: jazda dnia plus dzienne minimum (✅ = spełnione). Cel planu to poziom, do którego plan dążył przed pracą. Zapisywane są tylko wyjazdy od teraz (dawne plany nie są przechowywane), pokazano ostatnie 14.*",
     "planned_explain": "*Każdego wieczoru o 23:59 zapisywane są kWh, które plan chce naładować następnego dnia. Tutaj porównuje się je z tym, co faktycznie naładowano tego dnia. Poza planem = ładowanie ręczne, ładowanie z powodu niskiej baterii i inne ładowanie. Ładowanie publiczne nie jest liczone. Ładowanie metodą Zawsze ładuj liczy się jako naładowane, ale ani jako plan, ani jako poza planem.*\n\nNad słupkami są wskaźniki dla ostatniego pełnego dnia, zmiana względem dnia wcześniej i mały wykres. Karty zoomu pod wykresem wybierają 7, 14 lub 30 dni.",
     "section_price_forecast": "Prognoza cen",

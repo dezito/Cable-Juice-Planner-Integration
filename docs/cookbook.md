@@ -81,6 +81,8 @@ worth `fixed price − spot price` – negative when the spot price is above the
 
 The home battery shouldn't be drained into the car – unless there is energy to spare.
 
+Cable Juice Planner 2.0 gives every charger an entry of its own: BattMind knows those from version 1.3.4.
+
 1. CJP setup → **House and home battery:** the home battery's level and power.
 2. CJP settings: *Charge EV after home battery minimum level* (e.g. 80 %) and, if the car may use the
    home battery's surplus, *Home battery surplus to EV*.

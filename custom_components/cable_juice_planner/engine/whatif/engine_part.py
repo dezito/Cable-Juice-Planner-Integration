@@ -383,7 +383,8 @@ class WhatIf:
         estimated: the starts of the connections that are estimates (their edges are only known to about two hours)."""
         battery = self.config["ev_car"].get("battery_size")
         rows = history_rows(
-            self.charging_history_db, self._economy_ts, float(battery) if isinstance(battery, (int, float)) and not isinstance(battery, bool) else None,
+            {key: value for key, value in self.charging_history_db.items() if not (isinstance(value, dict) and value.get("guest"))},
+            self._economy_ts, float(battery) if isinstance(battery, (int, float)) and not isinstance(battery, bool) else None,
             price_scale(self.config),
         )
         # every measured connection takes part in the allocation, also the ones the comparison leaves out (before the period,

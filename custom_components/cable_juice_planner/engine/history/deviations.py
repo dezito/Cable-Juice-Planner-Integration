@@ -62,6 +62,8 @@ class HistoryDeviations:
         """A session that ended: its entry of the charging history (the session holds its type and the flags of its hour).
         What was counted is kept on the entry (``deviation``), so a session that is opened again (a restart or a reload in the
         same hour continues the last session) and ends again changes the count by the difference, never counts twice."""
+        if entry.get("guest"):
+            return  # a guest's charge is no deviation of this car
         try:
             session = entry.get("charging_session") if isinstance(entry.get("charging_session"), dict) else {}
             kind = deviation_kind(session.get("charging_type") or entry.get("charging_type"), session.get("data"))

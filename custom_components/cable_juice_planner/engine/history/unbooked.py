@@ -73,6 +73,8 @@ class HistoryUnbooked:
         of the last entry (the next planned hour) takes the seconds in between itself, as before. True when an entry was
         added. Never raises."""
         try:
+            if self.charger_elsewhere():
+                return False  # a shared charger: what the meter counts now is another car's
             self.sync_charger_meter_source()
             return self._book_unbooked_charging(force, at_session_start)
         except Exception as err:  # noqa: BLE001
@@ -199,7 +201,7 @@ class HistoryUnbooked:
         entry = {
             "ended": ended.strftime("%H:%M"),
             "emoji": emoji_sorting(emoji_update_local_energy(emojis=emoji, kwh_from_local_energy=local, solar_kwh_of_local_energy=solar_kwh, powerwall_kwh_of_local_energy=powerwall_kwh)),
-            "percentage": round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
+            "percentage": 0.0 if self.charger_guest() else round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
             "kWh": round(kwh, 3),
             "kWh_from_public": 0.0,
             "kWh_from_grid": round(max(kwh - local, 0.0), 3),
@@ -213,6 +215,7 @@ class HistoryUnbooked:
             "end_charger_meter": meter,
             "charging_type": charging_type,
             "booked_late": True,
+            **({"guest": True} if self.charger_guest() else {}),
         }
         # the car does not move while it charges, but it drove after the last entry: the odometer now when this is booked soon
         # after the charging, else the one of the entry before
@@ -221,7 +224,8 @@ class HistoryUnbooked:
         if odometer:
             entry["odometer"] = int(odometer)
         db[key] = entry
-        self.record_entry_deviation(key, entry, flags)  # for the monthly summary (deviations.py)
+        if not self.charger_guest():  # a guest's charge is no deviation of this car (deviations.py)
+            self.record_entry_deviation(key, entry, flags)  # for the monthly summary (deviations.py)
         self._unbooked_judged = None
         self._unbooked_floor = None
         _LOGGER.info("Booked %.2f kWh that no session booked (%s) at %s: %.3f/kWh, %.2f", kwh, how, key, price, kwh * price)

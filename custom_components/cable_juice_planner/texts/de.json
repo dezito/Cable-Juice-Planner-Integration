@@ -1,5 +1,24 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Fahrzeug an {charger} wählen",
+      "message": "An {charger} ist ein Fahrzeug angesteckt, aber nicht erkennbar welches. Das Laden ist gestoppt, bis du das Fahrzeug wählst.",
+      "message_guest": "An {charger} ist ein Fahrzeug angesteckt. Die Ladestation hat bei einer kurzen Probeladung Strom gezogen, aber keines deiner Fahrzeuge hat sich gemeldet, es kann also ein Gastauto sein. Das Laden ist gestoppt, bis du wählst.",
+      "action": "Fahrzeug wählen",
+      "guest": "Gastauto",
+      "selected": "{car} an {charger} gewählt",
+      "selected_guest": "Gastauto an {charger}: mit den manuellen Schaltern von {car} laden",
+      "assumed": "Seit einer Stunde keine Antwort: An {charger} wird {car} angenommen, weil dieses Auto zu dieser Zeit der Woche meistens angeschlossen ist. Falsch? Das Auto in der Auswahl ändern",
+      "assumed_away": "An {charger} wird {car} angenommen: die anderen Autos sind nicht zu Hause oder an einer anderen Ladestation angeschlossen. Falsch? Das Auto in der Auswahl ändern",
+      "guest_moved": "{car} wurde an {found} gefunden. Das Gastauto an {charger} wird mit den manuellen Schaltern von {substitute} weitergeladen."
+    },
+    "charger_upgrade": {
+      "car_line": "- **{car}** – Ladestation: {charger}; Backup: {backup}",
+      "pending": "noch nicht verknüpft (das Auto braucht alle seine Ladestations-Sensoren)",
+      "no_backup": "keines (es ließ sich nicht erstellen, siehe Protokoll)",
+      "notification_title": "Cable Juice Planner: Deine Einrichtung wurde auf Ladestationen umgestellt",
+      "notification_message": "Das Update hat deine Einrichtung automatisch umgestellt. Ein Auto mit eigener Ladestation braucht nichts von dir.\n\n**Was gemacht wurde**\n{cars}\n\nWas neu ist und wie du die Automatisierungen neu einrichtest, steht in der Reparatur *Cable Juice Planner: Deine Einrichtung wurde auf Ladestationen umgestellt* unter **Einstellungen → System → Reparaturen**."
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",
@@ -431,7 +450,8 @@
       "calculated": "Ladeverlust berechnet auf {percentage}%",
       "failed": "Berechnung des Ladeverlusts fehlgeschlagen",
       "failed_title": "Fehler",
-      "meter_changed": "Der kWh-Zähler der Wallbox wurde gewechselt. Starte die Berechnung erneut."
+      "meter_changed": "Der kWh-Zähler der Wallbox wurde gewechselt. Starte die Berechnung erneut.",
+      "other_charger": "Der Ladeverlust wird nur an der Standard-Ladestation des Fahrzeugs gemessen. Starte die Berechnung, wenn das Fahrzeug dort ist."
     },
     "site": {
       "limited": "Lastverteilung: {amps} A auf {phases} Phase(n)",
@@ -695,7 +715,7 @@
     "charging_loss": "Ladeverlust berechnen – das beste Ergebnis beim Laden von einem niedrigen Stand (z. B. 10 %) auf 100 %:\n1. Das Auto so weit wie möglich entladen (max. 20 %).\n2. Das gewünschte Ladelimit im Auto und das Maximal empfohlene Ladelimit setzen (jetzt {max_recommended_charge_limit_battery_level} %, mindestens 90 %).\n3. Ladeverlust berechnen einschalten und das Auto melden lassen, wenn es voll ist.\n4. Das Ergebnis wird automatisch in den Optionen gespeichert, und du bekommst eine Benachrichtigung.\n• Gemessenen Ladeverlust nutzen: nur mit Fahrzeugintegration. Der Plan rechnet mit dem laufend gemessenen Ladeverlust (siehe Analyse) statt mit dem eingestellten. Ohne Messungen wird der eingestellte genutzt.",
     "cheap_limits": "Ladestand bei günstigen Preisen:\n• Sehr günstig: liegt der Preis höchstens beim Durchschnitt der günstigsten bekannten Preise der kommenden Woche, wird bis {very_cheap_grid_charging_max_battery_level} % geladen.\n• Extrem günstig: ist der Preis noch 25 % niedriger, wird bis {ultra_cheap_grid_charging_max_battery_level} % geladen.\nGenutzt von geplanten Ladestunden zu diesen Preisen, und immer, wenn \"Bei günstigem Strom laden\" eingeschaltet ist. In den Stunden, in denen das Auto laut Plan bei der Arbeit oder unterwegs ist, wird nicht geplant.",
     "battery_levels": "Einstellungen für den Akkustand:\n• Täglicher Akkustand bei Heimkehr ({min_daily_battery_level} %): bei der Rückkehr von der Arbeit oder täglichen Fahrten.\n• Akkustand bei Heimkehr von einer Fahrt ({min_trip_battery_level} %): bei der Heimkehr von einer Fahrt.\n• Minimale Ladegrenze des EV ({min_charge_limit_battery_level} %): das niedrigste Ladelimit, das das Auto erlaubt.\n• Max. empfohlene Ladegrenze des EV ({max_recommended_charge_limit_battery_level} %): die Empfehlung des Herstellers.",
-    "preheat": "Vorheizen des Autos vor der Abfahrt zur Arbeit und zu Fahrten:\n• Vorheizen X Min vorher ({preheat_minutes_before} Min.): so lange vor der Abfahrt beginnt das Vorheizen; 0 Min. schaltet es aus. Bei Frost verdoppelt sich die Zeit.\n• Wann: Arbeitstage wählst du mit dem Vorheiz-Schalter des jeweiligen Wochentags unter Arbeitsplan, Fahrten mit dem Vorheiz-Schalter der Fahrt unter Fahrt in der Übersicht.\n• Voraussetzung: Arbeitsplan-Laden ist eingeschaltet (auch für Fahrten), und das Auto ist zu Hause und am Lader angeschlossen.\n• Ausgeführt von: dem Abschnitt Preheating and wake-up des Blueprints zur Ladesteuerung oder einer eigenen Automation auf das ev_request-Ereignis des Autos (nicht beides).",
+    "preheat": "Vorheizen des Autos vor der Abfahrt zur Arbeit und zu Fahrten:\n• Vorheizen X Min vorher ({preheat_minutes_before} Min.): so lange vor der Abfahrt beginnt das Vorheizen; 0 Min. schaltet es aus. Bei Frost verdoppelt sich die Zeit.\n• Wann: Arbeitstage wählst du mit dem Vorheiz-Schalter des jeweiligen Wochentags unter Arbeitsplan, Fahrten mit dem Vorheiz-Schalter der Fahrt unter Fahrt in der Übersicht.\n• Voraussetzung: Arbeitsplan-Laden ist eingeschaltet (auch für Fahrten), und das Auto ist zu Hause und am Lader angeschlossen.\n• Ausgeführt von: dem Abschnitt Preheating and wake-up des Auto-Blueprints (Cable Juice Planner - car) oder einer eigenen Automation auf das ev_request-Ereignis des Autos (nicht beides).",
     "powerwall": "Einstellungen für den Hausakku:\n• Der Solarüberschuss lädt das Auto erst, wenn der Hausakku über der Grenze liegt (jetzt {ev_charge_after_powerwall_battery_level} %).\n• Hausakku für das Auto nutzen: braucht eingeschaltetes Solarladen und Hausakku-Entladung über Bedarf; nur Energie über der Grenze wird genutzt.\nErstelle eine Automation, die das Entladen des Hausakkus sperrt, während das Auto lädt, und es nur erlaubt, wenn der Schalter an ist und der Akku über der Grenze liegt.",
     "virtual_ev": "Virtuelles E-Auto (ohne Auto-Integration):\n• Virtueller EV-Akkustand: gib beim Anstecken den aktuellen Akkustand des Autos ein.\n• Akkustand bei abgeschlossenem Laden: der Stand, bei dem das Auto aufhört.\n• Virtuelle EV-Max-Reichweite: die realistische maximale Reichweite des Autos.",
     "simulated_battery_level": "Simulierter Akkustand (das Auto aktualisiert den Akkustand langsam):\n• Akkustand des Autos: der Wert, den das Auto zuletzt gemeldet hat.\n• Simulierter Akkustand: der letzte Wert des Autos plus das, was der kWh-Zähler des Ladegeräts seitdem gezählt hat, abzüglich Ladeverlust. Plan und Ladeaktionen verwenden diesen.\n• Meldet das Auto einen neuen Akkustand, wird die Simulation auf den Wert des Autos korrigiert (sie kann daher etwas springen) und steigt von dort weiter.\n• Du kannst den richtigen Akkustand des Autos selbst in Simulierter Akkustand eingeben, z. B. beim Anstecken, wenn der Wert des Autos hinterherhinkt. Die Simulation steigt von dort weiter, bis das Auto einen neuen Wert meldet. Beim Anstecken fragt eine Benachrichtigung, ob der Wert stimmt.\n• Die Simulation erreicht höchstens 1 % unter dem Ladelimit des Autos, damit das Auto selbst bestätigt, dass das Laden fertig ist.\n• Springt sie bei jeder Korrektur stark, stimmt der Ladeverlust nicht: miss ihn unter Ladeverlust.\nEin- und ausschalten in den Optionen der Integration unter E-Auto - Sensoren.",
@@ -734,6 +754,11 @@
     "battery_chart_title": "Akku und Ladeplan",
     "battery_level": "Akkustand",
     "planned_charging": "Geplantes Laden",
+    "section_chargers": "Ladestation",
+    "help_chargers": "Zeigt die Ladestationen, denen dieses Fahrzeug zugeordnet ist. Jede Ladestation hat einen eigenen Eintrag unter Einstellungen → Geräte & Dienste → Cable Juice Planner, wo ihre Sensoren und Grenzen geändert werden können. Fahrzeuge mit denselben Ladesensoren teilen sich eine Ladestation: Das angesteckte wird über seinen Kabelsensor und Standort erkannt, oder du wählst es an der Ladestation. Bis es bekannt ist, ist das Laden gestoppt. Ein Fahrzeug kann zu Hause mehrere Ladestationen nutzen: Wähle sie in den Ladestations-Optionen des Fahrzeugs. Es plant mit seiner Standard-Ladestation und übernimmt die Sensoren und Grenzen einer anderen, solange es dort angesteckt ist. Gib jeder Ladestation eine eigene Automation mit deren Aktionssensor. Ist an einer Ladestation ein Gastauto angeschlossen, steht sie hier: das zuletzt dort gewählte Auto lädt den Gast dann nur mit seinen manuellen Schaltern und plant sich selbst nicht. Wartet eine Ladestation darauf, dass du das angesteckte Fahrzeug wählst (die Frage auf dem Handy), steht sie hier mit einem Link zur Auswahl. Bevor sie fragt, während den Fahrzeugen Zeit zum Melden bleibt, steht hier, dass das Fahrzeug ermittelt wird. Dieselbe Zeile steht unter dem Status in der Übersicht.",
+    "guest_on": "Gastauto angeschlossen an:",
+    "choose_car_on": "Welches Fahrzeug ist angesteckt? Wähle es an:",
+    "finding_car_on": "Welches Fahrzeug angesteckt ist, wird ermittelt an:",
     "section_charger_test": "Meine Ladeautomation testen",
     "section_price_check": "Preisprüfung",
     "price_check_show": "Preisprüfung anzeigen",
@@ -1053,6 +1078,7 @@
     "drive_temperature_no_data": "Noch zu wenige Fahrten mit Temperatur – mindestens 5 Fahrten bei verschiedenen Temperaturen sind nötig",
     "drive_temperature_title": "{distance_kwh} nach Außentemperatur",
     "drive_temperature_drives": "Fahrten",
+    "drive_temperature_wh": "Wh/{distance}",
     "drive_temperature_bins": "Durchschnitt pro 5 °C",
     "drive_temperature_plan_off": "**Fahreffizienz an die Temperatur anpassen** ist aus: Der Plan nutzt für jede Fahrt die gelernte {distance_kwh}.",
     "drive_temperature_plan_waiting": "**Fahreffizienz an die Temperatur anpassen** ist an, aber der Plan nutzt die gelernte {distance_kwh}:",
@@ -1114,7 +1140,7 @@
     "section_capacity": "Akkukapazität",
     "capacity_title": "kWh vom Lader pro 1 % und Monat",
     "capacity_explain": "*Sinkt der Wert über die Jahre, fasst der Akku weniger: weniger kWh füllen 1 % (oder der Ladeverlust ist gesunken). Steigt er, ist der Ladeverlust gestiegen. Im Winter ist er höher, weil das Auto Energie zum Heizen des Akkus braucht. Vergleiche deshalb denselben Monat Jahr für Jahr und dieselbe Leistungsgruppe.*\n\nZoom-Reiter unter dem Diagramm wählen 3, 6 oder 12 Monate.",
-    "drive_temperature_explain": "*Jede Fahrt vom Abstecken bis zum erneuten Anstecken, mit der Außentemperatur (Mittelwert, während das Auto weg war) und {distance_kwh} aus Kilometerzähler und Akkustand (mit der in CJP eingestellten Akkugröße). Die orange Linie ist der Durchschnitt pro 5 °C. Der Trend zeigt, wie sich {distance_kwh} pro Grad ändert und was die Kälte kostet. Fahrten unter 5 {distance} oder unter 2 % Akku werden ausgelassen. Beim ersten Mal werden die Fahrten aus dem Verlauf von Home Assistant (die letzten Tage) gelesen, danach wird jede Fahrt gespeichert. Ist **Fahreffizienz an die Temperatur anpassen** an, zeigt die Tabelle unten die {distance_kwh}, die der Plan für jede geplante Fahrt bei ihrer vorhergesagten Temperatur nutzt, neben der gelernten, oder warum die gelernte genutzt wird (der Schalter und seine Regeln: Einstellungen, Lernen).*\n\nDas Diagramm hat eine Markierung *Heute x °C* bei der aktuellen Außentemperatur. Die Punkte haben eine gestrichelte Trendlinie mit der Steigung pro Grad als Etikett.",
+    "drive_temperature_explain": "*Jede Fahrt vom Abstecken bis zum erneuten Anstecken, mit der Außentemperatur (Mittelwert, während das Auto weg war) und {distance_kwh} aus Kilometerzähler und Akkustand (mit der in CJP eingestellten Akkugröße). Die orange Linie ist der Durchschnitt pro 5 °C. Der Trend zeigt, wie sich {distance_kwh} pro Grad ändert und was die Kälte kostet. Fahrten unter 5 {distance} oder unter 2 % Akku werden ausgelassen. Beim ersten Mal werden die Fahrten aus dem Verlauf von Home Assistant (die letzten Tage) gelesen, danach wird jede Fahrt gespeichert. Ist **Fahreffizienz an die Temperatur anpassen** an, zeigt die Tabelle unten die {distance_kwh}, die der Plan für jede geplante Fahrt bei ihrer vorhergesagten Temperatur nutzt, neben der gelernten, oder warum die gelernte genutzt wird (der Schalter und seine Regeln: Einstellungen, Lernen).*\n\nDas Diagramm hat eine Markierung *Heute x °C* bei der aktuellen Außentemperatur. Die Punkte haben eine gestrichelte Trendlinie mit der Steigung pro Grad als Etikett. Die Tabellen und das Diagramm zeigen die {distance_kwh} auch als Wh/{distance}: die hellere Linie auf der rechten Achse ist der Durchschnitt pro 5 °C, und eine Fahrt zeigt beide im Tooltip.",
     "departures_explain": "*Bei jeder Abfahrt des Arbeitsplans wird der Akkustand, mit dem das Auto losfuhr, mit der Anforderung verglichen: die Fahrstrecke des Tages plus das tägliche Minimum (✅ = erfüllt). Das Ziel des Plans ist der Stand, den der Plan vor der Arbeit anstrebte. Nur Abfahrten ab jetzt werden gespeichert (die Pläne der Vergangenheit werden nicht aufbewahrt), die letzten 14 werden gezeigt.*",
     "planned_explain": "*Jeden Abend um 23:59 werden die kWh gespeichert, die der Plan am nächsten Tag laden will. Hier werden sie mit dem verglichen, was an dem Tag tatsächlich geladen wurde. Außerhalb des Plans = manuelles Laden, Laden wegen niedrigem Akkustand und sonstiges Laden. Öffentliches Laden wird nicht gezählt. Laden mit der Lademethode Immer laden zählt als geladen, aber weder als Plan noch als außerhalb des Plans.*\n\nDie Säulen haben Kennzahlen darüber für den letzten vollen Tag, die Änderung zum Vortag und einen kleinen Verlauf. Zoom-Reiter unter dem Diagramm wählen 7, 14 oder 30 Tage.",
     "section_price_forecast": "Preisprognose",

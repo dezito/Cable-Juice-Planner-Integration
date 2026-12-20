@@ -34,6 +34,10 @@ class ControlChargingLoss:
                 return float(self.get_state(limit_entity, float_type=True, error_state=100.0))
         return self.get_completed_battery_level()
 
+    def refuse_charging_loss(self) -> None:
+        """Switched on while the car is on another charger than its default one (charger_unit.py)."""
+        self._stop_charging_loss(self.t('ui.calculate_charging_loss.other_charger'))
+
     def calculate_charging_loss(self, source: str, value=None, old_value=None) -> str | None:
         """source: 'switch' (calculate_charging_loss changed), 'status', 'kwh_meter' or 'timeout'.
 

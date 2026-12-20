@@ -139,7 +139,7 @@ class ControlPreheat:
         if self.preheat_running() and self._ev_surely_away():
             # it drives (a car without a charger status, port or cable has no unplug): ended without a stop
             self.preheat_unplugged()
-        if not self.workplan_charging_enabled():
+        if not self.workplan_charging_enabled() or self.charger_guest():  # a guest's car is not preheated
             return
         climate_entity = self.config["ev_car"]["entity_ids"]["climate_entity_id"]
         if not self.is_entity_available(climate_entity):

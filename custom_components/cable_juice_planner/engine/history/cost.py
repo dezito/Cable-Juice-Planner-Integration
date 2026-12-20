@@ -26,6 +26,8 @@ class HistoryCost:
                     if round(expenses["battery_level_expenses_percentage"]) >= round(current_battery_level):
                         break
                     entry = db[key]
+                    if entry.get("guest"):
+                        continue  # a guest's car has its own battery
                     if "cost" not in entry or "kWh" not in entry or "kWh_from_local_energy" not in entry or "percentage" not in entry:
                         continue
                     cost = entry["cost"]

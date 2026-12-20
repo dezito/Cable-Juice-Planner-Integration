@@ -68,8 +68,9 @@ class ControlLiveStatus:
             self._live_clear()
             self._live_set(done=False)  # the next plug-in may start one again
             return
-        if not self.is_ev_home():
-            # another car on the charger: the own car's level and plan say nothing about it (like the departure notices)
+        if not self.is_ev_home() or self.charger_guest():
+            # another car on the charger (or a guest's, chosen on the charger): the own car's level and plan say nothing about it
+            # (like the departure notices)
             self._live_clear()
             return
         level = _finite(self.battery_level(unknown=None))

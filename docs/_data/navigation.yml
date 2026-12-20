@@ -9,6 +9,8 @@
       url: "/getting-started.html"
     - title: "Set up with an AI assistant"
       url: "/ai-setup.html"
+    - title: "Upgrade from 1.x to 2.x with an AI assistant"
+      url: "/ai-upgrade.html"
     - title: "Tested integrations"
       url: "/tested-integrations.html"
     - title: "How CJP plans"

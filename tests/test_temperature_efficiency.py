@@ -450,8 +450,8 @@ def test_the_dashboard_shows_what_the_plan_used_for_each_drive() -> None:
         ],
     }
     text = _render_plan(card, "on", used)
-    assert "| 23/10 07:00–16:00 | -5.0 °C | 5.0 | **3.5** |" in text
-    assert "| 24/10 06:00–22:00 | – | 5.0 | 5.0 (" in text
+    assert "| 23/10 07:00–16:00 | -5.0 °C | 5.0 (200 Wh/mi) | **3.5** (286 Wh/mi) |" in text
+    assert "| 24/10 06:00–22:00 | – | 5.0 (200 Wh/mi) | 5.0 (" in text
     trip = {**used, "drives_used": [{**used["drives_used"][0], "end": "2026-10-25T18:00:00"}]}
     assert "| 23/10 07:00–25/10 18:00 |" in _render_plan(card, "on", trip)
     midnight = {**used, "drives_used": [{**used["drives_used"][0], "end": "2026-10-25T00:00:00"}]}

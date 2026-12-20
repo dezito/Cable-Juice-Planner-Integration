@@ -638,6 +638,9 @@ async def async_setup_dashboard(hass: HomeAssistant, entry: ConfigEntry, config:
     path = dashboard_file(hass, entry.entry_id)
     existing = set(hass.states.async_entity_ids())
     existing.update(entity.entity_id for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
+    # the select of the charger the car is on is always there (unavailable while the car has one charger, and the status card
+    # leaves its row out then): its row is always built
+    existing.add(f"select.{object_prefix(prefix)}_charger")
     forecast_entity = config["solar"]["entity_ids"]["forecast_entity_id"]
     forecast_entry = er.async_get(hass).async_get(forecast_entity) if forecast_entity else None
     forecast_platform = forecast_entry.platform if forecast_entry else None

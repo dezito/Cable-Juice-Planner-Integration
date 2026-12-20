@@ -11,6 +11,7 @@ from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.components.blueprint import BLUEPRINT_SCHEMA, Blueprint
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import yaml as yaml_util
 
@@ -103,7 +104,8 @@ async def test_other_version_creates_repair(hass: HomeAssistant, reloads: tuple[
 
     assert _files(hass) == old
     issues = _issues(hass)
-    assert len(issues) == len(old)
+    # the blueprint that is no longer used only has its repair while an enabled automation uses it (tests below)
+    assert {issue.data["file"] for issue in issues.values()} == set(old) - {"charger_control.yaml"}
     for issue_id, issue in issues.items():
         name = issue.data["file"]
         assert issue.is_fixable
@@ -125,8 +127,12 @@ async def test_other_version_creates_repair(hass: HomeAssistant, reloads: tuple[
         assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    assert _files(hass) == _bundled()
-    assert len(reloads[1]) == len(old)
+    # the ones with a repair are replaced; the one that is no longer used had none and is left as it is
+    assert {name: content for name, content in _files(hass).items() if name != "charger_control.yaml"} == {
+        name: content for name, content in _bundled().items() if name != "charger_control.yaml"
+    }
+    assert _files(hass)["charger_control.yaml"] == old["charger_control.yaml"]
+    assert len(reloads[1]) == len(issues)
 
     # the next start finds the bundled version and removes a leftover issue
     ir.async_create_issue(hass, DOMAIN, next(iter(issues)), is_fixable=True, severity=ir.IssueSeverity.WARNING, translation_key="blueprint_update")
@@ -138,6 +144,13 @@ async def test_old_digest_store_is_removed(hass: HomeAssistant, hass_storage: di
     hass_storage[f"{DOMAIN}.blueprints"] = {"version": 1, "minor_version": 1, "key": f"{DOMAIN}.blueprints", "data": {}}
     await async_install_blueprints(hass)
     assert f"{DOMAIN}.blueprints" not in hass_storage
+
+
+def _automation_entity(hass: HomeAssistant, automation_id: str, state: str) -> str:
+    """The automation entity Home Assistant has for an automation of automations.yaml (its unique id is the id there)."""
+    entry = er.async_get(hass).async_get_or_create("automation", "automation", automation_id)
+    hass.states.async_set(entry.entity_id, state)
+    return entry.entity_id
 
 
 def _automation(alias: str, blueprint: str, charger_status: Any, power_sensor: Any = None) -> dict[str, Any]:
@@ -221,3 +234,94 @@ async def test_missing_or_unreadable_automations_give_no_repair(
     await hass.async_block_till_done()
     assert _files(hass) == _bundled()
     assert SINGLE_ENTITY_ISSUE not in _issues(hass)
+
+
+OLD_CHARGER_CONTROL = "blueprint_update_charger_control"
+
+
+def _old_charger_control(hass: HomeAssistant) -> None:
+    """The earlier version of the blueprint that is no longer used is installed (the others are current)."""
+    files = _bundled()
+    files["charger_control.yaml"] = _old(files["charger_control.yaml"])
+    _write(hass, files)
+
+
+async def test_the_blueprint_that_is_no_longer_used_has_a_repair_only_while_an_enabled_automation_uses_it(
+    hass: HomeAssistant, reloads: tuple[AsyncMock, list[ServiceCall]]
+) -> None:
+    _old_charger_control(hass)
+    path = f"{DOMAIN}/charger_control.yaml"
+    _write_automations(hass, [_automation("old one", path, ["sensor.a"]), _automation("old two", path, ["sensor.a"])])
+    first, second = _automation_entity(hass, "old_one", "off"), _automation_entity(hass, "old_two", "off")
+    await async_install_blueprints(hass)
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass)  # both are switched off: nothing to update for
+    hass.states.async_set(second, "on")  # one is switched on again: the repair comes
+    await hass.async_block_till_done()
+    issue = _issues(hass)[OLD_CHARGER_CONTROL]
+    assert issue.is_fixable and issue.data == {"file": "charger_control.yaml"}
+    hass.states.async_set(second, "on", {"last_triggered": "now"})  # a run is not a switch
+    hass.states.async_set(second, "off")
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass)  # and goes when it is switched off
+    hass.states.async_remove(first)  # an automation that is gone from Home Assistant is not known to be off
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL in _issues(hass)
+
+
+@pytest.mark.parametrize("known", ["no id", "not set up", "unavailable"])
+async def test_an_automation_that_is_not_known_to_be_off_counts_as_in_use(
+    hass: HomeAssistant, reloads: tuple[AsyncMock, list[ServiceCall]], known: str
+) -> None:
+    _old_charger_control(hass)
+    automation = _automation("old", f"{DOMAIN}/charger_control.yaml", ["sensor.a"])
+    if known == "no id":
+        del automation["id"]
+    _write_automations(hass, [automation])
+    if known == "unavailable":
+        _automation_entity(hass, "old", "unavailable")
+    await async_install_blueprints(hass)
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL in _issues(hass)
+
+
+async def test_no_repair_for_automations_of_another_blueprint_or_when_the_file_is_current(
+    hass: HomeAssistant, reloads: tuple[AsyncMock, list[ServiceCall]]
+) -> None:
+    _old_charger_control(hass)
+    _write_automations(hass, [_automation("other", "other/blueprint.yaml", ["sensor.a"])])
+    _automation_entity(hass, "other", "on")
+    await async_install_blueprints(hass)
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass)
+    _write(hass, _bundled())  # the current version, an enabled automation: nothing to update
+    _write_automations(hass, [_automation("old", f"{DOMAIN}/charger_control.yaml", ["sensor.a"])])
+    _automation_entity(hass, "old", "on")
+    await async_install_blueprints(hass)
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass)
+
+
+async def test_the_fix_of_the_repair_is_not_raised_again_and_a_switched_off_old_automation_has_no_single_entity_repair(
+    hass: HomeAssistant, reloads: tuple[AsyncMock, list[ServiceCall]]
+) -> None:
+    _old_charger_control(hass)
+    path = f"{DOMAIN}/charger_control.yaml"
+    # a single entity id: right for the old file, and nothing to repair for an automation that is switched off
+    _write_automations(hass, [_automation("old", path, "sensor.bil_lader_status")])
+    entity = _automation_entity(hass, "old", "off")
+    await async_install_blueprints(hass)
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass) and SINGLE_ENTITY_ISSUE not in _issues(hass)
+    hass.states.async_set(entity, "on")
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL in _issues(hass) and SINGLE_ENTITY_ISSUE not in _issues(hass)  # the old file takes one entity
+    from custom_components.cable_juice_planner.management.blueprint_install import async_update_blueprint
+
+    await async_update_blueprint(hass, "charger_control.yaml")  # "Send"
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass)
+    hass.states.async_set(entity, "off")
+    hass.states.async_set(entity, "on")
+    await hass.async_block_till_done()
+    assert OLD_CHARGER_CONTROL not in _issues(hass)  # the file is current now

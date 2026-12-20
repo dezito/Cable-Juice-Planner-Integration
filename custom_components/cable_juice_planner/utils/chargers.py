@@ -47,7 +47,7 @@ def lower_priority_charger_power_entities(
 
     This car's own charger is subtracted on its own (ev_used_consumption), so it is never in the list, not even
     when another car uses the same charger. Read from the options of the config entries, not from the running cars,
-    so the answer does not depend on the order they start in. The site entry (no charger) and disabled cars are left out,
+    so the answer does not depend on the order they start in. The site and charger entries and disabled cars are left out,
     and so are cars whose charger is on its own meter (charger_in_house_meter False) unless include_own_meter: the house
     consumption does not include them, so there is nothing to subtract, but they are still chargers.
     """
@@ -66,6 +66,7 @@ def lower_priority_charger_power_entities(
 
 def _max_watt(options: dict) -> float:
     """The most a car's charger can draw (W): its phases x max current x voltage, the defaults for what is not stored."""
+    # deliberately without the charger's limit: a higher maximum is the safe side here (less solar for the car asking)
     charger = DEFAULT_CONFIG["charger"]
     values = []
     for key in ("charging_phases", "charging_max_amp", "power_voltage"):

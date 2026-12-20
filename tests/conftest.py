@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+from unittest.mock import AsyncMock
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -162,9 +163,43 @@ async def async_advance(hass: HomeAssistant, seconds: float) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_trial_charge(request, monkeypatch) -> None:
+    """The trial charge (charger_unit.py) delays the question by minutes: only its own tests have it."""
+    if request.module.__name__.endswith("test_trial_charge"):
+        return
+    from custom_components.cable_juice_planner.charger_unit import ChargerUnit
+
+    monkeypatch.setattr(ChargerUnit, "_start_trial", lambda self: False)
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow custom_components/cable_juice_planner to be loaded in every test."""
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_migration_backup(request, monkeypatch) -> None:
+    """Test entries start at the first minor version, so nearly every test migrates one: its backup before the migration would
+    pile up in the shared test config folder and show in the restore step of the config flow. Only a test that asks for
+    the fixture real_migration_backup writes it (to its own folder)."""
+    if "real_migration_backup" not in request.fixturenames:
+        monkeypatch.setattr("custom_components.cable_juice_planner._async_backup_before_migration", AsyncMock(return_value=None))
+    # nor the notice about the upgrade: it is a persistent notification of its own (a test that wants it asks for real_upgrade_notice)
+    if "real_upgrade_notice" not in request.fixturenames:
+        monkeypatch.setattr("custom_components.cable_juice_planner.async_note_upgraded_car", AsyncMock())
+
+
+@pytest.fixture
+def real_upgrade_notice():
+    """The notice after an upgrade is made (see no_migration_backup)."""
+
+
+@pytest.fixture
+def real_migration_backup(hass, tmp_path):
+    """The backup before a migration is written, to a folder of the test."""
+    hass.config.config_dir = str(tmp_path)
+    return tmp_path
 
 
 @pytest.fixture(autouse=True)

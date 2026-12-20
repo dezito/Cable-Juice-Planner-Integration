@@ -22,12 +22,12 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   │   └── charger_test.py              Test of the user's charger automation: steps, held current, markdown result
 │   │                                    (the runner is `coordinator/charger_test.py`; the seams are in `actions.py`, `schedule.py`, `events.py`)
 │   ├── energy/                          Prices, solar, forecasts, and power inputs (`meter_check.py`: does the house sensor include the charger?)
-│   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary)
+│   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary; `guest_move.py`: a guest's charge that cars handed over is folded into the last car's guest entry)
 │   ├── analysis/                        Economy/forecast analysis and published results (`backtest.py`: the consumption forecast replayed on the stored history, once a day, display only)
 │   ├── economy.py                       Monthly charging economy comparison
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
-│   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models
+│   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models (charger entries: `charger_unit.py` at the package root, finding the plugged-in car: `car_detection.py`)
 │   ├── charger_meter.py                 The charger kWh meter the history counts from: a changed entity restarts the count (runtime record `charger_meter`)
 │   ├── soc_power.py                     Charging power by battery level: the learner for a car with its integration, and the virtual EV's own (levels counted back from a done, the done check, the planning average)
 │   ├── workplan.py                      Learned departure and homecoming per weekday, and the times the plan uses
@@ -44,6 +44,8 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── verification.py                  The self test of each price provider on its own prices (the same file in both repositories)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
+│   ├── automation_inputs.py             Reads the inputs of the blueprint automations in automations.yaml (the three blueprint paths)
+│   ├── blueprint_recipe.py              The setup of the earlier blueprint split in the charger and car blueprint, as YAML (never written to automations.yaml)
 │   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
 │   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
 ├── utils/                               Shared utilities and datetime/time platform implementations
@@ -57,7 +59,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── datetime.py / time.py / event.py / entity.py  Platform entry points, event platform, and shared entity base
 ├── repairs.py / site.py                 Repairs and site-related entities
 ├── translations/ texts/                 HA strings and user-facing descriptions
-├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
+├── dashboard/ blueprints/               Bundled dashboard and the automation blueprints (control_charger.yaml, control_car.yaml, and the earlier charger_control.yaml)
 │   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
 ├── frontend/                            cjp-cards.js: the dashboard cards (each repository has its own copy)
 └── manifest.json                        HA integration metadata
@@ -114,7 +116,9 @@ tests/                                   Pytest suite
 ├── test_night_shift.py                  Night shifts: away from the departure to the next morning, yesterday’s shift only while the car is away, a virtual car plugged in is home
 ├── test_live_status.py                  The live notification of the charging: start, update, removal, restart, the services it goes to
 ├── test_notices.py                      More notifications: each fires once, not after a restart, not from missing or stale data, not with its switch off
-├── test_blueprint_control.py / test_blueprint_install.py  Charger actions and installation
+├── test_blueprint_control.py / test_blueprint_install.py  The earlier blueprint's charger actions and installation
+├── test_blueprint_charger.py / test_blueprint_car.py  The charger blueprint and the car blueprint
+├── test_blueprint_paths.py / test_blueprint_recipe.py / test_old_blueprint_repair.py  The readers of the three blueprints, the split setup, the repair
 ├── test_preheat.py                      Preheating: one start per departure, kept over a restart, forgotten the next day, ended by an unplug, published on the charger action; the wake-up counter
 ├── test_blueprint_preheat.py            The blueprint's preheating and wake-up: never the charging, start only on a real change, stop, max duration, lost stop
 ├── fixtures/                            Legacy PyScript config for the import tests

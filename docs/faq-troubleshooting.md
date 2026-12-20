@@ -108,7 +108,7 @@ uses those cards. The repair goes away when the copy is clean or the dashboard i
 
 ## Going back from version 2.0 to version 1.x
 
-Version 2.0 adds a *charger* entry for each charger. A 1.x version that has this support (see the end of this section) can be
+Version 2.0 adds a *charger* entry for each charger. A 1.x version that has this support (1.3.4 or newer, see the end of this section) can be
 installed over a setup that was upgraded to 2.0, and 1.x then does this:
 
 - Your cars keep working. Each car has the settings of its charger in its own options, including the charger's limits
@@ -126,7 +126,8 @@ Before you go back:
   does not have. When a sensor is unavailable, the fail-safe starts charging after its delay, outside the plan and
   without load balancing. Switch these automations back to the 1.x blueprint *Cable Juice Planner - charger control*,
   or turn them off, before you go back. The blueprint *car* of 2.0 reads the car's own action sensor and keeps working, but
-  without a charger status or power sensor: it does not wait for the charger.
+  without a charger status or power sensor: it does not wait for the charger. When an automation from *charger control*
+  controls the car too, turn the *car* automation off as well, or the car gets every command twice.
 - **After the downgrade** a repair *New version of the blueprint* may be raised for *charger control*, because the file of 2.0 is not
   the one of 1.x. It is harmless and goes away when you update the blueprint.
 
@@ -139,7 +140,7 @@ if you update to 2.0, and it finds its charger entry again when the charger sens
 car as it is, which is the better choice when you only go back for a while. The charger entries made by 2.0 are never deleted
 by the repair.
 
-Only 1.x versions that have this support can be installed over 2.0. Older ones load a charger entry as a car. To go back
+Only 1.x versions that have this support (1.3.4 or newer) can be installed over 2.0. Older ones load a charger entry as a car. To go back
 to one of those, delete the charger entries first, then import the backup file with the `import_data` service (restore configuration on), and install the older version.
 
 ## A database file was corrupt
@@ -170,7 +171,7 @@ shown again.
 | Battery levels that look like a share, not a percentage | A battery level sensor (in % or without a unit) has only values between 0 and 1 over the last 3 days, with some decimal numbers: 0.85 is meant as 85 %, but it is read as 0.85 %. | Each flagged sensor reports another unit, or reports 0 to 100 (a value above 1). |
 | Price sensors in a subunit, per MWh or per Wh | A price sensor's unit is a subunit of its currency (øre, cent), per MWh or per Wh. No price is converted, so the prices are 100 or 1000 times too large, or 1000 times too small (per Wh). A sensor of Energi Data Service, Energy Price Forecast, the spot forecast or the published-price integrations in such a unit is not used. | No price sensor is in a subunit, per MWh or per Wh any more. |
 | The house and the cars draw more than the main fuse (load balancing) | On a phase of the shared grid connection, the hourly mean current of the house and the cars was more than 1.25 × the main fuse for 3 hours or more in the last 7 days. | The next forecast no longer finds it. |
-| The charger automation … is disabled or gone | The automation made from the charger blueprint was on, and is now off or no longer in `automations.yaml`. The repair is only raised after the automation was seen on, so an automation you wrote yourself, a blueprint you don't use, or an automation kept in another file (packages, YAML mode) or an automation without an `id` is never reported. | The automation is on again. |
+| A Cable Juice Planner automation … is disabled or gone | The automation made from the charger blueprint or the car blueprint was on, and is now off or no longer in `automations.yaml`. Each of the two is judged on its own: a car automation that is on does not hide a charger automation that is off. The repair lists the disabled automations by name and one that was deleted from `automations.yaml` by its action sensor with a dash after it. An automation of the earlier blueprint that is on counts for both (for a car with several chargers also for the chargers that are not its default one). The repair is only raised after the automation was seen on, so an automation you wrote yourself, a blueprint you don't use, or an automation kept in another file (packages, YAML mode) or an automation without an `id` is never reported. | The automation is on again, or an automation of the earlier blueprint is, or the charger is no longer the car's. |
 | The charger status is a value … | The charger's status is a value Cable Juice Planner doesn't know (its ready, not ready, charging, completed and error statuses are known), and it has been held for 10 minutes. | No such value has been seen for 7 days. |
 | The charger did not follow the plan … | The restarts of the charger gave up, or the charger charged without a rule, 3 times within 7 days. Each of these also has its own notification. Events within 60 minutes after a charger test, and while a test holds the charger, are not counted. A car that charges by itself right after it is plugged in (some chargers, such as Easee, reset their own current limit at every plug-in) is one of them when CJP's stop, which it asks for at every plug-in, does not reach the charger: see [Set the circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped). | Fewer than 3 such events are left in the last 7 days. |
 | The circuit limit is set to 0 A when the car is stopped | **Set circuit limit to 0 A when stopped** is on for the car. It is only right while the charger is alone on its circuit: a charger added to the circuit later, and not linked under *Load balancing*, gets no current while the car's plan says stop. CJP cannot see such a charger, so the repair stays while the option is on (choose **Ignore** when the charger is alone). | The option is turned off. Turn it off before you remove the integration or its automation, or the circuit stays at 0 A. |
@@ -302,7 +303,7 @@ What's in the file is there so the problem can be found and the calculation repl
 - the state of the entities Cable Juice Planner uses and of its own entities, including the plans and the
   overview
 - the last 50 calculations with the charging rule, errors and tracebacks
-- the automations made from the bundled blueprint (*Cable Juice Planner - charger control*): their inputs (the actions you set up for your charger and car),
+- the automations made from the bundled blueprints (*Cable Juice Planner - charger*, *- car*, and the earlier *- charger control*): their inputs (the actions you set up for your charger and car),
   whether they are on and when they last ran, and the installed blueprint file when it differs from the
   bundled one
 - for the entities Cable Juice Planner and the blueprint automations use: the integration (e.g. `huawei_solar`,

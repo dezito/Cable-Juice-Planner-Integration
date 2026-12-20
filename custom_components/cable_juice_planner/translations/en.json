@@ -2,6 +2,13 @@
   "title": "Cable Juice Planner",
   "config": {
     "step": {
+      "choose_charger": {
+        "title": "Charger",
+        "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger.",
+        "data": {
+          "chosen_charger": "Charger"
+        }
+      },
       "solar_forecast_source": {
         "title": "Solar forecast",
         "description": "Which solar forecast do you use? Without solar panels or a forecast, choose No forecast.\n\n🧪 = not yet confirmed with real data. You can still choose it: compare the forecast on the dashboard after the setup.",
@@ -52,7 +59,7 @@
       },
       "charger_specs": {
         "title": "Charger - specifications",
-        "description": "Used to calculate how much can be charged per hour and for the amps sensors.",
+        "description": "Used to calculate how much can be charged per hour and for the amps sensors. Phases and max. amps are what the car can use; set the charger's own limit on the charger. The lowest of the two counts.",
         "data": {
           "power_voltage": "Grid voltage",
           "charging_phases": "Phases",
@@ -70,7 +77,7 @@
       },
       "load_balancing": {
         "title": "Load balancing",
-        "description": "The place of the car in the shared grid connection.\n\n**Circuit** (chargers sharing one circuit limit):\n{circuit}\n\nOnly the automation of the master charger sets the circuit limit – see the charger control blueprint.",
+        "description": "The place of the car in the shared grid connection.\n\n**Circuit** (chargers sharing one circuit limit):\n{circuit}\n\nOnly the automation of the master charger sets the circuit limit – see the charger blueprint (Cable Juice Planner - charger).",
         "data": {
           "site_priority": "Priority",
           "site_phase_order": "Charger phase order",
@@ -97,6 +104,7 @@
           "charging_limit_entity_id": "Car charge limit",
           "location_entity_id": "Location",
           "last_update_entity_id": "Last update",
+          "reread_at_plugin": "Read the car again when plugged in",
           "climate_entity_id": "Climate / preheating"
         },
         "data_description": {
@@ -108,6 +116,7 @@
           "charging_limit_entity_id": "Optional: the current charge limit of the car. Used for the charging loss calculation and rounding (Kia/Cupra). The wanted limit is published as the sensor charging_limit. The simulated battery level stops 1 % below it.",
           "location_entity_id": "If not set, falls back to charger.entity_ids.status_entity_id for home/away. Public charging sessions are only detected with a known location",
           "last_update_entity_id": "Optional: time of the last update of the car. No wake_up event when the car updated within 14 minutes. A new time also corrects the simulated battery level.",
+          "reread_at_plugin": "Optional, for cars that update slowly: when a plug-in is seen on a charger that several cars use, CJP asks the car integration to read this car's cable and location again, and once more before you are asked which car it is (at most once a minute per car, waiting up to 15 seconds). Turn on only if the car integration supports a manual update; it may cost a request to the car (battery, data use).",
           "climate_entity_id": "Optional: the climate entity of the car. Its state tells if preheating runs; start/stop are fired as events on ev_request."
         }
       },
@@ -643,12 +652,13 @@
         "description": "What do you want to add?",
         "menu_options": {
           "instance": "EV / charger",
-          "site": "Shared grid connection (load balancing between cars)"
+          "site": "Shared grid connection (load balancing between cars)",
+          "new_charger": "Charger"
         }
       },
       "instance": {
         "title": "Add EV / charger",
-        "description": "Cable Juice Planner plans when the EV should charge from electricity prices, driving, solar forecast and home battery. The integration sends no commands to the charger or the car: the plan and the actions are published as entities (e.g. `sensor.cjp_‹prefix›_charger_action` and the amps sensors) that you use in your own automations.",
+        "description": "Cable Juice Planner plans when the EV should charge from electricity prices, driving, solar forecast and home battery. The integration sends no commands to the charger or the car: the plan and the actions are published as entities (e.g. `sensor.cjp_‹prefix›_charger_action` and the amps sensors) that you use in your own automations. Setting it up for the first time? An AI assistant can guide you through the setup and the charger and car automations: paste the prompt from [Set up with an AI assistant]({ai_setup_url}) into an AI chat.",
         "data": {
           "name": "Name of the car",
           "entity_prefix": "Entity prefix",
@@ -715,6 +725,26 @@
         "data": {
           "backup": "Restore"
         }
+      },
+      "new_charger": {
+        "title": "Add a charger",
+        "description": "A charger of its own. Its cars then choose it under their Charger settings; voltage, limits and load balancing are set with the charger's gear.",
+        "data": {
+          "status_entity_id": "Charger status",
+          "charger_power_entity_id": "Charging power",
+          "kwh_meter_entity_id": "kWh meter",
+          "lifetime_kwh_meter_entity_id": "Lifetime kWh meter",
+          "enabled_entity_id": "Charger enabled",
+          "cable_connected_entity_id": "Cable connected"
+        },
+        "data_description": {
+          "status_entity_id": "Charger status (Supported states: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Charging power (watts)",
+          "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
+          "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
+          "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
+          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+        }
       }
     },
     "error": {
@@ -751,7 +781,8 @@
       "price_sensor_not_exchange": "This EPEX Spot sensor gets its prices from a source that does not give the exchange price (Tibber gives its own total price, Energyforecast.de a forecast). Choose a sensor of another source, for example Awattar, ENTSO-E or Energy-Charts.",
       "price_sensor_same_sensor": "The sell price needs another sensor than the buy price. Choose the sensor with the market price (without VAT and costs), or for Octopus Energy the export rates.",
       "price_sensor_wrong_role": "This sensor does not belong in this field: for EPEX Spot the buy price is the sensor “Total Price” and the sell price “Market Price”; for Octopus Energy the buy price is an import event of electricity and the sell price an export event, and the day must match (current or next day).",
-      "price_currency_mismatch": "This sensor is in another currency than the other price sensors. Use price sensors in one currency (or deselect the other price provider)."
+      "price_currency_mismatch": "This sensor is in another currency than the other price sensors. Use price sensors in one currency (or deselect the other price provider).",
+      "charger_exists": "Another charger already uses these sensors."
     },
     "abort": {
       "site_exists": "A shared grid connection already exists."
@@ -759,6 +790,75 @@
   },
   "options": {
     "step": {
+      "choose_charger": {
+        "title": "Charger",
+        "description": "Choose the charger this car uses. Its sensors are copied to the car. A new charger is added with \"Add entry\" → Charger. Several cars can use the same charger: the plugged-in one is found from its cable sensor and location, or you choose it on the charger. The sensors of the car's present charger are changed with that charger's gear.",
+        "data": {
+          "chosen_charger": "Charger",
+          "other_chargers": "The car can also charge at"
+        },
+        "data_description": {
+          "other_chargers": "Other chargers at home, on the same grid connection, that this car can use. The charger chosen above stays its default one."
+        }
+      },
+      "init_charger": {
+        "title": "Charger",
+        "menu_options": {
+          "charger_unit": "Charger - sensors",
+          "charger_unit_specs": "Charger - specifications",
+          "charger_unit_load_balancing": "Load balancing"
+        }
+      },
+      "charger_unit": {
+        "title": "Charger - sensors",
+        "description": "These sensors belong to the charger. A change applies to the cars that use it: {cars}.",
+        "data": {
+          "status_entity_id": "Charger status",
+          "charger_power_entity_id": "Charging power",
+          "kwh_meter_entity_id": "kWh meter",
+          "lifetime_kwh_meter_entity_id": "Lifetime kWh meter",
+          "enabled_entity_id": "Charger enabled",
+          "cable_connected_entity_id": "Cable connected"
+        },
+        "data_description": {
+          "status_entity_id": "Charger status (Supported states: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Charging power (watts)",
+          "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
+          "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
+          "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
+          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+        }
+      },
+      "charger_unit_specs": {
+        "title": "Charger - specifications",
+        "description": "A change applies to the cars that use this charger: {cars}. An empty field leaves each car as it is. Leave a limit empty when the charger sets none; CJP uses the lowest of the car's value and the limit.",
+        "data": {
+          "power_voltage": "Grid voltage",
+          "close_circuit_on_stop": "Set circuit limit to 0 A when stopped",
+          "charger_in_house_meter": "House consumption includes this car's charger",
+          "charger_limit_phases": "Charger's phases (limit)",
+          "charger_limit_max_amp": "Charger's max. amps (limit)"
+        },
+        "data_description": {
+          "power_voltage": "Mains voltage",
+          "close_circuit_on_stop": "Only if this charger is alone on its circuit, with no other charger sharing the circuit limit. On: when the plan stops, the circuit limit is also set to 0 A (needs 'Set circuit current' in the charger automation). Easee resets the charger's own limit to max at every plug-in, but not the circuit's, so a car that starts by itself on plug-in no longer charges. Off (default): the circuit limit is left at the max at a stop. A circuit you linked under Load balancing is never changed by this. While Home Assistant is down, a plugged-in car does not charge until Home Assistant is running again. Turn it off before you remove the integration or its automation, or the circuit stays at 0 A.",
+          "charger_in_house_meter": "On (default): the house consumption sensor also measures this car's charger, so Cable Juice Planner subtracts the charger from it. Turn off if the charger has its own meter that the house consumption sensor does not include, behind the same grid connection as the solar (not a separate connection): the charger is then not subtracted, neither here nor by the cars behind or by BattMind, and the cars behind this one (or with the same priority) add its charging to their house consumption instead, as one meter would. Without a number from the charger power sensor the charger counts with its most. If unsure, leave it on: a repair tells you when the history shows a house consumption under half of what the charger draws."
+        }
+      },
+      "charger_unit_load_balancing": {
+        "title": "Load balancing",
+        "description": "A change applies to the cars that use this charger: {cars}. An empty field leaves each car as it is.\n\nChargers on this circuit:\n{circuit}",
+        "data": {
+          "site_phase_order": "Charger phase order",
+          "charger_in_phase_meter": "Phase sensors include this car's charger",
+          "site_circuit": "Chargers on the same circuit"
+        },
+        "data_description": {
+          "site_phase_order": "Which grid phases the charger L1/L2/L3 are connected to (L2-L3-L1 = charger L1 is house L2). Single phase charging uses charger L1.",
+          "charger_in_phase_meter": "On (default): the phase current sensors of the shared grid connection also measure this car's charger. Turn off if the charger is on its own meter that the phase sensors do not include (but behind the same main fuse): its draw is then added to the measured phase current in the overload check and the main fuse check, and is not taken off the measured current to get the house, so the protection is never lower. If you are unsure, let the car charge and watch the phase sensors: if they rise by what it draws, they include it. Turning it off is the safe side for the fuse, but for a charger that the sensors do measure it counts twice: the car then gets less current, and the main fuse repair may appear. Without phase sensors the setting has no effect. Without a reading from the charger's power sensor the car counts with the current it was given.",
+          "site_circuit": "Only for chargers sharing one circuit limit (e.g. Easee chargers behind a master). Select this car's charger and the other chargers on the circuit. The selection is shared: the other cars of the circuit get the same change. Leave empty if the charger has its own circuit."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solar forecast",
         "description": "Which solar forecast do you use? Without solar panels or a forecast, choose No forecast.\n\n🧪 = not yet confirmed with real data. You can still choose it: compare the forecast on the dashboard after the setup.",
@@ -824,7 +924,7 @@
       },
       "charger_specs": {
         "title": "Charger - specifications",
-        "description": "Used to calculate how much can be charged per hour and for the amps sensors.",
+        "description": "Used to calculate how much can be charged per hour and for the amps sensors. Phases and max. amps are what the car can use; set the charger's own limit on the charger. The lowest of the two counts.",
         "data": {
           "power_voltage": "Grid voltage",
           "charging_phases": "Phases",
@@ -842,7 +942,7 @@
       },
       "load_balancing": {
         "title": "Load balancing",
-        "description": "The place of the car in the shared grid connection.\n\n**Circuit** (chargers sharing one circuit limit):\n{circuit}\n\nOnly the automation of the master charger sets the circuit limit – see the charger control blueprint.",
+        "description": "The place of the car in the shared grid connection.\n\n**Circuit** (chargers sharing one circuit limit):\n{circuit}\n\nOnly the automation of the master charger sets the circuit limit – see the charger blueprint (Cable Juice Planner - charger).",
         "data": {
           "site_priority": "Priority",
           "site_phase_order": "Charger phase order",
@@ -869,6 +969,7 @@
           "charging_limit_entity_id": "Car charge limit",
           "location_entity_id": "Location",
           "last_update_entity_id": "Last update",
+          "reread_at_plugin": "Read the car again when plugged in",
           "climate_entity_id": "Climate / preheating"
         },
         "data_description": {
@@ -880,6 +981,7 @@
           "charging_limit_entity_id": "Optional: the current charge limit of the car. Used for the charging loss calculation and rounding (Kia/Cupra). The wanted limit is published as the sensor charging_limit. The simulated battery level stops 1 % below it.",
           "location_entity_id": "If not set, falls back to charger.entity_ids.status_entity_id for home/away. Public charging sessions are only detected with a known location",
           "last_update_entity_id": "Optional: time of the last update of the car. No wake_up event when the car updated within 14 minutes. A new time also corrects the simulated battery level.",
+          "reread_at_plugin": "Optional, for cars that update slowly: when a plug-in is seen on a charger that several cars use, CJP asks the car integration to read this car's cable and location again, and once more before you are asked which car it is (at most once a minute per car, waiting up to 15 seconds). Turn on only if the car integration supports a manual update; it may cost a request to the car (battery, data use).",
           "climate_entity_id": "Optional: the climate entity of the car. Its state tells if preheating runs; start/stop are fired as events on ev_request."
         }
       },
@@ -1453,6 +1555,7 @@
       }
     },
     "error": {
+      "charger_exists": "Another charger already uses these sensors.",
       "price_sensor_required": "Choose this sensor. If you don't have it, submit again without it to go back to the price providers.",
       "price_sensor_not_chosen": "A required price sensor was not chosen. Untick the provider without a sensor, or keep it and choose the sensor on its page.",
       "solcast_check_again": "Some Solcast sensors of the chosen one are not ready (see the list). Submit again to continue anyway.",
@@ -1496,6 +1599,11 @@
     }
   },
   "selector": {
+    "choose_charger": {
+      "options": {
+        "keep": "Keep the charger settings the car has now"
+      }
+    },
     "solar_forecast_sources": {
       "options": {
         "none": "No forecast",
@@ -1545,10 +1653,20 @@
       "options": {
         "export": "Export now"
       }
+    },
+    "charger_switch": {
+      "options": {
+        "keep": "As each car has it",
+        "on": "On",
+        "off": "Off"
+      }
     }
   },
   "entity": {
     "switch": {
+      "charger_find_car": {
+        "name": "Find the car automatically"
+      },
       "charger_test_run": {
         "name": "Test my charger automation"
       },
@@ -1763,6 +1881,19 @@
       }
     },
     "select": {
+      "charger_active_car": {
+        "name": "Plugged-in car",
+        "state": {
+          "none": "Not chosen",
+          "guest": "Guest car"
+        }
+      },
+      "car_charger": {
+        "name": "Charger",
+        "state": {
+          "none": "Not chosen"
+        }
+      },
       "charging_method": {
         "name": "Charging method",
         "state": {
@@ -1976,6 +2107,22 @@
       "site_grid_l3": {
         "name": "Grid current L3"
       },
+      "charger_unit_action": {
+        "name": "Charger action",
+        "state": {
+          "charge": "Charge",
+          "stop": "Stop"
+        }
+      },
+      "charger_cars": {
+        "name": "Linked cars"
+      },
+      "car_chargers": {
+        "name": "Chargers"
+      },
+      "site_chargers": {
+        "name": "Connected chargers"
+      },
       "site_status": {
         "name": "Status",
         "state": {
@@ -2173,6 +2320,9 @@
     "choose_instance": {
       "message": "Choose the Cable Juice Planner instance (config_entry_id)"
     },
+    "guest_not_possible": {
+      "message": "A guest's car cannot be charged here now: it needs a car that was chosen on this charger earlier, that has started and is not plugged in on another charger, and something must be plugged in"
+    },
     "entry_not_loaded": {
       "message": "Cable Juice Planner config entry {entry_id} is not loaded"
     },
@@ -2187,6 +2337,26 @@
     }
   },
   "issues": {
+    "car_automation_commands_charger": {
+      "title": "{car}: its automation commands a charger",
+      "description": "{car} can use several chargers, and its sensors follow whichever of them it is on. The charger steps in the automation of `{sensor}` would then command one charger with the decision for another.\n\n- Set up one automation per charger with the blueprint *Cable Juice Planner - charger*: choose the charger's own action sensor ({sensors}).\n- Keep only the car's steps in the automation of `{sensor}`, or use the blueprint *Cable Juice Planner - car* for it."
+    },
+    "car_automation_duplicates_charger": {
+      "title": "{car}: its charger has two automations",
+      "description": "{car} shares its charger with a car that can use several chargers, so the charger has its own automation, on `{sensors}`. The charger steps in the automation of `{sensor}` command the same charger a second time.\n\n- Remove the charger steps from the automation of `{sensor}` and keep only the car's steps there (the blueprint *Cable Juice Planner - car* has only those)."
+    },
+    "old_blueprint_in_use": {
+      "title": "{car}: replace the earlier blueprint",
+      "description": "{car} uses the earlier blueprint *Cable Juice Planner - charger control (no longer used)*, which commands the charger and the car in one automation:\n{automations}\n\nIt still works, but it is replaced by two blueprints: *Cable Juice Planner - charger* (one automation per charger, on the charger's action sensor) and *Cable Juice Planner - car* (one per car, on the car's). Then it does not matter which charger the car is plugged in, and several cars can share a charger.\n\n- The setup of the earlier automation, split in the two, is in the file `{file}` in the Home Assistant configuration folder. Open it in the File editor.\n- For each automation in it: *Settings* → *Automations & scenes* → *Create automation* → *Create new automation* → the three dots → *Edit in YAML*. Paste ONE block of the file (the lines between two `---` lines) and save.\n- Delete the earlier automation, or turn it off first to try the new ones.\n- Cable Juice Planner never changes `automations.yaml` itself.\n\nAn AI assistant can make the new automations with you, one at a time: paste the prompt from [Upgrade from 1.x to 2.x with an AI assistant]({ai_upgrade_url}) into an AI chat.\n\nThe repair goes when no automation uses the earlier blueprint any more."
+    },
+    "shared_charger": {
+      "title": "{charger} is used by several cars",
+      "description": "{charger} is used by {cars}.\n\n- At every plug-in, a car that reports it through its own cable sensor and location is found automatically; otherwise choose the plugged-in car on the charger. Until then, charging is stopped.\n- Use the blueprint *Cable Juice Planner - charger* once per charger and *Cable Juice Planner - car* once per car: then it does not matter which car is on the charger, and only the car on it gets the car's commands.\n- Your own automations must send nothing to the car while the attribute `car_active` of its charger action is `false`."
+    },
+    "charger_upgrade": {
+      "title": "Cable Juice Planner: your setup was converted to charger entries",
+      "description": "The update has converted your setup automatically. A car with its own charger needs nothing from you.\n\n**What was done**\n{cars}\n- Each car was backed up first, in the folder `cable_juice_planner_backups` of the config folder. Restore it under the car's *Configure* → *Backup (export / import)*.\n- Each charger is now an entry and a device of its own, made from the sensors the car had for its charger. Cars with the same charger sensors share one charger, and the car's limits were copied to it.\n- The cars' own entities, dashboards and automations are unchanged.\n\n**What is new**\n- Several cars can use one charger, and a car can also use other chargers at home: choose them on the car's *Charger* page (*Charger* and *The car can also charge at*).\n- Each charger has its own page *Charger - specifications* (and *Load balancing* when there is a shared grid connection) and its own sensors, for example `sensor.cjp_charger_1_cars` and `sensor.cjp_charger_1_charger_action`.\n- When several cars use one charger, make one automation with the blueprint *Cable Juice Planner - charger* on the charger's `charger_action` sensor and one with *Cable Juice Planner - car* per car. A repair gives you the setup of your earlier automations split in the two, and tells you when a charger is commanded twice.\n- When it cannot be told which car is plugged in, charging stops and you are asked on the phone (three buttons at most). Before that, a short trial charge may wake the cars so that they report (not with a grid connection). After an hour without an answer, the car that is nearly always the one at this time of the week is assumed. A guest's car can be charged with the manual switches of the car chosen last (*Guest car*).\n- The *Shared grid connection* is optional and was not created for you: add it with *Add entry* if the chargers are to share a load limit.\n\nAn AI assistant can guide you through the upgrade, the repairs and the automations: paste the prompt from [Upgrade from 1.x to 2.x with an AI assistant]({ai_upgrade_url}) into an AI chat.\n\nGoing back to an older version: first read *Going back from version 2.0 to version 1.x* in the troubleshooting documentation: it lists what to change before you go back (several cars on one charger, automations from the blueprint *Cable Juice Planner - charger*). Cable Juice Planner 1.3.4 or newer can be installed over 2.0 and keeps your cars working; each car then shows a repair that can restore its backup from before the upgrade. For older 1.x versions, delete the charger entries first, then import the backup under each car's *Configure* → *Backup (export / import)* with *Also restore the configuration* on, and install the older version afterwards.\n\nThis repair stays until you ignore it."
+    },
     "fill_up_removed": {
       "title": "The Fill up switch has been replaced by a charging method",
       "description": "The switch **{switch}** (Optimal weekly charging) of {car} was on when Cable Juice Planner was updated. Optimal weekly charging is now a charging method, and the switch is removed. The charging method **{select}** has been set to *Optimal weekly charging*, so the charging is the same as before.\n\nAutomations in `automations.yaml` that use the switch: {automations}\n\nAutomations, scripts, scenes and dashboards that used `{switch}` must use `select.select_option` on `{select}` instead (option `weekly`; the other options are `fremsynet` for Foresighted AI charging, `smart`, `always` for Always charge and `off` for Do not charge).\n\nThe repair stays until you ignore it."
@@ -2197,7 +2367,7 @@
     },
     "blueprint_single_entity_inputs": {
       "title": "Select the entities in the charger control automations again",
-      "description": "These automations use the blueprint **Cable Juice Planner - charger control** with a single entity in *Status or \"charging\" entities* / *Charging power*:\n\n{automations}\n\nThey still work. These fields take several entities now, and the automation editor shows a single entity there as empty, so saving the automation without selecting it again removes it. Open each automation, select the entities again and save.\n\nThe repair disappears when no automation has a single entity left."
+      "description": "These automations use the blueprint **Cable Juice Planner - charger control (no longer used)** with a single entity in *Status or \"charging\" entities* / *Charging power*:\n\n{automations}\n\nThey still work. These fields take several entities now, and the automation editor shows a single entity there as empty, so saving the automation without selecting it again removes it. Open each automation, select the entities again and save.\n\nThe repair disappears when no automation has a single entity left."
     },
     "blueprint_update": {
       "title": "New version of the blueprint {name}",
@@ -2246,8 +2416,8 @@
       "description": "These phase sensors report an energy (such as Wh or kWh) or a reactive power (such as var or kvar), not a current or a power:\n{entities}\n\nAn energy meter can't tell how much current flows on the phase right now, and a reactive power is only part of it, so load balancing doesn't read these sensors. Until they are fixed, the house's consumption is counted as its last measurement or the forecast, or as the whole budget without either: then the cars get no current until the sensors are fixed. The last measurement and the forecast are only an estimate: if the house uses more than that, the main fuse is not protected by a measurement, and otherwise the cars may get less current than they could. The house forecast isn't updated either.\n\nPick a sensor in A, W, kW or kVA for each phase in the settings of the shared grid connection. The repair disappears by itself when no phase sensor reports an energy or a reactive power any more.\n\nWhile BattMind's Main fuse protects the main fuse, the phase sensors are those of BattMind's Main fuse: pick them in its settings instead of in those of the shared grid connection."
     },
     "blueprint_automation_lost": {
-      "title": "The charger automation of Cable Juice Planner ({prefix}) is disabled or gone",
-      "description": "The automation made from the Cable Juice Planner charger blueprint was running before, but now it is disabled or no longer in automations.yaml. Without it the charger does not get the actions of the plan.\n\nDisabled:\n{automations}\n\nWhen the list shows –, the automation was deleted.\n\nTurn the automation on again under **Settings → Automations & scenes**, or make it again from the blueprint. Then run the charger test: turn on **Test my charger automation** under *Settings* on the dashboard. This repair disappears by itself when the automation runs again."
+      "title": "A Cable Juice Planner automation ({prefix}) is disabled or gone",
+      "description": "The automation made from a Cable Juice Planner blueprint (charger or car) was running before, but now it is disabled or no longer in automations.yaml. Without it the charger or the car does not get the actions of the plan.\n\nDisabled:\n{automations}\n\nA line ending in – is an automation that was deleted (named by its action sensor).\n\nTurn the automation on again under **Settings → Automations & scenes**, or make it again from the blueprint. Then run the charger test: turn on **Test my charger automation** under *Settings* on the dashboard. This repair disappears by itself when the automation runs again."
     },
     "charger_status_unknown": {
       "title": "The charger status is a value Cable Juice Planner does not know ({prefix})",

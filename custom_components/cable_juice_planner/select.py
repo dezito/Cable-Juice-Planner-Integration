@@ -5,11 +5,29 @@ from typing import Any
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import CHARGING_METHOD_WEEKLY, DEFAULT_CHARGING_METHOD, MIGRATED_CHARGING_METHOD, PRIMARY_SELECT_SETTINGS, SELECT_SETTINGS
+from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, async_set_guest, candidate_cars, car_label, charger_guest_here, chargers_of, guest_car_id, may_be_a_guest
+from .const import (
+    CAR_GUEST,
+    CAR_NONE,
+    CHARGING_METHOD_WEEKLY,
+    CONF_ACTIVE_CAR,
+    CONF_ACTIVE_CAR_METHOD,
+    CONF_CHARGER_NUMBER,
+    CONF_GUEST,
+    DEFAULT_CHARGING_METHOD,
+    DOMAIN,
+    MIGRATED_CHARGING_METHOD,
+    PRIMARY_SELECT_SETTINGS,
+    SELECT_SETTINGS,
+    SIGNAL_CHARGER_LINKS,
+)
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity
 
@@ -18,8 +36,161 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    if isinstance(entry.runtime_data, ChargerUnit):
+        async_add_entities([CJPActiveCarSelect(entry)])
+        return
     coordinator: CJPCoordinator = entry.runtime_data
     async_add_entities(CJPSelect(coordinator, key, info) for key, info in SELECT_SETTINGS.items())
+    # the charger of the car is always there, but available only while the car has several chargers to choose between: the
+    # entity is kept (not removed with its registry entry) so that a name or an area the user gave it is not lost when a
+    # charger is added or taken away
+    async_add_entities([CJPCarChargerSelect(entry, coordinator)])
+
+
+class CJPCarChargerSelect(SelectEntity):
+    """The charger a car is plugged in on, and a way to say it (the car's dashboard, the status card of the overview). It is
+    available only for a car with several chargers (with one there is nothing to choose): else it is unavailable, and the
+    status card leaves its row out.
+
+    The state is the charger that has this car as its plugged-in car and "none" while no charger has (a car alone on its
+    default charger is always on it, like on the charger's own select). Choosing a charger is the same as choosing the car on the charger's
+    own select (`async_set_active_car`: the car leaves another charger, a guest there is handed over). "none" is only offered
+    as the state, it cannot be chosen: a car that is not plugged in anywhere is not told to be, on a charger, by the car."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "car_charger"
+
+    def __init__(self, entry, coordinator: CJPCoordinator) -> None:
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_car_charger"
+        self.entity_id = f"select.{coordinator.object_prefix}_charger"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
+
+    @callback
+    def _update(self) -> None:
+        self.async_write_ha_state()
+
+    def _chargers(self) -> dict[str, str]:
+        """Option -> entry id of the chargers the car can use, the names kept apart."""
+        chargers: dict[str, str] = {}
+        for charger in chargers_of(self.hass, self.entry):
+            if charger.disabled_by:
+                continue  # nothing watches a disabled charger: the car cannot be put on it
+            label = name = charger.title
+            number = 1
+            while label in chargers or label == CAR_NONE:
+                number += 1
+                label = f"{name} ({number})"
+            chargers[label] = charger.entry_id
+        return chargers
+
+    @property
+    def available(self) -> bool:
+        return len(self._chargers()) > 1
+
+    @property
+    def options(self) -> list[str]:
+        chargers = list(self._chargers())
+        return [*chargers, CAR_NONE] if self.current_option == CAR_NONE else chargers
+
+    @property
+    def current_option(self) -> str:
+        found = [
+            (label, charger) for label, charger_id in self._chargers().items()
+            if (charger := self.hass.config_entries.async_get_entry(charger_id)) is not None
+            # a guest's car is plugged in there: this car only stands in for it, it is not the car on the charger
+            and active_car_id(self.hass, charger_id) == self.entry.entry_id and not charger_guest_here(charger, self.entry)
+        ]
+        # the charger the car was put on (or found on) before the one it is still on until it has been moved there
+        chosen = [label for label, charger in found if charger.data.get(CONF_ACTIVE_CAR) == self.entry.entry_id]
+        return (chosen or [label for label, _charger in found] or [CAR_NONE])[0]
+
+    async def async_select_option(self, option: str) -> None:
+        charger = self.hass.config_entries.async_get_entry(self._chargers().get(option, ""))
+        if charger is not None:  # "none" (nothing known) is the state, not a choice
+            async_set_active_car(self.hass, charger, self.entry.entry_id)
+
+
+class CJPActiveCarSelect(SelectEntity):
+    """The car plugged in on a charger (charger_unit.py). A charger with one car always has that car."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "charger_active_car"
+
+    def __init__(self, entry) -> None:
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_active_car"
+        self.entity_id = f"select.cjp_charger_{entry.data.get(CONF_CHARGER_NUMBER)}_active_car"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
+
+    @callback
+    def _update(self) -> None:
+        self.async_write_ha_state()
+
+    def _cars(self) -> dict[str, str]:
+        """Option -> entry id of the cars on the charger, the names kept apart."""
+        cars: dict[str, str] = {}
+        for car in candidate_cars(self.hass, self.entry.entry_id):
+            label = name = car_label(car)
+            number = 1
+            while label in cars or label in (CAR_NONE, CAR_GUEST):
+                number += 1
+                label = f"{name} ({number})"
+            cars[label] = car.entry_id
+        return cars
+
+    @property
+    def options(self) -> list[str]:
+        cars = list(self._cars())
+        # on a further charger of a car it may not be the car that is plugged in, also when no other car can use that one
+        only = candidate_cars(self.hass, self.entry.entry_id)
+        sure = len(only) == 1 and not may_be_a_guest(only[0], self.entry.entry_id) and self.current_option != CAR_NONE
+        options = cars if sure else [*cars, CAR_NONE]
+        # a guest's car is charged as the car chosen last, with its manual switches
+        if not sure and (self.entry.data.get(CONF_GUEST) or guest_car_id(self.hass, self.entry) is not None):
+            options.append(CAR_GUEST)
+        return options
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """How the car was chosen (manual, plug_sensor, only_candidate, excluded, ...): None when nothing was chosen by anyone."""
+        active = active_car_id(self.hass, self.entry.entry_id)
+        chosen = self.entry.data.get(CONF_ACTIVE_CAR)
+        return {"method": self.entry.data.get(CONF_ACTIVE_CAR_METHOD) if active is not None and active == chosen else None}
+
+    @property
+    def current_option(self) -> str:
+        if self.entry.data.get(CONF_GUEST) and active_car_id(self.hass, self.entry.entry_id) is not None:
+            return CAR_GUEST
+        active = active_car_id(self.hass, self.entry.entry_id)
+        return next((label for label, entry_id in self._cars().items() if entry_id == active), CAR_NONE)
+
+    async def async_select_option(self, option: str) -> None:
+        if option == CAR_GUEST:
+            if not async_set_guest(self.hass, self.entry):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="guest_not_possible")
+            return
+        async_set_active_car(self.hass, self.entry, self._cars().get(option))
 
 
 class CJPSelect(CJPUpdatingEntity, SelectEntity, RestoreEntity):

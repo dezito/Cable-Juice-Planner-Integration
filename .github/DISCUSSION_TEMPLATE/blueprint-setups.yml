@@ -3,11 +3,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Share how you control your charger and car with the **Cable Juice Planner - charger control**
-        blueprint, so others with the same charger or car can copy it. Write the charger and car in the
-        title, e.g. *Setup: Easee Home + Tesla Model 3*.
+        Share how you control your charger and car with the **Cable Juice Planner - charger** and
+        **Cable Juice Planner - car** blueprints (or the earlier *charger control* one), so others with the
+        same charger or car can copy it. Write the charger and car in the title, e.g. *Setup: Easee Home +
+        Tesla Model 3*.
 
-        **Copy the whole automation:** open your automation, choose **⋮ → Edit in YAML** and copy everything.
+        **Copy the whole automations:** open each of your automations (one for the charger, one for the car),
+        choose **⋮ → Edit in YAML** and copy everything.
         Others can then paste it under *Settings → Automations & scenes → Create automation → ⋮ → Edit in YAML*
         and only change what you mark with `TODO`.
   - type: input
@@ -21,12 +23,12 @@ body:
     id: car
     attributes:
       label: Car and integration
-      description: Only if the automation also controls the car, e.g. Tesla Model 3, Tesla Fleet (core).
+      description: Only if an automation controls the car, e.g. Tesla Model 3, Tesla Fleet (core).
   - type: input
     id: versions
     attributes:
       label: Cable Juice Planner and Home Assistant version
-      description: e.g. CJP 1.2.0, HA 2026.10.
+      description: e.g. CJP 2.0.0, HA 2026.11.
     validations:
       required: true
   - type: dropdown
@@ -44,6 +46,7 @@ body:
         - Charging state
         - Restart when not charging
         - Fail-safe
+        - Preheating and wake-up
     validations:
       required: true
   - type: textarea
@@ -51,7 +54,7 @@ body:
     attributes:
       label: Automation YAML
       description: >-
-        The whole automation with `use_blueprint:`. Replace device ids, serial numbers, VINs, IP addresses
+        Every automation with `use_blueprint:`, the charger's and the car's. Replace device ids, serial numbers, VINs, IP addresses
         and tokens with `YOUR_DEVICE_ID` and similar, and mark what others must change with `# TODO`.
       render: yaml
     validations:

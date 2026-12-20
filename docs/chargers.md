@@ -2,7 +2,7 @@
 
 <!-- {% raw %} -->
 
-Actions for the [charger control blueprint](charger-control.md#the-blueprint) with a few common chargers.
+Actions for the [charger blueprint](charger-control.md#the-blueprints) with a few common chargers.
 Choose *Edit in YAML* in the blueprint's field and paste. The variables (`max_phase` and the others in
 [Charger and car control](charger-control.md#charger-and-car)) come from CJP, so you don't read any sensor
 yourself.
@@ -153,14 +153,17 @@ is set with the circuit's limit, so fill in **Set circuit current** as well, als
     current_p3: "{{ circuit_phase_3 }}"
 ```
 
-If several chargers share one circuit, fill it in **only** in the automation of the car whose charger is the
+If several chargers share one circuit, fill it in **only** in the automation of the charger that is the
 master, as described under [Shared circuit](charger-control.md#shared-circuit). Add a *Wait between charger
 commands* of 2 to 5 seconds, because Easee goes through the cloud.
 
 **A car that charges by itself on plug-in.** Easee resets the charger's limit to its maximum at every plug-in, but
 not the circuit's. With a charger that is alone on its circuit, turn on
 [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped): a stop then
-sets the circuit to 0 A as well, so the car does not charge until the plan asks for it.
+sets the circuit to 0 A as well, so the car does not charge until the plan asks for it. With it on, the closed
+circuit keeps the charger from charging at a stop, so **Start charging** (`resume`) and **Stop charging** (`pause`)
+above are optional for such a charger: fill them in only if the charger itself should be paused and resumed, and try
+the charger without them first.
 
 ## myenergi (zappi)
 
@@ -224,11 +227,11 @@ session is not verified. Check the real entity id, as it can depend on your lang
 ## A charger that cannot lower the current while charging
 
 Some chargers ignore, or fail on, a lower current while they are charging (a charger behind a cloud service or a
-Tuya-based one, for example), but accept it when it is not charging. Then the blueprint's *Set charging current* has to
+Tuya-based one, for example), but accept it when it is not charging. Then the charger blueprint's *Set charging current* has to
 stop the charger, set the lower current and start it again, **only when the current goes down**. A rise, a stop and the
 start of a charge are set directly.
 
-The blueprint does not start the charger after a change of the current alone (only after a new decision to charge), so the
+The charger blueprint does not start the charger after a change of the current alone (only after a new decision to charge), so the
 whole sequence belongs in *Set charging current*. Replace the entities with your charger's; this is the same action as in the
 examples above, wrapped in a check:
 
@@ -270,12 +273,12 @@ How it works, and what to know:
   (`number.charger_max_current` above). If it has no number (it is unavailable or a service sets the current), the check is
   never true and the current is set directly. Use the charger's own current limit entity, not a power sensor.
 - The delays give the charger time to stop and to take the value. Choose them from how your charger behaves: look at
-  its status in *Developer tools → States* after a manual stop. The blueprint's *Wait between charger commands* is not used
+  its status in *Developer tools → States* after a manual stop. The charger blueprint's *Wait between charger commands* is not used
   inside this action.
 - A stop and start ends the charge for a few seconds, and some cars start a new session. The plan changes the current at most
   once per calculation, so it happens a few times a day at most, but watch it the first days, and use it only for a charger
   that needs it: one that lowers the current while it charges should keep the plain action.
-- The blueprint carries out one decision at a time, so a new decision waits until the sequence is done. If the charger has
+- The charger blueprint carries out one decision at a time, so a new decision waits until the sequence is done. If the charger has
   been stopped and a later action fails (for example the cloud does not answer), the charger can be left stopped: the plan
   sends nothing new while the current is unchanged. Turn on [Restart when not charging](charger-control.md#restart-when-not-charging)
   so a charger that does not charge although the plan asks for it is started again, and look at the blueprint's traces

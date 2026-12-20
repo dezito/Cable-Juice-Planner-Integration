@@ -72,8 +72,8 @@ def _collect_settings(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
     settings: dict[str, str] = {}
     for reg_entry in er.async_entries_for_config_entry(ent_reg, entry_id):
         key = f"{reg_entry.domain}.{reg_entry.unique_id.removeprefix(f'{entry_id}_')}"
-        if reg_entry.domain not in SETTINGS_PLATFORMS:
-            continue
+        if reg_entry.domain not in SETTINGS_PLATFORMS or key == "select.car_charger":
+            continue  # (the charger the car is on is where it is, not a setting)
         state = hass.states.get(reg_entry.entity_id)
         if state is None or state.state in ("unknown", "unavailable"):
             stored = async_get_stored_state(hass, reg_entry.entity_id)

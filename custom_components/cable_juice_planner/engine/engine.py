@@ -120,10 +120,9 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         solar["charging_single_phase_max_amp"] = min(solar["charging_single_phase_max_amp"], charger["charging_max_amp"])
         solar["charging_single_phase_min_amp"] = min(solar["charging_single_phase_min_amp"], charger["charging_max_amp"])
         solar["charging_three_phase_min_amp"] = min(solar["charging_three_phase_min_amp"], charger["charging_max_amp"])
-        solar_min_amp = solar["charging_single_phase_min_amp"] if float(charger["charging_phases"]) > 1.0 else solar["charging_three_phase_min_amp"] * 3.0
-        self.solar_charging_trigger_on = abs(charger["power_voltage"] * solar_min_amp)
         self.max_watt_charging = (charger["power_voltage"] * charger["charging_phases"]) * charger["charging_max_amp"]
         self.max_kwh_charging = self.max_watt_charging / 1000
+        self.solar_charging_trigger_on = self.solar_min_watt()
 
         try:
             self.price_provider = create_price_provider(config)
@@ -318,6 +317,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             # virtual charge measurement); not before the runtime record is loaded (startup), which would replace it
             if self.charger_meter_loaded:
                 self.sync_charger_meter_source()
+                self.sync_charger_presence()
             if snapshot.solar_source is not None:
                 self.set_attr("current_charging_rule", "solar_check", self.solar_check())
             result.value = func(*args, **kwargs)
@@ -370,6 +370,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
+            "charger_was_away": self.charger_was_away,
             "curtailment": self.curtailment_runtime(),
             "live_status": self.live_status_runtime(),
             "preheat": dict(self.preheat_info) if self.preheat_info else None,
@@ -538,6 +539,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.notify_history[now + NOTIFY_SUPPRESS] = key
 
     def fire_ev_request(self, request: str, **data) -> None:
+        if self.charger_guest():
+            return  # the car is not the one on the charger: nothing is asked of it
         if self._out is not None:
             if not self.is_shadow:
                 _LOGGER.info("EV request: %s %s", request, data or "")
@@ -746,8 +749,15 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             _LOGGER.warning("Cant get daily distance, using config data %s: %s", fallback, err)
             return fallback
 
+    def charger_guest(self) -> bool:
+        """A guest's car is plugged in on this car's charger (see Snapshot.charger_guest)."""
+        return bool(self._snap is not None and self._snap.charger_guest)
+
     def charging_method(self) -> str:
-        """The charging method (charging_method select), the default one when it is missing or not one of the methods."""
+        """The charging method (charging_method select), the default one when it is missing or not one of the methods.
+        With a guest on the charger it is Do not charge: only what the user turns on by hand charges."""
+        if self.charger_guest():
+            return CHARGING_METHOD_OFF
         method = self._snap.settings.get("charging_method") if self._snap is not None else None
         return method if method in CHARGING_METHODS else DEFAULT_CHARGING_METHOD
 
@@ -782,6 +792,8 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         return True if self.switch_state("allow_manual_charging_solar") == "on" else None
 
     def is_calculating_charging_loss(self) -> bool:
+        if self.charger_guest():
+            return False  # a guest's charge says nothing about this car's loss
         return self.switch_state("calculate_charging_loss", error_state="off") == "on"
 
     def no_planned_charging_rules(self) -> bool:

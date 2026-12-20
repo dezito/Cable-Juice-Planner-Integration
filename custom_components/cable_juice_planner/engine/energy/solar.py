@@ -103,8 +103,7 @@ class EnergySolar:
             if period >= cron_interval:
                 predicted_solar_power_period_watt = max(predicted_solar_power_period_watt_result, 0.0)
 
-            solar_min_amp = solar["charging_single_phase_min_amp"] if float(config["charger"]["charging_phases"]) > 1.0 else solar["charging_three_phase_min_amp"] * 3.0
-            solar_threadhold = config["charger"]["power_voltage"] * solar_min_amp / 5
+            solar_threadhold = self.solar_charging_trigger_on / 5
             allow_grid_charging_above_solar_available = solar["allow_grid_charging_above_solar_available"] if predicted_solar_power >= solar_threadhold else 0.0
 
             ignored_consumption = values["ignored_consumption"]
@@ -270,7 +269,7 @@ class EnergySolar:
         self.mark_dirty("solar_available")
 
     def kwh_charged_by_solar(self) -> None:
-        if not self.is_solar_configured():
+        if not self.is_solar_configured() or self.charger_elsewhere() or self.charger_guest():
             return
         try:
             now = self.now()

@@ -1,5 +1,24 @@
 {
   "ui": {
+    "charger_choice": {
+      "title": "Vælg bil på {charger}",
+      "message": "Der er sat en bil i {charger}, men det kan ikke ses hvilken. Opladningen er stoppet, indtil du vælger bilen.",
+      "message_guest": "Der er sat en bil i {charger}. Laderen trak strøm under en kort prøveladning, men ingen af dine biler meldte sig, så det kan være en gæstebil. Opladningen er stoppet, indtil du vælger.",
+      "action": "Vælg bil",
+      "guest": "Gæstebil",
+      "selected": "{car} valgt på {charger}",
+      "selected_guest": "Gæstebil på {charger}: lad den med {car}s manuelle kontakter",
+      "assumed": "Ingen svarede i en time: {car} antages på {charger}, fordi det plejer at være den bil på denne ugedag og tid. Forkert? Vælg bilen i valglisten",
+      "assumed_away": "{car} antages på {charger}: de andre biler er ikke hjemme eller er sat til en anden lader. Forkert? Vælg bilen i valglisten",
+      "guest_moved": "{car} er fundet på {found}. Gæstebilen på {charger} lades videre med {substitute}s manuelle kontakter."
+    },
+    "charger_upgrade": {
+      "car_line": "- **{car}** – lader: {charger}; backup: {backup}",
+      "pending": "ikke koblet endnu (bilen skal have alle sine lader-sensorer)",
+      "no_backup": "ingen (den kunne ikke laves, se loggen)",
+      "notification_title": "Cable Juice Planner: din opsætning er lavet om til lader-enheder",
+      "notification_message": "Opdateringen har lavet din opsætning om automatisk. En bil med sin egen lader kræver intet af dig.\n\n**Hvad der er gjort**\n{cars}\n\nHvad der er nyt, og hvordan du laver automationerne igen, står i reparationen *Cable Juice Planner: din opsætning er lavet om til lader-enheder* under **Indstillinger → System → Reparationer**."
+    },
     "common": {
       "distance_type": "km",
       "distance_kwh": "Km/kWh",
@@ -431,7 +450,8 @@
       "calculated": "Ladetab beregnet til {percentage}%",
       "failed": "Beregningen af ladetab mislykkedes",
       "failed_title": "Fejl",
-      "meter_changed": "Laderens kWh-måler er skiftet. Start beregningen igen."
+      "meter_changed": "Laderens kWh-måler er skiftet. Start beregningen igen.",
+      "other_charger": "Ladetabet m\u00e5les kun p\u00e5 bilens standardlader. Start beregningen, n\u00e5r bilen er p\u00e5 den."
     },
     "site": {
       "limited": "Lastfordeling: {amps} A på {phases} fase(r)",
@@ -695,7 +715,7 @@
     "charging_loss": "Beregning af ladetab – bedst resultat ved at lade fra lav procent (f.eks. 10 %) til 100 %:\n1. Aflad bilen mest muligt (maks. 20 %).\n2. Sæt den ønskede ladeprocent i bilen og Elbilens maks. anbefalede ladegrænse (nu {max_recommended_charge_limit_battery_level} %, minimum 90 %).\n3. Slå Beregn ladetab til, og lad bilen selv melde når den er fuldt opladet.\n4. Resultatet gemmes automatisk i indstillingerne, og du får en notifikation.\n• Brug målt ladetab: kun med bilintegration. Planen regner med det løbende målte ladetab (se Analyse) i stedet for det indstillede. Uden målinger bruges det indstillede.",
     "cheap_limits": "Ladeprocent ved billig strøm:\n• Meget billig strøm: er prisen højst gennemsnittet af den kommende uges billigste kendte priser, lades til {very_cheap_grid_charging_max_battery_level} %.\n• Ekstremt billig strøm: er prisen yderligere 25 % lavere, lades til {ultra_cheap_grid_charging_max_battery_level} %.\nBruges af planlagte ladetimer til disse priser, og altid når »Lad ved billig strøm« er slået til. Der planlægges ikke i de timer, hvor bilen efter planen er på arbejde eller på tur.",
     "battery_levels": "Batteriniveauindstillinger:\n• Daglig hjemkomst batteriniveau ({min_daily_battery_level} %): ved hjemkomst fra arbejde eller dagligkørsel.\n• Tur hjemkomst batteriniveau ({min_trip_battery_level} %): ved hjemkomst fra en tur.\n• Elbilens minimale ladegrænse ({min_charge_limit_battery_level} %): bilens laveste mulige ladegrænse.\n• Elbilens maks. anbefalede ladegrænse ({max_recommended_charge_limit_battery_level} %): bilproducentens anbefaling.",
-    "preheat": "Forvarmning af bilen før afgang til arbejde og ture:\n• Forvarm bilen X min før ({preheat_minutes_before} min): så længe før afgangen starter forvarmningen; 0 min slår den fra. Ved frostgrader fordobles tiden.\n• Hvornår: arbejdsdagene vælges med hver ugedags forvarm-kontakt under Arbejdsplan, ture med turens egen forvarm-kontakt under Tur på Oversigt.\n• Kræver: Arbejdsplan opladning er slået til (også for ture), og bilen er hjemme og sat til laderen.\n• Udføres af: afsnittet Preheating and wake-up i blueprintet til ladestyring, eller din egen automation på bilens ev_request-event (ikke begge).",
+    "preheat": "Forvarmning af bilen før afgang til arbejde og ture:\n• Forvarm bilen X min før ({preheat_minutes_before} min): så længe før afgangen starter forvarmningen; 0 min slår den fra. Ved frostgrader fordobles tiden.\n• Hvornår: arbejdsdagene vælges med hver ugedags forvarm-kontakt under Arbejdsplan, ture med turens egen forvarm-kontakt under Tur på Oversigt.\n• Kræver: Arbejdsplan opladning er slået til (også for ture), og bilen er hjemme og sat til laderen.\n• Udføres af: afsnittet Preheating and wake-up i bil-blueprintet (Cable Juice Planner - car), eller din egen automation på bilens ev_request-event (ikke begge).",
     "powerwall": "Husbatteri-indstillinger:\n• Solcelleoverskud lader kun bilen, når husbatteriet er over grænsen (nu {ev_charge_after_powerwall_battery_level} %).\n• Brug husbatteriets strøm til bilen: kræver at Solcelleoverskud til opladning og Husbatteri afladning over behov til elbil er slået til; kun strøm over grænsen bruges.\nLav en automation der slår husbatteriets afladning fra, når bilen lader, og kun tillader den når kontakten er slået til og batteriet er over grænsen.",
     "virtual_ev": "Virtuel elbil (uden bilintegration):\n• Virtuel elbil batteriniveau: sæt bilens nuværende batteriniveau, når den tilsluttes.\n• Elbil ladning færdig batteriniveau: niveauet bilen stopper ved.\n• Virtuel elbil max rækkevidde: bilens realistiske maks. rækkevidde.",
     "simulated_battery_level": "Simuleret batteriniveau (bilen opdaterer batteriniveauet langsomt):\n• Bilens batteriniveau: den værdi, bilen sidst meldte.\n• Simuleret batteriniveau: bilens seneste værdi plus det, laderens kWh-måler har talt siden, med ladetab trukket fra. Planen og laderens handlinger bruger denne.\n• Når bilen melder et nyt batteriniveau, rettes simuleringen til bilens værdi (den kan derfor hoppe lidt) og stiger videre derfra.\n• Du kan selv skrive bilens rigtige batteriniveau i Simuleret batteriniveau, fx når du tilslutter, og bilens tal er bagud. Simuleringen stiger videre derfra, indtil bilen melder et nyt tal. Ved tilslutning får du en notifikation, der spørger, om værdien passer.\n• Simuleringen når højst 1 % under bilens ladegrænse, så bilen selv bekræfter, at ladningen er færdig.\n• Hopper den meget ved hver rettelse, passer ladetabet ikke: mål det under Ladetab.\nSlås til og fra i integrationens indstillinger under Elbil - sensorer.",
@@ -734,6 +754,11 @@
     "battery_chart_title": "Batteri og ladeplan",
     "battery_level": "Batteriniveau",
     "planned_charging": "Planlagt ladning",
+    "section_chargers": "Lader",
+    "help_chargers": "Her ser du, hvilke ladere bilen er tilknyttet. Laderen har sin egen post under Indstillinger → Enheder og tjenester → Cable Juice Planner, hvor dens sensorer og grænser kan ændres. Biler med samme ladersensorer deler lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Indtil den er kendt, er opladningen stoppet. En bil kan bruge flere ladere derhjemme: vælg dem under bilens indstillinger for Lader. Den planlægger med sin standardlader og overtager en anden laders sensorer og grænser, mens den sidder i dér. Giv hver lader sin egen automation med laderens handlingssensor. Hvis der er en gæstebil i en lader, vises laderen her: bilen, der sidst var valgt på laderen, lader så gæsten med sine manuelle kontakter, og den planlægger ikke sig selv imens. Mens en lader venter på, at du vælger den tilsluttede bil (spørgsmålet på mobilen), vises den her med et link til valget af bil. Før den spørger, mens bilerne får tid til at melde sig, står der, at bilen bliver fundet. Samme linje vises under status på oversigten.",
+    "guest_on": "Gæstebil tilsluttet på:",
+    "choose_car_on": "Hvilken bil er tilsluttet? Vælg den på:",
+    "finding_car_on": "Finder ud af, hvilken bil der er tilsluttet på:",
     "section_charger_test": "Test min laderautomation",
     "section_price_check": "Pristjek",
     "price_check_show": "Vis pristjekket",
@@ -1053,6 +1078,7 @@
     "drive_temperature_no_data": "For få ture med temperatur endnu – der skal være mindst 5 ture ved forskellige temperaturer",
     "drive_temperature_title": "{distance_kwh} mod udetemperatur",
     "drive_temperature_drives": "Ture",
+    "drive_temperature_wh": "Wh/{distance}",
     "drive_temperature_bins": "Gennemsnit pr. 5 °C",
     "drive_temperature_plan_off": "**Tilpas kørselseffektivitet til temperaturen** er slået fra: planen bruger den lærte {distance_kwh} for hver tur.",
     "drive_temperature_plan_waiting": "**Tilpas kørselseffektivitet til temperaturen** er slået til, men planen bruger den lærte {distance_kwh}:",
@@ -1114,7 +1140,7 @@
     "section_capacity": "Batterikapacitet",
     "capacity_title": "kWh fra laderen pr. 1 % pr. måned",
     "capacity_explain": "*Falder tallet over årene, rummer batteriet mindre: færre kWh fylder 1 % (eller ladetabet er faldet). Stiger det, er ladetabet steget. Om vinteren er det højere, fordi bilen bruger strøm på at varme batteriet. Sammenlign derfor samme måned år for år og samme effektgruppe.*\n\nZoom-faner under grafen vælger 3, 6 eller 12 måneder.",
-    "drive_temperature_explain": "*Hver tur fra bilen blev koblet fra til den blev sat til igen, med udetemperaturen (gennemsnittet mens bilen var væk) og {distance_kwh} fra kilometertælleren og batteriniveauet (med batteristørrelsen sat i CJP). Den orange linje er gennemsnittet pr. 5 °C. Tendensen viser, hvor meget {distance_kwh} ændrer sig pr. grad, og hvad kulden koster. Ture under 5 {distance} eller under 2 % batteri udelades. Første gang læses turene fra Home Assistants historik (de sidste dage), derefter gemmes hver tur. Med **Tilpas kørselseffektivitet til temperaturen** slået til viser tabellen nedenfor den {distance_kwh}, planen bruger for hver planlagt tur ved dens forventede temperatur, ved siden af den lærte, eller hvorfor den lærte bruges (kontakten og dens regler: Indstillinger, Læring).*\n\nGrafen har en markør *I dag x °C* ved den aktuelle udetemperatur. Punkterne har en stiplet tendenslinje med hældningen pr. grad som etiket.",
+    "drive_temperature_explain": "*Hver tur fra bilen blev koblet fra til den blev sat til igen, med udetemperaturen (gennemsnittet mens bilen var væk) og {distance_kwh} fra kilometertælleren og batteriniveauet (med batteristørrelsen sat i CJP). Den orange linje er gennemsnittet pr. 5 °C. Tendensen viser, hvor meget {distance_kwh} ændrer sig pr. grad, og hvad kulden koster. Ture under 5 {distance} eller under 2 % batteri udelades. Første gang læses turene fra Home Assistants historik (de sidste dage), derefter gemmes hver tur. Med **Tilpas kørselseffektivitet til temperaturen** slået til viser tabellen nedenfor den {distance_kwh}, planen bruger for hver planlagt tur ved dens forventede temperatur, ved siden af den lærte, eller hvorfor den lærte bruges (kontakten og dens regler: Indstillinger, Læring).*\n\nGrafen har en markør *I dag x °C* ved den aktuelle udetemperatur. Punkterne har en stiplet tendenslinje med hældningen pr. grad som etiket. Tabellerne og grafen viser også {distance_kwh} som Wh/{distance}: den lysere linje på højre akse er gennemsnittet pr. 5 °C, og en tur viser begge i sin tooltip.",
     "departures_explain": "*Ved hver afgang i arbejdsplanen sammenlignes det batteriniveau, bilen kørte med, med kravet: dagens kørsel plus det daglige minimum (✅ = opfyldt). Planens mål er det niveau, planen sigtede mod før arbejde. Kun afgange fra nu af gemmes (fortidens planer gemmes ikke), de sidste 14 vises.*",
     "planned_explain": "*Hver aften kl. 23:59 gemmes de kWh, planen vil lade næste dag. Her sammenlignes det med, hvad der faktisk blev ladet den dag. Uden for planen = manuel ladning, ladning fordi batteriet var lavt og anden ladning. Offentlig ladning tælles ikke med. Ladning med ladeformen Lad altid tælles som ladet, men hverken som plan eller uden for planen.*\n\nSøjlerne har nøgletal over sig for den sidste hele dag, ændringen fra dagen før og en lille graf. Zoom-faner under grafen vælger 7, 14 eller 30 dage.",
     "section_price_forecast": "Prisprognose",

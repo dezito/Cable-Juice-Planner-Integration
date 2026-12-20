@@ -113,6 +113,21 @@ async def test_the_dashboard_setup_reads_the_integration_of_the_forecast_sensor(
     assert seen == ["forecast_solar"]
 
 
+async def test_the_dashboard_setup_builds_the_row_of_the_cars_charger_select(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The select of the charger the car is on exists only for a car with several chargers and comes and goes without a new
+    dashboard: its row is always built (the status card shows a row only while the entity has a state)."""
+    from custom_components.cable_juice_planner.management import dashboard_build
+
+    seen: list[set[str]] = []
+    monkeypatch.setattr(dashboard_build, "render_dashboard", lambda config, prefix, entry_id, existing, *args: seen.append(set(existing)) or "")
+    monkeypatch.setattr(dashboard_build, "_write_if_changed", lambda path, content: False)
+    hass.data[LOVELACE_DATA] = SimpleNamespace(dashboards={})
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    await dashboard_build.async_setup_dashboard(hass, entry, const.build_config(dict(entry.options)), "test")
+    assert "select.cjp_test_charger" in seen[0] and hass.states.get("select.cjp_test_charger") is None
+
+
 def test_dashboard_for_a_car_without_solar() -> None:
     config = const.build_config({**OPTIONS, "language": "da"})
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.price"}
@@ -457,7 +472,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
         (1, ["section_battery_levels"]), (1, ["section_virtual_ev"]), (1, ["section_charging_loss"]), (1, ["section_learning"]),
         (1, ["section_forecast_settings"]),
         (4, ["group_settings_help"]),
-        (1, ["section_charger_test"]), (1, ["section_price_check"]), (1, ["section_solar_check"]), (1, ["section_problem"]),
+        (1, ["section_chargers"]), (1, ["section_charger_test"]), (1, ["section_price_check"]), (1, ["section_solar_check"]), (1, ["section_problem"]),
     ]
     rows = {
         part["cards"][0]["heading"].strip("@").removeprefix("section_"):
@@ -467,6 +482,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     del rows["workplan"]  # checked card by card below
     assert rows == {
         "charging_method": ["charging_method", "offday_driving", "typical_daily_distance"],
+        "chargers": ["chargers"],
         "preheat": ["preheat_minutes_before"],
         "cheap": [
             "cheap_grid_charging", "very_cheap_grid_charging_max_battery_level", "ultra_cheap_grid_charging_max_battery_level",

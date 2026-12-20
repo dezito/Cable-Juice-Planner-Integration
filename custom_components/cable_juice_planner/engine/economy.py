@@ -191,6 +191,8 @@ class Economy:
 
     def economy_plugged_in(self) -> None:
         """charger_status_changed: plugged in at home."""
+        if self.charger_guest():
+            return  # a guest's plug-in is no measure of this car's connection (learned work plan, what-if)
         windows = self.economy_db["windows"]
         if windows and windows[-1].get("end") is None:
             return
@@ -457,8 +459,8 @@ class Economy:
     def _economy_sessions(self) -> list[dict]:
         sessions = []
         for key, value in self.charging_history_db.items():
-            if not isinstance(key, datetime.datetime) or not isinstance(value, dict):
-                continue
+            if not isinstance(key, datetime.datetime) or not isinstance(value, dict) or value.get("guest"):
+                continue  # a guest's car is not this car's charging (charger_unit.py)
             public = "public_charging" in str(value.get("charging_type", "")) or bool(value.get("kWh_from_public"))
             kwh = float(value.get("kWh") or 0.0)
             local = float(value.get("kWh_from_local_energy") or 0.0)

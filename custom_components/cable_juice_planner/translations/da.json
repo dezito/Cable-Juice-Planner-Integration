@@ -2,6 +2,13 @@
   "title": "Cable Juice Planner",
   "config": {
     "step": {
+      "choose_charger": {
+        "title": "Lader",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen.",
+        "data": {
+          "chosen_charger": "Lader"
+        }
+      },
       "solar_forecast_source": {
         "title": "Solcelleprognose",
         "description": "Hvilken solcelleprognose bruger du? Vælg Ingen prognose, hvis du ikke har solceller eller en prognose.\n\n🧪 = endnu ikke bekræftet med rigtige data. Du kan godt vælge den: sammenlign prognosen på dashboardet efter opsætningen.",
@@ -52,7 +59,7 @@
       },
       "charger_specs": {
         "title": "Lader - specifikationer",
-        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne.",
+        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne. Faser og maks. ampere er det, bilen kan bruge; laderens egen grænse sættes på laderen. Den laveste af de to gælder.",
         "data": {
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
@@ -70,7 +77,7 @@
       },
       "load_balancing": {
         "title": "Lastfordeling",
-        "description": "Bilens plads i den fælles el-tilslutning.\n\n**Kreds** (ladere, der deler én kredsgrænse):\n{circuit}\n\nKun automationen for master-laderen sætter kredsgrænsen – se blueprintet til laderstyring.",
+        "description": "Bilens plads i den fælles el-tilslutning.\n\n**Kreds** (ladere, der deler én kredsgrænse):\n{circuit}\n\nKun automationen for master-laderen sætter kredsgrænsen – se laderblueprintet (Cable Juice Planner - charger).",
         "data": {
           "site_priority": "Prioritet",
           "site_phase_order": "Laderens fasefølge",
@@ -97,6 +104,7 @@
           "charging_limit_entity_id": "Bilens ladegrænse",
           "location_entity_id": "Placering",
           "last_update_entity_id": "Sidst opdateret",
+          "reread_at_plugin": "Læs bilen igen ved tilkobling",
           "climate_entity_id": "Klima / forvarmning"
         },
         "data_description": {
@@ -108,6 +116,7 @@
           "charging_limit_entity_id": "Valgfri: bilens nuværende ladegrænse. Bruges til ladetab-beregningen og afrunding (Kia/Cupra). Den ønskede grænse udstilles som sensoren charging_limit. Det simulerede batteriniveau når højst 1 % under den.",
           "location_entity_id": "Hvis ikke sat, falder tilbage til charger.entity_ids.status_entity_id for at udlede hjemme/ude. Offentlige ladninger registreres kun med en kendt lokation",
           "last_update_entity_id": "Valgfri: tidspunkt for bilens seneste opdatering. Ingen wake_up-hændelse hvis bilen er opdateret inden for 14 minutter. Et nyt tidspunkt retter også det simulerede batteriniveau.",
+          "reread_at_plugin": "Valgfri, til biler der opdaterer langsomt: når en tilkobling ses på en lader som flere biler bruger, beder CJP bilens integration om at læse bilens kabel og placering igen, og endnu en gang før du bliver spurgt hvilken bil det er (højst én gang i minuttet pr. bil, med op til 15 sekunders ventetid). Slå kun til hvis bilens integration understøtter manuel opdatering; det kan koste en forespørgsel til bilen (batteri, data).",
           "climate_entity_id": "Valgfri: bilens klima-entitet. Tilstanden bruges til at afgøre om forvarmningen kører; start/stop sendes som hændelser på ev_request."
         }
       },
@@ -643,12 +652,13 @@
         "description": "Hvad vil du tilføje?",
         "menu_options": {
           "instance": "Elbil / lader",
-          "site": "Fælles el-tilslutning (lastfordeling mellem flere biler)"
+          "site": "Fælles el-tilslutning (lastfordeling mellem flere biler)",
+          "new_charger": "Lader"
         }
       },
       "instance": {
         "title": "Tilføj elbil / lader",
-        "description": "Cable Juice Planner planlægger hvornår elbilen skal lade ud fra elpriser, kørsel, solprognose og husbatteri. Integrationen sender ingen kommandoer til laderen eller bilen: planen og handlingerne udstilles som entiteter (f.eks. `sensor.cjp_‹prefix›_charger_action` og ampere-sensorerne), som du bruger i dine egne automationer.",
+        "description": "Cable Juice Planner planlægger hvornår elbilen skal lade ud fra elpriser, kørsel, solprognose og husbatteri. Integrationen sender ingen kommandoer til laderen eller bilen: planen og handlingerne udstilles som entiteter (f.eks. `sensor.cjp_‹prefix›_charger_action` og ampere-sensorerne), som du bruger i dine egne automationer. Første gang? En AI-assistent kan guide dig gennem opsætningen og automationerne til lader og bil: indsæt prompten fra [Opsæt med en AI-assistent]({ai_setup_url}) i en AI-chat.",
         "data": {
           "name": "Bilens navn",
           "entity_prefix": "Entitetsprefix",
@@ -715,6 +725,26 @@
         "data": {
           "backup": "Gendan"
         }
+      },
+      "new_charger": {
+        "title": "Tilføj en lader",
+        "description": "En lader som egen enhed. Bilerne vælger den derefter under deres laderindstillinger; spænding, grænser og lastfordeling sættes med laderens tandhjul.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeeffekt",
+          "kwh_meter_entity_id": "kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Livstids-kWh-måler",
+          "enabled_entity_id": "Lader aktiveret",
+          "cable_connected_entity_id": "Kabel tilsluttet"
+        },
+        "data_description": {
+          "status_entity_id": "Ladestatus (Understøttede tilstande: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeeffekt i watt",
+          "kwh_meter_entity_id": "Brug Riemann-sum integral-sensor (integrationsmetode: Venstre Riemann-sum), hvis laderens kWh-måler er langsom (fx Easee); ellers brug laderens livstids-kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id, hvis du ikke vil bruge laderens livstids-kWh-måler",
+          "enabled_entity_id": "Valgfri: kontakt/sensor der viser om laderen er tændt (on/off). Er laderen slukket, sættes attributten charger_enabled på action-sensoren.",
+          "cable_connected_entity_id": "Bruges kun når laderen ikke har en status-sensor: afgør om bilen er tilsluttet."
+        }
       }
     },
     "error": {
@@ -751,7 +781,8 @@
       "price_sensor_not_exchange": "Denne EPEX Spot-sensor får sine priser fra en kilde, der ikke giver børsprisen (Tibber giver sin egen totalpris, Energyforecast.de en prognose). Vælg en sensor fra en anden kilde, fx Awattar, ENTSO-E eller Energy-Charts.",
       "price_sensor_same_sensor": "Salgsprisen skal bruge en anden sensor end købsprisen. Vælg sensoren med børsprisen (uden moms og omkostninger), eller for Octopus Energy eksportpriserne.",
       "price_sensor_wrong_role": "Denne sensor hører ikke til i dette felt: hos EPEX Spot er købsprisen sensoren “Total Price” og salgsprisen “Market Price”; hos Octopus Energy er købsprisen en import-event for el og salgsprisen en eksport-event, og dagen skal passe (dagens eller morgendagens priser).",
-      "price_currency_mismatch": "Sensoren er i en anden valuta end de andre prissensorer. Brug prissensorer i én valuta (eller fravælg den anden prisudbyder)."
+      "price_currency_mismatch": "Sensoren er i en anden valuta end de andre prissensorer. Brug prissensorer i én valuta (eller fravælg den anden prisudbyder).",
+      "charger_exists": "En anden lader bruger allerede disse sensorer."
     },
     "abort": {
       "site_exists": "Der findes allerede en fælles el-tilslutning."
@@ -759,6 +790,75 @@
   },
   "options": {
     "step": {
+      "choose_charger": {
+        "title": "Lader",
+        "description": "Vælg den lader, bilen bruger. Laderens sensorer kopieres til bilen. En ny lader tilføjes med \"Tilføj enhed\" → Lader. Flere biler kan bruge samme lader: den tilsluttede findes ud fra dens kabelsensor og placering, eller du vælger den på laderen. Sensorerne på bilens nuværende lader ændres under den laders tandhjul.",
+        "data": {
+          "chosen_charger": "Lader",
+          "other_chargers": "Bilen kan også lade på"
+        },
+        "data_description": {
+          "other_chargers": "Andre ladere derhjemme på samme el-tilslutning, som bilen kan bruge. Laderen valgt ovenfor er fortsat bilens standardlader."
+        }
+      },
+      "init_charger": {
+        "title": "Lader",
+        "menu_options": {
+          "charger_unit": "Lader - sensorer",
+          "charger_unit_specs": "Lader - specifikationer",
+          "charger_unit_load_balancing": "Lastfordeling"
+        }
+      },
+      "charger_unit": {
+        "title": "Lader - sensorer",
+        "description": "Sensorerne hører til laderen. En ændring gælder de biler, der bruger den: {cars}.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeeffekt",
+          "kwh_meter_entity_id": "kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Livstids-kWh-måler",
+          "enabled_entity_id": "Lader aktiveret",
+          "cable_connected_entity_id": "Kabel tilsluttet"
+        },
+        "data_description": {
+          "status_entity_id": "Ladestatus (Understøttede tilstande: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeeffekt i watt",
+          "kwh_meter_entity_id": "Brug Riemann-sum integral-sensor (integrationsmetode: Venstre Riemann-sum), hvis laderens kWh-måler er langsom (fx Easee); ellers brug laderens livstids-kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id, hvis du ikke vil bruge laderens livstids-kWh-måler",
+          "enabled_entity_id": "Valgfri: kontakt/sensor der viser om laderen er tændt (on/off). Er laderen slukket, sættes attributten charger_enabled på action-sensoren.",
+          "cable_connected_entity_id": "Bruges kun når laderen ikke har en status-sensor: afgør om bilen er tilsluttet."
+        }
+      },
+      "charger_unit_specs": {
+        "title": "Lader - specifikationer",
+        "description": "En ændring gælder de biler, der bruger laderen: {cars}. Et tomt felt lader hver bil være, som den er. Lad en grænse stå tom, når laderen ikke sætter nogen; CJP bruger den laveste af bilens værdi og grænsen.",
+        "data": {
+          "power_voltage": "Netspænding",
+          "close_circuit_on_stop": "Sæt kredsløbsgrænsen til 0 A ved stop",
+          "charger_in_house_meter": "Husets forbrug indeholder denne bils lader",
+          "charger_limit_phases": "Laderens faser (grænse)",
+          "charger_limit_max_amp": "Laderens maks. ampere (grænse)"
+        },
+        "data_description": {
+          "power_voltage": "Netspænding",
+          "close_circuit_on_stop": "Kun hvis denne lader står alene på sit kredsløb, uden andre ladere der deler kredsløbsgrænsen. Til: når planen stopper, sættes kredsløbsgrænsen også til 0 A (kræver 'Set circuit current' i laderens automation). Easee nulstiller laderens egen grænse til max ved hver tilslutning, men ikke kredsløbets, så en bil, der starter af sig selv ved tilslutning, ikke længere lader. Fra (standard): kredsløbsgrænsen står på max ved stop. Et kredsløb, du har koblet sammen under Lastfordeling, ændres aldrig af dette. Er Home Assistant nede, lader en tilsluttet bil først, når Home Assistant kører igen. Slå det fra, før du fjerner integrationen eller dens automation, ellers bliver kredsløbet stående på 0 A.",
+          "charger_in_house_meter": "Til (standard): husets forbrugssensor måler også denne bils lader, så Cable Juice Planner trækker laderen fra. Slå fra, hvis laderen har sin egen måler, som husets forbrugssensor ikke indeholder, bag samme nettilslutning som solcellerne (ikke en separat tilslutning): så trækkes laderen ikke fra, hverken her, af bilerne bagved eller af BattMind, og bilerne bag denne (eller med samme prioritet) lægger i stedet dens ladning til deres husforbrug, som én måler ville. Uden et tal fra laderens effektsensor tæller laderen med sin maksimale effekt. Er du i tvivl, så lad den være slået til: en reparation fortæller dig, når historikken viser et husforbrug under halvdelen af det, laderen bruger."
+        }
+      },
+      "charger_unit_load_balancing": {
+        "title": "Lastfordeling",
+        "description": "En ændring gælder de biler, der bruger laderen: {cars}. Et tomt felt lader hver bil være, som den er.\n\nLadere på denne kreds:\n{circuit}",
+        "data": {
+          "site_phase_order": "Laderens fasefølge",
+          "charger_in_phase_meter": "Fasesensorerne indeholder denne bils lader",
+          "site_circuit": "Ladere på samme kreds"
+        },
+        "data_description": {
+          "site_phase_order": "Hvilke net-faser laderens L1/L2/L3 sidder på (L2-L3-L1 = laderens L1 er husets L2). 1-fase-ladning belaster laderens L1.",
+          "charger_in_phase_meter": "Til (standard): fasesensorerne på den fælles nettilslutning måler også denne bils lader. Slå fra, hvis laderen sidder på sin egen måler, som fasesensorerne ikke indeholder (men bag samme hovedsikring): dens træk lægges så oven i den målte fasestrøm i overbelastningstjekket og hovedsikringstjekket og trækkes ikke fra den målte strøm for at finde huset, så beskyttelsen aldrig bliver lavere. Er du i tvivl, så lad bilen lade og se på fasesensorerne: stiger de med det, bilen trækker, indeholder de den. At slå den fra er den sikre side for sikringen, men for en lader, som sensorerne måler, tæller den dobbelt: bilen får så mindre strøm, og reparationen om hovedsikringen kan dukke op. Uden fasesensorer har indstillingen ingen virkning. Uden en måling fra laderens effektsensor tæller bilen med den strøm, den har fået.",
+          "site_circuit": "Kun for ladere, der deler én kredsgrænse (f.eks. Easee-ladere bag en master). Vælg denne bils lader og de andre ladere på kredsen. Valget er fælles: de andre biler på kredsen får samme ændring. Lad feltet være tomt, hvis laderen har sin egen kreds."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solcelleprognose",
         "description": "Hvilken solcelleprognose bruger du? Vælg Ingen prognose, hvis du ikke har solceller eller en prognose.\n\n🧪 = endnu ikke bekræftet med rigtige data. Du kan godt vælge den: sammenlign prognosen på dashboardet efter opsætningen.",
@@ -824,7 +924,7 @@
       },
       "charger_specs": {
         "title": "Lader - specifikationer",
-        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne.",
+        "description": "Bruges til at beregne hvor meget der kan lades pr. time og til ampere-sensorerne. Faser og maks. ampere er det, bilen kan bruge; laderens egen grænse sættes på laderen. Den laveste af de to gælder.",
         "data": {
           "power_voltage": "Netspænding",
           "charging_phases": "Faser",
@@ -842,7 +942,7 @@
       },
       "load_balancing": {
         "title": "Lastfordeling",
-        "description": "Bilens plads i den fælles el-tilslutning.\n\n**Kreds** (ladere, der deler én kredsgrænse):\n{circuit}\n\nKun automationen for master-laderen sætter kredsgrænsen – se blueprintet til laderstyring.",
+        "description": "Bilens plads i den fælles el-tilslutning.\n\n**Kreds** (ladere, der deler én kredsgrænse):\n{circuit}\n\nKun automationen for master-laderen sætter kredsgrænsen – se laderblueprintet (Cable Juice Planner - charger).",
         "data": {
           "site_priority": "Prioritet",
           "site_phase_order": "Laderens fasefølge",
@@ -869,6 +969,7 @@
           "charging_limit_entity_id": "Bilens ladegrænse",
           "location_entity_id": "Placering",
           "last_update_entity_id": "Sidst opdateret",
+          "reread_at_plugin": "Læs bilen igen ved tilkobling",
           "climate_entity_id": "Klima / forvarmning"
         },
         "data_description": {
@@ -880,6 +981,7 @@
           "charging_limit_entity_id": "Valgfri: bilens nuværende ladegrænse. Bruges til ladetab-beregningen og afrunding (Kia/Cupra). Den ønskede grænse udstilles som sensoren charging_limit. Det simulerede batteriniveau når højst 1 % under den.",
           "location_entity_id": "Hvis ikke sat, falder tilbage til charger.entity_ids.status_entity_id for at udlede hjemme/ude. Offentlige ladninger registreres kun med en kendt lokation",
           "last_update_entity_id": "Valgfri: tidspunkt for bilens seneste opdatering. Ingen wake_up-hændelse hvis bilen er opdateret inden for 14 minutter. Et nyt tidspunkt retter også det simulerede batteriniveau.",
+          "reread_at_plugin": "Valgfri, til biler der opdaterer langsomt: når en tilkobling ses på en lader som flere biler bruger, beder CJP bilens integration om at læse bilens kabel og placering igen, og endnu en gang før du bliver spurgt hvilken bil det er (højst én gang i minuttet pr. bil, med op til 15 sekunders ventetid). Slå kun til hvis bilens integration understøtter manuel opdatering; det kan koste en forespørgsel til bilen (batteri, data).",
           "climate_entity_id": "Valgfri: bilens klima-entitet. Tilstanden bruges til at afgøre om forvarmningen kører; start/stop sendes som hændelser på ev_request."
         }
       },
@@ -1453,6 +1555,7 @@
       }
     },
     "error": {
+      "charger_exists": "En anden lader bruger allerede disse sensorer.",
       "price_sensor_required": "Vælg denne sensor. Har du den ikke, så send igen uden den for at gå tilbage til prisudbyderne.",
       "price_sensor_not_chosen": "En påkrævet prissensor blev ikke valgt. Fjern fluebenet ved udbyderen uden sensor, eller behold den og vælg sensoren på dens side.",
       "solcast_check_again": "Nogle Solcast-sensorer til den valgte er ikke klar (se listen). Send igen for at fortsætte alligevel.",
@@ -1496,6 +1599,11 @@
     }
   },
   "selector": {
+    "choose_charger": {
+      "options": {
+        "keep": "Behold bilens nuværende laderindstillinger"
+      }
+    },
     "solar_forecast_sources": {
       "options": {
         "none": "Ingen prognose",
@@ -1545,10 +1653,20 @@
       "options": {
         "export": "Eksportér nu"
       }
+    },
+    "charger_switch": {
+      "options": {
+        "keep": "Som hver bil har det",
+        "on": "Til",
+        "off": "Fra"
+      }
     }
   },
   "entity": {
     "switch": {
+      "charger_find_car": {
+        "name": "Find bilen automatisk"
+      },
       "charger_test_run": {
         "name": "Test min laderautomation"
       },
@@ -1763,6 +1881,19 @@
       }
     },
     "select": {
+      "charger_active_car": {
+        "name": "Tilsluttet bil",
+        "state": {
+          "none": "Ikke valgt",
+          "guest": "Gæstebil"
+        }
+      },
+      "car_charger": {
+        "name": "Lader",
+        "state": {
+          "none": "Ikke valgt"
+        }
+      },
       "charging_method": {
         "name": "Ladeform",
         "state": {
@@ -1976,6 +2107,22 @@
       "site_grid_l3": {
         "name": "Netstrøm L3"
       },
+      "charger_unit_action": {
+        "name": "Ladehandling",
+        "state": {
+          "charge": "Lad",
+          "stop": "Stop"
+        }
+      },
+      "charger_cars": {
+        "name": "Tilknyttede biler"
+      },
+      "car_chargers": {
+        "name": "Tilknyttede ladere"
+      },
+      "site_chargers": {
+        "name": "Tilsluttede ladere"
+      },
       "site_status": {
         "name": "Status",
         "state": {
@@ -2173,6 +2320,9 @@
     "choose_instance": {
       "message": "Vælg Cable Juice Planner-instansen (config_entry_id)"
     },
+    "guest_not_possible": {
+      "message": "En gæsts bil kan ikke lades her nu: det kræver en bil der tidligere er valgt på denne lader, som er startet og ikke er sat til en anden lader, og der skal være noget sat til"
+    },
     "entry_not_loaded": {
       "message": "Cable Juice Planner-instansen {entry_id} er ikke indlæst"
     },
@@ -2187,6 +2337,26 @@
     }
   },
   "issues": {
+    "car_automation_commands_charger": {
+      "title": "{car}: bilens automation styrer en lader",
+      "description": "{car} kan bruge flere ladere, og bilens sensorer følger den lader, den er på. Laderens trin i automationen for `{sensor}` ville derfor styre én lader med beslutningen for en anden.\n\n- Lav én automation pr. lader med blueprintet *Cable Juice Planner - charger*: vælg laderens egen handlingssensor ({sensors}).\n- Behold kun bilens trin i automationen for `{sensor}`, eller brug blueprintet *Cable Juice Planner - car* til den."
+    },
+    "car_automation_duplicates_charger": {
+      "title": "{car}: laderen har to automationer",
+      "description": "{car} deler sin lader med en bil, der kan bruge flere ladere, så laderen har sin egen automation på `{sensors}`. Ladertrinene i automationen for `{sensor}` styrer den samme lader en gang til.\n\n- Fjern ladertrinene fra automationen for `{sensor}`, og behold kun bilens trin der (blueprintet *Cable Juice Planner - car* har kun dem)."
+    },
+    "old_blueprint_in_use": {
+      "title": "{car}: erstat det tidligere blueprint",
+      "description": "{car} bruger det tidligere blueprint *Cable Juice Planner - charger control (no longer used)*, som styrer laderen og bilen i én automation:\n{automations}\n\nDet virker stadig, men er afløst af to blueprints: *Cable Juice Planner - charger* (én automation pr. lader, på laderens handlingssensor) og *Cable Juice Planner - car* (én pr. bil, på bilens). Så er det ligegyldigt, hvilken lader bilen sættes i, og flere biler kan dele en lader.\n\n- Opsætningen af den tidligere automation, delt op på de to, står i filen `{file}` i Home Assistants konfigurationsmappe. Åbn den i File editor.\n- For hver automation i den: *Indstillinger* → *Automatiseringer og scener* → *Opret automatisering* → *Opret ny automatisering* → de tre prikker → *Rediger i YAML*. Indsæt ÉN blok fra filen (linjerne mellem to `---`-linjer) og gem.\n- Slet den tidligere automation, eller slå den fra først for at prøve de nye.\n- Cable Juice Planner ændrer aldrig selv `automations.yaml`.\n\nEn AI-assistent kan lave de nye automationer sammen med dig, én ad gangen: indsæt prompten fra [Opgradér fra 1.x til 2.x med en AI-assistent]({ai_upgrade_url}) i en AI-chat.\n\nReparationen forsvinder, når ingen automation bruger det tidligere blueprint længere."
+    },
+    "shared_charger": {
+      "title": "{charger} bruges af flere biler",
+      "description": "{charger} bruges af {cars}.\n\n- Hver gang der sættes i, findes en bil, som melder det med sin egen kabelsensor og placering, automatisk; ellers vælger du den tilsluttede bil på laderen. Indtil da er opladningen stoppet.\n- Brug blueprintet *Cable Juice Planner - charger* én gang pr. lader og *Cable Juice Planner - car* én gang pr. bil: så er det ligegyldigt, hvilken bil der er i laderen, og kun bilen i laderen får bilens kommandoer.\n- Egne automationer må ikke sende noget til bilen, mens attributten `car_active` på dens charger action er `false`."
+    },
+    "charger_upgrade": {
+      "title": "Cable Juice Planner: din opsætning er lavet om til lader-enheder",
+      "description": "Opdateringen har lavet din opsætning om automatisk. En bil med sin egen lader kræver intet af dig.\n\n**Hvad der er gjort**\n{cars}\n- Hver bil er sikkerhedskopieret først, i mappen `cable_juice_planner_backups` i konfigurationsmappen. Gendan den under bilens *Konfigurer* → *Backup (eksportér / importér)*.\n- Hver lader er nu en post og en enhed for sig, lavet ud fra de sensorer, bilen havde til sin lader. Biler med de samme lader-sensorer deler én lader, og bilens grænser er kopieret til den.\n- Bilernes egne entiteter, dashboards og automationer er uændrede.\n\n**Hvad der er nyt**\n- Flere biler kan bruge én lader, og en bil kan også bruge andre ladere hjemme: vælg dem på bilens side *Lader* (*Lader* og *Bilen kan også lade på*).\n- Hver lader har sin egen side *Lader - specifikationer* (og *Lastfordeling*, når der er en fælles nettilslutning) og egne sensorer, for eksempel `sensor.cjp_charger_1_cars` og `sensor.cjp_charger_1_charger_action`.\n- Når flere biler bruger én lader, så lav én automation med blueprintet *Cable Juice Planner - charger* på laderens `charger_action`-sensor og én med *Cable Juice Planner - car* pr. bil. En reparationsmeddelelse giver dig opsætningen af dine tidligere automationer delt op på de to og siger til, hvis en lader styres to gange.\n- Når det ikke kan afgøres, hvilken bil der er sat i, stoppes ladningen, og du bliver spurgt på telefonen (højst tre knapper). Før da kan en kort prøveladning vække bilerne, så de melder sig (ikke med en nettilslutning). Efter en time uden svar antages den bil, der næsten altid er den på denne ugedag og tid. En gæstebil kan lades med de manuelle kontakter på den bil, der sidst var valgt (*Gæstebil*).\n- *Fælles el-tilslutning* er valgfri og er ikke oprettet for dig: tilføj den med *Tilføj post*, hvis laderne skal dele en belastningsgrænse.\n\nEn AI-assistent kan guide dig gennem opgraderingen, reparationerne og automationerne: indsæt prompten fra [Opgradér fra 1.x til 2.x med en AI-assistent]({ai_upgrade_url}) i en AI-chat.\n\nHvis du går tilbage til en ældre version: læs først *Going back from version 2.0 to version 1.x* i fejlfindingsdokumentationen: den siger, hvad du skal ændre, før du går tilbage (flere biler på én lader, automationer fra blueprintet *Cable Juice Planner - charger*). Cable Juice Planner 1.3.4 eller nyere kan installeres over 2.0 og lader dine biler virke videre; hver bil viser så en reparation, der kan gendanne dens backup fra før opgraderingen. For ældre 1.x-versioner: slet først lader-posterne, importér så backuppen under hver bils *Konfigurer* → *Backup (eksportér / importér)* med *Gendan også konfigurationen* slået til, og installér derefter den ældre version.\n\nDenne reparation bliver, til du ignorerer den."
+    },
     "fill_up_removed": {
       "title": "Kontakten Fill up er erstattet af en ladeform",
       "description": "Kontakten **{switch}** (Optimal ugeopladning) til {car} var tændt, da Cable Juice Planner blev opdateret. Optimal ugeopladning er nu en ladeform, og kontakten er fjernet. Ladeformen **{select}** er sat til *Optimal ugeopladning*, så opladningen er den samme som før.\n\nAutomationer i `automations.yaml`, der bruger kontakten: {automations}\n\nAutomationer, scripts, scener og dashboards, der brugte `{switch}`, skal i stedet bruge `select.select_option` på `{select}` (valget `weekly`; de andre valg er `fremsynet` for Fremsynet AI-opladning, `smart`, `always` for Lad altid og `off` for Lad ikke).\n\nReparationen bliver, til du ignorerer den."
@@ -2197,7 +2367,7 @@
     },
     "blueprint_single_entity_inputs": {
       "title": "Vælg entiteterne i ladeautomationerne igen",
-      "description": "Disse automationer bruger blueprinten **Cable Juice Planner - charger control** med én entitet i *Status or \"charging\" entities* / *Charging power*:\n\n{automations}\n\nDe virker stadig. Felterne tager nu flere entiteter, og automationseditoren viser én entitet dér som tom, så gemmer du automationen uden at vælge den igen, bliver den fjernet. Åbn hver automation, vælg entiteterne igen, og gem.\n\nReparationen forsvinder, når ingen automation har én enkelt entitet tilbage."
+      "description": "Disse automationer bruger blueprinten **Cable Juice Planner - charger control (no longer used)** med én entitet i *Status or \"charging\" entities* / *Charging power*:\n\n{automations}\n\nDe virker stadig. Felterne tager nu flere entiteter, og automationseditoren viser én entitet dér som tom, så gemmer du automationen uden at vælge den igen, bliver den fjernet. Åbn hver automation, vælg entiteterne igen, og gem.\n\nReparationen forsvinder, når ingen automation har én enkelt entitet tilbage."
     },
     "blueprint_update": {
       "title": "Ny version af blueprinten {name}",
@@ -2246,8 +2416,8 @@
       "description": "Disse fasesensorer måler en energi (fx Wh eller kWh) eller en reaktiv effekt (fx var eller kvar), ikke en strøm eller en effekt:\n{entities}\n\nEn energimåler kan ikke vise, hvor meget strøm der løber på fasen lige nu, og en reaktiv effekt er kun en del af den, så lastfordelingen læser ikke disse sensorer. Indtil de er rettet, regnes husets forbrug som den sidste måling eller prognosen, eller som hele budgettet uden nogen af dem: så får bilerne ingen strøm, før sensorerne er rettet. Den sidste måling og prognosen er kun et skøn: bruger huset mere, er hovedsikringen ikke beskyttet af en måling, og ellers kan bilerne få mindre strøm, end de kunne have fået. Husets prognose bliver heller ikke opdateret.\n\nVælg en sensor i A, W, kW eller kVA for hver fase i indstillingerne for den fælles el-tilslutning. Reparationen forsvinder af sig selv, når ingen fasesensor længere måler en energi eller en reaktiv effekt.\n\nMens BattMinds Hovedsikring beskytter hovedsikringen, er fasesensorerne BattMinds Hovedsikrings: vælg dem i dens indstillinger i stedet for i indstillingerne for den fælles el-tilslutning."
     },
     "blueprint_automation_lost": {
-      "title": "Laderautomationen fra Cable Juice Planner ({prefix}) er deaktiveret eller væk",
-      "description": "Automatiseringen lavet ud fra Cable Juice Planners laderblueprint har kørt før, men nu er den deaktiveret eller ikke længere i automations.yaml. Uden den får laderen ikke planens handlinger.\n\nDeaktiveret:\n{automations}\n\nNår listen viser –, er automatiseringen slettet.\n\nSlå automatiseringen til igen under **Indstillinger → Automatiseringer og scener**, eller lav den igen ud fra blueprintet. Kør derefter ladertesten: slå **Test min laderautomation** til under *Indstillinger* på dashboardet. Reparationen forsvinder af sig selv, når automatiseringen kører igen."
+      "title": "En Cable Juice Planner-automation ({prefix}) er deaktiveret eller væk",
+      "description": "Automatiseringen lavet ud fra et Cable Juice Planner-blueprint (lader eller bil) har kørt før, men nu er den deaktiveret eller ikke længere i automations.yaml. Uden den får laderen eller bilen ikke planens handlinger.\n\nDeaktiveret:\n{automations}\n\nEn linje, der ender på –, er en automatisering, der er slettet (den er nævnt med sin handlingssensor).\n\nSlå automatiseringen til igen under **Indstillinger → Automatiseringer og scener**, eller lav den igen ud fra blueprintet. Kør derefter ladertesten: slå **Test min laderautomation** til under *Indstillinger* på dashboardet. Reparationen forsvinder af sig selv, når automatiseringen kører igen."
     },
     "charger_status_unknown": {
       "title": "Laderens status er en værdi, Cable Juice Planner ikke kender ({prefix})",

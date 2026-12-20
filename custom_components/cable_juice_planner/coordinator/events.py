@@ -9,18 +9,21 @@ from functools import partial
 from typing import Any, Callable
 
 from homeassistant.core import Event, callback
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
     async_track_time_change,
 )
 
+from ..charger_unit import charger_away, charger_guest, current_charger_id
 from ..const import (
     CHARGING_LOSS_METER_TIMEOUT,
     CHARGING_METHODS,
+    CONF_DEFAULT_CHARGER,
     DEFAULT_CHARGING_METHOD,
     NUMBER_SETTINGS,
+    SIGNAL_CHARGER_LINKS,
     SIGNAL_HELP_VALUES_CHANGED,
     WHAT_IF_SETTING_KEYS,
     normalize_state,
@@ -40,6 +43,10 @@ PRICE_RETRIES_PER_HOUR = 3
 class CoordinatorEvents:
     """Triggers, charger and meter changes, settings changes and button presses."""
 
+    leaving_charger = False  # being moved to another of its chargers: what the charger measures is no longer its
+    # the guest it charged was handed to another car (charger_unit.async_hand_over_guest): what it still books of that charge
+    # (the open session, the last kWh the meter shows) is the guest's, until it has let go of the charger
+    guest_handed_over = False
     _price_retries = 0
 
     def _register_triggers(self) -> None:
@@ -71,6 +78,47 @@ class CoordinatorEvents:
                 listeners.setdefault(port, self._ev_port_changed)
         if listeners:
             self._unsubs.append(async_track_state_change_event(self.hass, list(listeners), partial(self._dispatch_state_change, listeners)))
+        # also a car that was moved to another charger (charger_unit.async_move_car): what is plugged in there is news
+        self._was_away = self.charger_away() or self.engine.charger_was_away
+        self._was_guest = self.charger_guest()
+        self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._charger_links_changed))
+
+    def _on_default_charger(self) -> bool:
+        """The car's charging loss is that of its default charger: it is not measured on another (charger_unit.py)."""
+        return current_charger_id(self.entry) == self.entry.data.get(CONF_DEFAULT_CHARGER)
+
+    def charger_away(self) -> bool:
+        """Another car, or none known, is on the charger this car shares, or the car is leaving it (charger_unit.py)."""
+        return self.leaving_charger or charger_away(self.hass, self.entry)
+
+    def charger_guest(self) -> bool:
+        """This car is the one whose manual switches charge a guest's car on its charger (charger_unit.py), or was until it
+        handed the guest to another car and has not yet closed what it charged."""
+        if self.guest_handed_over:
+            if self.engine.charger_was_away or not self.charger_away():
+                self.guest_handed_over = False  # closed and booked as the guest's, or the car has the charger again
+            else:
+                return True
+        return charger_guest(self.hass, self.entry)
+
+    @callback
+    def _charger_links_changed(self) -> None:
+        """The car got or lost a shared charger: for it that is a plug-in or an unplug."""
+        self._background(self._async_check_charger_commands(), "charger_commands")  # the car's chargers may have changed
+        self._background(self._async_check_old_blueprint(), "old_blueprint")
+        guest = self.charger_guest()
+        if guest != self._was_guest:
+            self._was_guest = guest
+            self._background(self.async_run_job("recalculate", include_forecast=True), "charger_guest")
+        away = self.charger_away()
+        if away == self._was_away:
+            return
+        self._was_away = away
+        status_id = self.config["charger"]["entity_ids"]["status_entity_id"]
+        if status_id and (state := self.hass.states.get(status_id)) is not None:
+            new, old = ("disconnected", state.state) if away else (state.state, "disconnected")
+            self._async_status_seen(new, old)
+        self._background(self.async_run_job("recalculate", include_forecast=True), "charger_role")
 
     def _job_handler(self, job_name: str, **kwargs) -> Callable:
         @callback
@@ -115,11 +163,18 @@ class CoordinatorEvents:
 
     @callback
     def _charger_status_changed(self, value, old_value) -> None:
+        if self.charger_away():
+            return  # another car's plug-in and charging
+        self._async_status_seen(value, old_value)
+
+    @callback
+    def _async_status_seen(self, value, old_value) -> None:
+        """A change of the charger status as this car sees it."""
         # a state the charger blueprint gave as charging or done is the built in one (coordinator/status_states.py)
         value, old_value = self.canonical_status(value), self.canonical_status(old_value)
         if normalize_state(value) == normalize_state(old_value):
             return  # e.g. Charging -> charging, or two states the blueprint gives as done: nothing happened
-        if self.settings.get("calculate_charging_loss"):
+        if self.settings.get("calculate_charging_loss") and self._on_default_charger():
             self._background(self._async_charging_loss("status", value, old_value), "charging_loss")
         self._background(self._async_charger_status_flow(value, old_value), "charger_status")
 
@@ -140,7 +195,7 @@ class CoordinatorEvents:
 
     @callback
     def _kwh_meter_changed(self, value, old_value) -> None:
-        if self.settings.get("calculate_charging_loss"):
+        if self.settings.get("calculate_charging_loss") and not self.charger_away() and self._on_default_charger():
             self._background(self._async_charging_loss("kwh_meter", value, old_value), "charging_loss")
 
     async def _async_charging_loss(self, source: str, value=None, old_value=None) -> None:
@@ -168,7 +223,8 @@ class CoordinatorEvents:
 
     @callback
     def _charger_cable_changed(self, value, old_value) -> None:
-        self._background(self.async_run_job("charger_cable_changed", value, old_value), "charger_cable")
+        if not self.charger_away():
+            self._background(self.async_run_job("charger_cable_changed", value, old_value), "charger_cable")
 
     @callback
     def _ev_port_changed(self, value, old_value) -> None:
@@ -203,7 +259,10 @@ class CoordinatorEvents:
         """Run the PyScript state trigger of a setting. True if it already planned."""
         if key in CHARGE_TRIGGER_KEYS:
             if key == "calculate_charging_loss":
-                self._background(self._async_charging_loss("switch", value), "charging_loss")
+                if value and not self._on_default_charger():
+                    self._background(self.async_run_job("refuse_charging_loss"), "charging_loss")
+                else:
+                    self._background(self._async_charging_loss("switch", value), "charging_loss")
             self._background(self.async_run_job("charge_trigger", key, include_forecast=True), "charge_trigger")
             return True
         if key in TRIP_KEYS:

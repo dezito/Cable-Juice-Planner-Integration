@@ -46,6 +46,7 @@ async def _start_instance(hass: HomeAssistant, prefix: str = "flow", **extra):
     assert result["menu_options"] == ["instance", "site"]
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "instance"})
     assert result["step_id"] == "instance"
+    assert result["description_placeholders"]["ai_setup_url"].endswith("/docs/ai-setup.md")
     return await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: prefix, "language": "da", **extra})
 
 
@@ -351,6 +352,7 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["legacy_prefix"] == "ev"
     assert result["data"]["initial_settings"]["min_daily_battery_level"] == 35.0
+    assert result["data"]["needs_charger"] is True  # an imported car gets its charger like any new one
     options = result["options"]
     assert options["power_voltage"] == 240.0
     assert options["battery_size"] == 69.0
@@ -365,7 +367,7 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
     # the old default consumption history of the PyScript file (15 days) becomes 8 weeks, the other lengths stay
     assert options["power_values_db_data_to_save"] == 56
     assert options["kwh_avg_prices_db_data_to_save"] == 15
-    assert result["result"].minor_version == 8
+    assert result["result"].minor_version == 9
 
 
 ENERGY_SOLAR = "sensor.energy_solar_power"
@@ -549,6 +551,8 @@ async def test_a_restored_backup_wins_over_the_energy_dashboard(hass: HomeAssist
     result = await _finish_without_solar(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["restore_backup"] == name
+    # a backup holds no charger links (the ids would be foreign): the restored car gets its charger anew
+    assert result["data"]["needs_charger"] is True and "chargers" not in result["data"]
     assert result["options"]["production_entity_id"] == ""
     assert result["options"]["powerwall_watt_flow_entity_id"] == BACKUP_BATTERY
 
