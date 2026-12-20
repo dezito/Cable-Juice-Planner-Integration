@@ -781,6 +781,16 @@ async def test_a_guests_stand_in_found_on_another_charger_hands_the_guest_to_ano
             break
         await _settle(hass)
     assert car.runtime_data.started and third.runtime_data.started
+    # The car's engine has seen the charger as its own again: a job after the guest took it over (until then it holds "away" from
+    # the start, when no car was on the charger). With "away" still held nothing of the guest's charge is open to book, so the
+    # mark is not kept (charger_guest); on a slow machine the first job may not have run yet, so one is run here.
+    engine = car.runtime_data.engine
+    for _ in range(20):
+        if not engine.charger_was_away:
+            break
+        await car.runtime_data.async_run_job("recalculate", include_forecast=True)
+        await _settle(hass)
+    assert not engine.charger_was_away
     hass.states.async_set(CHARGER_STATUS, "awaiting_start")  # the guest is plugged in on charger 1
     # so the car is free to be found on charger 2 (a stand-in only), as long as another car can take the guest
     assert second.runtime_data._plugged_elsewhere(car.entry_id) is True  # not for a guess or a restore
