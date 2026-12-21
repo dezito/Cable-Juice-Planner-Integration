@@ -24,6 +24,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
 
     def __init__(self) -> None:
         self._options: dict[str, Any] = {}
+        self._started_with: dict[str, Any] = {}
         self._queue: list[str] = []
         self._providers: list[str] = []
         self._baseline = ("", "", "")
@@ -38,10 +39,12 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._options = {**default_options(), **self.config_entry.options}
         self._options["language"] = normalize_language(self._options.get("language"))
+        self._started_with = dict(self._options)
         self._providers = providers_from_options(self._options)
         self._set_baseline()
         self._detections = {}
         self._car_only = False
+        self._took_charger_values = False
         self._charger_links = None
         self._charger_at_start = current_charger_id(self.config_entry)
         return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup"])
@@ -118,8 +121,31 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
             default, others, _ = self._charger_links
             self._charger_links = (default, others, live)
 
+    def _keep_the_live_values(self) -> None:
+        """The charger's values the user did not change are not saved from the copy the dialog started with.
+
+        The copy is older than what the entry has when the dialog is saved: the car may have been moved to another charger
+        or had its charger's settings written in the meantime. Saving the copy would put the former charger's sensors back
+        on a car whose links say it is on another, and the set-up after it would link the car to that charger instead.
+
+        Not when another charger was chosen on the page: its values are then the ones to save. A limit the entry no longer
+        has (the charger's pages removed it) is not saved from the copy either.
+        """
+        if self._took_charger_values:
+            return
+        live = self.config_entry.options
+        limits = CHARGER_LIMIT_KEYS.values()
+        for key in (*CIRCUIT_ENTITY_KEYS, *CHARGER_SHARED_KEYS, *limits):
+            if self._options.get(key) != self._started_with.get(key):
+                continue  # the user's own
+            if key in live:
+                self._options[key] = live[key]
+            elif key in limits:
+                self._options.pop(key, None)
+
     async def _async_finish(self) -> ConfigFlowResult:
         self._keep_the_live_charger()
+        self._keep_the_live_values()
         self._save_circuit()
         self._apply_price_scale()
         if self._charger_links:

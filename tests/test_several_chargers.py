@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import sys
 
 import pytest
 from homeassistant.components import persistent_notification
@@ -13,6 +14,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_state_change_event
 
+from custom_components.cable_juice_planner import charger_unit
 from custom_components.cable_juice_planner.charger_unit import active_car_id, async_move_car, async_set_active_car, car_automation_issue_id, charger_entries, current_charger_id, sharing_cars
 from custom_components.cable_juice_planner.const import (
     CONF_CHARGER_SETTINGS,
@@ -54,6 +56,37 @@ async def _settle(hass: HomeAssistant) -> None:
     """A move books, writes and sets the car up again: each step starts the next one."""
     for _ in range(5):
         await hass.async_block_till_done(wait_background_tasks=True)
+
+
+def _watch_the_car(monkeypatch, hass: HomeAssistant, car, names: dict[str, str]) -> list[str]:
+    """Every write to the car's entry and every move of it, in order, for the message of an assertion.
+
+    The two tests that choose a car's chargers failed on a slow machine only, with the car on the other charger: this shows
+    which of the car's writers (the options flow, the move, the set-up after it) came last and with what."""
+    trail: list[str] = []
+    real_update, real_move = hass.config_entries.async_update_entry, charger_unit.async_move_car
+
+    def update(entry, **changes):
+        if entry is car:
+            data, options = changes.get("data", entry.data), changes.get("options", entry.options)
+            callers = "<".join(sys._getframe(depth).f_code.co_name for depth in range(1, 5))
+            trail.append(
+                f"write ({car.state.name}) chargers={[names.get(item, item) for item in data.get(CONF_CHARGERS) or []]} "
+                f"default={names.get(data.get(CONF_DEFAULT_CHARGER))} current={names.get(data.get(CONF_CURRENT_CHARGER))} "
+                f"power={options.get('charger_power_entity_id')} by {callers}"
+            )
+        return real_update(entry, **changes)
+
+    async def move(hass_, car_id, charger_id):
+        trail.append(f"move to {names.get(charger_id, charger_id)} starts")
+        try:
+            return await real_move(hass_, car_id, charger_id)
+        finally:
+            trail.append(f"move to {names.get(charger_id, charger_id)} ends")
+
+    monkeypatch.setattr(hass.config_entries, "async_update_entry", update)
+    monkeypatch.setattr(charger_unit, "async_move_car", move)
+    return trail
 
 
 async def _two_chargers(hass: HomeAssistant):
@@ -202,45 +235,107 @@ async def _choose(hass: HomeAssistant, car, default: str, others: list[str] | No
     await _settle(hass)
 
 
-async def test_further_chargers_are_chosen_on_the_cars_charger_page(hass: HomeAssistant) -> None:
+async def test_further_chargers_are_chosen_on_the_cars_charger_page(hass: HomeAssistant, monkeypatch) -> None:
     car, mine, other = await _two_chargers(hass)
+    trail = _watch_the_car(monkeypatch, hass, car, {mine: "mine", other: "other"})
     options = dict(car.options)
 
     await _choose(hass, car, mine, [mine, other])  # the default one ticked too changes nothing
-    assert car.data[CONF_CHARGERS] == [mine, other] and car.data[CONF_DEFAULT_CHARGER] == mine and current_charger_id(car) == mine
-    assert car.options["charger_power_entity_id"] == options["charger_power_entity_id"]
+    assert car.data[CONF_CHARGERS] == [mine, other] and car.data[CONF_DEFAULT_CHARGER] == mine and current_charger_id(car) == mine, "\n".join(trail)
+    assert car.options["charger_power_entity_id"] == options["charger_power_entity_id"], "\n".join(trail)
 
     # the page shows the choice again; submitting it as it is keeps it
     result = await _car_charger_menu(hass, car.entry_id)
     assert form_defaults(result) == {"chosen_charger": mine, "other_chargers": [other]}
     await _finish(hass, result)
-    assert car.data[CONF_CHARGERS] == [mine, other]
+    assert car.data[CONF_CHARGERS] == [mine, other], "\n".join(trail)
 
     # another default one, the former still usable: the car gets the new default's sensors
     await _choose(hass, car, other, [mine])
-    assert car.data[CONF_CHARGERS] == [other, mine] and car.data[CONF_DEFAULT_CHARGER] == other
-    assert CONF_CURRENT_CHARGER not in car.data and car.options["charger_power_entity_id"] == OTHER_POWER
+    assert car.data[CONF_CHARGERS] == [other, mine] and car.data[CONF_DEFAULT_CHARGER] == other, "\n".join(trail)
+    assert CONF_CURRENT_CHARGER not in car.data and car.options["charger_power_entity_id"] == OTHER_POWER, "\n".join(trail)
 
     await _choose(hass, car, other, [])  # an emptied list stays empty
-    assert car.data[CONF_CHARGERS] == [other]
+    assert car.data[CONF_CHARGERS] == [other], "\n".join(trail)
 
     await async_unload_and_join(hass, car)
 
 
-async def test_a_car_away_on_another_charger_is_only_moved_when_that_charger_is_taken_from_it(hass: HomeAssistant) -> None:
+async def test_a_car_away_on_another_charger_is_only_moved_when_that_charger_is_taken_from_it(hass: HomeAssistant, monkeypatch) -> None:
     car, mine, other = await _two_chargers(hass)
     _other_states(hass, "connected")
     await _give(hass, car, [mine, other], current=other, **OTHER)
+    trail = _watch_the_car(monkeypatch, hass, car, {mine: "mine", other: "other"})
 
     await _choose(hass, car, mine, [other])
-    assert current_charger_id(car) == other and car.options["charger_power_entity_id"] == OTHER_POWER
+    assert current_charger_id(car) == other and car.options["charger_power_entity_id"] == OTHER_POWER, "\n".join(trail)
 
     await _choose(hass, car, mine, [])
-    # the state in the message: the move to the default charger and the options flow both write the car's links
-    state = f"mine={mine} other={other} data={dict(car.data)} power={car.options['charger_power_entity_id']}"
+    # the writes in the message: the move to the default charger and the options flow both write the car's links
+    state = f"{dict(car.data)}\n" + "\n".join(trail)
     assert car.data[CONF_CHARGERS] == [mine] and CONF_CURRENT_CHARGER not in car.data, state
     assert car.options["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"], state
 
+    await async_unload_and_join(hass, car)
+
+
+async def test_the_options_flow_keeps_what_the_entry_got_while_it_was_open(hass: HomeAssistant) -> None:
+    """The flow's copy of the car's options is older than the entry when it is saved: the charger's values the user did not
+    change are the entry's, so a car that was moved or got new charger settings in the meantime is not put back."""
+    car, mine, other = await _two_chargers(hass)
+    voltage = car.options["power_voltage"]
+    result = await _car_charger_menu(hass, car.entry_id)  # the copy: the car's charger settings as they are now
+    car.runtime_data.ignore_next_update = True
+    hass.config_entries.async_update_entry(car, options={**car.options, "power_voltage": voltage + 10})  # written while it is open
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": mine, "other_chargers": []})
+    assert (await _finish(hass, result))["type"] is FlowResultType.CREATE_ENTRY
+    await _settle(hass)
+
+    assert car.options["power_voltage"] == voltage + 10
+    assert car.data[CONF_CHARGERS] == [mine] and current_charger_id(car) == mine
+    await async_unload_and_join(hass, car)
+
+
+async def test_the_options_flow_saves_the_values_of_a_charger_chosen_while_the_entry_changed(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    voltage = car.options["power_voltage"]
+    result = await _car_charger_menu(hass, car.entry_id)
+    car.runtime_data.ignore_next_update = True
+    hass.config_entries.async_update_entry(car, options={**car.options, "power_voltage": voltage + 10})  # of the former charger
+
+    # the other charger is chosen: what it gives the car is saved, also what equals what the dialog started with
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": other, "other_chargers": []})
+    assert (await _finish(hass, result))["type"] is FlowResultType.CREATE_ENTRY
+    await _settle(hass)
+
+    assert car.options["power_voltage"] == voltage and car.options["charger_power_entity_id"] == OTHER_POWER
+    assert car.data[CONF_DEFAULT_CHARGER] == other
+    await async_unload_and_join(hass, car)
+
+
+async def test_the_options_flow_keeps_the_users_values_and_drops_a_limit_the_entry_lost(hass: HomeAssistant) -> None:
+    car, mine, other = await _two_chargers(hass)
+    flow_id = (await _car_charger_menu(hass, car.entry_id))["flow_id"]
+    flow = hass.config_entries.options._progress[flow_id]
+    live = {**car.options, "power_voltage": 400.0, "site_phase_order": "321", "close_circuit_on_stop": True}
+    live.pop("charger_limit_max_amp", None)
+    car.runtime_data.ignore_next_update = True
+    hass.config_entries.async_update_entry(car, options=live)
+
+    flow._started_with = {**flow._started_with, "charger_limit_max_amp": 16}
+    started = flow._started_with
+    assert started["site_phase_order"] not in ("231", "321") and started["close_circuit_on_stop"] is not True
+    flow._options = {**flow._options, "power_voltage": 235.0, "site_phase_order": "231", "charger_limit_max_amp": 16}
+    flow._keep_the_live_values()
+    assert flow._options["power_voltage"] == 235.0 and flow._options["site_phase_order"] == "231"  # the user changed them: theirs
+    assert flow._options["close_circuit_on_stop"] is True  # not changed: the entry's
+    assert "charger_limit_max_amp" not in flow._options  # not in the entry any more, and not changed by the user
+
+    flow._took_charger_values = True
+    flow._options["power_voltage"] = flow._started_with["power_voltage"]
+    flow._keep_the_live_values()
+    assert flow._options["power_voltage"] == flow._started_with["power_voltage"]  # another charger was chosen: kept as chosen
     await async_unload_and_join(hass, car)
 
 
