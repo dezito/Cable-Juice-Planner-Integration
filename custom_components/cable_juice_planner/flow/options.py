@@ -150,7 +150,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._apply_price_scale()
         if self._charger_links:
             # also for a car that has no charger any more, which its sensors alone would not link again
-            async_set_car_chargers(self.hass, self.config_entry, *self._charger_links)
+            async_set_car_chargers(self.hass, self.config_entry, *self._charger_links, after_the_flow=True)
         return self.async_create_entry(data=upgrade_options(self._options))
 
 

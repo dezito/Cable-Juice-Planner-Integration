@@ -279,6 +279,61 @@ async def test_a_car_away_on_another_charger_is_only_moved_when_that_charger_is_
     await async_unload_and_join(hass, car)
 
 
+async def test_a_move_that_is_done_at_once_is_not_overwritten_by_the_options_the_flow_returns(hass: HomeAssistant, monkeypatch) -> None:
+    """Home Assistant saves the options a flow returns after the step, so a move the step starts must not run before that.
+
+    The move starts as the step sets the car's chargers. One that finishes without waiting (the job it books with is done
+    at once, as it was on a slow machine) writes the new charger's sensors; the flow's older options, with the former
+    charger's, were then saved over them and the set-up after that linked the car to the former charger again."""
+    car, mine, other = await _two_chargers(hass)
+    _other_states(hass, "connected")
+    await _give(hass, car, [mine, other], current=other, **OTHER)
+    trail = _watch_the_car(monkeypatch, hass, car, {mine: "mine", other: "other"})
+
+    coordinator = car.runtime_data
+    real_job = coordinator.async_run_job
+
+    booked: list[str] = []
+
+    async def at_once(job, *args, **kwargs):
+        if job != "recalculate":
+            return await real_job(job, *args, **kwargs)
+        booked.append(job)
+        coordinator.engine.charger_was_away = True  # what booking the former charger's charging leaves
+
+    monkeypatch.setattr(coordinator, "async_run_job", at_once)
+    await _choose(hass, car, mine, [])
+
+    assert booked, "the move did not book with the stubbed job: the test no longer covers a move that is done at once"
+    state = f"{dict(car.data)}\n" + "\n".join(trail)
+    assert car.data[CONF_CHARGERS] == [mine] and car.data[CONF_DEFAULT_CHARGER] == mine and current_charger_id(car) == mine, state
+    assert car.options["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"], state
+
+    await async_unload_and_join(hass, car)
+
+
+async def test_a_car_moved_by_a_flow_that_also_changes_another_setting_ends_on_the_chosen_charger(hass: HomeAssistant, monkeypatch) -> None:
+    """The flow's options then differ from the entry's: saving them sets the car up again while the move it started is
+    still to run, so the move meets a car that is being set up again."""
+    car, mine, other = await _two_chargers(hass)
+    _other_states(hass, "connected")
+    await _give(hass, car, [mine, other], current=other, **OTHER)
+    trail = _watch_the_car(monkeypatch, hass, car, {mine: "mine", other: "other"})
+    assert car.options["efficiency_on_cable_plug_in"] is True
+
+    result = await _car_charger_menu(hass, car.entry_id)
+    hass.config_entries.options._progress[result["flow_id"]]._options["efficiency_on_cable_plug_in"] = False
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"chosen_charger": mine, "other_chargers": []})
+    assert (await _finish(hass, result))["type"] is FlowResultType.CREATE_ENTRY
+    await _settle(hass)
+
+    state = f"{dict(car.data)}\n" + "\n".join(trail)
+    assert car.options["efficiency_on_cable_plug_in"] is False, state
+    assert car.data[CONF_CHARGERS] == [mine] and CONF_CURRENT_CHARGER not in car.data, state
+    assert car.options["charger_power_entity_id"] == MOCK_OPTIONS["charger_power_entity_id"], state
+    await async_unload_and_join(hass, car)
+
+
 async def test_the_options_flow_keeps_what_the_entry_got_while_it_was_open(hass: HomeAssistant) -> None:
     """The flow's copy of the car's options is older than the entry when it is saved: the charger's values the user did not
     change are the entry's, so a car that was moved or got new charger settings in the meantime is not put back."""

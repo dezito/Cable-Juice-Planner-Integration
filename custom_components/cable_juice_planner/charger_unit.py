@@ -1846,12 +1846,22 @@ def _move_circuit(hass: HomeAssistant, charger_id: str, old: dict[str, str], new
         hass.config_entries.async_update_entry(site, options={**site.options, CONF_CIRCUITS: moved})
 
 @callback
-def async_set_car_chargers(hass: HomeAssistant, car: ConfigEntry, default: str, others: list[str], current: str) -> None:
-    """The user chose the car's chargers: the default one, the further ones it can use and the one whose sensors it has."""
+def async_set_car_chargers(
+    hass: HomeAssistant, car: ConfigEntry, default: str, others: list[str], current: str, *, after_the_flow: bool = False
+) -> None:
+    """The user chose the car's chargers: the default one, the further ones it can use and the one whose sensors it has.
+
+    The options flow calls it before Home Assistant saves the options the flow returns. The signal starts the move of a car
+    (async_place_cars), which writes the new charger's sensors to the car's options: one that is done before that save
+    would have them written over by the flow's older options, so with after_the_flow the signal goes out after it.
+    """
     data = _with_links(car.data, [default, *others], default, current)
     data.pop(CONF_NEEDS_CHARGER, None)
     _update_car(hass, car, data)
-    async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    if after_the_flow:
+        hass.loop.call_soon(async_dispatcher_send, hass, SIGNAL_CHARGER_LINKS)
+    else:
+        async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
 
 
 @callback
