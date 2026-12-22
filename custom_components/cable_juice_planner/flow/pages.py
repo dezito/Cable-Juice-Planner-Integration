@@ -48,6 +48,8 @@ class CJPFlowPages:
     _charger_links: tuple[str, list[str], str] | None = None  # default, further ones, the one the car's sensors are of
     # an existing charger was chosen: the car's pages then ask only for what is the car's (not the charger's)
     _car_only: bool = False
+    # another charger was chosen: its sensors, limits and settings are in the options now, not what the car had
+    _took_charger_values: bool = False
     # the solar forecast chosen on the page before the solar page (not stored); None when that page was not shown
     _solar_source: str | None = None
     # why the price provider page is shown again (a price page was sent without a required sensor)
@@ -108,6 +110,7 @@ class CJPFlowPages:
             choice = user_input[CONF_CHOSEN_CHARGER]
             self._charger_links = None
             self._car_only = False
+            self._took_charger_values = False
             if chosen := chargers.get(choice):
                 self._queue = [step for step in self._queue if step != "charger"]
                 picked = user_input.get(CONF_OTHER_CHARGERS) or []
@@ -122,6 +125,7 @@ class CJPFlowPages:
                     # nothing is copied over what the car has
                     self._car_only = True
                 else:
+                    self._took_charger_values = True
                     self._options.update({field: chosen.data[CONF_CHARGER_ENTITIES].get(field) or "" for field in CIRCUIT_ENTITY_KEYS})
                     self._options = with_charger_limits(self._options, chosen)
                     common = shared_values(self.hass, chosen.entry_id)  # type: ignore[attr-defined]
