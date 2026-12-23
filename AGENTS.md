@@ -565,8 +565,10 @@ place and extend them to new code:
   and a cable seen near the plug-in blocks the rule also then. The assumption is no
   sample for the log guess. The user's choice
   is not changed until the unplug. Until the car is known, and again after every unplug, charging stops and the user is
-  notified (after 5 minutes while a car may still report). Just before the question, a trial charge (6 A, 2 to 4
-  minutes, once per plug-in, `car_active: false`, always ended by a stop) may wake the cars so that they report; it is
+  notified (after the time the cars may take to report: their learned pace, 15 minutes for a car at home and 3 for one
+  that says it is away while that is not known). A cable sensor that was silent for at most 5 minutes (`SHORT_GAP`) keeps
+  what it said before. A question that ends without a message in its place is taken off the phones. Just before the
+  question, a trial charge (6 A, 2 to 4 minutes, once per plug-in, `car_active: false`, always ended by a stop) may wake the cars so that they report; it is
   never made with a grid connection (load balancing cannot count it), without the automation's amps steps, after a
   restart or with finding off. The question has three buttons at most (Android shows three). Each car keeps its own
   automation; all publish the active car's charger decision.

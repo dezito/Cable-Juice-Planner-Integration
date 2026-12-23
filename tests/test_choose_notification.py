@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -10,7 +11,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from custom_components.cable_juice_planner.charger_unit import active_car_id
 from custom_components.cable_juice_planner.const import CONF_ACTIVE_CAR_METHOD, CONF_GUEST, CAR_NONE, METHOD_MANUAL, SIGNAL_CHARGER_LINKS, SIGNAL_CHARGER_QUESTION
 
-from .test_car_detection import HOME, SELECT, STATUS, _later, _set, _setup, _unload
+from .test_car_detection import CABLE, HOME, SELECT, STATUS, _later, _set, _setup, _unload
 
 
 def _sent(charger) -> AsyncMock:
@@ -186,6 +187,29 @@ async def test_a_charger_that_is_unloaded_takes_the_line_and_the_notification_wi
         await hass.async_block_till_done(wait_background_tasks=True)
     assert all(value == [] for value in _choose_car_on(hass).values()) and _finding_car_on(hass) == [[], []]
     assert "cjp_charger_1_choose_car" not in persistent_notification._async_get_or_create_notifications(hass)
+    await _unload(hass, cars)
+
+
+@pytest.mark.parametrize("end", ["found", "chosen in the select", "unplugged", "answered on the phone"])
+async def test_a_question_that_is_no_longer_open_is_taken_off_the_phone(hass: HomeAssistant, freezer, end: str) -> None:
+    charger, cars = await _setup(hass)
+    notification = await _ask(hass, freezer, charger)
+    with _sent(charger) as sent, patch.object(charger.runtime_data._coordinator(), "_async_live_update", new=AsyncMock()) as cleared:
+        if end == "found":
+            await _set(hass, CABLE["one"], "on")
+            assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
+        elif end == "chosen in the select":
+            await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "Cable Juice Planner (one)"}, blocking=True)
+        elif end == "unplugged":
+            await _set(hass, STATUS, "disconnected")
+        else:
+            _fire(hass, notification["data"]["actions"][0]["action"])
+        await hass.async_block_till_done(wait_background_tasks=True)
+    if end == "answered on the phone":  # replaced by the answer, which has the same tag
+        assert cleared.await_count == 0 and sent.await_count == 1
+    else:
+        cleared.assert_awaited_once_with({"message": "clear_notification", "data": {"tag": notification["data"]["tag"]}})
+        assert sent.await_count == 0
     await _unload(hass, cars)
 
 

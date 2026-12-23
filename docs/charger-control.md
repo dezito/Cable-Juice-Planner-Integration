@@ -172,8 +172,9 @@ A car is chosen for you on its own evidence (and, as the last resort after an ho
   them leaves later.
 
 A state alone is not enough: a cable sensor that already showed plugged chooses nothing, and neither does one that was
-unavailable and came back as plugged (a car whose integration is unavailable while it sleeps is therefore not found). A
-car without a cable sensor or a location is never chosen from its own sensors, and the charge port door
+unavailable for more than 5 minutes and came back as plugged (a car whose integration is unavailable while it sleeps is
+therefore not found). After a shorter gap, e.g. an integration that reloads, unplugged before it and plugged after it counts
+as a plug-in. A car without a cable sensor or a location is never chosen from its own sensors, and the charge port door
 does not count. Nothing is found for something that was already plugged in when Home Assistant started, and the charger
 needs a status sensor.
 
@@ -210,8 +211,9 @@ the new reports), and it is never a sample for the guess from the log.
 **How long you are not asked.** The cars' own sensors can be slow, so CJP waits before it asks. The wait follows how
 often the cable sensors of the cars report (learned from the gaps between their reports, at least 3 and at most 30
 minutes: one and a half reports and half a minute), and is **15 minutes** while that is not known. The slowest car that
-is home counts; a car that is away does not keep you waiting. A car that reports after you were asked is still found,
-up to 10 minutes later.
+is home counts. When no car says it is home, a car with both sensors that says it is away may have just come home with an old
+position, so it is given time to report too: its learned pace, 3 minutes while that is not known (not a car that was plugged
+in long before, or that is on another charger). When it then says it is home, it gets the time of a car at home. A car that reports after you were asked is still found, up to 10 minutes later.
 
 **How the car was chosen** is shown as the attribute `method` of *Plugged-in car*: `manual` (you), `plug_sensor` (the
 cable sensor of the car), `only_candidate` (the only car that can use the charger), `trial_charge` (the only car that reported during the trial charge), `history` (assumed from the log, after an
@@ -230,8 +232,10 @@ be asleep; then the cars that are home, then those that are away a moment ago; w
 time of the week, then the car chosen last), and a button *Guest car* after the two likeliest when that can be chosen. What does
 not fit gets a button *Choose car* that opens the select. Press a button and the car is chosen as if you chose it in the
 select; the notification is replaced at once, silently, by what was chosen. The first answer wins: a button of the same
-question pressed later, on another phone, or of an old question does nothing. Swiping the notification away changes
-nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
+question pressed later, on another phone, or of an old question does nothing. When the car is found after you were asked, or
+you choose it in the select, or the charger is unplugged, the question is taken off the phone again (the companion app,
+when its own `notify.mobile_app_*` is in the list of notify services, or the list is empty).
+Swiping the notification away changes nothing: charging stays stopped until the car is chosen. A notify service that shows no buttons gets the text only; the
 persistent notification in Home Assistant always has a link to the select.
 
 The dashboard of a car that can be the one says the same while the question is open, under *Charger* in the settings view and
