@@ -6,7 +6,8 @@ import math
 
 import pytest
 
-from custom_components.cable_juice_planner.const import build_config, default_options, price_decimals, price_scale
+from custom_components.cable_juice_planner.const import NUMBER_SETTINGS, build_config, default_options, price_decimals, price_scale
+from custom_components.cable_juice_planner.flow.schema import MAX_PRICE_PER_KWH, SELECTORS
 from custom_components.cable_juice_planner.prices import create_price_provider, detect_price_scale
 from custom_components.cable_juice_planner.prices.base import sell_price_parts
 from custom_components.cable_juice_planner.prices.currency import price_scale_of_unit
@@ -58,6 +59,8 @@ def test_a_missing_or_invalid_scale_is_kroner() -> None:
     [
         ("DKK/kWh", 1.0), ("kr/kWh", 1.0), ("kr./kWh", 1.0), (" dkk / kWh ", 1.0), ("SEK/kWh", 1.4), ("NOK/kWh", 1.5),
         ("EUR/kWh", 0.134), ("€/kWh", 0.134), ("GBP/kWh", 0.115), ("£/kWh", 0.115), ("PLN/kWh", 0.57), ("zł/kWh", 0.57),
+        # currencies worth much less than a krone, by their code or their symbol
+        ("CZK/kWh", 3.3), ("HUF/kWh", 52.0), ("ISK/kWh", 19.0), ("UAH/MWh", 6.3), ("huf/kWh", 52.0), ("Kč/kWh", 3.3), ("Ft/kWh", 52.0), ("₴/kWh", 6.3), ("JPY/kWh", 22.0), ("KRW/kWh", 200.0), ("₩/kWh", 200.0), ("IDR/kWh", 2300.0), ("Rp/kWh", None), ("VND/MWh", 3600.0), ("₫/kWh", 3600.0), ("TRY/kWh", 6.5), ("₺/kWh", 6.5), ("RSD/kWh", 15.5), ("MKD/kWh", 8.5), ("ALL/kWh", 13.0), ("MDL/kWh", 2.6), ("CZK/MWh", 3.3),
         # not a known currency per kWh: not guessed
         ("EUR/MWh", 0.134), ("ct/kWh", None), ("GBp/kWh", None), ("Kr/kWh", 1.0), ("Zł/kWh", 0.57), ("Eur/kWh", 0.134), ("Gbp/kWh", 0.115), ("p/kWh", None), ("c/kWh", None), ("EURct/kWh", None), ("EUR", None), ("XYZ/kWh", None), ("", None), (None, None), (5, None),
     ],
@@ -166,3 +169,37 @@ def test_the_sell_price_is_rounded_to_the_decimals_of_the_currency() -> None:
     costs = {"transmissions_nettarif": 0.0, "systemtarif": 0.0}
     assert sell_price_parts(0.12345, tariff, costs, 0.0)[2] == 0.12
     assert sell_price_parts(0.12345, tariff, costs, 0.0, 3)[2] == 0.123
+
+
+@pytest.mark.parametrize("code", ["CZK", "HUF", "ISK", "UAH", "JPY", "KRW", "IDR", "VND", "RSD", "MKD", "ALL", "TRY", "MDL"])
+def test_currencies_worth_much_less_than_a_krone_scale_the_limits_up(code: str) -> None:
+    scale = detect_price_scale({"energidataservice_buy_entity_id": "sensor.eds"}, {"sensor.eds": _State("40", {"unit_of_measurement": f"{code}/kWh"})}.get)
+    assert scale is not None and scale > 1.0
+    config = {"prices": {"price_scale": scale}}
+    assert price_scale(config) == scale  # inside PRICE_SCALE_RANGE: not taken for a damaged value
+    assert price_decimals(config) == 2
+
+
+@pytest.mark.parametrize("code", ["CZK", "HUF", "ISK", "UAH", "JPY", "KRW", "IDR", "VND", "RSD", "MKD", "ALL", "TRY", "MDL"])
+def test_the_suggested_fee_of_such_a_currency_fits_the_field(code: str) -> None:
+    """The new car's sell fee follows the scale (0.03 kroner times it): it must be inside the limits of the field."""
+    from custom_components.cable_juice_planner.const import CURRENCY_PRICE_SCALE
+
+    fee = round(default_options()["sell_fee"] * CURRENCY_PRICE_SCALE[code], 3)
+    assert 0 < fee <= SELECTORS["sell_fee"].config["max"]
+    # fixed values: a changed table entry must be noticed here (the new entry's suggestion is in test_config_flow)
+    assert round(0.03 * CURRENCY_PRICE_SCALE["HUF"], 3) == 1.56 and round(0.03 * CURRENCY_PRICE_SCALE["CZK"], 3) == 0.099
+
+
+def test_the_amounts_a_user_enters_have_limits_that_are_not_scaled_and_fit_the_largest_currencies() -> None:
+    for key in ("refund", "sell_fee", "spot_surcharge", "solar_sell_fixed_price"):
+        assert SELECTORS[key].config["max"] == MAX_PRICE_PER_KWH >= 100_000, key  # IDR and VND: thousands per kWh
+    # JPY, KRW, HUF, IDR and VND: a session or a monthly price in the hundreds of thousands
+    assert NUMBER_SETTINGS["public_charging_session_cost"]["max"] >= 1_000_000_000
+    assert NUMBER_SETTINGS["subscription_monthly_price"]["max"] >= 1_000_000_000
+
+
+def test_a_scale_of_thousands_is_a_currency_of_the_table_not_a_damaged_value() -> None:
+    assert price_scale({"prices": {"price_scale": 3600.0}}) == 3600.0
+    for invalid in (0.0, 0.001, 10001.0, 1e9):
+        assert price_scale({"prices": {"price_scale": invalid}}) == 1.0, invalid

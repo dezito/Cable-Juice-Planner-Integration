@@ -39,3 +39,7 @@ days later. A charge waiting for its price, or one still in progress, is remembe
 
 `cable_juice_planner.manual_add_public_charging_session` calculates – and optionally saves – a charge you
 enter yourself, e.g. one that wasn't detected.
+
+Battery levels must be between 0 and 100 %, the added energy at most 1000 kWh (and at least 0.001 kWh), and the total cost is
+an amount in your own currency (never converted) up to 1 000 000 000, so currencies worth much less than a krone
+(JPY, KRW, HUF, IDR ...) work. The same limit applies to *Cost of public charging* above. The service refuses `nan`, `inf`, and a cost or an added energy that is zero, negative or rounds to 0.000 kWh; the entity refuses `nan` and `inf` (−1 there means "ignore", see above).

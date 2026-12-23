@@ -2299,6 +2299,9 @@
     }
   },
   "exceptions": {
+    "number_not_finite": {
+      "message": "Wartość musi być liczbą skończoną (nie NaN ani nieskończonością)."
+    },
     "action_failed": {
       "message": "Akcja nie powiodła się: {error}"
     },

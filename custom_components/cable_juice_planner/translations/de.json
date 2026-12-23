@@ -2299,6 +2299,9 @@
     }
   },
   "exceptions": {
+    "number_not_finite": {
+      "message": "Der Wert muss eine endliche Zahl sein (weder NaN noch unendlich)."
+    },
     "action_failed": {
       "message": "Die Aktion ist fehlgeschlagen: {error}"
     },

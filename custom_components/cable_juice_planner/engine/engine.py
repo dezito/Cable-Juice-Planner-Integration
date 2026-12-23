@@ -318,6 +318,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             if self.charger_meter_loaded:
                 self.sync_charger_meter_source()
                 self.sync_charger_presence()
+                self.retry_unbooked_sessions()
             if snapshot.solar_source is not None:
                 self.set_attr("current_charging_rule", "solar_check", self.solar_check())
             result.value = func(*args, **kwargs)
@@ -371,6 +372,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
             "charger_was_away": self.charger_was_away,
+            "unbooked_sessions": self.unbooked_sessions_state(),
             "curtailment": self.curtailment_runtime(),
             "live_status": self.live_status_runtime(),
             "preheat": dict(self.preheat_info) if self.preheat_info else None,

@@ -124,6 +124,11 @@ def _entity(
     return selector.EntitySelector(selector.EntitySelectorConfig(filter=filters, multiple=multiple))
 
 
+# the most a fee, refund or fixed sell price can be per kWh, in any currency: currencies worth much less than a krone have
+# prices of tens (HUF, ISK, CZK, UAH) to thousands (IDR, VND) per kWh
+MAX_PRICE_PER_KWH = 100_000
+
+
 def _number(minimum: float, maximum: float, step: float, unit: str | None = None) -> selector.NumberSelector:
     config: dict[str, Any] = {"min": minimum, "max": maximum, "step": step, "mode": selector.NumberSelectorMode.BOX}
     if unit:
@@ -213,10 +218,11 @@ SELECTORS: dict[str, Any] = {
     "stromligning_sell_nettariff": _entity("sensor", integration="stromligning"),
     "stromligning_sell_systemtariff": _entity("sensor", integration="stromligning"),
     "stromligning_sell_surcharge": _entity("sensor", integration="stromligning"),
-    "refund": _number(0, 10, 0.001, "{valuta_kwh}"),
-    "sell_fee": _number(0, 10, 0.001, "{valuta_kwh}"),
+    # per kWh amounts the user enters in their own currency (never scaled)
+    "refund": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
+    "sell_fee": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
     "spot_vat": _number(0, 50, 0.1, "%"),
-    "spot_surcharge": _number(0, 10, 0.001, "{valuta_kwh}"),
+    "spot_surcharge": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
     # solar / weather
     "production_entity_id": _entity("sensor", device_class="power"),
     # Solcast (its detailedHourly), or Forecast.Solar / Helios Forecast (their solar forecast for the Energy dashboard)
@@ -225,7 +231,7 @@ SELECTORS: dict[str, Any] = {
     "enable_selling_during_expensive_hours": BOOLEAN,
     "solar_export_limited": BOOLEAN,
     # -1 = use the hourly sell price
-    "solar_sell_fixed_price": _number(-1, 10, 0.01, "{valuta_kwh}"),
+    "solar_sell_fixed_price": _number(-1, MAX_PRICE_PER_KWH, 0.01, "{valuta_kwh}"),
     "solarpower_use_before_minutes": _number(0, 180, 1, "min"),
     "max_to_current_hour": BOOLEAN,
     "allow_grid_charging_above_solar_available": _number(-10000, 10000, 10, "W"),

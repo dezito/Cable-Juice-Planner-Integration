@@ -87,15 +87,21 @@ IMPORT_SCHEMA = vol.Schema(
         vol.Optional("restore_configuration", default=False): cv.boolean,
     }
 )
+# vol.Range rejects nan and inf as well (their comparisons are false), a bare vol.Coerce(float) does not.
+# The cost is an amount in the user's own currency and is never scaled: the cap only keeps out an absurd value and is high
+# enough for currencies worth much less than a krone (JPY, KRW, HUF, IDR, VND ...).
+PUBLIC_CHARGING_MAX_COST = 1_000_000_000
+PUBLIC_CHARGING_MAX_KWH = 1000
+_PERCENT = vol.All(vol.Coerce(float), vol.Range(min=0, max=100))
 PUBLIC_CHARGING_SCHEMA = vol.Schema(
     {
         vol.Optional("config_entry_id"): cv.string,
         vol.Required("charging_session_start"): cv.datetime,
-        vol.Optional("battery_level_begin"): vol.Coerce(float),
-        vol.Optional("battery_level_end"): vol.Coerce(float),
-        vol.Optional("battery_level_added"): vol.Coerce(float),
-        vol.Optional("battery_kwh_added"): vol.Coerce(float),
-        vol.Required("total_charging_cost"): vol.Coerce(float),
+        vol.Optional("battery_level_begin"): _PERCENT,
+        vol.Optional("battery_level_end"): _PERCENT,
+        vol.Optional("battery_level_added"): _PERCENT,
+        vol.Optional("battery_kwh_added"): vol.All(vol.Coerce(float), vol.Range(min=0, max=PUBLIC_CHARGING_MAX_KWH)),
+        vol.Required("total_charging_cost"): vol.All(vol.Coerce(float), vol.Range(min=0, max=PUBLIC_CHARGING_MAX_COST)),
         vol.Optional("include_charging_loss", default=True): cv.boolean,
         vol.Optional("add_to_history", default=False): cv.boolean,
     }

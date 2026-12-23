@@ -1,7 +1,9 @@
 """Cable Juice Planner select settings (replace input_select.<prefix>_forecast_type)."""
 from __future__ import annotations
 
+import re
 from typing import Any
+import unicodedata
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
@@ -12,7 +14,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, async_set_guest, candidate_cars, car_label, charger_guest_here, chargers_of, guest_car_id, may_be_a_guest
+from .charger_unit import ChargerUnit, active_car_id, async_set_active_car, async_set_guest, candidate_cars, car_label, charger_guest_here, chargers_of, guest_car_id, likeliest_charger_id, may_be_a_guest
 from .const import (
     CAR_GUEST,
     CAR_NONE,
@@ -27,6 +29,7 @@ from .const import (
     PRIMARY_SELECT_SETTINGS,
     SELECT_SETTINGS,
     SIGNAL_CHARGER_LINKS,
+    SIGNAL_CHARGER_QUESTION,
 )
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity
@@ -47,6 +50,18 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     async_add_entities([CJPCarChargerSelect(entry, coordinator)])
 
 
+# after z, in the order of the Danish alphabet ("{" is the character after "z")
+_AFTER_Z = str.maketrans({"æ": "{a", "ø": "{b", "å": "{c"})
+
+
+def _by_name(label: str) -> list[str | int]:
+    """Sort key: alphabetical whatever the case, æ, ø and å last and other accents as the plain letter, with numbers by their
+    value (Charger 2 before Charger 10)."""
+    text = unicodedata.normalize("NFC", label).casefold().translate(_AFTER_Z)
+    text = "".join(char for char in unicodedata.normalize("NFD", text) if not unicodedata.combining(char))
+    return [int(part) if index % 2 else part for index, part in enumerate(re.split(r"(\d+)", text))]
+
+
 class CJPCarChargerSelect(SelectEntity):
     """The charger a car is plugged in on, and a way to say it (the car's dashboard, the status card of the overview). It is
     available only for a car with several chargers (with one there is nothing to choose): else it is unavailable, and the
@@ -55,7 +70,11 @@ class CJPCarChargerSelect(SelectEntity):
     The state is the charger that has this car as its plugged-in car and "none" while no charger has (a car alone on its
     default charger is always on it, like on the charger's own select). Choosing a charger is the same as choosing the car on the charger's
     own select (`async_set_active_car`: the car leaves another charger, a guest there is handed over). "none" is only offered
-    as the state, it cannot be chosen: a car that is not plugged in anywhere is not told to be, on a charger, by the car."""
+    as the state, it cannot be chosen: a car that is not plugged in anywhere is not told to be, on a charger, by the car.
+
+    The chargers are offered by name, with the likeliest one first (`likeliest_charger_id`). The actions that step through the
+    options (`select.select_next` and the like) go by name only: an order that follows the choice would step back and forth
+    between two chargers, and a guess would become the user's choice."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -75,13 +94,16 @@ class CJPCarChargerSelect(SelectEntity):
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._update))
+        # a plug-in changes which charger is the likeliest, not the links
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_QUESTION, self._update))
 
     @callback
     def _update(self) -> None:
         self.async_write_ha_state()
 
     def _chargers(self) -> dict[str, str]:
-        """Option -> entry id of the chargers the car can use, the names kept apart."""
+        """Option -> entry id of the chargers the car can use, the names kept apart (in the order of the chargers' numbers, so
+        that equal names keep the number they got whatever order they are offered in)."""
         chargers: dict[str, str] = {}
         for charger in chargers_of(self.hass, self.entry):
             if charger.disabled_by:
@@ -100,8 +122,11 @@ class CJPCarChargerSelect(SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        chargers = list(self._chargers())
-        return [*chargers, CAR_NONE] if self.current_option == CAR_NONE else chargers
+        chargers, current = self._chargers(), self.current_option
+        labels = sorted(chargers, key=_by_name)
+        first = likeliest_charger_id(self.hass, self.entry, [chargers[label] for label in labels], chargers.get(current))
+        labels.sort(key=lambda label: chargers[label] != first)  # stable: the others stay by name
+        return [*labels, CAR_NONE] if current == CAR_NONE else labels
 
     @property
     def current_option(self) -> str:
@@ -119,6 +144,28 @@ class CJPCarChargerSelect(SelectEntity):
         charger = self.hass.config_entries.async_get_entry(self._chargers().get(option, ""))
         if charger is not None:  # "none" (nothing known) is the state, not a choice
             async_set_active_car(self.hass, charger, self.entry.entry_id)
+
+    def _steps(self) -> list[str]:
+        """The options in the fixed order that the actions step through."""
+        labels = sorted(self._chargers(), key=_by_name)
+        return [*labels, CAR_NONE] if self.current_option == CAR_NONE else labels
+
+    async def _async_step(self, offset: int, cycle: bool) -> None:
+        steps = self._steps()
+        index = steps.index(self.current_option) + offset
+        await self.async_select_option(steps[index % len(steps) if cycle else min(max(index, 0), len(steps) - 1)])
+
+    async def async_first(self) -> None:  # type: ignore[misc]
+        await self.async_select_option(self._steps()[0])
+
+    async def async_last(self) -> None:  # type: ignore[misc]
+        await self.async_select_option(self._steps()[-1])
+
+    async def async_next(self, cycle: bool) -> None:  # type: ignore[misc]
+        await self._async_step(1, cycle)
+
+    async def async_previous(self, cycle: bool) -> None:  # type: ignore[misc]
+        await self._async_step(-1, cycle)
 
 
 class CJPActiveCarSelect(SelectEntity):
