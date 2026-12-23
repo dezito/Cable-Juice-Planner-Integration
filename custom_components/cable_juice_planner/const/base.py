@@ -275,6 +275,13 @@ LANGUAGES = {
     "de": "Deutsch",
     "pl": "Polski",
     "uk": "Українська",
+    "nl": "Nederlands",
+    "sv": "Svenska",
+    "nb": "Norsk bokmål",
+    "fr": "Français",
+    "fi": "Suomi",
+    "es": "Español",
+    "it": "Italiano",
 }
 
 

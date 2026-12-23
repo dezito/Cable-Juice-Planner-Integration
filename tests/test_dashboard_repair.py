@@ -162,7 +162,7 @@ def test_the_repair_has_texts_in_every_language() -> None:
 
     root = Path(__file__).resolve().parents[1] / "custom_components" / "cable_juice_planner"
     files = [root / "strings.json", *sorted((root / "translations").glob("*.json"))]
-    assert len(files) == 7
+    assert len(files) == 14
     for path in files:
         issue = json.loads(path.read_text(encoding="utf-8"))["issues"][dashboard_build.DASHBOARD_ISSUE]
         assert issue["title"] and "{name}" in issue["description"], path.name

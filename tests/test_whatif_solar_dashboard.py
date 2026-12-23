@@ -15,7 +15,7 @@ from .test_dashboard import OPTIONS, _cards, _own
 from .test_whatif_dashboard import assert_decimals
 from .test_whatif_solar import compare, hour, session
 
-LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk")
+LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 SOLAR_CARD = "{% set left = {"
 
 

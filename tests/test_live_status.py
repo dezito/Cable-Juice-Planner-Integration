@@ -180,12 +180,19 @@ def test_an_unplug_between_two_plans_lets_the_next_plug_in_start_again(phone: Ph
 def test_the_level_lines_come_from_the_texts_of_every_language(phone: Phone) -> None:
     from custom_components.cable_juice_planner.utils.formatting import load_texts
 
-    words = {"da": "lader", "de": "lädt", "en": "charging", "en-GB": "charging", "pl": "ładowanie", "uk": "заряджання"}
+    words = {"da": "lader", "de": "lädt", "en": "charging", "en-GB": "charging", "pl": "ładowanie", "uk": "заряджання",
+             "nl": "laden", "sv": "laddar", "nb": "lader", "fr": "recharge en cours", "fi": "latautuu", "es": "cargando", "it": "ricarica in corso"}
     departures = {
         "da": "Afgang {date} kl. {time}", "de": "Abfahrt am {date} um {time}", "en": "Departure {date} at {time}",
         "en-GB": "Departure {date} at {time}", "pl": "Odjazd {date} o {time}", "uk": "Виїзд {date} о {time}",
+        "nl": "Vertrek {date} om {time}", "sv": "Avresa {date} kl. {time}", "nb": "Avreise {date} kl. {time}", "fr": "Départ {date} à {time}",
+        "fi": "Lähtö {date} kello {time}", "es": "Salida {date} a las {time}", "it": "Partenza {date} alle {time}",
     }
-    for language, goal in {"da": "mål", "de": "Ziel", "en": "target", "en-GB": "target", "pl": "cel", "uk": "ціль"}.items():
+    goals = {
+        "da": "mål", "de": "Ziel", "en": "target", "en-GB": "target", "pl": "cel", "uk": "ціль",
+        "nl": "doel", "sv": "mål", "nb": "mål", "fr": "objectif", "fi": "tavoite", "es": "objetivo", "it": "obiettivo",
+    }
+    for language, goal in goals.items():
         texts = load_texts(language)
         assert texts["ui.live_status.title"] == f"{{title}}: {words[language]}", language
         assert texts["ui.live_status.departure"] == departures[language], language

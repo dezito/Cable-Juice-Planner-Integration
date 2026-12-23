@@ -251,8 +251,8 @@ Wattcast's price sensor must give ct/kWh). A Strømligning, Octopus Energy or ta
 unit of each configured price sensor is judged, not the size of the prices.
 
 In Energi Data Service turn off *Show prices in cent* and set *Price calculated in* to kWh (the Danish labels are *Vis priser
-i øre* and *Pris beregnes i*, the German ones *Preise in Cent anzeigen* and *Preis wird berechnet in*; the Polish and
-Ukrainian interface has only the English labels). Or select a sensor whose unit is the currency per kWh, for example kr/kWh.
+i øre* and *Pris beregnes i*, the German ones *Preise in Cent anzeigen* and *Preis wird berechnet in*; the interface in the
+other languages has only the English labels). Or select a sensor whose unit is the currency per kWh, for example kr/kWh.
 The repair disappears once every price sensor is in the currency per kWh. While the price provider is not set up yet, or a
 price sensor is unavailable without a unit, the repair is not judged.
 

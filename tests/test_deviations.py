@@ -300,7 +300,7 @@ def test_every_language_has_the_texts_with_the_same_placeholders() -> None:
     placeholders = {"monthly_deviations": {"list"}, "monthly_deviation_item": {"emoji", "label", "kwh", "cost", "valuta"}}
     import string
 
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         notify = json.loads((folder / f"{language}.json").read_text(encoding="utf-8"))["ui"]["notify_more"]
         for key in keys:
             assert isinstance(notify.get(key), str) and notify[key].strip(), (language, key)

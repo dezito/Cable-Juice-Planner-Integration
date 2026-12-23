@@ -360,7 +360,7 @@ STEP_RESULTS = [
 ]
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_every_text_of_the_result_exists_in_every_language(language) -> None:
     texts = _texts(language)
 
@@ -391,14 +391,14 @@ def test_every_text_of_the_result_exists_in_every_language(language) -> None:
 def test_the_placeholders_of_a_text_are_the_same_in_every_language() -> None:
     english = {key: value for key, value in _texts("en").items() if key.startswith("ui.charger_test.")}
     assert len(english) > 40
-    for language in ("da", "de", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         texts = _texts(language)
         for key, value in english.items():
             assert key in texts, f"{language}: {key}"
             assert sorted(re.findall(r"{(\w+)}", texts[key])) == sorted(re.findall(r"{(\w+)}", value)), f"{language}: {key}"
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_the_dashboard_shows_the_switch_the_status_and_the_result(language) -> None:
     existing = _own("mycar") | {"switch.cjp_mycar_charger_test_run", "sensor.cjp_mycar_charger_test"}
     content = render_dashboard(build_config({**ENGINE_OPTIONS, "language": language}), "mycar", "entry1", existing)

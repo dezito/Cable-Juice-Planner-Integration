@@ -215,7 +215,7 @@ Read the relevant documentation before changing behavior. In particular:
 - If changing any file under
   `custom_components/cable_juice_planner/texts/` or
   `custom_components/cable_juice_planner/translations/`, update every
-  supported language (`da`, `de`, `en`, `en-GB`, `pl`, and `uk`)
+  supported language (`da`, `de`, `en`, `en-GB`, `pl`, `uk`, `nl`, `sv`, `nb`, `fr`, `fi`, `es`, and `it`)
   consistently. Check that keys and placeholders match across languages; do
   not update only Danish or English.
 - Read the dashboard template only through `template_text()` (`management/dashboard_build.py`). There is one price

@@ -1858,8 +1858,11 @@ def test_every_repair_text_is_in_every_language_with_the_same_placeholders() -> 
             text = issues[name]
             assert placeholders_of(text["title"]) | placeholders_of(text["description"]) == expected, (path.name, name)
             assert text["title"].strip() and text["description"].strip(), (path.name, name)
-            # each text says the repair goes by itself (en, da, de, pl, uk)
-            said = ("disappears", "forsvinder", "verschwindet", "znika", "зникне")
+            # each text says the repair goes by itself (in the words of each language)
+            said = (
+                "disappears", "forsvinder", "verschwindet", "znika", "зникне",
+                "verdwijnt", "försvinner", "forsvinner", "disparaît", "poistuu", "katoaa", "desaparece", "sparisce",
+            )
             assert any(word in text["description"] for word in said), (path.name, name)
 
 

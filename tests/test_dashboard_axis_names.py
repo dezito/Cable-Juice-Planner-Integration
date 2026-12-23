@@ -108,7 +108,7 @@ def test_the_axis_names_hold_only_the_text_the_card_draws() -> None:
 
 def test_every_language_has_short_axis_names() -> None:
     files = sorted(TEXTS.glob("*.json"))
-    assert len(files) == 6
+    assert len(files) == 13
     for path in files:
         texts = json.loads(path.read_text(encoding="utf-8"))["dashboard"]
         for key in KEYS:

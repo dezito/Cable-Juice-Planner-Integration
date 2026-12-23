@@ -409,7 +409,7 @@ def test_learning_and_forecast_settings_have_their_own_sections() -> None:
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     switch = "switch.cjp_tesla_learn_driving_distance"
 
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
         assert "@@" not in text, language
         settings = yaml.safe_load(text)["views"][1]
@@ -607,7 +607,7 @@ def test_preheating_has_its_own_help() -> None:
 
     assert ENTITY_HELP_GROUPS["preheat_minutes_before"] == ENTITY_HELP_GROUPS["preheat_monday"] == "preheat"
     assert ENTITY_HELP_GROUPS["max_recommended_charge_limit_battery_level"] == "battery_levels"
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         texts = load_texts(language)
         assert "{preheat_minutes_before}" in texts["entity_help.preheat"], language
         assert "{preheat_minutes_before}" not in texts["entity_help.battery_levels"], language
@@ -669,7 +669,7 @@ def test_entity_help_uses_spaced_bold_italic_labels() -> None:
     assert "***Batteriniveau og ladegrænse***\n" in format_analysis_help_text("* **Batteriniveau og ladegrænse**: de sidste 48 timer.")
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_learned_distance_explanation_keeps_its_labels_in_every_language(language: str) -> None:
     """The semicolons of the text must not split a label or lower its case: each label is its own bold-italic line."""
     texts = load_texts(language, "GBP", "km")
@@ -679,7 +679,7 @@ def test_learned_distance_explanation_keeps_its_labels_in_every_language(languag
         assert f"***{label}***" in lines, (language, label, lines)
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_price_forecast_explanation_covers_the_correction(language: str) -> None:
     """The Read more of the price forecast names the Correction and Worst hour columns and the corrected series."""
     texts = load_texts(language, "GBP", "km")
@@ -718,7 +718,7 @@ def _raw_texts(language: str) -> dict[str, str]:
     return flat
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_texts_have_the_same_keys_and_placeholders_in_every_language(language: str) -> None:
     english, other = _raw_texts("en"), _raw_texts(language)
     assert set(other) == set(english), language
@@ -734,7 +734,7 @@ def test_texts_have_the_same_keys_and_placeholders_in_every_language(language: s
     assert not mismatched, (language, mismatched)
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_economy_score_column_is_translated_and_explained(language: str) -> None:
     """The Score column of the economy table is a text of its own and the Read more names it with the same word."""
     source = template_text({})
@@ -755,7 +755,7 @@ DEAD_KEYS = (
 )
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_dead_keys_are_not_reintroduced(language: str) -> None:
     """Keys of the PyScript configuration messages and the typo key of the public charging total are gone."""
     texts = load_texts(language)
@@ -1310,7 +1310,7 @@ async def test_forecast_accuracy_by_weekday_renders_in_every_language(hass: Home
     from custom_components.cable_juice_planner.utils.formatting import load_texts  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
         content = next(card["content"] for card in _cards(yaml.safe_load(text)) if "c.weekdays" in str(card.get("content", "")))
         sensor = re.search(r"states\.(sensor\.\w+)\.attributes\.forecast", content).group(1)
@@ -1351,7 +1351,7 @@ async def test_the_replay_table_renders_in_every_language_with_dashes_and_no_gap
     from custom_components.cable_juice_planner.utils.formatting import load_texts  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
         content = next(card["content"] for card in _cards(yaml.safe_load(text)) if "c.backtest" in str(card.get("content", "")))
         sensor = re.search(r"states\.(sensor\.\w+)\.attributes\.forecast", content).group(1)

@@ -130,7 +130,7 @@ The rewrite changed the foundation:
 - **Its own worker thread.** Where the PyScript version could spend several minutes on a plan, the integration plans in its own thread without blocking Home Assistant, and reads history from an in-memory buffer instead of more than 70 recorder queries per planning run.
 - **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them. The new entities are named `cjp_*`, so they do not collide with the old `ev_*`.
 - **Tests and CI.** 153 test files, Ruff checks, and test runs against the latest Home Assistant release.
-- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar with Overview, Settings and Analysis, in Danish, English, German, Polish and Ukrainian.
+- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar with Overview, Settings and Analysis, in Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian.
 
 ### Built together with Claude
 

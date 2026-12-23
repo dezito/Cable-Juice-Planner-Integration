@@ -22,7 +22,7 @@ from .test_engine import OPTIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 CARDS_JS = ROOT / "custom_components" / "cable_juice_planner" / "frontend" / "cjp-cards.js"
-LANGUAGES = ["da", "de", "en", "en-GB", "pl", "uk"]
+LANGUAGES = ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"]
 # Home Assistant's own cards the generated dashboard may use (no heading card: every heading is the integration's)
 BUILT_IN = {"sections", "grid", "entities", "entity", "conditional", "vertical-stack", "horizontal-stack", "button"}
 DEBUG_SWITCH = "input_boolean.dezito_show_debug_button"

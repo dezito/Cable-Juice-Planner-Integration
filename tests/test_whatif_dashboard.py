@@ -139,9 +139,10 @@ async def test_the_estimate_per_year_is_labelled_an_estimate_with_its_basis_and_
     measured["result"]["annual"]["method"] = "measured"
     out = await _render(hass, "en", measured)
     assert "| Per year (a year or more of data) |" in out and "This is an ESTIMATE" not in out
-    for language in ("da", "de", "pl", "uk", "en-GB"):  # the word that says it is an estimate is in every language
+    for language in ("da", "de", "pl", "uk", "en-GB", "nl", "sv", "nb", "fr", "fi", "es", "it"):  # the word that says it is an estimate is in every language
         rendered = await _render(hass, language, estimated)
-        assert "ESTIMATE" in rendered or "ESTIMAT" in rendered or "SCHÄTZUNG" in rendered or "SZACUNEK" in rendered or "ОЦІНКА" in rendered, language
+        words = ("ESTIMATE", "ESTIMAT", "SCHÄTZUNG", "SZACUNEK", "ОЦІНКА", "SCHATTING", "UPPSKATTNING", "ESTIMATION", "ARVIO", "ESTIMACIÓN", "STIMA")
+        assert any(word in rendered for word in words), language
 
 
 async def test_without_the_end_level_the_adjusted_difference_is_dashes_and_the_card_says_why(hass: HomeAssistant) -> None:
@@ -228,7 +229,7 @@ def test_the_chart_names_of_scenario_a_follow_the_charging_method_in_every_langu
     """The charts name their series in the frontend: a JavaScript map from the method to the column name, inserted into
     single-quoted literals (no ASCII quote in a name), and the {method} of the difference names is filled from it."""
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         texts = load_texts(language)
         view = yaml.safe_load(render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing))["views"][3]
         wrappers = [c for c in _cards(view) if c.get("type") == "custom:cjp-template-card" and c.get("entities", [None])[0] == "sensor.cjp_tesla_what_if"]
@@ -347,7 +348,7 @@ def test_a_chart_whose_sensor_is_missing_is_removed_with_its_wrapper() -> None:
 
 async def test_every_language_renders_the_card_without_missing_texts(hass: HomeAssistant) -> None:
     attributes = _result()
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         out = await _render(hass, language, attributes)
         assert "@@" not in out and "Undefined" not in out and str(attributes["result"]["smart"]["cost"]) in out, language
 
@@ -429,7 +430,7 @@ async def test_every_warning_and_reason_has_a_text_in_every_language(hass: HomeA
                "overlapping_windows", "prices_not_hourly", "invalid_event", "invalid_loss_model", "invalid_power_model",
                "energy_conservation", "missing_prices", "invalid_day_selection", "interrupted", "internal_error",
                "no_drives", "no_days_selected", "start_level_stale", "stopped"]
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         result = copy.deepcopy(attributes["result"])
         result["warnings"] = warnings
         rendered = await _render(hass, language, {**attributes, "result": result})
@@ -503,7 +504,7 @@ async def test_every_text_of_the_estimates_exists_in_every_language(hass: HomeAs
     notes = ("none_available", "no_record", "outside_charging", "no_prices")
     reasons = ("no_statistics", "too_few_measured", "not_validated", "no_older_connections", "anchor_mismatch", "no_plan", "no_workdays",
                "too_few_drives", "no_modelled_connections")
-    for language in ("da", "de", "en", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         for stop in stops:
             out = await _render(hass, language, _estimated(base, recorded_reason=stop, recorded_stop_at=1689012000.0))
             assert f"{stop} (" not in out, (language, stop)  # a missing text would show the raw code
@@ -527,7 +528,7 @@ async def test_estimates_left_out_for_want_of_prices_say_where_the_prices_end(ha
     attributes["result"]["derived"] = None
     out = await _render(hass, "en", attributes)
     assert "(42 connections, the newest one without a price ends 2023-07-10)" in out
-    for language in ("da", "de", "pl", "uk"):
+    for language in ("da", "de", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         assert "@@" not in await _render(hass, language, attributes) and "Undefined" not in await _render(hass, language, attributes)
 
 
@@ -537,7 +538,7 @@ async def test_the_connections_left_out_and_the_stretches_are_listed_with_their_
     out = await _render(hass, "en", attributes)
     assert "Not compared: 2 connections (an entry of the charging history has a missing or invalid figure" in out
     assert "1 connections (no price was stored for it (no price is estimated for an estimated connection)) &middot; 3 stretches" in out
-    for language in ("da", "de", "en-GB", "pl", "uk"):
+    for language in ("da", "de", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         rendered = await _render(hass, language, attributes)
         assert "@@" not in rendered and "Undefined" not in rendered and "invalid_history" not in rendered and "no_prices" not in rendered, language
     # a plain result lists nothing
