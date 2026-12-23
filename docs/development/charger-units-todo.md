@@ -132,12 +132,13 @@ A charger has at most one active car, a car is active on at most one charger.
   counted until the last save, or goes when nothing was counted. Limits: only in the same clock hour as the entry (as the
   restore itself), and a planned hour counts nothing before it ends (its end meter equals its start), so it goes
 - [x] Booking from the charger's power without any price (no price on the entry, none in the price list or history) books
-  nothing instead of a cost of 0 (`_book_from_power`); the session goes as one with no counted kWh does
+  nothing instead of a cost of 0 (`_book_from_power`); with no power readings either it is kept (`unbooked_sessions`, a runtime record)
+  and tried again every ten minutes for 24 hours (`retry_unbooked_sessions`), with a warning; a charger that drew almost nothing keeps nothing
 - [x] Closed, not fixed: Low findings of the last review: a reopened entry left with an unreadable meter keeps only what was counted before the
   restart; a wrong or stale choice with unlike cars and no phase sensors counts the draw on the chosen car's phases only
   (load balancing output: needs a decision on how an uncertain choice is counted)
   Reason: a wrong or stale choice with unlike cars and no phase sensors counts only the chosen car's phases. Counting the whole charger for an uncertain choice changes the load balancing output, so it needs a decision of the user. A reopened entry with an unreadable meter keeps what was counted before the restart (the safe side).
-- [ ] Not tested: the stop count above the cars' own, `_book_from_power` without power (without a price, or with a unit of 0, it is tested)
+- [ ] Not tested: the stop count above the cars' own (`_book_from_power` without power, without a price and with a unit of 0 are tested, and the retry)
 - [ ] `AGENTS.md` (*Load balancing*) does not describe how a shared charger is counted
 
 ## Stage 4: several chargers per car
@@ -502,6 +503,9 @@ the state, the icon, signal order, the "none" answer). Still open:
   the cars' *Chargers* sensor listens to it) replaces `SIGNAL_CHARGER_LINKS` there, so nothing reads `automations.yaml` for it.
 - [x] Design (decided by the user): the choose-car line is also right under the status card of the overview, it says "finding which
   car is plugged in" during the wait, and the select is kept as an entity (`unavailable` with one charger).
+- [x] The select offers the chargers by name with the likeliest one first (`likeliest_charger_id`, only an order; a plug-in or an
+  unplug now also sends `SIGNAL_CHARGER_QUESTION`, and the select listens to it too, so that the order follows). `select_next` and
+  the like step through the names in a fixed order.
 - [x] The backup leaves out the select's state (`select.car_charger`, runtime state, not a setting): `_collect_settings` skips it.
 - [ ] `ha-dev`: no seeded car has several chargers, so the select and a real question (two cars on a charger, as the Tesla and the
   virtual Citroen: charger 2) were only tested in unit tests. Seed a car with two chargers and try both on the dashboard.

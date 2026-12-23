@@ -203,7 +203,11 @@ to prices in another currency, check the *Sell fee*. A sensor without a known un
 leaves the scale as it is (kroner for a new car), and Home Assistant's own currency setting is not used for
 this. The price pages of Energi Data Service, Energy Price Forecast and the spot forecast integrations refuse a sensor in cents or pence (Wattcast gives ct/kWh and is read as euro) (and Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot and Nord Pool one per MWh or Wh, Energy Price Forecast one per Wh; Energy Price Forecast converts a price per MWh to kWh). A sensor that gets such a unit after the setup gives no prices (the planner uses the stored prices instead and the charging is booked at the stored price of the hour, not at 0, a repair names the sensor, and its recorded history is left out of the what-if). The forecast sensor of Wattcast says its unit too (`forecast_unit`): in another unit than ct/kWh it gives no prices, with a warning in the log and no repair. Every
 price sensor must be in the same currency (a backup provider in another currency is refused). The rates are rough: they only set the size of the limits, no price is ever converted between currencies. Currencies worth
-much less than a krone (CZK, HUF, ISK) are not recognised yet.
+much less than a krone (CZK, HUF, ISK, UAH) are recognised by their code or symbol (`HUF/kWh`, `Ft/kWh`); `kr/kWh` is always kroner (DKK), also in Iceland, so ISK needs its code (`ISK/kWh`). The amounts you
+enter yourself (fees, the fixed sell price, *Cost of public charging*, the monthly price) are never scaled and their limits are high
+enough for them. JPY, KRW, IDR, VND, RSD, MKD, ALL, TRY and MDL are recognised too (by their code, and ₩, ₫, ₺ by their symbol),
+with rough scales of 2.6 to 3600. Other currencies not in the table keep the scale of kroner (1.0): the planner's money limits are
+then those of kroner, but the amounts you enter yourself still work. An entry made before keeps its scale (1.0) until its options are saved once.
 
 <p align="center">
   <img src="images/settings-advanced.png" alt="The forecast settings: forecast type, choose the forecast type automatically and correct the price forecast" width="380">

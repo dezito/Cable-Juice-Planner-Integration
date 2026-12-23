@@ -20,8 +20,8 @@ def price_scale_of_unit(unit: Any) -> float | None:
 
     A price per MWh has the scale of its currency too (price_unit_divisor() converts the prices). Anything else (cents, an
     unknown currency, no unit) is None: it is not guessed, the entry keeps the scale it has."""
-    if not isinstance(unit, str) or "/" not in unit:
-        return None
+    if not isinstance(unit, str) or "/" not in unit or is_price_subunit(unit):
+        return None  # cents, pence, Rappen ...: not the currency itself
     currency, per = (part.strip() for part in unit.rsplit("/", 1))
     if per.lower() not in ("kwh", "mwh"):
         return None

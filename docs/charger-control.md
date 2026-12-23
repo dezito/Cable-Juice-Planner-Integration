@@ -160,6 +160,10 @@ When two or more cars have chosen the same charger, CJP needs to know which of t
   blueprint then skips every car action. Your own automations must send nothing to the car while it is `false`.
 - A car that is not on the charger sees nothing plugged in, and books nothing the charger measures. Load balancing
   counts the charger once.
+- A session that was cut short when the car lost the charger (its kWh meter could not be read) is booked from the
+  charger's power. When that is not possible (no readings of the power, or no price at all), a warning in the log says
+  so and the booking is tried again at the next jobs, every ten minutes, for 24 hours; then it is dropped (a charger that
+  drew almost nothing is not a failure: nothing is kept).
 
 #### Finding the car automatically
 
@@ -255,6 +259,11 @@ the charger that has this car as its plugged-in car, and *Not chosen* while no c
 charger is always on it, so *Not chosen* shows when that charger is shared). Tap the tile to choose a charger: that is the same as
 choosing the car in the *Plugged-in car* select of that charger, so the car leaves the charger it was on, and a guest's car there is
 handed over. *Not chosen* is only the state, it cannot be chosen. A disabled charger is not offered.
+The chargers are listed by name, with the likeliest one first: the charger the car is on; when it is on none, or nothing is
+plugged in there and you did not choose it, a charger where something is plugged in and the car is not known (the car's default
+charger before the others); else the car's default charger, unless another car or a guest is on it. The order is only a help for
+you: CJP chooses nothing from it. The actions `select.select_next`, `select_previous`, `select_first` and `select_last` go through
+the chargers by name only, so a button can step through all of them.
 
 **Trial charge.** When none of the cars has reported by the time you would be asked, CJP lets the charger charge for a few
 minutes at the lowest current (6 A on the charger's phases) so that a sleeping car wakes and reports its plug-in:

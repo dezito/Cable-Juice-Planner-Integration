@@ -22,6 +22,9 @@ import math
 
 _LOGGER = logging.getLogger(__name__)
 
+UNBOOKED_GIVE_UP_HOURS = 24  # the power readings of the buffers reach back about two days, a price is there or never
+UNBOOKED_RETRY_MINUTES = 10
+
 
 def _finite(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
@@ -50,6 +53,9 @@ class ChargerMeterSource:
     charger_meter_loaded: bool = False  # the record is loaded (startup): only then is the meter compared at the start of a job
     charger_meter_changed_at_start: bool = False  # committed during this start: virtual EV measurements loaded after it are dropped again
     charger_was_away: bool = False  # runtime record: another car, or none known, was on the shared charger
+    # sessions a car left on a shared charger whose kWh could not be booked from the charger's power (no power readings, no price):
+    # [{"start", "end", "entry", "tried"}], tried again at the next jobs for UNBOOKED_GIVE_UP_HOURS (never mutated in place: a new list)
+    unbooked_sessions: list | None = None
 
     def charger_meter_state(self) -> dict | None:
         """The record for the runtime state."""
@@ -167,11 +173,14 @@ class ChargerMeterSource:
         if isinstance(entry, dict):
             begin, end = entry.get("start_charger_meter"), entry.get("end_charger_meter")
             counted = end - begin if _finite(begin) and _finite(end) else 0.0
+            problem = None
             if counted <= 0.1:
-                counted = self._book_from_power(start, entry)
+                counted, problem = self._book_from_power(start, entry)
             if counted > 0.1:
                 entry["ended"] = self.now().strftime("%H:%M")
             else:
+                if problem:
+                    self._keep_unbooked(start, entry, problem)
                 del self.charging_history_db[start]
             self.mark_dirty("charging_history")
         self.reset_current_charging_session()
@@ -187,34 +196,119 @@ class ChargerMeterSource:
             del self.charging_history_db[key]
         self.mark_dirty("charging_history")
 
-    def _book_from_power(self, start: datetime.datetime, entry: dict) -> float:
-        """Write the session's kWh and cost from the charger's average power since it started; returns the kWh, 0 when it cannot
-        be priced."""
+    def _configured_power_entity(self) -> str:
+        return self.config["charger"]["entity_ids"]["charger_power_entity_id"]
+
+    def _book_from_power(
+        self, start: datetime.datetime, entry: dict, end: datetime.datetime | None = None, retry: bool = False
+    ) -> tuple[float, str | None]:
+        """Write the session's kWh and cost from the charger's average power from its start to its end (now); returns
+        (kWh, problem). Nothing booked is (0, None) when the charger drew almost nothing, and (0, problem) when it could not
+        be booked and may be later: "no_power" (no readings of the charger's power), "no_price" or "error".
+
+        A retry (the end is in the past) reads the recorded states of the window only: the hourly statistics of the hour
+        the session ended in also hold what the next car charged after it."""
+        log = _LOGGER.debug if retry else _LOGGER.warning
         try:
-            now = self.now()
-            power_id = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
-            kw = abs(float(self.history.get_average_value(power_id, start, now, convert_to="kW", error_state=0.0)))
-            kwh = round(kw * max((now - start).total_seconds(), 0.0) / 3600, 3)
+            now = end or self.now()
+            power_id = self._configured_power_entity()
+            if retry:
+                readings = self.history.get_values(power_id, start, now, float_type=True, convert_to="kW")
+                average = sum(readings) / len(readings) if readings else None
+            else:
+                average = self.history.get_average_value(power_id, start, now, convert_to="kW", error_state=None)
+            if average is None:
+                log("No readings of the charger's power for the session of %s: its charging is not booked yet", start)
+                return 0.0, "no_power"  # not 0 kW: a charger that was idle gives readings of 0
+            kwh = round(abs(float(average)) * max((now - start).total_seconds(), 0.0) / 3600, 3)
             if not _finite(kwh) or kwh <= 0.1:
-                return 0.0
+                return 0.0, None
             price = entry.get("unit")
             if not _finite(price) or price == 0:
                 # an entry's unit of 0 is "no price known" (a failed or unpriced hour), not free charging
                 price = self._highest_buy_price(start, now)
             if not _finite(price):
                 # no price at all: nothing is booked (not a cost of 0, which would look like free charging)
-                _LOGGER.warning("No price for the session of %s: its charging is not booked", start)
-                return 0.0
+                log("No price for the session of %s: its charging is not booked yet", start)
+                return 0.0, "no_price"
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Could not read the charger's power for the session of %s: %s %s", start, err, type(err))
-            return 0.0
+            log("Could not read the charger's power for the session of %s: %s %s", start, err, type(err))
+            return 0.0, "error"
         entry.update(
             kWh=kwh, kWh_from_grid=kwh, kWh_from_local_energy=0.0, solar_kwh_of_local_energy=0.0, powerwall_kwh_of_local_energy=0.0,
             cost=round(kwh * price, 3), unit=round(price, 3), percentage=round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
         )
         if _finite(entry.get("start_charger_meter")):
             entry["end_charger_meter"] = entry["start_charger_meter"] + kwh
-        return kwh
+        return kwh, None
+
+    def _keep_unbooked(self, start: datetime.datetime, entry: dict, problem: str) -> None:
+        """A session that could not be booked: kept (not the entry itself, its kWh are a plan's) to be tried again at the next jobs."""
+        _LOGGER.warning(
+            "The charging session of %s could not be booked (%s): it is tried again for %s hours", start, problem, UNBOOKED_GIVE_UP_HOURS
+        )
+        kept = [record for record in (self.unbooked_sessions or []) if _time(record.get("start")) != start]
+        now = self.now().replace(tzinfo=None)
+        # tried: now (this job has just tried), so the next try is after UNBOOKED_RETRY_MINUTES
+        # power_entity: the sensor the session was measured by (a car that moves to another charger gets another one)
+        record = {
+            "start": start.isoformat(), "end": now.isoformat(), "entry": dict(entry), "tried": now.isoformat(),
+            "power_entity": self._configured_power_entity(),
+        }
+        self.unbooked_sessions = [*kept, record]
+        self.mark_dirty("runtime")
+
+    def retry_unbooked_sessions(self) -> None:
+        """Run at the start of a job: book the sessions kept by _keep_unbooked() when the power or the price is there now."""
+        if not self.unbooked_sessions:
+            return
+        now = self.now().replace(tzinfo=None)
+        remaining: list[dict] = []
+        for record in self.unbooked_sessions:
+            start, end, tried = _time(record.get("start")), _time(record.get("end")), _time(record.get("tried"))
+            entry = record.get("entry")
+            if start is None or end is None or not isinstance(entry, dict):
+                continue
+            if now - end > datetime.timedelta(hours=UNBOOKED_GIVE_UP_HOURS):
+                _LOGGER.warning("The charging session of %s could not be booked in %s hours: it is dropped", start, UNBOOKED_GIVE_UP_HOURS)
+                continue
+            if tried is not None and now - tried < datetime.timedelta(minutes=UNBOOKED_RETRY_MINUTES):
+                remaining.append(record)
+                continue
+            if record.get("power_entity") != self._configured_power_entity():
+                # the car has another charger (or another power sensor) now: its readings are not those of the session
+                _LOGGER.warning("The charging session of %s can not be booked: the charger's power sensor is another one now", start)
+                continue
+            entry = dict(entry)
+            kwh, problem = self._book_from_power(start, entry, end, retry=True)
+            if kwh > 0.1 and start not in self.charging_history_db:
+                entry["ended"] = end.strftime("%H:%M")
+                entry["left_charger"] = True
+                self.charging_history_db[start] = entry
+                self.charging_history_combine_and_set()
+                self.mark_dirty("charging_history")
+                _LOGGER.info("The charging session of %s is booked now: %.2f kWh", start, kwh)
+            elif problem:
+                remaining.append({**record, "tried": now.isoformat()})
+        if remaining != self.unbooked_sessions:
+            self.unbooked_sessions = remaining
+            self.mark_dirty("runtime")
+
+    def unbooked_sessions_state(self) -> list[dict]:
+        """The records for the runtime state."""
+        return [dict(record) for record in (self.unbooked_sessions or [])]
+
+    def unbooked_sessions_load(self, stored) -> None:
+        """Restore the records; anything that is not a record with a start, an end and an entry is left out."""
+        self.unbooked_sessions = [
+            {
+                "start": record["start"], "end": record["end"], "entry": dict(record["entry"]), "tried": record.get("tried"),
+                "power_entity": record.get("power_entity"),
+            }
+            for record in (stored if isinstance(stored, list) else [])
+            if isinstance(record, dict) and _time(record.get("start")) is not None and _time(record.get("end")) is not None
+            and isinstance(record.get("entry"), dict)
+        ]
 
     def _mark_last_entry_closed(self) -> None:
         """A restart in the same clock hour reopens the newest entry (history/load.py): not one the car left the charger

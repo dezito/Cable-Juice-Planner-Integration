@@ -3040,6 +3040,61 @@ def test_a_manual_public_charging_session_start_with_an_offset_is_converted() ->
     assert result.value["data"]["Charging Session Start"] == start.isoformat()
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"battery_level_added": float("nan"), "total_charging_cost": 25.0},
+        {"battery_kwh_added": float("inf"), "total_charging_cost": 25.0},
+        {"battery_level_begin": 10.0, "battery_level_end": float("nan"), "total_charging_cost": 25.0},
+        {"battery_level_added": 10.0, "total_charging_cost": float("nan")},
+        {"battery_level_added": 10.0, "total_charging_cost": float("inf")},
+        {"battery_level_added": 10.0, "total_charging_cost": True},
+    ],
+)
+def test_a_manual_public_charging_session_refuses_nan_inf_and_booleans_in_the_engine(kwargs) -> None:
+    """The service schema is the first gate, the engine is the second: nan and inf pass every `<= 0` check."""
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(12)))
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    start = datetime.datetime.combine(DAY, datetime.time(10, 30))
+    result = engine.run_job(snap, engine.manual_add_public_charging_session, _as_utc(start), add_to_history=True, **kwargs)
+    assert result.error is None, result.error
+    assert result.value["status"] == "error", result.value
+    assert not engine.charging_history_db
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"battery_kwh_added": 1e-300, "total_charging_cost": 1e9},
+        {"battery_kwh_added": 0.0004, "total_charging_cost": 50.0},
+        {"battery_level_added": 1e-300, "total_charging_cost": 50.0},
+    ],
+)
+def test_a_manual_public_charging_session_of_almost_no_energy_is_refused(kwargs) -> None:
+    """The energy is stored with 3 decimals and the cost per kWh is divided by it: a hair of energy must not book the full price (or inf)."""
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(12)))
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    start = datetime.datetime.combine(DAY, datetime.time(10, 30))
+    result = engine.run_job(snap, engine.manual_add_public_charging_session, _as_utc(start), add_to_history=True, **kwargs)
+    assert result.error is None, result.error
+    assert result.value["status"] == "error", result.value
+    assert not engine.charging_history_db
+
+
+def test_a_waiting_public_charge_is_not_booked_with_a_cost_that_is_nan() -> None:
+    """nan is neither below the minimum nor above the maximum (the entity refuses it, this is a second guard): the charge keeps waiting."""
+    engine = _loss_engine()
+    _public_job(engine, 0, engine.public_charging_session, "on", level=30, port="on")
+    _public_job(engine, 30, engine.public_charging_session, "off", level=70, port="off")
+    assert engine.sensor_states["public_charging_session_done"] == "on"
+    _public_job(engine, 45, engine.add_public_charging_session, level=65, port="on", cost=float("nan"))
+    assert not [row for row in engine.charging_history_db.values() if row.get("public_cost") is not None]
+    assert engine.sensor_states["public_charging_session_done"] == "on"
+    assert len(engine.public_charging_sessions) >= 1
+
+
 def test_wake_up_when_the_cars_last_update_is_not_a_time() -> None:
     """A last update that cannot be read means unknown: the car is woken up, not skipped for ever."""
     options = {**OPTIONS, "last_update_entity_id": "sensor.car_last_update"}

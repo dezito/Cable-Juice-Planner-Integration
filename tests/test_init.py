@@ -5,11 +5,13 @@ import datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant, State
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -138,6 +140,26 @@ async def test_setup_creates_entities(hass: HomeAssistant, loaded_entry) -> None
     assert hass.states.get(f"switch.{OBJECT_PREFIX}_solar_charging") is None
 
 
+async def test_a_number_that_is_nan_is_refused(hass: HomeAssistant, loaded_entry) -> None:
+    """number.set_value lets nan through (it is neither below the minimum nor above the maximum): the entity must refuse it."""
+    entity_id = f"number.{OBJECT_PREFIX}_typical_daily_distance"
+    before = _state(hass, "number", "typical_daily_distance")
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": float("nan")}, blocking=True)
+    assert raised.value.translation_key == "number_not_finite"
+    assert _state(hass, "number", "typical_daily_distance") == before
+
+
+async def test_a_restored_number_that_is_not_finite_is_not_used(hass: HomeAssistant, loaded_entry) -> None:
+    """A nan or inf kept in an older state must not come back as the value of the entity."""
+    from custom_components.cable_juice_planner.number import CJPNumber
+
+    number = CJPNumber(loaded_entry.runtime_data, "typical_daily_distance", NUMBER_SETTINGS["typical_daily_distance"])
+    for value in (float("nan"), float("inf"), float("-inf"), "nan", "inf", None, "unknown"):
+        assert number._valid(value) is None, value
+    assert number._valid(50) == 50
+
+
 async def test_no_charging_mode_does_not_charge(hass: HomeAssistant, loaded_entry) -> None:
     """With every charging rule off, and no typical daily distance (Foresighted AI charging charges for it), nothing is charged
     (⛔ no charging rules active)."""
@@ -257,6 +279,51 @@ async def test_manual_public_charging_session(hass: HomeAssistant, loaded_entry)
     assert response["data"]["Total Charging Cost"] == 150.0
     # 40 % of 75 kWh, charging loss included
     assert response["data"]["Added kWh"] == pytest.approx(30 / 0.95, rel=0.02)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"total_charging_cost": float("nan")},
+        {"total_charging_cost": float("inf")},
+        {"total_charging_cost": -5},
+        {"total_charging_cost": 1_000_000_001},
+        {"battery_level_begin": float("nan"), "battery_level_end": 60},
+        {"battery_level_begin": 20, "battery_level_end": float("inf")},
+        {"battery_level_begin": 20, "battery_level_end": 101},
+        {"battery_level_begin": -1, "battery_level_end": 60},
+        {"battery_level_added": float("nan"), "battery_level_begin": None, "battery_level_end": None},
+        {"battery_kwh_added": float("nan"), "battery_level_begin": None, "battery_level_end": None},
+        {"battery_kwh_added": float("inf"), "battery_level_begin": None, "battery_level_end": None},
+        {"battery_kwh_added": 1001, "battery_level_begin": None, "battery_level_end": None},
+    ],
+    ids=lambda bad: "-".join(f"{key}={value}" for key, value in bad.items()),
+)
+async def test_manual_public_charging_session_refuses_numbers_that_are_not_real_amounts(hass: HomeAssistant, loaded_entry, bad: dict) -> None:
+    """nan and inf pass a plain `<= 0` check, so the schema (and the engine) must refuse them before a session is booked."""
+    start = dt_util.now().replace(microsecond=0) - dt_util.dt.timedelta(days=1)
+    data = {"charging_session_start": start.isoformat(), "battery_level_begin": 20, "battery_level_end": 60, "total_charging_cost": 150, "add_to_history": True}
+    data.update(bad)
+    data = {key: value for key, value in data.items() if value is not None}
+    history_before = dict(loaded_entry.runtime_data.engine.charging_history_db)
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(DOMAIN, "manual_add_public_charging_session", data, blocking=True, return_response=True)
+    assert dict(loaded_entry.runtime_data.engine.charging_history_db) == history_before
+
+
+@pytest.mark.parametrize("cost", [3_500_000, 250_000.5, 999_999_999])
+async def test_manual_public_charging_session_accepts_the_amounts_of_currencies_worth_less_than_a_krone(hass: HomeAssistant, loaded_entry, cost: float) -> None:
+    """A session in JPY, KRW, HUF, IDR or VND easily costs hundreds of thousands: the amount is the user's own and is not scaled."""
+    start = dt_util.now().replace(microsecond=0) - dt_util.dt.timedelta(days=1)
+    response = await hass.services.async_call(
+        DOMAIN,
+        "manual_add_public_charging_session",
+        {"charging_session_start": start.isoformat(), "battery_level_begin": 20, "battery_level_end": 60, "total_charging_cost": cost},
+        blocking=True,
+        return_response=True,
+    )
+    assert response["status"] == "success", response
+    assert response["data"]["Total Charging Cost"] == pytest.approx(cost)
 
 
 async def test_settings_and_databases_survive_reload(hass: HomeAssistant, loaded_entry, hass_storage) -> None:

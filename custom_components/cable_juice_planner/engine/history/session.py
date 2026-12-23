@@ -15,6 +15,11 @@ _LOGGER = logging.getLogger(__name__)
 PUBLIC_CHARGING_MAX_ODOMETER_CHANGE = 1.0
 
 
+def _is_number(value) -> bool:
+    """A real, finite number: nan and inf pass every `<= 0` check below (their comparisons are false), a bool is no amount."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 class HistorySession:
     """The current and public charging sessions."""
 
@@ -196,7 +201,8 @@ class HistorySession:
             # the cost is for the oldest finished session; a session still charging stays in the queue
             first = next(i for i, s in enumerate(sessions) if "end_battery_level" in s)
             cost = self.number_state("public_charging_session_cost")
-            if not isinstance(cost, float):
+            if not _is_number(cost):
+                # nan passes every comparison below: the entity refuses it, this is a second guard for a value that got in another way
                 _LOGGER.warning("Public charging session: Invalid cost %s, not adding to history", cost)
                 self.set_setting("public_charging_session_cost", -2.0)
                 return None
@@ -282,7 +288,7 @@ class HistorySession:
             if battery_level_begin is None and battery_level_end is None and battery_level_added is None and battery_kwh_added is None:
                 raise ValueError('Use at least "Battery Level Begin" and "Battery Level End" or "Battery Level Added" or "Battery kWh Added" to calculate the added energy.')
             if battery_kwh_added is not None:
-                if not isinstance(battery_kwh_added, (int, float)):
+                if not _is_number(battery_kwh_added):
                     raise ValueError('"Battery kWh Added" must be a number.')
                 if battery_kwh_added <= 0:
                     raise ValueError('"Battery kWh Added" must be greater than 0.')
@@ -290,7 +296,7 @@ class HistorySession:
                 added_percentage = self.kwh_to_percentage(float(battery_kwh_added), include_charging_loss=include_charging_loss)
                 added_kwh = float(battery_kwh_added)
             elif battery_level_added is not None:
-                if not isinstance(battery_level_added, (int, float)):
+                if not _is_number(battery_level_added):
                     raise ValueError('"Battery Level Added" must be a number.')
                 if battery_level_added <= 0:
                     raise ValueError('"Battery Level Added" must be greater than 0.')
@@ -302,7 +308,7 @@ class HistorySession:
                     raise ValueError('"Battery Level End" is required when "Battery Level Begin" is provided.')
                 if battery_level_begin is None and battery_level_end is not None:
                     raise ValueError('"Battery Level Begin" is required when "Battery Level End" is provided.')
-                if not isinstance(battery_level_begin, (int, float)) or not isinstance(battery_level_end, (int, float)):
+                if not _is_number(battery_level_begin) or not _is_number(battery_level_end):
                     raise ValueError('"Battery Level Begin" and "Battery Level End" must be numbers.')
                 if battery_level_end <= battery_level_begin:
                     raise ValueError('"Battery Level End" must be greater than "Battery Level Begin".')
@@ -311,12 +317,17 @@ class HistorySession:
                 added_kwh = self.percentage_to_kwh(added_percentage, include_charging_loss=include_charging_loss)
             if total_charging_cost is None:
                 raise ValueError('"Total Charging Cost" is required.')
-            if not isinstance(total_charging_cost, (int, float)):
+            if not _is_number(total_charging_cost):
                 raise ValueError('"Total Charging Cost" must be a number.')
             if total_charging_cost <= 0:
                 raise ValueError('"Total Charging Cost" must be greater than 0.')
             total_charging_cost = float(total_charging_cost)
-            kwh_cost = total_charging_cost / added_kwh if added_kwh > 0 else 0.0
+            if round(added_kwh, 3) <= 0:
+                # stored with 3 decimals: a smaller amount would book the full price for 0 kWh
+                raise ValueError("The added energy is too small (it rounds to 0.000 kWh).")
+            kwh_cost = total_charging_cost / added_kwh
+            if not math.isfinite(kwh_cost):
+                raise ValueError("The cost per kWh is not a finite number.")
             data = {
                 "Charging Session Start": charging_session_start.isoformat(),
                 "Consumption Used": consumption_used,

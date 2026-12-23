@@ -124,18 +124,27 @@ class Site:
     # What the site needs from this car
     # ------------------------------------------------------------------ #
 
+    _site_urgent_failed: bool = False  # the last check failed (warned once, until a check works again)
+
     def site_urgent(self) -> bool:
-        """Battery under the daily minimum or a trip soon: this car goes first."""
+        """Battery under the daily minimum or a trip soon: this car goes first.
+
+        Only the order of the cars is decided here, never the fuse: a check that fails counts as not urgent (the car is not
+        put first on unknown data), and says so once in the log until a check works again."""
         try:
+            urgent = False
             if self.battery_level() < self.get_min_daily_battery_level():
-                return True
-            if self.is_trip_planned():
+                urgent = True
+            elif self.is_trip_planned():
                 trip = self.get_trip_date_time()
-                if trip != reset_datetime() and 0 <= hours_between(self.now(), trip) <= float(self._site().get("urgent_hours", 12)):
-                    return True
+                urgent = trip != reset_datetime() and 0 <= hours_between(self.now(), trip) <= float(self._site().get("urgent_hours", 12))
+            self._site_urgent_failed = False
+            return urgent
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("site_urgent: %s", err)
-        return False
+            if not self._site_urgent_failed:
+                _LOGGER.warning("Could not tell whether the car is urgent for the grid connection (it counts as not urgent): %s %s", err, type(err))
+            self._site_urgent_failed = True
+            return False
 
     def site_reservation(self) -> dict:
         """hour -> amps per charger phase of the planned charging hours."""

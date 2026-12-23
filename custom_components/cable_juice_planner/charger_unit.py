@@ -250,6 +250,20 @@ class ChargerUnit:
         status_id = (self.entry.data.get(CONF_CHARGER_ENTITIES) or {}).get("status_entity_id")
         return self._status(self.hass.states.get(status_id)) if status_id else None
 
+    def waits_for_car(self) -> bool:
+        """Something is plugged in here and it is not known which car it is (nor said that it is none of them: an answer from
+        before a restart is asked for again)."""
+        if (self.entry.data.get(CONF_NO_CAR) and not self._confirm_none) or not self._held():
+            return False
+        return self.last_plugged() is True
+
+    def last_plugged(self) -> bool | None:
+        """Whether something is plugged in: a status that says neither (unavailable) keeps what was last surely seen."""
+        status = self._current_status()
+        if status in PLUGGED_STATUS:
+            return True
+        return False if status in CHARGER_NOT_READY_STATUS else self._plugged
+
     @callback
     def _see_charger(self, status: str | None) -> None:
         """Keep what the status surely says. A change between the two is a plug-in or an unplug seen as it happens."""
@@ -298,6 +312,8 @@ class ChargerUnit:
             if new != old:
                 # after the cars' own listeners have seen this status: choosing a car now is a plug-in of its own for it
                 self.hass.loop.call_soon(self._evaluate_cars)
+        if self._plugged is not was:
+            async_dispatcher_send(self.hass, SIGNAL_CHARGER_QUESTION)  # the cars' charger select puts the likeliest charger first
 
     # ------------------------------------------------------------------ #
     # Finding the plugged-in car (car_detection.py)
@@ -1926,6 +1942,36 @@ def _surely_unplugged(hass: HomeAssistant, charger_id: str) -> bool:
 
 
 @callback
+def likeliest_charger_id(hass: HomeAssistant, car: ConfigEntry, chargers: list[str], on: str | None) -> str | None:
+    """The charger to offer first for this car (``chargers`` in the order they are offered, ``on``: the one it is on).
+
+    Only an order, nothing is chosen from it: the charger the car is on, unless nothing is plugged in there and nobody said it
+    is; then one that has something plugged in and no known car (its default one first); then its default one, unless another
+    car or a guest is there. None when nothing speaks for one of them.
+    """
+    entry = hass.config_entries.async_get_entry(on) if on else None
+    if entry is not None:
+        unit = getattr(entry, "runtime_data", None)
+        empty = isinstance(unit, ChargerUnit) and unit.last_plugged() is False
+        if not empty or entry.data.get(CONF_ACTIVE_CAR) == car.entry_id:
+            return on
+    default = car.data.get(CONF_DEFAULT_CHARGER)
+    waiting = []
+    for charger_id in chargers:
+        unit = getattr(hass.config_entries.async_get_entry(charger_id), "runtime_data", None)
+        if isinstance(unit, ChargerUnit) and unit.waits_for_car():
+            waiting.append(charger_id)
+    if waiting:
+        return default if default in waiting else waiting[0]
+    if on:
+        return on
+    home = hass.config_entries.async_get_entry(default) if default in chargers else None
+    if home is None or home.data.get(CONF_NO_CAR) or active_car_id(hass, home.entry_id) is not None:
+        return None
+    return default
+
+
+@callback
 def _wanted_charger(hass: HomeAssistant, car: ConfigEntry) -> str | None:
     """Where the car belongs now: the charger it is chosen on, else its default one once its current one is left."""
     linked = car.data.get(CONF_CHARGERS) or []
@@ -1952,6 +1998,7 @@ def async_place_cars(hass: HomeAssistant) -> None:
         target = _wanted_charger(hass, car)
         if target and target != current_charger_id(car):
             moving.add(car.entry_id)
+            # not a background task of the car entry: the move itself reloads the car (its charger settings change), which would end it
             hass.async_create_task(async_move_car(hass, car.entry_id, target), name="cjp_move_car")
 
 

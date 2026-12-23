@@ -122,7 +122,8 @@ CHARGER_FACING_ATTRIBUTES = (
 # the sensors that identify a physical charger
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"
-# the question "which car is plugged in?" opened or closed: only what shows it (the Chargers sensor of the cars) listens
+# the question "which car is plugged in?" opened or closed, or a charger was plugged in or unplugged: only what shows it (the
+# Chargers sensor and the charger select of the cars) listens
 SIGNAL_CHARGER_QUESTION = "cable_juice_planner_charger_question"
 CONF_CHOSEN_CHARGER = "chosen_charger"  # a field of the choose charger page, not an option
 CONF_OTHER_CHARGERS = "other_chargers"  # the same: further chargers the car can use

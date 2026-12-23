@@ -129,7 +129,8 @@ async def _to_the_price_pages(hass: HomeAssistant):
 
 @pytest.mark.parametrize(
     ("unit", "scale", "fee"),
-    [("DKK/kWh", 1.0, 0.03), ("EUR/kWh", 0.134, 0.004), ("kr/kWh", 1.0, 0.03), ("XYZ/kWh", None, 0.03), (None, None, 0.03)],
+    [("DKK/kWh", 1.0, 0.03), ("EUR/kWh", 0.134, 0.004), ("kr/kWh", 1.0, 0.03), ("XYZ/kWh", None, 0.03), (None, None, 0.03),
+     ("HUF/kWh", 52.0, 1.56), ("CZK/kWh", 3.3, 0.099), ("ISK/kWh", 19.0, 0.57), ("UAH/kWh", 6.3, 0.189)],
 )
 async def test_a_new_entry_gets_the_price_scale_of_its_price_sensor(hass: HomeAssistant, unit, scale, fee) -> None:
     """The scale comes from the unit of the price sensor, not from Home Assistant's currency (EUR by default)."""

@@ -1,10 +1,12 @@
 """Cable Juice Planner number settings (replace the input_number helpers)."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -67,7 +69,7 @@ class CJPNumber(CJPUpdatingEntity, NumberEntity, RestoreEntity):
         if info.get("config"):
             default = get_dict_value_with_path(coordinator.config, info["config"], default)
         self._default = float_or_none(self.initial_setting(default))
-        if self._default is None:
+        if self._default is None or not math.isfinite(self._default):  # a nan in the settings of an import is no start value
             self._default = float(info["default"])
 
     @property
@@ -80,7 +82,7 @@ class CJPNumber(CJPUpdatingEntity, NumberEntity, RestoreEntity):
 
     def _valid(self, value) -> float | None:
         value = float_or_none(value)
-        if value is None:
+        if value is None or not math.isfinite(value):
             return None
         return min(max(value, self.native_min_value), max(self.native_max_value, self._max))
 
@@ -106,5 +108,8 @@ class CJPNumber(CJPUpdatingEntity, NumberEntity, RestoreEntity):
         return self.coordinator.settings.get(self._key, self._default)
 
     async def async_set_native_value(self, value: float) -> None:
+        if not math.isfinite(value):
+            # number.set_value accepts nan: it is neither below the minimum nor above the maximum
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="number_not_finite")
         self.coordinator.async_set_setting(self._key, float(value))
         self.async_write_ha_state()

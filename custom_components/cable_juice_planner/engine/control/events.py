@@ -146,6 +146,7 @@ class ControlEvents:
         plugged = runtime.get("charger_plugged")
         self.charger_plugged = plugged if isinstance(plugged, bool) else None
         self.charger_was_away = runtime.get("charger_was_away") is True
+        self.unbooked_sessions_load(runtime.get("unbooked_sessions"))
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then

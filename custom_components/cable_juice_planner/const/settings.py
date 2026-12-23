@@ -176,7 +176,8 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     },
     "public_charging_session_cost": {
         "min": -2,
-        "max": 5000,
+        # an amount the user enters in their own currency (never scaled): high enough for JPY, KRW, HUF, IDR, VND ...
+        "max": 1000000000,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta}",
@@ -186,7 +187,8 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     # 0 disables the Economy comparison with an ideal all-inclusive monthly charging fee
     "subscription_monthly_price": {
         "min": 0,
-        "max": 5000,
+        # an amount the user enters in their own currency (never scaled): high enough for JPY, KRW, HUF, IDR, VND ...
+        "max": 1000000000,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta}",
