@@ -28,6 +28,11 @@ gitGraph
   commit id: "2026-12-09" tag: "v1.3.4"
   branch charger-units
   commit id: "2026-12-09 any charger" tag: "v2.0.0-beta.1"
+  checkout Integration
+  commit id: "2026-12-13 island operation" tag: "v1.4.0"
+  commit id: "2026-12-20" tag: "v1.4.3"
+  merge charger-units id: "2026-12-21 charger units" tag: "v2.0.0"
+  commit id: "2026-12-22" tag: "v2.0.1"
 ```
 
 | | openHAB | PyScript | Integration |
@@ -36,8 +41,8 @@ gitGraph
 | Runs as | Jython rule in openHAB | `pyscript/ev.py` in Home Assistant | `custom_components/cable_juice_planner` |
 | Install and update | Self-update from GitHub | Shell scripts and an `update_repo` service | HACS |
 | Configuration | In the script | `ev_config.yaml` and `input_*` helpers | Config flow in the UI |
-| Commits | Code no longer exists | 1,194 | 482 (by 9 December 2026) |
-| Size | Not known | From 6,913 to 17,404 lines (`ev.py` and its modules) | About 39,000 lines of Python and 121 test files |
+| Commits | Code no longer exists | 1,194 | 690 (by v2.0.1, 22 December 2026) |
+| Size | Not known | From 6,913 to 17,404 lines (`ev.py` and its modules) | About 46,000 lines of Python and 153 test files |
 
 ## Chapter 1: openHAB and Jython (2022–2024)
 
@@ -115,16 +120,16 @@ The PyScript version had limits. It was heavy: calculating the charging plan cou
 
 ## Chapter 3: A native integration (October 2026 onwards)
 
-[Cable-Juice-Planner-Integration](https://github.com/dezito/Cable-Juice-Planner-Integration) was released as v1.0.0 on 23 October 2026, two weeks after the last PyScript release. In seven weeks it has had 482 commits and 20 releases, up to v1.3.4 on 9 December 2026. November 2026 alone had 283 commits.
+[Cable-Juice-Planner-Integration](https://github.com/dezito/Cable-Juice-Planner-Integration) was released as v1.0.0 on 23 October 2026, two weeks after the last PyScript release. In its first two months it had 690 commits and 27 releases, not counting the betas, up to v2.0.1 on 22 December 2026. November 2026 alone had 283 commits.
 
 The rewrite changed the foundation:
 
 - **HACS and the UI.** CJP is installed through HACS and [set up in a config flow](getting-started.md), instead of YAML files, `input_*` helpers and shell scripts.
-- **No direct commands to the charger or car.** CJP exposes action entities, and [a blueprint](charger-control.md) turns them into commands. [Ready-made actions](chargers.md) exist for KEBA, Wallbox, Easee, myenergi and Ohme.
+- **No direct commands to the charger or car.** CJP exposes action entities, and [blueprints](charger-control.md) turn them into commands. [Ready-made actions](chargers.md) exist for KEBA, Wallbox, Easee, myenergi and Ohme.
 - **A real code structure.** The single file became packages: `engine` (planner, pricing, energy, history, analysis, what-if), `coordinator`, `prices` (one module per provider), `flow` (setup) and `management` (blueprint install, dashboard build, health checks, backup and downgrade).
 - **Its own worker thread.** Where the PyScript version could spend several minutes on a plan, the integration plans in its own thread without blocking Home Assistant, and reads history from an in-memory buffer instead of more than 70 recorder queries per planning run.
 - **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them. The new entities are named `cjp_*`, so they do not collide with the old `ev_*`.
-- **Tests and CI.** 121 test files, Ruff checks, and test runs against the latest Home Assistant release.
+- **Tests and CI.** 153 test files, Ruff checks, and test runs against the latest Home Assistant release.
 - **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar with Overview, Settings and Analysis, in Danish, English, German, Polish and Ukrainian.
 
 ### Built together with Claude
@@ -163,8 +168,23 @@ The integration was built together with Claude, Anthropic's AI assistant, which 
 - Monthly deviations for charges outside the usual rules, and the option to set the circuit limit to 0 A when stopped.
 - Forecast.Solar support, an analysis of forecast errors for house consumption, and a downgrade flow.
 
-## What comes next: version 2.0
+### v1.3.5 – v1.4.3 (11 – 20 December 2026)
 
-v2.0.0-beta.1 was released on 9 December 2026 on the `feature/charger-units` branch, while 1.x continues on `develop`.
+- [Set up with an AI assistant](ai-setup.md): a prompt to paste into an AI chat of your own, which then guides you through the setup.
+- [Island operation](load-balancing.md#island-operation): a lower limit for the cars while the grid is gone and the inverter keeps the house running.
+- One main fuse for the house together with [BattMind](load-balancing.md#home-battery-battmind), with a choice of whether the home battery or the cars come first.
+- A test for [solar power the inverter holds back](rules/solar.md#looking-for-solar-power-the-inverter-holds-back), for systems that limit their export.
+- One live notification on the phone that follows the charging, and a warning when the car's battery level does not move while it charges.
+- The dashboard's cards can be used [on your own dashboard](dashboard-analysis.md#using-the-cards-on-your-own-dashboard).
+- The forecast of the house consumption is replayed on the stored history, to show how good it is.
 
-In 2.0 the car can be charged on any charger you have, and CJP works out by itself which charger the car is plugged into. Together with Foresighted AI charging, CJP then predicts from price forecasts when it is cheapest to charge, based on the criteria you have set, whichever charger the car is on.
+### v2.0.0 – v2.0.1 (21 – 22 December 2026)
+
+Version 2.0 was built on a branch of its own, `feature/charger-units`, while 1.x continued. It had 13 betas, from 9 to 20 December 2026.
+
+- **The charger became a unit of its own.** Until 2.0 the charger was a part of the car's setup. Now every charger has its own entry and device, and the upgrade makes them from the setup each car already had.
+- **Any car on any charger.** [Several cars can share a charger](charger-control.md#several-cars-on-one-charger), and [a car can use several chargers](charger-control.md#several-chargers-for-one-car). The plan follows the car to the charger it is on.
+- **CJP finds the car.** It works out [which car is plugged in](charger-control.md#finding-the-car-automatically) from the cars' own sensors. When it cannot tell, it asks on the phone, and the charger waits for the answer.
+- **Guest cars.** A guest can charge without ending up in the economy and statistics of your own cars.
+- **[Two blueprints](charger-control.md#the-blueprints)** instead of one: one for the charger and one for the car. The earlier blueprint still works.
+- **A way forward and a way back.** Each car is backed up before the upgrade, there is a [guide for upgrading with an AI assistant](ai-upgrade.md), and it is possible to [go back to 1.x](faq-troubleshooting.md).
