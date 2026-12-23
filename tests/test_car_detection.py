@@ -198,12 +198,124 @@ async def test_a_car_whose_location_cannot_be_told_is_not_found_but_keeps_the_ot
     await _unload(hass, cars)
 
 
-async def test_a_cable_back_from_unavailable_is_no_plug_in(hass: HomeAssistant) -> None:
+@pytest.mark.parametrize(("minutes", "found"), [(1, True), (6, False)], ids=["a short gap", "a long gap"])
+async def test_a_cable_back_from_unavailable_is_a_plug_in_only_after_a_short_gap(hass: HomeAssistant, freezer, minutes: int, found: bool) -> None:
     charger, cars = await _setup(hass)
-    await _set(hass, CABLE["two"], "unavailable")
     await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["two"], "unavailable")
+    await _set(hass, CABLE["two"], "unknown")  # still nothing: the gap counts from its start
+    await _later(hass, freezer, minutes)
+    await _set(hass, CABLE["two"], "on")
+    assert active_car_id(hass, charger.entry_id) == (cars[1].entry_id if found else None)
+
+    await _unload(hass, cars)
+
+
+async def test_a_cable_that_was_in_before_a_short_gap_is_no_plug_in(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, CABLE["two"], "on")  # plugged in somewhere, long before
+    await _later(hass, freezer, 60)
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["two"], "unavailable")
     await _set(hass, CABLE["two"], "on")
     assert active_car_id(hass, charger.entry_id) is None
+
+    await _unload(hass, cars)
+
+
+async def test_a_car_that_has_just_come_home_with_an_old_position_is_waited_for_and_found(hass: HomeAssistant, freezer) -> None:
+    """The virtual car is on another charger. The other one still says where it was when it is plugged in, and its integration
+    reloads before it says home and plugged in: the user is not asked."""
+    charger, cars = await _setup(hass, extra={"two": {"charge_cable_entity_id": "", "location_entity_id": ""}})
+    unit = charger.runtime_data
+    await _set(hass, HOME["one"], "Workshop")
+    await _later(hass, freezer, 4)
+    with patch.object(unit, "_notify") as notify, patch.object(
+        unit, "_plugged_elsewhere", side_effect=lambda car_id, found=False: car_id == cars[1].entry_id
+    ):
+        await _set(hass, STATUS, "awaiting_start")
+        assert unit.stop_requests == 1 and notify.call_count == 0 and unit.finds_car(cars[0].entry_id)
+        await _later(hass, freezer, 2)
+        for entity_id in (CABLE["one"], HOME["one"]):
+            await _set(hass, entity_id, "unavailable")
+        await _set(hass, CABLE["one"], "on")
+        await _set(hass, HOME["one"], "home")
+        assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
+        await _later(hass, freezer, 5)
+        assert notify.call_count == 0
+
+    await _unload(hass, cars)
+
+
+async def test_a_car_whose_cable_reports_before_the_charger_and_its_position_after_is_not_asked_about(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    for prefix in ("one", "two"):
+        await _set(hass, HOME[prefix], "not_home")
+    with patch.object(charger.runtime_data, "_notify") as notify:
+        await _set(hass, CABLE["one"], "on")
+        await _set(hass, STATUS, "awaiting_start")
+        assert notify.call_count == 0
+        await _later(hass, freezer, 1)
+        await _set(hass, HOME["one"], "home")
+        assert active_car_id(hass, charger.entry_id) == cars[0].entry_id and notify.call_count == 0
+
+    await _unload(hass, cars)
+
+
+async def test_a_car_that_says_home_during_the_wait_gets_the_time_of_a_car_at_home(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    for prefix in ("one", "two"):
+        await _set(hass, HOME[prefix], "not_home")
+    with patch.object(charger.runtime_data, "_notify") as notify:
+        await _set(hass, STATUS, "awaiting_start")
+        await _later(hass, freezer, 1)
+        await _set(hass, HOME["one"], "home")
+        await _later(hass, freezer, 3)
+        assert notify.call_count == 0  # its pace is not known: 15 minutes from the plug-in
+        await _later(hass, freezer, 12)
+        assert notify.call_count == 1
+
+    await _unload(hass, cars)
+
+
+async def test_two_cars_that_come_back_plugged_in_after_a_short_gap_choose_neither(hass: HomeAssistant) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    for prefix in ("one", "two"):
+        await _set(hass, CABLE[prefix], "unavailable")
+    for prefix in ("one", "two"):
+        await _set(hass, CABLE[prefix], "on")
+    assert active_car_id(hass, charger.entry_id) is None
+
+    await _unload(hass, cars)
+
+
+async def test_a_found_car_whose_cable_is_out_after_a_short_gap_is_dropped(hass: HomeAssistant, freezer) -> None:
+    charger, cars = await _setup(hass)
+    await _set(hass, STATUS, "awaiting_start")
+    await _set(hass, CABLE["one"], "on")
+    await _set(hass, CABLE["one"], "unavailable")
+    await _set(hass, CABLE["one"], "off")
+    assert active_car_id(hass, charger.entry_id) == cars[0].entry_id
+    await _later(hass, freezer, 3)
+    assert active_car_id(hass, charger.entry_id) is None
+
+    await _unload(hass, cars)
+
+
+@pytest.mark.parametrize("cable", ["off", "on"])
+async def test_the_user_is_asked_when_no_car_comes_home(hass: HomeAssistant, freezer, cable: str) -> None:
+    """After 3 minutes; at once when the cars that are away say that they are plugged in there."""
+    charger, cars = await _setup(hass)
+    for prefix in ("one", "two"):
+        await _set(hass, CABLE[prefix], cable)
+        await _set(hass, HOME[prefix], "not_home")
+    await _later(hass, freezer, 40)
+    with patch.object(charger.runtime_data, "_notify") as notify:
+        await _set(hass, STATUS, "awaiting_start")
+        assert notify.call_count == (cable == "on")
+        await _later(hass, freezer, 4)
+        assert notify.call_count == 1
 
     await _unload(hass, cars)
 

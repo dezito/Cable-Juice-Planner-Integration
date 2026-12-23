@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -33,8 +34,9 @@ def _seed(charger, car_id: str, weeks: list[int], method: str = METHOD_MANUAL) -
 
 async def _asked_then_an_hour(hass: HomeAssistant, freezer, charger) -> list[dict]:
     await _ask(hass, freezer, charger)
-    with _sent(charger) as sent:
+    with _sent(charger) as sent, patch.object(charger.runtime_data, "_clear_phone") as cleared:
         await _later(hass, freezer, 61)
+    assert cleared.call_count == 0  # what is assumed replaces the question: it is not taken away first
     return [call.args[0] for call in sent.await_args_list]
 
 

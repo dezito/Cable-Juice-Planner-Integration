@@ -636,6 +636,13 @@ class ChargerUnit:
             return []
         return [car_id for car_id in found[1] if not self._on_another_charger(car_id)]
 
+    def _arriving(self) -> list[str]:
+        """The cars that say they are away but may be the one plugged in here: the position is older than the way home."""
+        return [
+            car.entry_id for car in candidate_cars(self.hass, self.entry.entry_id)
+            if self._detector.may_have_come_home(car.entry_id) and not self._plugged_elsewhere(car.entry_id, found=True)
+        ]
+
     @callback
     def _assume_by_exclusion(self) -> bool:
         """The car that tells nothing of itself is the one plugged in: every other car reported after the plug-in that it is away
@@ -652,6 +659,7 @@ class ChargerUnit:
         ):
             return False
         _LOGGER.info("%s: the other cars are away or on another charger, the car that tells nothing of itself is assumed", self.entry.title)
+        self._question = None  # a question that is open is replaced on the phone by the message below, not taken away
         _store_active_car(self.hass, self.entry, found[0], auto=True, method=METHOD_EXCLUDED)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
         self._announce_assumed(found[0], "ui.charger_choice.assumed_away")
@@ -794,6 +802,8 @@ class ChargerUnit:
             wait = self._detector.time_left()
             if not wait and (awaited := self._awaited()):
                 wait = self._detector.away_wait(awaited)  # the cars that are away may report once more
+            elif not wait:
+                wait = self._detector.arrival_wait(self._arriving())  # one of them may have just come home
             if not find_car_auto(self.entry) or self._no_auto or not wait:
                 self._ask_user(coordinator)
             else:
@@ -809,6 +819,10 @@ class ChargerUnit:
         if (coordinator := self._coordinator()) is None:
             self._asked = False  # nobody to ask now: again at the next status
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_QUESTION)  # the dashboards stop saying that the car is being found
+            return
+        if find_car_auto(self.entry) and not self._no_auto and (left := self._detector.time_left()):
+            # a car that said it was away at the plug-in has come home meanwhile: it gets the time of a car at home
+            self._cancel_ask = async_call_later(self.hass, left.total_seconds(), self._ask_later)
             return
         self._ask_user(coordinator)
 
@@ -918,6 +932,7 @@ class ChargerUnit:
         if car is None or coordinator is None:
             return  # no clear car: the question stays open
         _LOGGER.info("%s: no answer for an hour, the car is assumed from the history", self.entry.title)
+        self._question = None  # replaced on the phone by the message below, not taken away
         _store_active_car(self.hass, self.entry, car_id, auto=True, method=METHOD_HISTORY)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
         self._announce_assumed(car_id, "ui.charger_choice.assumed")
@@ -987,9 +1002,22 @@ class ChargerUnit:
             )
 
     @callback
+    def _clear_phone(self) -> None:
+        """The question is no longer open and nothing is said in its place (the car was found from its sensors, chosen in the
+        select, or unplugged): it is taken off the phones too (the companion app only, another service would show the command)."""
+        if (coordinator := self._coordinator()) is None:
+            return
+        data = {"tag": f"cjp_charger_{self.entry.data.get(CONF_CHARGER_NUMBER)}_choose_car"}
+        self.entry.async_create_task(
+            self.hass, coordinator._async_live_update({"message": "clear_notification", "data": data}), name="cjp_choose_car_cleared"
+        )
+
+    @callback
     def _forget_question(self) -> None:
         # the dashboards ask, or say that the car is being found: both stop
         was_open = self._question is not None or self._asked
+        if self._question is not None:
+            self._clear_phone()
         self._question = None
         if self._cancel_ask:
             self._cancel_ask()

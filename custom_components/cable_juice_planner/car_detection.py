@@ -2,9 +2,9 @@
 
 Only on a plug-in seen from the car itself: its cable sensor goes from unplugged to plugged near the charger's own
 plug-in, and its location says it is home. A state alone says nothing (the car may be plugged in somewhere else, or its
-integration is asleep), a sensor back from unavailable says nothing either, and a car is never found by ruling out the
-others, with one exception (`CarDetector.away_since_plug_in`, used by the charger unit): the one car that tells nothing of
-itself (no cable sensor and no location, a virtual car) is assumed when every other car's location (a device tracker) was seen
+integration is asleep), a sensor back from unavailable says nothing either (but for a gap of a few minutes, `SHORT_GAP`: what the
+sensor said before it still holds), and a car is never found by ruling out the others, with one exception
+(`CarDetector.away_since_plug_in`, used by the charger unit): the one car that tells nothing of itself (no cable sensor and no location, a virtual car) is assumed when every other car's location (a device tracker) was seen
 to change to "away", or the car's last-update sensor to change, after the charger's plug-in. A state written again says nothing
 (cloud integrations rewrite what they have), nor does one back from unavailable. What the cars reported is not kept over a restart (the car found is, in the charger entry).
 
@@ -37,6 +37,9 @@ ASK_AFTER_MIN = datetime.timedelta(minutes=3)
 ASK_AFTER_MAX = datetime.timedelta(minutes=30)
 # how long the chosen car must show its cable out, with the charger still plugged in, before the choice is dropped
 CONTRADICTION_AFTER = datetime.timedelta(minutes=2)
+# a cable sensor that says nothing for at most this long (its integration reloads or loses the cloud for a moment): out before and
+# in after it is a plug-in that happened in between. A longer gap tells nothing: the car slept, and may have been plugged in anywhere
+SHORT_GAP = datetime.timedelta(minutes=5)
 
 CABLE_KEY = "charge_cable_entity_id"
 LOCATION_KEY = "location_entity_id"
@@ -81,6 +84,7 @@ class CarDetector:
         self.plugged_at: datetime.datetime | None = None  # the charger's plug-in, when it was seen to happen
         self._cars: dict[str, tuple[str, str]] = {}  # car entry id -> its cable and location entity
         self._cable: dict[str, bool] = {}
+        self._lost: dict[str, tuple[bool, datetime.datetime]] = {}  # what the cable said last, and when it stopped saying anything
         self._seen: dict[str, datetime.datetime] = {}  # when the car's cable was seen to be plugged in
         self._went_out: dict[str, datetime.datetime] = {}  # when the car's cable was last seen to go out
         self._unsub: list[Callable[[], None]] = []
@@ -114,6 +118,7 @@ class CarDetector:
                 continue
             self._seen.pop(car_id, None)
             self._cable.pop(car_id, None)
+            self._lost.pop(car_id, None)
             self._went_out.pop(car_id, None)
             self._reports.pop(car_id, None)
             if old is not None and new is not None:
@@ -218,10 +223,14 @@ class CarDetector:
     @callback
     def _cable_seen(self, car_id: str, old: bool | None, value: bool | None) -> None:
         if value is None:
-            # what happens while the sensor says nothing is not seen: what it says next is no plug-in
-            self._cable.pop(car_id, None)
+            # what happens while the sensor says nothing is not seen: what it says next is no plug-in, but after a short gap
+            if (said := self._cable.pop(car_id, None)) is not None:
+                self._lost[car_id] = (said, dt_util.utcnow())
             return
         was = self._cable.get(car_id, old)
+        lost = self._lost.pop(car_id, None)
+        if was is None and lost is not None and dt_util.utcnow() - lost[1] <= SHORT_GAP:
+            was = lost[0]
         self._cable[car_id] = value
         if value and was is False:
             self._seen[car_id] = dt_util.utcnow()
@@ -284,6 +293,22 @@ class CarDetector:
         shortest wait when it is not known (a car that is away far from home reports often)."""
         paces = [self.intervals[car_id] for car_id in car_ids if car_id in self.intervals]
         return wait_for_interval(max(paces)) if paces else ASK_AFTER_MIN
+
+    def may_have_come_home(self, car_id: str) -> bool:
+        """The car can be found (a cable sensor and a location) and says it is away: its position may be from just before it came home
+        and was plugged in here. Not a car whose cable is in since long before the charger's plug-in: it is plugged in elsewhere."""
+        if car_id not in self._cars or not all(self._cars[car_id]) or self._location(car_id) in (None, "home"):
+            return False
+        seen = self._seen.get(car_id)
+        near = seen is not None and self.plugged_at is not None and abs(seen - self.plugged_at) <= self.window()
+        return near or self._cable.get(car_id) is not True
+
+    def arrival_wait(self, car_ids: list[str]) -> datetime.timedelta:
+        """How much longer the cars that may have just come home are given to say so (`away_wait`, counted from the plug-in). Zero
+        without such a car or without a plug-in seen."""
+        if self.plugged_at is None or not car_ids:
+            return datetime.timedelta()
+        return max(self.away_wait(car_ids) - (dt_util.utcnow() - self.plugged_at), datetime.timedelta())
 
     def wait_for(self) -> datetime.timedelta:
         """How long the user is not asked while a car may still report: the slowest of the cars that can be found (a cable

@@ -157,12 +157,13 @@ async def test_nothing_is_assumed_after_a_restart_without_a_plug_in_seen(hass: H
 async def test_a_question_that_is_open_is_closed_and_replaced_when_the_tesla_reports(hass: HomeAssistant, freezer) -> None:
     charger, cars = await _away_car(hass, freezer)
     unit = charger.runtime_data
-    with _sent(charger) as sent:
+    with _sent(charger) as sent, patch.object(unit, "_clear_phone") as cleared:
         await _set(hass, STATUS, "awaiting_start")
         await _later(hass, freezer, 4)  # nothing reported: the user is asked
         assert unit._question is not None and sent.await_count == 1
         await _report(hass, freezer)
         assert unit._question is None and active_car_id(hass, charger.entry_id) == cars[1].entry_id
+        assert cleared.call_count == 0  # replaced by the message, not taken away first
     first, second = (call.args[0] for call in sent.await_args_list)
     assert first["data"]["actions"] and second["data"]["actions"] == [] and first["data"]["tag"] == second["data"]["tag"]
     await _unload(hass, cars)
