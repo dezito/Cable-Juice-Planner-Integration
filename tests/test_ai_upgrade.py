@@ -104,7 +104,7 @@ def test_the_files_the_prompt_talks_about_are_the_ones_the_code_makes() -> None:
     assert f"_{UPGRADE_BACKUP_REASON}.json" in text
 
 
-@pytest.mark.parametrize("file", ["strings.json", *(f"translations/{code}.json" for code in ("da", "de", "en", "en-GB", "pl", "uk"))])
+@pytest.mark.parametrize("file", ["strings.json", *(f"translations/{code}.json" for code in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"))])
 def test_the_upgrade_repair_says_what_the_faq_says_about_going_back(file: str) -> None:
     """The repair names the 1.x version of the FAQ that can be installed over 2.0, and the FAQ section to read first."""
     heading = "Going back from version 2.0 to version 1.x"

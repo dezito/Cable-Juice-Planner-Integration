@@ -442,7 +442,7 @@ def _start(**settings):
 # --- the Read more of the dashboard section -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_the_read_more_of_the_charging_method_covers_what_is_below_it(language: str) -> None:
     """The section shows the method select and the typical daily distance: its text names every method and that distance, in
     the words the entities have, and says what AI means (price forecasts and statistics, not a language model)."""

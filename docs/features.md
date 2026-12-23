@@ -156,7 +156,7 @@
   - **Overview:** battery level forecast, prices with solar and the charging plan, status, trip, manual charging and history
   - **Settings:** grouped as charging rules; car, learning and forecasts; and test, checks and help – one section per topic, each with "Read more"
   - **Analysis:** the analysis above plus the history of battery, charge limit, driving efficiency and solar
-- **Languages:** Danish, English, German, Polish and Ukrainian
+- **Languages:** Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian
 - **Does not run in Home Assistant's main thread:** all calculations run in the integration's own
   worker thread, so Home Assistant isn't blocked while the plan is calculated
 

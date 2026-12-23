@@ -24,7 +24,7 @@ FOREIGN = re.compile(
     r"|distance_forecast|powerwall_action|charger_action",
     re.IGNORECASE,
 )
-LANGS = {"da", "en", "de", "pl", "uk"}
+LANGS = {"da", "en", "de", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"}
 
 
 @pytest.fixture

@@ -33,7 +33,7 @@ from .test_whatif_replay import LOSS, flat, make
 from .test_whatif_settings_replay import three_days
 
 LIVE = CjpSettings(reserve=30.0, maximum=90.0)
-LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk")
+LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 SENSOR = f"sensor.{OBJECT_PREFIX}_what_if_no_solar"
 BUTTON = f"button.{OBJECT_PREFIX}_run_what_if_no_solar"
 

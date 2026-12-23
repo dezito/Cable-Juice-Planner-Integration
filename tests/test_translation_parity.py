@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 FOLDER = Path(__file__).resolve().parents[1] / "custom_components" / "cable_juice_planner"
-LANGUAGES = ["da", "de", "en", "en-GB", "pl", "uk"]
+LANGUAGES = ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"]
 MIN_KEYS = 600  # strings.json has 743 keys; a file far below that was truncated or lost its sections
 PLACEHOLDER = re.compile(r"\{([a-zA-Z_0-9]+)\}")
 # Keys with a placeholder in the reference; far fewer means the flattening or the regex broke and nothing is compared.

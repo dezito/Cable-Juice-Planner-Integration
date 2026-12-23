@@ -16,7 +16,7 @@ from .conftest import async_unload_and_join, set_source_states
 
 ROOT = pathlib.Path(__file__).parents[1]
 SOURCES = ROOT / "custom_components" / "cable_juice_planner"
-FILES = ["strings.json", *(f"translations/{code}.json" for code in ("da", "de", "en", "en-GB", "pl", "uk"))]
+FILES = ["strings.json", *(f"translations/{code}.json" for code in ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"))]
 
 
 def _load(file: str) -> dict:

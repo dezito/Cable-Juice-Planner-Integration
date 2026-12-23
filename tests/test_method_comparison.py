@@ -446,7 +446,7 @@ def test_the_shadow_plan_does_not_log_the_hours_it_plans(caplog: pytest.LogCaptu
 # --- the texts -------------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_the_texts_of_the_comparison_fill_in_in_every_language(language: str) -> None:
     texts = load_texts(language, "DKK")
     base = "ui.cheap_grid_charge_hours.departure_plan."

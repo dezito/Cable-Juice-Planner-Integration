@@ -31,7 +31,7 @@ from .test_battmind_site import _battmind
 from .test_site import _setup_two_cars, _unload
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "cable_juice_planner"
-LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk")
+LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 PHASES = {f"phase_l{i}_entity_id": f"sensor.meter_l{i}" for i in (1, 2, 3)}
 GRID = "binary_sensor.grid_available"
 

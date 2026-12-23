@@ -19,7 +19,7 @@ from .test_whatif_engine import _seed, snapshot_with
 from .test_whatif_settings_engine import _run
 
 SENSOR = "sensor.cjp_tesla_what_if_settings"
-LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk")
+LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 
 
 def _view(language: str) -> tuple[dict, str]:

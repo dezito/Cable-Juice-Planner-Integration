@@ -106,7 +106,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[Analysis](docs/dashboard-analysis.md#analysis):** economy, saved against daily charging, driving against temperature, ready at departure, price forecast accuracy and more
 - **Very detailed charging history**, CO₂ emissions and kWh charged by solar
 - **Fail-safe:** prices in CJP's own database, and the blueprint charges at a fixed current if the integration stops
-- **[Ready-made dashboard](docs/dashboard-analysis.md)** per car, and the integration is available in Danish, English, German, Polish and Ukrainian
+- **[Ready-made dashboard](docs/dashboard-analysis.md)** per car, and the integration is available in Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian
 
 The complete list is in [Features and charging rules](docs/features.md).
 

@@ -464,7 +464,7 @@ def test_the_dashboard_shows_what_the_plan_used_for_each_drive() -> None:
     assert "| 23/10" not in _render_plan(card, "off", used)
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_every_language_renders_the_plan_card(language: str) -> None:
     card = _plan_card(language)
     for reason in ("too_few_drives", "too_narrow", "no_cold_effect", "implausible", "no_forecast", "too_few_matched", "no_learned", "failed"):
