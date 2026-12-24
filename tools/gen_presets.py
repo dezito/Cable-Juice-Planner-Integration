@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """Generate the chart presets of the bundled cards from the dashboard template.
 
-The dashboard template (``dashboard/<domain>.yaml`` with its includes) stays the one source of every chart. This script turns each
+The dashboard template (``dashboard/cable_juice_planner.yaml`` with its includes) stays the one source of every chart. This script turns each
 chart of it into a preset of the chart card (``preset: <name>``), so a card on a page of the user's own needs a preset and a
 sensor instead of the generators. The result is written between the markers ``generated presets`` in
-``custom_components/<domain>/frontend/<prefix>-cards.js``; a test runs ``--check`` and fails when the file is out of date.
+``custom_components/cable_juice_planner/frontend/cjp-cards.js``; a test runs ``--check`` and fails when the file is out of date.
 
     python tools/gen_presets.py            write the block
     python tools/gen_presets.py --check    exit 1 when the block is not up to date
     python tools/gen_presets.py --list     list the charts found (index, name, sensor, externals, placeholders)
-
-The same file is in BattMind and in Cable Juice Planner (it reads everything it needs from the repository).
 """
 
 from __future__ import annotations
@@ -35,26 +33,13 @@ CHART_SUFFIX = "-chart-card"
 TEMPLATE_SUFFIX = "-template-card"
 
 # a placeholder of a text that the preset fills in itself (options of the card), not a text of the language
-SPECIAL = {"valuta": "price_unit", "valuta_kwh": "price_unit", "forecast_span": "graph_span", "incl_taxes": "refund"}
-# external sensors of the template (the builder maps them from the config entry) and the option that stands for them
-EXTERNALS = {
-    "sensor.powerwall_charge": "soc",
-    "sensor.powerwall_battery_now": "battery_power",
-}
+SPECIAL = {"valuta": "price_unit", "valuta_kwh": "price_unit", "incl_taxes": "refund"}
 # the Solcast day sensors: one option (today's sensor), the others end in the same way
 SOLCAST = re.compile(r"^sensor\.solcast_pv_forecast_forecast_(today|tomorrow|day_[3-7])$")
 
 
-def component() -> Path:
-    found = [p for p in (ROOT / "custom_components").iterdir() if (p / "frontend").is_dir() and list((p / "frontend").glob("*-cards.js"))]
-    if len(found) != 1:
-        raise SystemExit(f"expected one component with a cards file, found {found}")
-    return found[0]
-
-
-COMP = component()
-CARDS = next((COMP / "frontend").glob("*-cards.js"))
-PREFIX = CARDS.name.removesuffix("-cards.js")
+COMP = ROOT / "custom_components" / "cable_juice_planner"
+CARDS = COMP / "frontend" / "cjp-cards.js"
 
 
 def base_default() -> str:
@@ -67,7 +52,7 @@ def base_default() -> str:
 def template() -> dict:
     """The dashboard template with its includes (like management/dashboard_build.template_text)."""
     base = COMP / "dashboard"
-    main = base / f"{COMP.name}.yaml"
+    main = base / "cable_juice_planner.yaml"
     text = main.read_text(encoding="utf-8")
 
     def include(match: re.Match) -> str:
@@ -161,48 +146,29 @@ def main_names(tree_units: list[dict], base: str, names: dict[int, str]) -> list
 
 
 # the names of the presets that the title of the chart does not give (index of the chart in the template -> name)
-NAMES = {
-    "battmind": {0: "battery_forecast", 17: "what_if_monthly", 18: "what_if_module_payback", 20: "what_if_range_profit", 21: "what_if_range_interval"},
-    "cjp": {0: "battery_forecast"},
-}
-# the text of the dropdown for a chart without a title of its own (index -> key of the dashboard text)
-LABELS = {
-    "battmind": {17: "what_if_module_monthly_title", 18: "what_if_module_payback_title", 20: "what_if_chart", 21: "what_if_interval_chart"},
-    "cjp": {},
-}
+NAMES = {0: "battery_forecast"}
 # Charts that are a part of another chart, for a page of the user's own that needs one of them only: the parent's chart with some of
 # its series (index in the parent's series list), the axes and per-series options that belong to them, and optionally a title of
 # its own (key of an existing dashboard text). The dashboard keeps the whole chart; the template stays the one source.
 # The names are user API (tests/test_generated_presets.py pins them): add a split at the end, never rename one.
-SPLITS = {
-    "battmind": [
-        {"name": "price_only", "parent": "price", "keep": [0, 1, 3]},
-        {"name": "price_solar", "parent": "price", "keep": [2], "title": "solar_forecast", "need": ["solar_forecast"]},
-        {"name": "price_plan", "parent": "price", "keep": [0, 1, 3, 4, 5]},
-    ],
-    "cjp": [
-        {"name": "price_only", "parent": "price", "keep": [0, 1, 3]},
-        {"name": "price_solar", "parent": "price", "keep": [2], "title": "solar_forecast", "need": ["solar_forecast"]},
-        {"name": "price_plan", "parent": "price", "keep": [0, 1, 3, 4]},
-        {"name": "battery_level", "parent": "battery_forecast", "keep": [1, 2]},
-        {"name": "battery_distance", "parent": "battery_forecast", "keep": [0], "title": "distance_per_day"},
-    ],
-}
+SPLITS = [
+    {"name": "price_only", "parent": "price", "keep": [0, 1, 3]},
+    {"name": "price_solar", "parent": "price", "keep": [2], "title": "solar_forecast", "need": ["solar_forecast"]},
+    {"name": "price_plan", "parent": "price", "keep": [0, 1, 3, 4]},
+    {"name": "battery_level", "parent": "battery_forecast", "keep": [1, 2]},
+    {"name": "battery_distance", "parent": "battery_forecast", "keep": [0], "title": "distance_per_day"},
+]
 # the dropdown text of a split that has no title of its own (one with a title uses that text); en-GB holds only what differs from English
 SPLIT_LABELS = {
     "price_only": {"da": "Kun elpriser", "en": "Electricity prices only", "de": "Nur Strompreise", "pl": "Tylko ceny prądu", "uk": "Лише ціни на електроенергію", "nl": "Alleen elektriciteitsprijzen", "sv": "Endast elpriser", "nb": "Kun elpriser", "fr": "Uniquement les prix de l’électricité", "fi": "Vain sähkön hinnat", "es": "Solo precios de la electricidad", "it": "Solo prezzi dell’elettricità"},
-    "price_plan": {
-        "cjp": {"da": "Priser og ladeplan", "en": "Prices and charging plan", "de": "Preise und Ladeplan", "pl": "Ceny i plan ładowania", "uk": "Ціни та план заряджання", "nl": "Prijzen en laadplan", "sv": "Priser och laddplan", "nb": "Priser og ladeplan", "fr": "Prix et plan de recharge", "fi": "Hinnat ja lataussuunnitelma", "es": "Precios y plan de carga", "it": "Prezzi e piano di ricarica"},
-        "battmind": {"da": "Priser og batteriplan", "en": "Prices and battery plan", "de": "Preise und Batterieplan", "pl": "Ceny i plan pracy baterii", "uk": "Ціни та план роботи батареї", "nl": "Prijzen en accuplan", "sv": "Priser och batteriplan", "nb": "Priser og batteriplan", "fr": "Prix et plan de batterie", "fi": "Hinnat ja akkusuunnitelma", "es": "Precios y plan de batería", "it": "Prezzi e piano della batteria"},
-    },
+    "price_plan": {"da": "Priser og ladeplan", "en": "Prices and charging plan", "de": "Preise und Ladeplan", "pl": "Ceny i plan ładowania", "uk": "Ціни та план заряджання", "nl": "Prijzen en laadplan", "sv": "Priser och laddplan", "nb": "Priser og ladeplan", "fr": "Prix et plan de recharge", "fi": "Hinnat ja lataussuunnitelma", "es": "Precios y plan de carga", "it": "Prezzi e piano di ricarica"},
     "battery_level": {"da": "Batteriniveau og opladning", "en": "Battery level and charging", "de": "Akkustand und Laden", "pl": "Poziom baterii i ładowanie", "uk": "Рівень батареї та заряджання", "nl": "Accustand en laden", "sv": "Batterinivå och laddning", "nb": "Batterinivå og lading", "fr": "Niveau de batterie et recharge", "fi": "Akun varaustaso ja lataus", "es": "Nivel de batería y carga", "it": "Livello della batteria e ricarica"},
 }
 # the options of a preset: the name is also the key in the config of the card
 OPTIONS = {
     "price_unit": {"text": {}},
     "refund": {"boolean": {}},
-    "soc": {"entity": {"domain": ["sensor", "number"]}},  # (a number: the simulated or virtual battery level of Cable Juice Planner)
-    "battery_power": {"entity": {"domain": "sensor"}},
+    "soc": {"entity": {"domain": ["sensor", "number"]}},  # (a number: the simulated or virtual battery level)
     "price_sensor": {"entity": {"domain": "sensor"}},
     "solar_forecast": {"entity": {"domain": "sensor"}},
     "charger_power": {"entity": {"domain": "sensor"}},
@@ -223,13 +189,11 @@ UNSUPPORTED_TOKENS = ("{price_correction_max}",)
 
 def external_option(entity: str) -> str:
     """The option that stands for an external sensor of the template ("opt" or "opt~suffix" for the Solcast day sensors)."""
-    if entity in EXTERNALS:
-        return EXTERNALS[entity]
     if entity == "sensor.price_chart_provider":
         return "price_sensor"
     if match := SOLCAST.match(entity):
         return "solar_forecast" if match.group(1) == "today" else f"solar_forecast~{match.group(1)}"
-    raise SystemExit(f"unknown external sensor {entity}: say which option stands for it (EXTERNALS / external_option)")
+    raise SystemExit(f"unknown external sensor {entity}: say which option stands for it (external_option)")
 
 
 def deep_update(target: dict, source: dict) -> dict:
@@ -252,7 +216,7 @@ def language_json(lang: str) -> dict:
 
 
 def derived_texts(data: dict, flat: dict[str, str]) -> dict[str, str]:
-    """Dashboard texts the builder writes itself: Cable Juice Planner's name of the CJP column of What-if Scenario A by charging method."""
+    """Dashboard texts the builder writes itself: the name of the CJP column of What-if Scenario A by charging method."""
     methods = data.get("ui", {}).get("cheap_grid_charge_hours", {}).get("departure_plan", {}).get("method")
     source = COMP / "management" / "dashboard_build.py"
     found = re.search(r"WHAT_IF_OWN_METHODS = \(([^)]*)\)", source.read_text(encoding="utf-8")) if source.is_file() else None
@@ -278,17 +242,17 @@ def common_units(lang: str) -> dict[str, str]:
         if path.is_file():
             common.update(json.loads(path.read_text(encoding="utf-8")).get("ui", {}).get("common", {}))
     per_kwh = common["valuta_kwh"]
-    units = {"u_kwh": per_kwh[per_kwh.find("/") + 1:] if "/" in per_kwh else per_kwh}
-    if "distance_kwh" in common:  # (Cable Juice Planner)
-        units.update({"u_dist": common["distance_type"], "u_dist_kwh": common["distance_kwh"]})
-    return units
+    return {
+        "u_kwh": per_kwh[per_kwh.find("/") + 1:] if "/" in per_kwh else per_kwh,
+        "u_dist": common["distance_type"], "u_dist_kwh": common["distance_kwh"],
+    }
 
 
 def plain_label(text: str, units: dict[str, str]) -> str:
     """A dropdown text: the currency tokens leave no empty brackets."""
     # (a dropdown has no unit of the user's: the generic currency sign stands for it)
     text = text.replace("{valuta_kwh}", f"¤/{units['u_kwh']}").replace("{valuta}", "¤")
-    text = text.replace("{distance_kwh}", units.get("u_dist_kwh", "km/kWh")).replace("{distance}", units.get("u_dist", "km"))
+    text = text.replace("{distance_kwh}", units["u_dist_kwh"]).replace("{distance}", units["u_dist"])
     return re.sub(r"\s*\(\s*\)", "", text).strip()
 
 
@@ -320,9 +284,7 @@ def cleaned(unit: dict) -> dict:
 
 
 def split_label(name: str, lang: str) -> str:
-    labels = SPLIT_LABELS[name]
-    labels = labels.get(PREFIX, labels)
-    return labels.get(lang) or labels["en"]
+    return SPLIT_LABELS[name][lang]
 
 
 def split_unit(unit: dict, split: dict, texts: dict[str, str] | None = None) -> dict:
@@ -358,15 +320,14 @@ def split_unit(unit: dict, split: dict, texts: dict[str, str] | None = None) -> 
 
 
 def split_units(all_units: list[dict], names: list[str]) -> list[tuple[dict, dict]]:
-    """(split, unit) of every split of this integration."""
-    return [(sp, split_unit(all_units[names.index(sp["parent"])], sp)) for sp in SPLITS.get(PREFIX, [])]
+    """(split, unit) of every split."""
+    return [(sp, split_unit(all_units[names.index(sp["parent"])], sp)) for sp in SPLITS]
 
 
 def preset_records() -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
     base = base_default()
     all_units = units(template())
-    names = main_names(all_units, base, NAMES.get(PREFIX, {}))
-    labels = LABELS.get(PREFIX, {})
+    names = main_names(all_units, base, NAMES)
     splits = split_units(all_units, names)
     parent_entity = {sp['name']: own_key(all_units[names.index(sp['parent'])], base) for sp, _ in splits}
     entries = [(name, unit, None) for name, unit in zip(names, all_units)] + [(sp['name'], unit, sp) for sp, unit in splits]
@@ -379,7 +340,7 @@ def preset_records() -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
         entity = parent_entity[name] if split else own_key(unit, base)
         if not entity:
             raise SystemExit(f"chart {index} ({name}) reads none of the integration's sensors")
-        label = (split.get("title") if split else labels.get(index) or title_key(unit))
+        label = (split.get("title") if split else title_key(unit))
         if not label and not split or label and label not in en:
             raise SystemExit(f"chart {index} ({name}) has no dashboard text for its dropdown entry: {label}")
         if label:
@@ -426,7 +387,7 @@ def preset_records() -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
     bad = sorted(k for k in needed if k.startswith("help_") or k.endswith("_explain"))
     if bad:
         raise SystemExit(f"texts {bad} are formatted by the dashboard builder (format_help_text): not supported in a preset")
-    langs = list(LANGS) + (["en-GB"] if (COMP / "texts" / "en-GB.json").is_file() else [])
+    langs = [*LANGS, "en-GB"]
     texts: dict[str, dict[str, str]] = {}
     for lang in langs:
         flat = flat_texts(lang)
