@@ -106,6 +106,9 @@ class FutureScheduled:
         try:
             if ctx.charging_plan[day]['workday'] or ctx.charging_plan[day]['trip']:
                 if ctx.charging_plan[day]['workday']:
+                    # the planner's own answer for the AI lookup (engine/planner/lookup.py): is the car on a trip at this work
+                    # departure? Worked out for every work day, not only one with a shortfall; it changes nothing planned
+                    ctx.charging_plan[day]['work_on_trip'] = bool(self._work_day_on_a_trip(ctx, day, ctx.charging_plan[day]['work_goto']))
                     ctx.last_charging = ctx.charging_plan[day]['work_last_charging']
                     next_departure = ctx.charging_plan[day]['work_goto']
 

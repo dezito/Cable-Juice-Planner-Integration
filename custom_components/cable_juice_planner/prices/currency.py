@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from types import SimpleNamespace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
@@ -101,6 +102,20 @@ def _unit_of(key: str, state: Any) -> Any:
     if key in OCTOPUS_KEYS:
         return "GBP/kWh"
     return unit
+
+
+def buy_price_currency(provider: Any) -> str | None:
+    """The currency of a price provider's buy prices, from the unit of its buy sensor (_unit_of): the first provider that has a
+    buy sensor and a unit that names a currency. Read from the provider's own snapshot of the sensor (the price read keeps it)."""
+    providers = getattr(provider, "providers", None)
+    for item in providers if providers is not None else [provider]:
+        entity_id = item.get_buy_price_entity_id()
+        if not entity_id:
+            continue
+        currency = currency_of_unit(_unit_of(item.buy_key, SimpleNamespace(attributes=item._get_entity_attr(entity_id))))
+        if currency:
+            return currency
+    return None
 
 
 def forecast_only_sensors(hass: HomeAssistant, entity_ids: list[str]) -> dict[str, bool | None]:

@@ -72,6 +72,21 @@ from .site import CJPSite, battmind_issue_id, fuse_issue_id, phase_units_issue_i
 
 _LOGGER = logging.getLogger(__name__)
 
+# the AI lookup tools (llm_tools.py), imported with the integration: a failure is logged here and never stops a car's setup
+try:
+    from .llm_tools import async_register_llm_api, async_unregister_llm_api_if_unused
+except Exception:  # noqa: BLE001
+    _LOGGER.exception("Could not load the Cable Juice Planner AI tools")
+    async_register_llm_api = None  # type: ignore[assignment]
+    async_unregister_llm_api_if_unused = None  # type: ignore[assignment]
+# the AI control tools (llm_control.py), a second API of their own: a failure is logged, and the read-only API is not affected
+try:
+    from .llm_control import async_register_control_api, async_unregister_control_api_if_unused as async_unregister_control_if_unused
+except Exception:  # noqa: BLE001
+    _LOGGER.exception("Could not load the Cable Juice Planner AI control tools")
+    async_register_control_api = None  # type: ignore[assignment]
+    async_unregister_control_if_unused = None  # type: ignore[assignment]
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CJPConfigEntry = ConfigEntry[CJPCoordinator]
@@ -245,6 +260,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
         return await _async_setup_site(hass, entry)
     if is_charger_entry(entry):
         return await _async_setup_charger(hass, entry)
+    # the AI tools first: a conversation agent that ticks the API fails when it is not registered, so it stays registered
+    # over unload, reload and a failed setup (removed only with the last car, async_remove_entry)
+    _ai_tools_register(hass)
     coordinator = CJPCoordinator(hass, entry)
     entry.runtime_data = coordinator
     await coordinator.async_setup()
@@ -281,6 +299,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> bool:
     entry.async_create_task(hass, async_link_car(hass, entry.entry_id), name=f"cjp_{coordinator.prefix}_link_charger")
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
     return True
+
+
+def _ai_tools_register(hass: HomeAssistant) -> None:
+    """The AI lookup tools (llm_tools.py) and the AI control tools (llm_control.py), each its own API, once for Home Assistant.
+    A failure is logged and never stops the car's setup."""
+    if async_register_llm_api is not None:
+        async_register_llm_api(hass)
+    if async_register_control_api is not None:
+        async_register_control_api(hass)
+
+
+def _ai_tools_unregister(hass: HomeAssistant, entry_id: str) -> None:
+    """Removed with the last car entry: the entry being removed is not counted. Each API is removed on its own."""
+    if async_unregister_llm_api_if_unused is not None:
+        async_unregister_llm_api_if_unused(hass, entry_id)
+    if async_unregister_control_if_unused is not None:
+        async_unregister_control_if_unused(hass, entry_id)
 
 
 async def _async_setup_charger(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -530,6 +565,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         async_unlink_charger(hass, entry.entry_id)
         return
     async_dispatcher_send(hass, SIGNAL_CHARGER_LINKS)
+    # the AI tools go with the last car, not with an unload (they answer "not_loaded" meanwhile)
+    _ai_tools_unregister(hass, entry.entry_id)
     ir.async_delete_issue(hass, DOMAIN, car_automation_issue_id(entry.entry_id))
     ir.async_delete_issue(hass, DOMAIN, old_blueprint_issue_id(entry.entry_id))
     await hass.async_add_executor_job(remove_recipe, hass.config.path(recipe_name(normalize_prefix(entry.data.get(CONF_ENTITY_PREFIX)))))

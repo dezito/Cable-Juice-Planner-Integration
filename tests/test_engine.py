@@ -15,6 +15,7 @@ from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from astral import Observer
@@ -3235,6 +3236,15 @@ def test_a_forecast_hour_of_quarter_prices_sells_at_their_average(monkeypatch: p
     assert [value[1] for value in forecast.value.values()] == pytest.approx([expected] * 24)
 
 
+def _without_lookup_clock(value: Any) -> Any:
+    """A copy of value without the clock stamps of the AI lookup, which are taken when the plan is published."""
+    if isinstance(value, dict):
+        return {key: _without_lookup_clock(item) for key, item in value.items() if key not in ("confirmed_at", "calculated_at")}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_without_lookup_clock(item) for item in value)
+    return value
+
+
 def test_energy_platform_rows_plan_like_the_same_solcast_rows() -> None:
     """Helios Forecast's wh_hours, normalised by utils/solar_forecast.py, give exactly the prediction and the plan of the
     same numbers from Solcast: the engine reads both the same way."""
@@ -3250,7 +3260,13 @@ def test_energy_platform_rows_plan_like_the_same_solcast_rows() -> None:
         plan = engine.run_job(snap, engine.charge_if_needed, True)
         assert plan.error is None, plan.error
         results.append((prediction, plan.states, plan.attributes))
-    assert results[1] == results[0]
+    # the AI lookup stamps the real clock when it is published (confirmed_at, calculated_at): the two runs differ by
+    # microseconds there and nowhere else, so those two stamps are compared for presence only
+    assert _without_lookup_clock(results[1]) == _without_lookup_clock(results[0])
+    for prediction, _states, attributes in results:
+        lookup = attributes["current_charging_rule"]["lookup"]
+        assert lookup["confirmed_at"] is not None
+        assert lookup["calculated_at"] is not None
     # the forecast is really used: the noon hour of tomorrow is the forecast alone (no solar history yet)
     timestamps = results[0][0][1]["solar_prediction_timestamps"]
     assert timestamps[datetime.datetime.combine(SAT + datetime.timedelta(days=1), datetime.time(12))] == pytest.approx(_sun_kw(1, 12))

@@ -7,6 +7,7 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from homeassistant.core import HomeAssistant
 
 from custom_components.cable_juice_planner.const import build_config, default_options
 from custom_components.cable_juice_planner.coordinator.events import CoordinatorEvents
@@ -676,3 +677,14 @@ def test_the_prices_are_not_read_again_when_every_tariff_has_a_number_or_the_pro
     double.price_provider = SimpleNamespace(has_unknown_tariff=lambda get_state: 1 / 0)
     CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
     assert started == [] and double._price_retries == 0
+
+
+async def test_every_price_update_reads_the_prices_also_shortly_after_the_last_read(hass: HomeAssistant, loaded_entry, monkeypatch) -> None:
+    """The extra read while a tariff is unknown, and minute 2 after a start or an extra read, come within the hour of the last read."""
+    coordinator = loaded_entry.runtime_data
+    reads: list[dict] = []
+    monkeypatch.setattr(coordinator, "_price_snapshot", lambda: reads.append({"attributes": {}, "values": {}}) or reads[-1])
+    for count in (1, 2):
+        assert (await coordinator._async_snapshot(include_prices=True)).price_data is reads[-1]
+        assert len(reads) == count
+    assert (await coordinator._async_snapshot()).price_data is None and len(reads) == 2  # a job without prices keeps the last ones

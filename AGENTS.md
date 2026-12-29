@@ -1205,6 +1205,20 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 - Foresighted AI charging (user decision): today's typical-distance charge may wait until 06:00 tomorrow when the level
   covers the rest of today's driving, also when the level is below the daily minimum until then.
 
+### AI tools (Home Assistant LLM API)
+
+`llm_tools.py` (read-only), `llm_control.py` (changes), `llm_state.py` and `engine/planner/lookup.py`; what the user is told is in `docs/ai-lookup.md`.
+
+- Two APIs: `cable_juice_planner` is read-only and must never get a write path; `cable_juice_planner_control` may make a few listed changes.
+- Register both first in entry setup and keep them over unload, reload and failed setup. Remove them only with the last
+  entry: an agent with an unregistered API fails completely.
+- Every change needs a preview and a single-use code bound to action, values, target, user and agent. If the state
+  changed, give a new preview.
+- Write in the entry's own task, shielded from cancellation, and read back before saying it changed. Undo only our own
+  values.
+- Check control permission on the matching dashboard entities. Codes and the change log stay in memory.
+- Missing or stale data is reported as such, never as a current value. Keep the AI docs page in step with the tools.
+
 ### PyScript import
 
 Many users still run the PyScript version, so the import must keep working and

@@ -119,7 +119,6 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self._platforms: dict[str, str | None] = {}
         # why the last read of a Forecast.Solar / Helios Forecast forecast gave no rows (None: it gave rows), logged once
         self._solar_forecast_problem: str | None = None
-        self._price_snapshot_time = 0.0
         self._log_listener: QueueListener | None = None
         self._log_handler: QueueHandler | None = None
         self.last_job: dict[str, Any] = {}

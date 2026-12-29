@@ -188,3 +188,8 @@ Version 2.0 was built on a branch of its own, `feature/charger-units`, while 1.x
 - **Guest cars.** A guest can charge without ending up in the economy and statistics of your own cars.
 - **[Two blueprints](charger-control.md#the-blueprints)** instead of one: one for the charger and one for the car. The earlier blueprint still works.
 - **A way forward and a way back.** Each car is backed up before the upgrade, there is a [guide for upgrading with an AI assistant](ai-upgrade.md), and it is possible to [go back to 1.x](faq-troubleshooting.md).
+
+### Next version
+
+- **A conversation agent can read the charging.** [Ask an agent](ai-lookup.md) what the car is doing, when it charges, whether it is expected to be ready, and what the charging has cost. The read-only tools change nothing.
+- **A conversation agent can plan a trip.** A second, separately ticked API creates or clears the car's trip, after a preview; the assistant is told to wait for a clear yes in a new message before it applies it. It is off unless you tick it.

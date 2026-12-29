@@ -43,7 +43,9 @@ With these two methods the plan books **no hours**, sends no notification about 
 
 **AI** is the name of this method: it means **price forecasts and statistics from your own data**. CJP learns your car's
 real consumption per kilometre, your driving and your prices from the history it keeps in Home Assistant. It is **not a
-language model**, and **nothing is sent out** of your Home Assistant.
+language model**, and **nothing is sent out** of your Home Assistant. This is about the charging method only. The optional
+[conversation agent tools](../ai-lookup.md) are a separate feature: a conversation agent that you connect may be a language model,
+and what it receives from them is described there.
 
 ## Choose a method
 
