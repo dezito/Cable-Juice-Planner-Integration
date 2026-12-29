@@ -58,6 +58,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 ## Charging rules
 
 - **[☀️ Solar surplus charging](docs/rules/solar.md):** charge with the solar panels' surplus
+- **[💬 Ask a conversation agent](docs/ai-lookup.md):** optional tools so Assist or an AI chat can answer what the car is doing, its plan and its cost (read-only), and, ticked separately, plan or clear a car's trip after a clear yes (only when you tick the API for an agent; not Foresighted AI charging)
 - **[🏢 Work Plan charging](docs/rules/workplan.md):** km, departure, arrival and preheating per workday, in the cheapest hours
 - **[🧠 Foresighted AI charging](docs/rules/foresighted-ai.md):** the default charging method: what the rules need, in the cheapest hours before each departure (price forecasts and statistics from your own data, not a language model)
 - **[🎯 Smart](docs/rules/smart.md):** charge to the max recommended level in the cheapest hours before the next departure (the work plan's on work days, 07:00 on days off, or a trip)

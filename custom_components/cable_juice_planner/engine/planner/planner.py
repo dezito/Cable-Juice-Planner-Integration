@@ -29,6 +29,7 @@ from ...utils.helpers import (
 )
 from .charge_plan import ChargePlan
 from .comparison import PlannerComparison
+from .lookup import publish_lookup, publish_lookup_failed, publish_lookup_unavailable
 from .future import FutureCharging
 from .shadow import PlannerShadow
 
@@ -86,18 +87,26 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
         try:
             energy_prediction = self.prepare_charging_plan()
             if energy_prediction is None:
+                # no plan this time: the AI tools say so, they do not show the older plan as the current one (lookup.py)
+                publish_lookup_unavailable(self, "no_plan")
                 return
 
             if self.should_skip_calculation() and not force_recalculate:
                 _LOGGER.debug("Hash is the same, skipping calculation")
+                # the cron confirmed the plan again: the lookup of the AI tools says so (lookup.py)
+                publish_lookup(self, built=False)
                 return
 
             # the plan of the other charging method (for the comparison under the departure plan) is made first: the live plan
             # changes what the checks of the car and the charger see
-            return self.build_charging_plan(energy_prediction, self.comparison_plan())
+            result = self.build_charging_plan(energy_prediction, self.comparison_plan())
+            publish_lookup(self, built=True)
+            return result
         except Exception:
             # the hash is that of the last plan that was made: forget it, so the next run plans again instead of skipping
             self.last_hash_results.clear()
+            # the failed plan must not leave the last lookup published as the current one; the error goes on unchanged
+            publish_lookup_failed(self)
             raise
 
     def prepare_charging_plan(self):

@@ -16,3 +16,4 @@ BATTERY_LEVEL_WAIT = datetime.timedelta(minutes=30)
 # Settings with their own trigger (as the PyScript state triggers)
 CHARGE_TRIGGER_KEYS = ("allow_manual_charging_now", "allow_manual_charging_solar", "calculate_charging_loss")
 TRIP_KEYS = ("trip_charge_procent", "trip_range_needed", "trip_date_time", "trip_homecoming_date_time")
+TRIP_CLEARED = {"trip_charge_procent": 0.0, "trip_range_needed": 0.0, "trip_date_time": None, "trip_homecoming_date_time": None}  # the trip reset

@@ -23,8 +23,6 @@ TARIFF_STATE_KEYS = (
     "stromligning_sell_surcharge",
 )
 
-PRICE_SNAPSHOT_SECONDS = 60 * 60 - 5
-
 _ZERO_TARIFFS = {
     "transmissions_nettarif": 0.0,
     "systemtarif": 0.0,

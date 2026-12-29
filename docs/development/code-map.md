@@ -5,12 +5,16 @@ For contributors and coding agents. Linked from `AGENTS.md`.
 ```text
 custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── __init__.py                          Integration setup and platform forwarding
+├── llm_tools.py                         Read-only tools for conversation agents (Home Assistant's LLM API): status, plan and costs, from the published lookup and the economy figures only; never calls a service (`docs/ai-lookup.md`)
+├── llm_control.py                       Changing AI tools (a second Home Assistant LLM API, "may make changes"): create or clear a trip in two calls (preview, then a code); written only through the coordinator (`docs/ai-lookup.md`)
+├── llm_state.py                         In-memory state of the AI control tools: codes (5 min, single use), the rate limit (10 per hour per car) and the change log; it does not import the Home Assistant LLM helpers (local time comes from the Home Assistant dt helper)
 ├── coordinator/                         Shared data, refresh, events, and lifecycle
 ├── config_flow.py / flow/               Setup/options flow, pages, and schemas
 ├── const/                               Configuration, settings, and site constants
 ├── engine/                              Charging plans, calculations, and current actions
 │   ├── engine.py / planning.py          Calculation orchestration
 │   ├── planner/                         Charge plan and price-level decisions
+│   │   ├── lookup.py                    The plan lookup for the AI tools: one attribute (`lookup`) of current_charging_rule, made at the end of each plan job from the plan's own prices and shortfalls; a failed or unplanned run is published as such; changes no plan, hash or notification (rules in `docs/ai-lookup.md`)
 │   │   ├── comparison.py                The comparison under the departure plan: the shadow plan of the other charging method, its totals against the live plan, the price source of each hour (forecast, price history) and the markdown
 │   │   ├── shadow.py                    A shadow plan: the plan other settings would give, run on a clone of the engine (nothing is published or changed)
 │   │   └── future/                      Departure, scheduled, Smart (smart.py: the cheapest hours before the next departure), solar, and unscheduled plans
@@ -95,6 +99,8 @@ tests/                                   Pytest suite
 ├── test_charger_meter_change.py         A changed charger kWh meter: the count starts again from its reading, restarts and reloads, the missing record
 ├── test_deviations.py                   The month's charges that were not the usual ones: the kind of a charge, the ledger, the line of the monthly summary
 ├── test_virtual_soc_power.py            The virtual EV's charging curve: model, counting back, done check, slow notice, and the trip hours above the max level
+├── test_llm_tools.py                    The read-only AI tools: status, plan and costs, the planner's own trip answers, the connected and car-not-home answers, the currency, the converted schema
+├── test_llm_control.py                  The changing AI tools: the two APIs, preview and code (single use, 5 min, bound to values, agent and user), the limits, clearing, cars and users, the rate limit, the change log
 ├── test_dashboard.py                    Dashboard generation and content
 ├── test_dashboard_bundled_cards.py   The generated dashboard uses only the bundled cards and built-in types; the status card in the charging rule's place, the debug tab, the live sensors
 ├── test_dashboard_repair.py          The repair for a saved copy of the dashboard that still uses cards of an earlier version

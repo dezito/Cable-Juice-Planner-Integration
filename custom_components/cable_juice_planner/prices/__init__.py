@@ -2,7 +2,7 @@
 
 Port of the PyScript module ``price_provider``. Everything about prices goes through
 ``CombinedPriceProvider`` (see ``create_price_provider``): the coordinator asks it which
-entities to read and gives it a snapshot of them on the event loop (at most once an hour,
+entities to read and gives it a snapshot of them on the event loop (about once an hour,
 like the shared price cache of the PyScript version)::
 
     {"attributes": {entity_id: {...}}, "values": {entity_id: float}}
@@ -13,7 +13,7 @@ With several providers the first one (``PRICE_PROVIDER_PRIORITY``: Strømligning
 Energi Data Service) with a price for a timestamp wins; real prices always win over
 forecasts.
 """
-from .base import PRICE_SNAPSHOT_SECONDS, BasePriceProvider, CombinedPriceProvider
+from .base import BasePriceProvider, CombinedPriceProvider
 from .currency import detect_price_scale, price_currency_errors, price_sensor_errors
 from .energidataservice import EnergiDataServicePriceProvider
 from .energypriceforecast import EnergyPriceForecastPriceProvider
@@ -51,7 +51,6 @@ __all__ = [
     "SpotForecastPriceProvider",
     "WattcastPriceProvider",
     "StromligningPriceProvider",
-    "PRICE_SNAPSHOT_SECONDS",
     "create_price_provider",
     "default_providers",
     "detect_price_scale",

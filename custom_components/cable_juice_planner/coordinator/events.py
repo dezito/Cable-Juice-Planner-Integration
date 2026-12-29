@@ -30,7 +30,7 @@ from ..const import (
 )
 from ..utils.formatting import format_charging_rule
 from ..utils.helpers import float_or_none
-from .constants import BATTERY_LEVEL_WAIT, CHARGE_TRIGGER_KEYS, PUBLIC_CHARGING_COST_DELAY, SETTINGS_DEBOUNCE_SECONDS, TRIP_KEYS
+from .constants import BATTERY_LEVEL_WAIT, CHARGE_TRIGGER_KEYS, PUBLIC_CHARGING_COST_DELAY, SETTINGS_DEBOUNCE_SECONDS, TRIP_CLEARED, TRIP_KEYS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -229,6 +229,31 @@ class CoordinatorEvents:
     @callback
     def _ev_port_changed(self, value, old_value) -> None:
         self._background(self.async_run_job("ev_port_changed", value, old_value), "ev_port")
+
+    @callback
+    def async_store_trip_fields(self, fields: dict[str, Any], *, reset: bool = False) -> None:
+        """The AI control tool's trip change, stored at once: the trip's fields together (or the four cleared), and on a clear the
+        trip's preheat off, as the trip_reset button does. The entities are told. Nothing is planned here: async_trip_flow does that.
+        Stored before the job runs, so a value the user sets while the job waits is not overwritten by it."""
+        if not self.started or self._unloaded:
+            raise RuntimeError("Cable Juice Planner is not running")
+        if not reset and set(fields) != set(TRIP_KEYS):
+            raise ValueError("a trip is set with all of its four fields")
+        values = dict(TRIP_CLEARED) if reset else {key: fields[key] for key in TRIP_KEYS}
+        if reset and self.settings.get("trip_preheat"):
+            values["trip_preheat"] = False
+        for key, value in values.items():
+            self.settings[key] = value
+        for key in values:
+            async_dispatcher_send(self.hass, self.signal, key)
+
+    async def async_trip_flow(self, reset: bool, before: dict[str, Any]) -> bool:
+        """What the dashboard does after a trip change: the job for the trip (its trip days, the remembered trip), then the plan is
+        calculated again, as after any settings change. Awaited by the AI control tool, so its answer comes after the plan.
+        Returns False when one of the two jobs failed, so the answer can say so."""
+        trips = await self.async_run_job("trips_set_together", reset, before)
+        plan = await self.async_run_job("recalculate", include_forecast=True)
+        return trips.error is None and plan.error is None
 
     @callback
     def async_set_setting(self, key: str, value: Any, source: str = "user") -> None:

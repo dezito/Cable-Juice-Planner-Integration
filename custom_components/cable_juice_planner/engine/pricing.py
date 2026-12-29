@@ -56,7 +56,7 @@ class Pricing:
         """The self test of the price providers (attribute price_check, prices/verification.py). It only reports: no price and
         no plan depends on it, and a test that can't run gives no result, never a passed one."""
         try:
-            # the moment the prices were read, not now: the price snapshot is renewed at most once an hour, so a later job can
+            # the moment the prices were read, not now: the price snapshot is renewed about once an hour, so a later job can
             # still hold older prices, and a price published since then would be called missing
             now = self.price_provider.last_update
             if now is None:

@@ -134,17 +134,23 @@ class Workplan:
             _LOGGER.debug("Learned work plan: the trip dates could not be read: %s", err)
             return set()
 
-    def _started_trip_dates(self) -> set[datetime.date]:
-        """The dates of the trip now set that have begun (up to today): a trip that is only planned, moved or cancelled before it
-        starts leaves nothing behind, and never more than the days that have gone."""
+    def _started_trip_dates(self, before: dict | None = None) -> set[datetime.date]:
+        """The dates of the trip that have begun (up to today): a trip that is only planned, moved or cancelled before it starts
+        leaves nothing behind, and never more than the days that have gone. before: the trip as it was before a clear (its settings
+        are empty by then); None: the trip now set."""
         try:
-            start = self.get_trip_date_time()
+            if before is None:
+                start, back = self.get_trip_date_time(), self.get_trip_homecoming_date_time()
+            else:
+                start, back = before.get("trip_date_time"), before.get("trip_homecoming_date_time")
             if not isinstance(start, datetime.datetime) or start == reset_datetime() or self.now() < start:
                 return set()
+            end = back if isinstance(back, datetime.datetime) and back != reset_datetime() and back >= start else start
+            dates = {start.date() + datetime.timedelta(days=offset) for offset in range((end.date() - start.date()).days + 1)}
         except Exception:  # noqa: BLE001
             return set()
         today = self.now().date()
-        return {date for date in self._current_trip_dates() if date <= today}
+        return {date for date in dates if date <= today}
 
     def _plugged_in_at_home(self) -> bool:
         """The charger has seen the car plugged in at home and no unplug since (the newest connection window is open). Only
@@ -152,10 +158,10 @@ class Workplan:
         windows = self.economy_db.get("windows") or []
         return bool(windows) and isinstance(windows[-1], dict) and windows[-1].get("end") is None
 
-    def record_trip_days(self) -> None:
+    def record_trip_days(self, before: dict | None = None) -> None:
         """Keep the dates of every trip that has started (the settings are reset two hours after it starts), for the days the
-        learning looks back and a little more."""
-        dates = {date.isoformat() for date in self._started_trip_dates()}
+        learning looks back and a little more. before: the trip as it was before a clear, when the settings are already empty."""
+        dates = {date.isoformat() for date in self._started_trip_dates(before)}
         oldest = (self.now().date() - datetime.timedelta(weeks=LEARN_WEEKS + 1)).isoformat()
         kept = {date for date in {*self.trip_days, *dates} if date >= oldest}
         if kept != self.trip_days:

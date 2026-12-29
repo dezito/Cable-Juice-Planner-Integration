@@ -20,7 +20,6 @@ from ..const import HISTORY_BUFFER_HOURS, HISTORY_SHORT_BUFFER_HOURS
 from ..engine import Snapshot
 from ..engine.energy.forecast import SOLCAST_ENDINGS, strip_forecast_suffix
 from ..engine.history.history import merge_rows
-from ..prices import PRICE_SNAPSHOT_SECONDS
 from ..utils.battmind import battmind_export_limited
 from ..utils.solar_forecast import KEY_SEMANTICS, async_solar_forecast_rows
 from .constants import FORECAST_TIMEOUT, STATISTICS_REFRESH_SECONDS
@@ -91,10 +90,10 @@ class CoordinatorData:
             charger_away=away,
             charger_guest=self.charger_guest(),
         )
-        # like the shared price cache of the PyScript version: refreshed at most once an hour
-        if include_prices and (not self._price_snapshot_time or time.monotonic() - self._price_snapshot_time > PRICE_SNAPSHOT_SECONDS):
+        # every job that asks for prices reads them (the start, minute 2 of every hour, and the few extra reads while a tariff is
+        # unknown, coordinator/events.py): a limit on the time since the last read would make the extra reads do nothing
+        if include_prices:
             snapshot.price_data = self._price_snapshot()
-            self._price_snapshot_time = time.monotonic()
         if include_forecast and self._weather_wanted():
             snapshot.forecast_dict = weather if weather is not None else await self._async_weather_forecasts()
         if include_forecast and self.solar_configured:

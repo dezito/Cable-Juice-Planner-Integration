@@ -14,6 +14,7 @@ import pytest
 
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
+from custom_components.cable_juice_planner.engine.planner import lookup
 from custom_components.cable_juice_planner.engine.planner.planner import Planner
 from custom_components.cable_juice_planner.utils.helpers import reset_datetime
 
@@ -263,7 +264,9 @@ def test_a_shadow_plan_does_not_reset_the_level_of_a_virtual_car() -> None:
 def test_a_job_with_a_shadow_plan_publishes_what_it_publishes_without_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """charge_if_needed twice from the same start, one with a shadow plan of other settings after the live plan."""
     outcomes = []
+    published = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
     for with_shadow in (False, True):
+        monkeypatch.setattr(lookup, "_utcnow", lambda: published)  # the AI lookup stamps the real clock: the same moment in both runs
         engine, snap = _started(LIVE_WEEKLY)
         if with_shadow:
             plan = Planner.cheap_grid_charge_hours

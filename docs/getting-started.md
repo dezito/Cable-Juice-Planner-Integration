@@ -294,9 +294,10 @@ sensor CJP uses is disabled later, or Strømligning stops providing it, a **repa
 sensor you selected gives no number (disabled, not provided, unavailable, or the distribution sensor has no row for that time of
 day), the calculated sell price is dropped instead of being too high. The last prices are kept for up to two hours; after that a
 price from another provider or the stored price history fills in (without one, CJP reports the missing prices). Prices are read
-again at the start and at minute 2 of every hour, at most once an hour. A tariff sensor you did not select is not taken off the
-price, so the sell price is too high by that tariff, and by twice that tariff for the net and system tariff (they are also the
-selling costs): select all five tariff sensors for an accurate sell price.
+again at the start and at minute 2 of every hour, and up to 3 more times an hour while a selected tariff
+gives no number. A tariff sensor you did not select is not taken off the price, so the sell price is too high by that tariff, and
+by twice that tariff for the net and system tariff (they are also the selling costs): select all five tariff sensors for an
+accurate sell price.
 
 ### Solar panels, solar charging and weather (optional)
 

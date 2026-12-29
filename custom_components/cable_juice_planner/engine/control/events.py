@@ -18,6 +18,8 @@ from ...utils.helpers import reset_datetime
 from ..energy.power import ESTIMATED_KEY
 
 _LOGGER = logging.getLogger(__name__)
+# the trip's settings (coordinator/constants.py TRIP_KEYS; not imported here: the coordinator imports the engine)
+TRIP_KEYS = ("trip_charge_procent", "trip_range_needed", "trip_date_time", "trip_homecoming_date_time")
 
 
 class ControlEvents:
@@ -90,6 +92,21 @@ class ControlEvents:
             and isinstance(saved.get("homecoming"), datetime.datetime) and isinstance(saved.get("left"), bool)
         )
         self.trip_away = {key: saved[key] for key in ("departure", "homecoming", "left")} if valid else None
+
+    def trips_set_together(self, reset: bool = False, before: dict | None = None) -> None:
+        """The AI control tool's trip change, run after the coordinator stored the fields (coordinator/events.py
+        async_store_trip_fields). This job writes no trip setting: a value that the user sets while the job waits is kept, and a
+        clear does not wipe a new trip. reset: the trip was cleared, and before is the trip as it was then (its trip days come from it)."""
+        if reset:
+            self._set_trip_away(None)  # by the user: the trip is off, also one the plan still remembers
+        else:
+            value = self.get_trip_date_time()
+            away = self.trip_away
+            if away and isinstance(value, datetime.datetime) and away["departure"] < value < away["homecoming"] and value > self.now() \
+                    and not self._location_says_away():
+                self._set_trip_away(None)  # no new departure while still on the old trip: the car is back before it
+        self.last_trip_change_datetime = self.now()
+        self.record_trip_days(before if reset else None)
 
     def trips_changed(self, key: str, value) -> None:
         """state_trigger_ev_trips: trip percentage and range exclude each other."""
