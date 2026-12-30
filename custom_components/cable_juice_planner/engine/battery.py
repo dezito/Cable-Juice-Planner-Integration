@@ -5,7 +5,7 @@ import datetime
 import logging
 import math
 
-from ..const import CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS, CHARGER_READY_STATUS, ENTITY_UNAVAILABLE_STATES, EV_UNPLUGGED_STATES
+from ..const import CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS, CHARGER_PLUGGED_UNKNOWN_STATUS, CHARGER_READY_STATUS, ENTITY_UNAVAILABLE_STATES, EV_UNPLUGGED_STATES
 from ..utils.helpers import float_or_none, round_up
 from . import temperature_efficiency
 from .analysis.helpers import ANALYSIS_DRIVES
@@ -408,7 +408,7 @@ class Battery:
     def _battery_simulation_connected(self) -> bool:
         """The charger's kWh meter counts for this car: the charger is connected and the car's cable (if known) too."""
         charger_status = self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], try_history=False, error_state="unavailable")
-        if charger_status not in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS:
+        if charger_status not in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS:
             return False
         cable_id = self.config["ev_car"]["entity_ids"]["charge_cable_entity_id"]
         if self.is_entity_configured(cable_id):

@@ -7,8 +7,8 @@ never add up to more than the month's charging: error, no rule (a planned hour w
 charges by itself), manual, low battery (forced charging), battery health, trip and the charging loss measurement.
 
 ``since`` is when the counting began: a month is only told when the counting began before its first day, never a month it
-saw from the middle (the same rule as ``solar_energy_since``). The sums are those of the sessions when they ended; the
-hourly recalculation of the price may move an entry by a few cents afterwards.
+saw from the middle (the same rule as ``solar_energy_since``). The sums are those of the sessions when they ended, or after the
+recalculation at the end of the hour (combine.py), which gives an unpriced charge the price that came later in the hour.
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ class HistoryDeviations:
             session = entry.get("charging_session") if isinstance(entry.get("charging_session"), dict) else {}
             kind = deviation_kind(session.get("charging_type") or entry.get("charging_type"), session.get("data"))
             before = entry.get("deviation") if isinstance(entry.get("deviation"), dict) else None
-            counted = self._record_deviation(key, kind, entry.get("kWh"), entry.get("cost"), before)
+            counted = self._record_deviation(key, kind, entry.get("kWh"), entry.get("cost"), before, unpriced=entry.get("kWh_unpriced"))
             if counted is None:
                 entry.pop("deviation", None)
             else:
@@ -76,15 +76,42 @@ class HistoryDeviations:
         except Exception as err:  # noqa: BLE001 - the monthly summary must never stop the charging history
             _LOGGER.warning("Could not count a charge for the monthly summary: %s %s", err, type(err))
 
+    def merge_session_deviations(self, parts: list[tuple[datetime.datetime, dict]], price: float) -> None:
+        """The hour's sessions become one entry (recalculate.py; the first part is the entry that stays). Each was counted when it
+        ended: its kWh without a price get the price of the hour. The entry that stays keeps the count of all of them when they
+        are one kind, so a later recalculation takes the whole off; of several kinds it keeps none and is not counted again."""
+        try:
+            counts = []
+            for key, entry in parts:
+                counted = entry.get("deviation")
+                if not isinstance(counted, dict):
+                    counts.append(None)
+                    continue
+                unpriced = float(counted["kwh_unpriced"]) if _finite(counted.get("kwh_unpriced")) else 0.0
+                if unpriced > 0.0:
+                    cost = float(counted["cost"]) if _finite(counted.get("cost")) else 0.0
+                    counted = self._record_deviation(key, counted.get("kind"), counted.get("kwh"), cost + unpriced * price, counted)
+                counts.append(counted)
+            kept = parts[0][1]
+            if all(isinstance(counted, dict) for counted in counts) and len({counted.get("kind") for counted in counts}) == 1:
+                kept["deviation"] = {
+                    "kind": counts[0]["kind"],
+                    **{name: round(sum(float(counted.get(name) or 0.0) for counted in counts), 3) for name in ("kwh", "cost", "kwh_unpriced")},
+                }
+            else:
+                kept.pop("deviation", None)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not count the charges of the hour for the monthly summary: %s %s", err, type(err))
+
     def record_entry_deviation(self, key: datetime.datetime, entry: dict, flags: dict | None = None) -> None:
         """An entry booked after the fact (unbooked.py): its types are those of the entry it belongs to (``flags``: the flags of
         that entry's session, when it takes its type), or charging without a rule."""
         try:
-            self._record_deviation(key, deviation_kind(entry.get("charging_type"), flags), entry.get("kWh"), entry.get("cost"))
+            self._record_deviation(key, deviation_kind(entry.get("charging_type"), flags), entry.get("kWh"), entry.get("cost"), unpriced=entry.get("kWh_unpriced"))
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not count a charge for the monthly summary: %s %s", err, type(err))
 
-    def _record_deviation(self, key: datetime.datetime, kind: str | None, kwh, cost, before: dict | None = None) -> dict | None:
+    def _record_deviation(self, key: datetime.datetime, kind: str | None, kwh, cost, before: dict | None = None, unpriced=None) -> dict | None:
         """Count a charge in the month of its key; ``before`` is what the same charge counted earlier (taken off first).
         Returns what is counted now ({kind, kwh, cost}), None when it is not a deviation."""
         database = getattr(self, "economy_db", None)
@@ -94,22 +121,29 @@ class HistoryDeviations:
         months = database["deviations"]["months"]
         month = key.strftime("%Y-%m")
         if before is not None and before.get("kind") in DEVIATION_KINDS and _finite(before.get("kwh")):
-            self._add_deviation(months, month, before["kind"], -float(before["kwh"]), -float(before["cost"]) if _finite(before.get("cost")) else 0.0, -1)
+            self._add_deviation(
+                months, month, before["kind"], -float(before["kwh"]), -float(before["cost"]) if _finite(before.get("cost")) else 0.0, -1,
+                -float(before["kwh_unpriced"]) if _finite(before.get("kwh_unpriced")) else 0.0,
+            )
         if kind is None or not _finite(kwh) or kwh <= 0.0:
             counted = None
         else:
             cost = float(cost) if _finite(cost) else 0.0
-            self._add_deviation(months, month, kind, float(kwh), cost, 1)
-            counted = {"kind": kind, "kwh": round(float(kwh), 3), "cost": round(cost, 3)}
+            # kWh with no known price: their cost is not in the cost (not a price of 0); the summary shows a dash when none of the kind's kWh has a price
+            kwh_unpriced = min(float(unpriced), float(kwh)) if _finite(unpriced) and unpriced > 0.0 else 0.0
+            self._add_deviation(months, month, kind, float(kwh), cost, 1, kwh_unpriced)
+            counted = {"kind": kind, "kwh": round(float(kwh), 3), "cost": round(cost, 3), "kwh_unpriced": round(kwh_unpriced, 3)}
         for old in sorted(months)[:-DEVIATION_MONTHS]:
             del months[old]
         self.mark_dirty("economy")
         return counted
 
     @staticmethod
-    def _add_deviation(months: dict, month: str, kind: str, kwh: float, cost: float, sessions: int) -> None:
+    def _add_deviation(months: dict, month: str, kind: str, kwh: float, cost: float, sessions: int, unpriced: float = 0.0) -> None:
         by_kind = months.setdefault(month, {})
         slot = by_kind.setdefault(kind, {"kwh": 0.0, "cost": 0.0, "sessions": 0})
+        if unpriced or "kwh_unpriced" in slot:  # written only where it says something: older slots keep their shape
+            slot["kwh_unpriced"] = max(round(float(slot.get("kwh_unpriced", 0.0)) + unpriced, 3), 0.0)
         slot["kwh"] = max(round(slot["kwh"] + kwh, 3), 0.0)
         slot["cost"] = round(slot["cost"] + cost, 3)
         slot["sessions"] = max(slot["sessions"] + sessions, 0)

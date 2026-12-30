@@ -89,12 +89,15 @@ overloaded phase limits the last car at once.
   cars ahead are counted carefully. A car ahead counts with what it was given, unless **all** of these hold:
   - its current was raised more than 2 minutes ago (the charger needs a moment to start),
   - its charger status surely means not charging – *completed*, *complete*, *charge_complete*, *finished* (and the
-    other built in completed and not ready states, e.g. *charging_finished*, *connected_finished*, *unplugged*), *off*,
+    other built in completed and not ready states, e.g. *charging_finished*, *unplugged*), *off*,
     *disconnected*, *ready_to_charge*, *awaiting_start* or *awaiting_authorization*, in any case (*Complete* is
     *complete*), and a state that the charger blueprint's *States that mean done* names for this status entity
     (see [the charging state](charger-control.md#charging-state)). *Charging*, a status that may also mean
     charging (*on*, *connected*, *ready* …), an unknown one or none counts as charging (a power sensor that
     hangs at 0 W must not give its current away),
+    A plugged-in status that does not say why (*connected_finished*, *wait_for_car*, *SuspendedEV*, *SuspendedEVSE*,
+    *Finishing*) counts as not charging only while its power sensor reads below 500 W (fresh, see below); at 500 W or more it
+    counts as charging. OCPP *Preparing* is never counted as not charging (OCPP 2.0.1 shows it while the car charges),
   - its power sensor has a reading in a power unit,
   - both its status and its power sensor reported within the last 5 minutes (also an unchanged value: a lost
     cloud connection keeps the last values, and a car that starts would not be seen). A sensor that only
@@ -193,6 +196,35 @@ sensors do include, its draw is counted twice: the car itself is limited more th
 house), the other cars get less current, and the repair *The house and the cars draw more than the main fuse* may appear.
 To check, let the car charge and watch the phase sensors: if they rise by what it draws, they include it. If you can't
 check, off is the safe side for the fuse.
+
+**The check that tells you.** Cable Juice Planner also watches the charger's own steps. When the charger's power clearly
+rises or falls by at least 1 kW, the phase currents should follow by the same current (the power divided by the voltage,
+summed over the three phases, so one phase and three phases count the same). Each step is judged 5 minutes after it, because a cloud charger and a slow sensor report late; a
+step is counted once per 5 minutes, however many samples a ramp gives. It judges a step only when the phase sensors
+report after it, the charger's own power reports within 5 minutes after the step (a power reading that comes later leaves
+the step unjudged), the charger holds its new power, and no other charger, solar or home battery change in the window can
+hide it. A step that says *no change* needs a phase reading from before the 5-minute window, and every solar and home battery
+sensor must have reported after the step settled; a sensor that did not report is no evidence either way.
+While solar or a home battery is active, a phase sensor without a sign can hide a step (an export that turns into an import reads the
+same), so such a step may be left unjudged. If the solar or battery sensor is unavailable, for example an inverter that is off at
+night, no step is judged meanwhile: with charging only at those times the check never answers.
+Three clean steps that agree make a verdict; a single unclear step makes none. It never changes the setting or the
+load balancing. It shows one repair per car:
+
+- ***The phase sensors do not show the charger of …*** (the setting is on): the phase currents did not follow the
+  charger's steps. Load balancing then takes the charger's current off a house that the sensors do not show it in, so the
+  house looks smaller than it is and the cars can be given more current than the main fuse allows. Check whether the charger
+  has its own meter; if so, turn **Phase sensors include this car's charger** off for that car. A home battery that CJP does
+  not know can cover the car's current the same way: then the sensors do not change either.
+- ***The phase sensors also show the charger of …*** (the setting is off): the phase currents followed the
+  steps. The charger's current is then counted twice, so the car is limited earlier than it needs to be. If the sensors do
+  measure the charger, turn the setting on.
+
+The repair goes away when the setting is changed, or when three clean steps in a row show that the phase currents agree with
+the setting: they follow the charger's steps with the setting on, and they do not with it off. Unclear steps keep it as it is. Changing the setting removes the repair that does not fit it.
+After a restart the repair is not shown again until three new steps have been judged, so an old verdict is not shown as current.
+When the phase sensors were moved to other clamps, an old disagreement is cleared only when the charger reports before the
+phases, or when the setting changes.
 
 ## Home battery (BattMind)
 

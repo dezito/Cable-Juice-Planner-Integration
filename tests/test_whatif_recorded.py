@@ -54,6 +54,16 @@ def test_an_entry_with_a_tiny_cost_is_only_public_charging_in_kroner(scale: floa
     assert bool(_rows(history)) is False  # without a scale: kroner, as before
 
 
+def test_kwh_without_a_known_price_make_the_entry_invalid_and_an_old_entry_is_as_before() -> None:
+    """A charge kept with its kWh and no price (kWh_unpriced) is not a record: its cost leaves those kWh out. Without the key the
+    entry is valid as it was."""
+    unpriced = _rows(_entry(1, 2, "04:00", kWh_unpriced=8.0))
+    priced_part = _rows(_entry(1, 2, "04:00", kWh_unpriced=4.0))
+    old = _rows(_entry(1, 2, "04:00"))
+    assert unpriced[0]["valid"] is False and priced_part[0]["valid"] is False
+    assert old[0]["valid"] is True and old[0]["kwh"] == pytest.approx(8.0) and old[0]["cost"] == pytest.approx(3.0)
+
+
 def test_a_session_inside_one_connection_gives_all_of_its_figures_to_it() -> None:
     window = _window(0)
     result = allocate(_rows({**_older(), **_entry(1, 2, "04:00")}), [window], NOW, 7200.0)

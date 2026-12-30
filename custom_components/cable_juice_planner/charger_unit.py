@@ -38,6 +38,7 @@ from .const import (
     CHARGER_FACING_ATTRIBUTES,
     CHARGER_KEY_FIELDS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     CHARGER_LIMIT_KEYS,
     CHARGER_SHARED_KEYS,
@@ -88,7 +89,7 @@ _LOGGER = logging.getLogger(__name__)
 _LOCK_KEY = "charger_link_lock"
 _MOVING_KEY = "moving_cars"
 SHARED_CHARGER_ISSUE = "shared_charger"
-PLUGGED_STATUS = CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS
+PLUGGED_STATUS = CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS
 # with no car chosen: how often a charger that still draws is asked to stop again, and what counts as drawing
 HELD_CHECK_MINUTES = 5
 HELD_DRAW_WATT = 500
@@ -244,7 +245,8 @@ class ChargerUnit:
         coordinator = self._coordinator()
         if state is None or coordinator is None:
             return None
-        return normalize_state(coordinator.canonical_status(state.state))
+        # the unit's own status entity: its integration's states and the blueprint lists of this charger (not the first car's)
+        return normalize_state(coordinator.canonical_status_for(getattr(state, "entity_id", None), state.state))
 
     def _current_status(self) -> str | None:
         status_id = (self.entry.data.get(CONF_CHARGER_ENTITIES) or {}).get("status_entity_id")

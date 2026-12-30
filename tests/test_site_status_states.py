@@ -9,7 +9,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from .test_site import STATUS_A, _live_b, _make_stale, _power_site, _ramped, _result
+from .test_site import POWER_A, STATUS_A, W, _live_b, _make_stale, _power_site, _ramped, _result
 
 FREED = [24.0, 24.0, 24.0]
 KEPT = [8.0, 8.0, 8.0]
@@ -38,7 +38,7 @@ async def test_a_status_that_surely_means_not_charging_frees_the_current_in_any_
 
 @pytest.mark.parametrize(
     "status",
-    ["Charging", "connected_charging", "charging_reduced", "Boosting", "On", "Connected", "Ready", "paused", "suspended", "sleeping", "idle", "occupied", "Error", "Unknown", "unavailable", "Connected_Finished"],
+    ["Charging", "connected_charging", "charging_reduced", "Boosting", "On", "Connected", "Ready", "paused", "suspended", "sleeping", "idle", "occupied", "Error", "Unknown", "unavailable"],
 )
 async def test_a_status_that_may_mean_charging_frees_nothing(hass: HomeAssistant, status: str) -> None:
     site, cars = await _a_idle(hass, status)
@@ -54,7 +54,7 @@ async def test_a_state_the_blueprint_gives_as_done_frees_the_current(hass: HomeA
 
 
 async def test_the_same_state_frees_nothing_without_the_blueprint(hass: HomeAssistant) -> None:
-    site, cars = await _a_idle(hass, "Finishing")
+    site, cars = await _a_idle(hass, "idle")
     assert _live_b(site, cars) == KEPT
     await site.async_stop()
 
@@ -64,5 +64,50 @@ async def test_a_done_status_that_has_not_reported_frees_nothing(hass: HomeAssis
     site, cars = await _a_idle(hass, "Complete")
     assert _live_b(site, cars) == FREED
     _make_stale(hass, STATUS_A)
+    assert _live_b(site, cars) == KEPT
+    await site.async_stop()
+
+
+PLUGGED_UNKNOWN = ["connected_finished", "Connected_Finished", "wait_for_car", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"]
+
+
+FREEING = [status for status in PLUGGED_UNKNOWN if status != "Preparing"]
+
+
+@pytest.mark.parametrize("status", FREEING)
+async def test_a_plugged_in_status_that_does_not_say_why_frees_the_current_while_the_power_is_zero(hass: HomeAssistant, status: str) -> None:
+    """A Zaptec car that is full (connected_finished) draws nothing: its current may go to the others."""
+    site, cars = await _a_idle(hass, status)
+    assert _live_b(site, cars) == FREED
+    await site.async_stop()
+
+
+@pytest.mark.parametrize("status", PLUGGED_UNKNOWN)
+async def test_a_plugged_in_status_that_does_not_say_why_keeps_the_current_while_the_power_says_it_charges(hass: HomeAssistant, status: str) -> None:
+    """The measured power decides: an OCPP 2.0.1 Preparing that charges keeps its current."""
+    site, cars = await _a_idle(hass, status)
+    hass.states.async_set(POWER_A, "2300", W)
+    assert _live_b(site, cars) == KEPT
+    await site.async_stop()
+
+
+@pytest.mark.parametrize("status", PLUGGED_UNKNOWN)
+async def test_a_plugged_in_status_that_does_not_say_why_keeps_the_current_without_a_fresh_power_reading(hass: HomeAssistant, status: str) -> None:
+    site, cars = await _a_idle(hass, status)
+    _make_stale(hass, POWER_A)
+    assert _live_b(site, cars) == KEPT
+    await site.async_stop()
+
+
+async def test_preparing_keeps_the_current_even_at_zero_watt(hass: HomeAssistant) -> None:
+    """OCPP 2.0.1 shows Preparing while the car charges: it never frees the current, whatever the power reads."""
+    site, cars = await _a_idle(hass, "Preparing")
+    assert _live_b(site, cars) == KEPT
+    await site.async_stop()
+
+
+async def test_a_plugged_in_status_that_does_not_say_why_keeps_the_current_when_the_power_is_not_a_power(hass: HomeAssistant) -> None:
+    site, cars = await _a_idle(hass, "connected_finished")
+    hass.states.async_set(POWER_A, "unknown", W)
     assert _live_b(site, cars) == KEPT
     await site.async_stop()

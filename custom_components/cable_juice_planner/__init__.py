@@ -68,7 +68,15 @@ from .management.health_checks import async_remove_health_store
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
 from .utils.battmind import BATTMIND_DOMAIN, battmind_site
 from .utils.helpers import float_or_none
-from .site import CJPSite, battmind_issue_id, fuse_issue_id, phase_units_issue_id
+from .site import (
+    ISSUE_PHASE_METER_EXTRA,
+    ISSUE_PHASE_METER_MISSING,
+    CJPSite,
+    battmind_issue_id,
+    fuse_issue_id,
+    phase_meter_issue_id,
+    phase_units_issue_id,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -568,6 +576,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
     # the AI tools go with the last car, not with an unload (they answer "not_loaded" meanwhile)
     _ai_tools_unregister(hass, entry.entry_id)
     ir.async_delete_issue(hass, DOMAIN, car_automation_issue_id(entry.entry_id))
+    for issue in (ISSUE_PHASE_METER_MISSING, ISSUE_PHASE_METER_EXTRA):
+        ir.async_delete_issue(hass, DOMAIN, phase_meter_issue_id(entry.entry_id, issue))
     ir.async_delete_issue(hass, DOMAIN, old_blueprint_issue_id(entry.entry_id))
     await hass.async_add_executor_job(remove_recipe, hass.config.path(recipe_name(normalize_prefix(entry.data.get(CONF_ENTITY_PREFIX)))))
     from .management.storage import CJPStorage  # noqa: PLC0415

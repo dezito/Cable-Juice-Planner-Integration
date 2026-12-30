@@ -20,6 +20,7 @@ The repairs (the keys of "issues" in strings.json):
 - charger_outside_house_meter: the house consumption looks not to include this car's charger while the option
   charger_in_house_meter says it does (the charger is then subtracted from a house that never had it). The engine judges it
   from the stored hours (engine/energy/meter_check.py, JobResult.charger_meter); the option set to False removes it.
+- price_missing: no price (real or forecast) from any configured price provider for the current hour, for PRICE_MISSING_HOURS hours or more (checked hourly; an hour whose Energi Data Service tariffs are lost is not judged). The planner uses the price history meanwhile; the repair goes when the hour has a price again.
 - circuit_zero_on_stop: the option close_circuit_on_stop is on, so every stop sets the circuit limit to 0 A. Information only, so it is
   not forgotten when another charger is added to the circuit later (CJP cannot see a charger that is not linked); the option
   turned off removes it.
@@ -58,6 +59,7 @@ from ..const import (
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     DOMAIN,
     ENTITY_UNAVAILABLE_STATES,
@@ -91,6 +93,8 @@ ISSUE_PRICE_SCALE = "price_unit_scale"
 ISSUE_CONSUMPTION_FROZEN = "consumption_frozen"
 ISSUE_CHARGER_OUTSIDE_METER = "charger_outside_house_meter"
 ISSUE_CIRCUIT_ZERO = "circuit_zero_on_stop"
+# no price for the current hour from any provider for PRICE_MISSING_GRACE (the planner falls back to the price history)
+ISSUE_PRICE_MISSING = "price_missing"
 HEALTH_ISSUES = (
     ISSUE_MISSING,
     ISSUE_UNITS,
@@ -103,6 +107,7 @@ HEALTH_ISSUES = (
     ISSUE_CONSUMPTION_FROZEN,
     ISSUE_CHARGER_OUTSIDE_METER,
     ISSUE_CIRCUIT_ZERO,
+    ISSUE_PRICE_MISSING,
 )
 
 STORE_VERSION = 1
@@ -111,6 +116,9 @@ NOTHING = "–"
 # Home Assistant reloads an integration about 30 seconds after one of its entities was enabled or disabled
 RECHECK_DELAY = 60
 RECHECK_INTERVAL = datetime.timedelta(hours=1)
+# the current hour without a price from any provider for this long raises the repair (the checks run hourly, so it is judged between this and this plus an hour)
+PRICE_MISSING_HOURS = 3
+PRICE_MISSING_GRACE = datetime.timedelta(hours=PRICE_MISSING_HOURS)
 # a charger status must be held this long before it counts as unknown: a status can change within seconds while a car is plugged in
 STATUS_UNKNOWN_MINUTES = 10
 # seconds after a change of the status: the first moment at which a value that changed can have been held that long
@@ -143,7 +151,8 @@ BATTERY_UNITS = ("%",)
 
 # the statuses CJP knows (const/base.py), "error" (a restart has its own rules), and the unavailable ones (not a value to judge)
 KNOWN_STATUS = StateSet(
-    *CHARGER_READY_STATUS, *CHARGER_NOT_READY_STATUS, *CHARGER_COMPLETED_STATUS, *CHARGER_CHARGING_STATUS, "error", *ENTITY_UNAVAILABLE_STATES
+    *CHARGER_READY_STATUS, *CHARGER_NOT_READY_STATUS, *CHARGER_COMPLETED_STATUS, *CHARGER_CHARGING_STATUS, *CHARGER_PLUGGED_UNKNOWN_STATUS,
+    "error", *ENTITY_UNAVAILABLE_STATES
 )
 # the states of an automation that are judged: on (in use), off (disabled)
 AUTOMATION_STATES = ("on", "off")
@@ -292,6 +301,7 @@ class HealthWatcher:
         charger_in_house_meter: bool = True,
         close_circuit_on_stop: bool = False,
         price_problems: Callable[[], tuple[list[tuple[str, str]], bool] | None] | None = None,
+        price_hour_missing: Callable[[], bool | None] | None = None,
         canonical_status: Callable[[Any], Any] | None = None,
         charger_action_sensors: Callable[[], list[str]] | None = None,
     ) -> None:
@@ -344,6 +354,9 @@ class HealthWatcher:
         # the price provider's unit check: (entity id, unit) of each wrong price entity and whether all were judged; None
         # from it while there is no provider yet (not judged)
         self._price_problems = price_problems
+        # whether the current hour has no buy price (True), has one (False), or is not judged (None); the grace starts at the first True
+        self._price_hour_missing = price_hour_missing
+        self._price_missing_since: datetime.datetime | None = None
         # the verdict per sensor (True looks wrong, False fine; absent or unchanged when it can't be judged now), when its
         # history was read, and the highest absolute value of that history. The flagged ones (True) are restored from the
         # store at load (self._data["scale_flagged"]); the rest is judged again after a restart
@@ -488,6 +501,7 @@ class HealthWatcher:
                 self._check_missing,
                 self._check_units,
                 self._check_price_scale,
+                self._check_price_hour,
                 self._check_not_following,
                 self._check_status,
                 self._check_consumption_frozen,
@@ -603,8 +617,13 @@ class HealthWatcher:
     # Repairs
     # ------------------------------------------------------------------ #
 
+    def _issue_entry(self, issue: str):
+        return ir.async_get(self.hass).async_get_issue(DOMAIN, f"{self.entry.entry_id}_{issue}")
+
     def _issue_raised(self, issue: str) -> bool:
-        return ir.async_get(self.hass).async_get_issue(DOMAIN, f"{self.entry.entry_id}_{issue}") is not None
+        """A repair that was raised, shown or not: after a restart a non-persistent repair is in the registry as inactive
+        (active=False) and still means that it was there (the consumption repair is restored from it)."""
+        return self._issue_entry(issue) is not None
 
     def _raised_entity(self) -> str | None:
         """The house sensor that the open consumption repair names (its placeholder), or None when there is no repair or it names none."""
@@ -751,6 +770,34 @@ class HealthWatcher:
             self._set_issue(ISSUE_PRICE_SCALE, True, {"entities": _lines([f"{entity_id} ({unit})" for entity_id, unit in problems])})
         elif complete:
             self._set_issue(ISSUE_PRICE_SCALE, False, {})
+
+    def _check_price_hour(self) -> None:
+        """No buy price (real or forecast) for the current hour from any provider, for PRICE_MISSING_HOURS hours or more. The
+        grace is judged on the hourly checks, so a restart or a short provider outage does not raise it. A price that is
+        held back on purpose (the tariffs of Energi Data Service are lost: its own case) is not judged. Raised once per
+        outage; removed as soon as the current hour has a price again. Only reads the prices."""
+        if self._price_hour_missing is None:
+            return
+        missing = self._price_hour_missing()
+        if missing is None:
+            return  # not judged: the grace and the repair stay as they are
+        if not missing:
+            self._price_missing_since = None
+            self._set_issue(ISSUE_PRICE_MISSING, False, {})
+            return
+        now = _utcnow()
+        if self._price_missing_since is None:
+            self._price_missing_since = now
+        entry = self._issue_entry(ISSUE_PRICE_MISSING)
+        if entry is not None and entry.active:
+            return  # shown already
+        if entry is not None:
+            # inactive after a restart: it was judged before the restart and the hour is still unpriced, so it shows again at once
+            self._set_issue(ISSUE_PRICE_MISSING, True, {"hours": str(PRICE_MISSING_HOURS)})
+            return
+        if now - self._price_missing_since < PRICE_MISSING_GRACE:
+            return
+        self._set_issue(ISSUE_PRICE_MISSING, True, {"hours": str(PRICE_MISSING_HOURS)})
 
     def _consumption_grace_over(self) -> bool:
         """Whether the startup grace of the house sensor is over. It is over from the first check that is at or after CONSUMPTION_GRACE

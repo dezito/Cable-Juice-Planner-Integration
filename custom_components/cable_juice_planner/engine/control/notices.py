@@ -25,6 +25,7 @@ import math
 
 from ...const import (
     CHARGER_CHARGING_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
     LEVEL_STUCK_ALIVE_MINUTES,
@@ -304,6 +305,8 @@ class ControlNotices:
         valuta = t("ui.common.valuta")
         name = t(f"ui.calendar.month_names.{MONTH_KEYS[int(month[5:]) - 1]}")
         lines = [t("ui.notify_more.monthly_summary", month=name, kwh=round(row["kwh"]), cost=f"{row['cost']:.2f}", valuta=valuta)]
+        if (row.get("kwh_without_price") or 0.0) > 0.0:
+            lines.append(t("ui.common.kwh_without_price", kwh=round(row["kwh_without_price"], 1)))
         if row.get("unit_price") is not None:
             lines.append(t("ui.notify_more.monthly_unit_price", price=f"{row['unit_price']:.{price_decimals(self.config)}f}", valuta=valuta))
         try:  # only a line of the summary: never the reason the month is not told
@@ -333,10 +336,15 @@ class ControlNotices:
                 continue
             cost = slot.get("cost")
             cost = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) and math.isfinite(cost) else 0.0
+            unpriced = slot.get("kwh_unpriced")
+            unpriced = float(unpriced) if isinstance(unpriced, (int, float)) and not isinstance(unpriced, bool) and math.isfinite(unpriced) else 0.0
+            # no kWh with a known price: the cost is unknown (a dash), not 0. Partly priced: the known cost, and the summary's own
+            # line above says how many kWh of the month are not in it
+            cost_text = "–" if unpriced > 0.0 and kwh - unpriced <= 0.01 else f"{cost:.{decimals}f}"
             parts.append(t(
                 "ui.notify_more.monthly_deviation_item",
                 emoji=emoji_parse({kind: True}), label=t(f"ui.notify_more.deviation_{kind}"), kwh=math.floor(kwh + 0.5),
-                cost=f"{cost:.{decimals}f}", valuta=valuta,
+                cost=cost_text, valuta=valuta,
             ))
         return t("ui.notify_more.monthly_deviations", list=", ".join(parts)) if parts else None
 
@@ -358,7 +366,7 @@ class ControlNotices:
             status =self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], try_history=False, error_state="unavailable")
             if (
                 limited == requested or self.charger_action != "charge" or not self._notice_on("notify_site_limit")
-                or (status not in CHARGER_CHARGING_STATUS and status not in CHARGER_READY_STATUS)
+                or (status not in CHARGER_CHARGING_STATUS and status not in CHARGER_READY_STATUS and status not in CHARGER_PLUGGED_UNKNOWN_STATUS)
             ):
                 self._notice_seen.pop(SITE_LIMIT, None)
                 return

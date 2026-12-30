@@ -725,7 +725,9 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
 
         try:
             if last_drive_efficiency:
-                cost_per_distance = round(last_drive_efficiency['cost'] / last_drive_efficiency['distance'], 2) if last_drive_efficiency['distance'] > 0 else 0.0
+                # no price of the drive (None): a dash, not a 0 price; the rest of the block is still shown
+                cost_known = last_drive_efficiency['cost'] is not None
+                cost_per_distance = round(last_drive_efficiency['cost'] / last_drive_efficiency['distance'], 2) if cost_known and last_drive_efficiency['distance'] > 0 else 0.0
 
                 overview.append("<center>\n")
                 overview.append(f"## 🛣️ {self.t('ui.cheap_grid_charge_hours.last_drive_efficiency.title')} ##")
@@ -734,7 +736,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                 overview.append(f"| **📅 {self.t('ui.cheap_grid_charge_hours.last_drive_efficiency.drive_date')}** | **{date_to_string(last_drive_efficiency['timestamp'], format='%d/%m %H:%M')}** |")
                 overview.append(f"| **🚗 {self.t('ui.cheap_grid_charge_hours.last_drive_efficiency.last_distance')}** | **{round(last_drive_efficiency['distance'], 1):.1f} {self.t('ui.common.distance_type')}** |")
                 overview.append(f"| **🔋 {self.t('ui.cheap_grid_charge_hours.last_drive_efficiency.used_battery')}** | **{round(last_drive_efficiency['usedBattery'], 1):.1f}% ({round(last_drive_efficiency['usedkWh'], 2):.2f} kWh)** |")
-                overview.append(f"| **💰 {self.t('ui.common.expense')}** | **{round(last_drive_efficiency['cost'], 2):.2f} {self.t('ui.common.valuta')} ({cost_per_distance:.2f} {self.t('ui.common.valuta_distance')})**")
+                cost_text = "–" if not cost_known else f"{round(last_drive_efficiency['cost'], 2):.2f} {self.t('ui.common.valuta')} ({cost_per_distance:.2f} {self.t('ui.common.valuta_distance')})"
+                overview.append(f"| **💰 {self.t('ui.common.expense')}** | **{cost_text}** |")
                 overview.append(f"| **📊 {self.t('ui.common.drive_efficiency')}** | **{round(last_drive_efficiency['efficiency'], 1):.1f}%** |")
                 overview.append(f"| **📏 {self.t('ui.cheap_grid_charge_hours.last_drive_efficiency.distance_per_kwh')}** | **{round(last_drive_efficiency['distancePerkWh'], 2):.2f} {self.t('ui.common.distance_kwh')} ({last_drive_efficiency['wh_km']} {self.t('ui.common.wh_distance')})** |")
                 overview.append("***")
@@ -758,8 +761,12 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                 if battery_level_expenses_solar_percentage_report > 0.0:
                     overview.append(f"| **☀️ {self.t('ui.cheap_grid_charge_hours.battery_level_expenses.solar_share')}** | **{round(battery_level_expenses_solar_percentage_report,0):.0f}% {round(self.percentage_to_kwh(battery_level_expenses_solar_percentage_report), 1)} kWh** |")
 
-                overview.append(f"| **💰 {self.t('ui.common.expense')}** | **{round(battery_level_expenses_report, 2):.2f} {self.t('ui.common.valuta')}** |")
-                overview.append(f"| **🧮 {self.t('ui.cheap_grid_charge_hours.battery_level_expenses.unit_price')}** | {round(self.percentage_to_kwh(battery_level_expenses_unit_report, include_charging_loss=True), 2):.2f} {self.t('ui.common.valuta_percentage')}<br>**{round(battery_level_expenses_unit_report, 2):.2f} {self.t('ui.common.valuta_kwh')}** |")
+                expense_text = "–" if battery_level_expenses_unit_report is None else f"{round(battery_level_expenses_report, 2):.2f} {self.t('ui.common.valuta')}"
+                overview.append(f"| **💰 {self.t('ui.common.expense')}** | **{expense_text}** |")
+                overview.append(f"| **🧮 {self.t('ui.cheap_grid_charge_hours.battery_level_expenses.unit_price')}** | {"–" if battery_level_expenses_unit_report is None else f"{round(self.percentage_to_kwh(battery_level_expenses_unit_report, include_charging_loss=True), 2):.2f} {self.t('ui.common.valuta_percentage')}<br>**{round(battery_level_expenses_unit_report, 2):.2f} {self.t('ui.common.valuta_kwh')}**"} |")
+                unpriced_report = round(battery_expenses.get("battery_level_expenses_unpriced_kwh", 0.0), 1)
+                if unpriced_report > 0.0:
+                    overview.append(f"\n{self.t('ui.common.kwh_without_price', kwh=unpriced_report)}\n")
                 overview.append("</center>\n")
                 overview.append("***")
         except Exception as e:
@@ -930,10 +937,12 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                     # what is bought for the row, which can be far more than the drive it shows. The row's price can be cut to
                     # the drive's share or count stored energy and solar: then the bought kWh get their own cost beside them
                     has_bought = round(d.get('bought_kwh', 0.0), 1) > 0.0
-                    cost_label = f"**{d['cost']:.2f}**" if d['cost'] or has_bought else ""
+                    # None: the row uses energy from the battery that has no known price
+                    cost_text = "–" if d['cost'] is None else f"{d['cost']:.2f}"
+                    cost_label = f"**{cost_text}**" if d['cost'] is None or d['cost'] or has_bought else ""
                     if has_bought:
                         bought = self.t('ui.cheap_grid_charge_hours.departure_plan.bought', kwh=f"{d['bought_kwh']:.1f}")
-                        if f"{d['bought_cost']:.2f}" != f"{d['cost']:.2f}":
+                        if f"{d['bought_cost']:.2f}" != cost_text:
                             bought = f"{bought} {d['bought_cost']:.2f}{self.t('ui.common.valuta')}"
                         cost_label = f"{cost_label}<br>{bought}"
                     d['cost'] = cost_label

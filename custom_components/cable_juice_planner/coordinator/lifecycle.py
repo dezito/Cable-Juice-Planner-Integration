@@ -133,6 +133,7 @@ class CoordinatorLifecycle:
             charger_action_sensors=lambda: self.charger_action_sensors,
             automations_path=self.hass.config.path(AUTOMATION_CONFIG_PATH),
             price_problems=self._price_unit_problems,
+            price_hour_missing=self._price_hour_missing,
             canonical_status=self.canonical_status,
         )
         await watcher.async_load()
@@ -147,6 +148,14 @@ class CoordinatorLifecycle:
         if provider is None:
             return None
         return provider.price_unit_problems(self.hass.states.get)
+
+    def _price_hour_missing(self) -> bool | None:
+        """Whether no price (real or forecast) covers the current hour (CombinedPriceProvider.buy_price_missing_at); None while
+        that is not judged (no provider or no snapshot yet, or the hour's tariffs are lost). Only reads the prices."""
+        provider = self.price_provider
+        if provider is None:
+            return None
+        return provider.buy_price_missing_at(self._local_now())
 
     @callback
     def _on_config_entry_changed(self, change: ConfigEntryChange, entry: ConfigEntry) -> None:

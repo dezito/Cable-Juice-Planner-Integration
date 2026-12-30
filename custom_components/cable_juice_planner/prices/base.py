@@ -11,7 +11,7 @@ from ..const import CURRENCY_PRICE_SCALE, ENTITY_UNAVAILABLE_STATES, PRICE_ADDER
 from ..management.value_checks import is_price_per_mwh, is_price_per_wh, is_price_subunit, price_unit_wrong
 from ..utils.helpers import days_between, float_or_none, reset_time_to_hour, to_local_datetime
 from .verification import check_provider
-from .intervals import common_interval_minutes, interval_slots, provider_intervals
+from .intervals import common_interval_minutes, interval_slots, price_interval_at, provider_intervals
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -609,6 +609,25 @@ class CombinedPriceProvider(BasePriceProvider):
     def get_buy_prices(self) -> dict:
         self._sync_prices()
         return self.buy_prices
+
+    def buy_price_missing_at(self, moment: datetime.datetime) -> bool | None:
+        """Whether no provider has a buy price (real or forecast) for the interval of moment, a local time without zone.
+
+        None when that is not judged: no price snapshot yet (the start), or the hour's tariffs are lost at Energi Data Service
+        (its own case: the hour is left out of the read on purpose, and the price history fills it). Only reads the prices."""
+        if not self.prices_loaded():
+            return None
+        if self.processed_version != self.shared_data["version"]:
+            return None  # out of date: the event loop must not update the prices here (the next update does)
+        moment = moment.replace(tzinfo=None)
+        lost = self.tariff_lost_starts()
+        hour_start = moment.replace(minute=0, second=0, microsecond=0)
+        interval = price_interval_at(self.buy_prices, moment)
+        if hour_start in lost or (interval is not None and interval[0] in lost):
+            return None
+        if interval is None:
+            return True
+        return not is_number(interval[2])
 
     def get_sell_prices(self) -> dict:
         self._sync_prices()

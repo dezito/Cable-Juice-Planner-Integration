@@ -32,6 +32,20 @@ LEGACY_BLUEPRINT_PATH = "cable_juice_planner/charger_control.yaml"
 BLUEPRINT_PATHS = frozenset({CHARGER_BLUEPRINT_PATH, CAR_BLUEPRINT_PATH, LEGACY_BLUEPRINT_PATH})
 ACTION_INPUT = "action_sensor"
 STATUS_INPUT = "charger_status"
+# The states of the charger integrations that are only known by the integration of the status entity (the entity registry's platform),
+# because the same word means another thing elsewhere (idle is no car on go-e, but "idle" of another integration is not). Only the
+# states that surely mean one of CJP's built-in states are here; a label not listed stays a state CJP does not know.
+# go-e APIv2 labels are English or German (Home Assistant's language); MQTT is the state names of the go-e MQTT integration.
+PLATFORM_STATUS_ALIASES = {
+    "goecharger_api2": {
+        "idle": "disconnected", "inaktiv/frei": "disconnected",  # no car connected (the German label is one text)
+        "wait for car": "wait_for_car", "warte auf fahrzeug": "wait_for_car",
+        "laden": "charging",
+        "abgeschlossen": "complete",
+        "fehler": "error",
+    },
+    "goecharger_mqtt": {"idle": "disconnected"},
+}
 # the blueprint's lists of states and the built in state each one is read as (the canonical state, const/base.py)
 STATE_INPUTS = {"charging_states": CHARGER_CHARGING_STATUS[0], "completed_states": CHARGER_COMPLETED_STATUS[0]}
 

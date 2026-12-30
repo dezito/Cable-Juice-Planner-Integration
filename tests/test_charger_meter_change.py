@@ -276,7 +276,7 @@ def test_the_recalculation_writes_the_entry_when_the_meter_is_higher_than_its_st
     hour = _at(16, 0)
     entries = {_at(2, 0): _entry(), LAST_KEY: _entry(), hour: _entry(ended="16:05", start_charger_meter=502.0, end_charger_meter=502.0, kWh=0.0)}
     engine = _changed_engine(monkeypatch, entries=entries)
-    _run(engine, _at(16, 30), engine.charging_history_recalc_price, reading=504.0)  # its return value is no change flag here
+    _run(engine, _at(16, 30), engine.charging_history_recalc_price, reading=504.0)
     assert engine.charging_history_db[hour]["kWh"] == pytest.approx(2.0)
     assert engine.charging_history_db[hour]["end_charger_meter"] == pytest.approx(504.0)
 

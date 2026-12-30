@@ -11,6 +11,7 @@ from ...const import (
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
     EV_UNPLUGGED_STATES,
@@ -90,7 +91,7 @@ class ControlEvents:
         if self.is_ev_configured():
             return False
         status = self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], error_state="unavailable")
-        return status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS
+        return status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS
 
     def _location_says_away(self) -> bool:
         """A configured location shows the car away (then a new departure is the trip's next leg, entered on the way)."""
@@ -463,7 +464,7 @@ class ControlEvents:
         _LOGGER.info("Charger port status changed from %s to %s", old_value, value)
         # plugged in: from no car to any state that shows one (a charger can go from unplugged to charging, or to done, without
         # a state of its own in between, e.g. Peblar and Tesla Wall Connector)
-        if value in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS and old_value in CHARGER_NOT_READY_STATUS:
+        if value in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS and old_value in CHARGER_NOT_READY_STATUS:
             self.charger_restart_unplugged()  # it was unplugged: a restart begins again
             self._always_full = self._always_offered = None  # Always charge looks at the car now plugged in from the start
             self.economy_plugged_in()
@@ -505,7 +506,7 @@ class ControlEvents:
         when no charger_unplugged follows: that one reads it for the drive statistics first)."""
         if status in CHARGER_NOT_READY_STATUS:
             plugged = False
-        elif status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS:
+        elif status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS:
             plugged = True
         else:
             return False

@@ -382,8 +382,12 @@ daily minimum, or the max. recommended limit.
   current and the max. recommended charge limit; CJP does not carry on with the old plan. Some errors inside a single
   hour are only notified, and the plan goes on. At the 4th failure in a row, the integration is reloaded.
 - **The price of a charge can't be calculated:** the session is booked at the highest buy price of its time (less the
-  *Refund*). The hourly recalculation keeps the price already booked. Only when there is no price at all is it booked
-  at 0: the What-if reads that as a missing price, but the monthly economy counts it as free.
+  *Refund*). The hourly recalculation keeps the price already booked, and it fills in a price that comes later only for
+  the current hour's charge. Only when there is no price at all is the charge kept with its kWh and no price (marked as
+  unpriced): it is not counted as free, its cost and price per kWh are left out of the economy and the price figures, and
+  its kWh stay in the totals. A charge without a price stays unpriced after the hour has passed. A real price of 0 is still a
+  price. The limit: an entry written before this change has no marker, and after a merge of entries of one day the marker is
+  kept only where a part of the day has it, so a 0 inside a merged day can be a free charge or an unpriced one.
 - **The sell price is missing** (the value of the solar power the car takes now): the cached sell price, then the price
   history. Without either, a fixed sell price counts as it is, and without a fixed price the solar power is valued at
   what a bought kWh costs now (the buy price less the *Refund*), and at 0 only when that is unknown too. In the solar

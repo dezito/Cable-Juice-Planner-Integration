@@ -87,6 +87,7 @@ class FutureDeparture:
 
                     battery_level_expenses_solar_percentage_loop = 0.0
                     battery_level_expenses_solar_kwh_loop = 0.0
+                    battery_price_unknown = False  # energy from the battery is used, and no kWh in the battery has a known price
                     reference_battery_level = self.get_min_daily_battery_level() if event_type in ("workday", "offday") else self.get_min_trip_battery_level()
 
                     battery_level_expenses_percentage = ctx.battery_expenses.get("battery_level_expenses_percentage", 0.0)
@@ -113,7 +114,10 @@ class FutureDeparture:
 
                             battery_level_expenses_grid_percentage_loop = battery_level_expenses_grid_amount
                             battery_level_expenses_grid_kwh_loop = self.percentage_to_kwh(battery_level_expenses_grid_percentage_loop, include_charging_loss=True)
-                            battery_level_expenses_grid_cost_loop = ctx.battery_expenses['battery_level_expenses_unit'] * battery_level_expenses_grid_kwh_loop
+                            battery_unit = ctx.battery_expenses['battery_level_expenses_unit']
+                            if battery_unit is None and battery_level_expenses_grid_kwh_loop > 0.0:
+                                battery_price_unknown = True  # the energy counts, the row's price is shown as unknown (never as free)
+                            battery_level_expenses_grid_cost_loop = (battery_unit or 0.0) * battery_level_expenses_grid_kwh_loop
 
                             kwh_needed += battery_level_expenses_grid_kwh_loop
                             cost += battery_level_expenses_grid_cost_loop
@@ -171,7 +175,7 @@ class FutureDeparture:
                             "battery_needed": battery_level_needed,
                             "kwh_needed": self.percentage_to_kwh(battery_level_needed, include_charging_loss=True),
                             "range_needed": range_needed,
-                            "cost": cost,
+                            "cost": None if battery_price_unknown else cost,
                             "bought_kwh": bought_kwh,
                             "bought_cost": bought_cost,
                             "from_grid": from_grid,

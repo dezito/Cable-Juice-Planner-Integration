@@ -23,6 +23,7 @@ from ...const import (
     CHARGER_COMPLETED_STATUS,
     CHARGER_HELD_STATUS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     EV_PLUGGED_STATES,
     EV_UNPLUGGED_STATES,
@@ -240,7 +241,7 @@ def _connected(engine: Any) -> bool | None:
         if snap is None or snap.charger_away or snap.charger_guest or not engine.is_entity_configured(charger_id):
             return None
         status = engine.get_state(charger_id, try_history=False, error_state=None)
-        if _in(status, CHARGER_READY_STATUS, CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS):
+        if _in(status, CHARGER_READY_STATUS, CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS, CHARGER_PLUGGED_UNKNOWN_STATUS):
             return True
         return False if _in(status, CHARGER_NOT_READY_STATUS) else None
     ids = engine.config["ev_car"]["entity_ids"]
@@ -253,7 +254,7 @@ def _connected(engine: Any) -> bool | None:
     snap = engine._snap
     if snap is not None and not snap.charger_away and engine.is_entity_configured(charger_id):
         states.append(engine.get_state(charger_id, try_history=False, error_state=None))
-    if any(_in(state, EV_PLUGGED_STATES, CHARGER_READY_STATUS, CHARGER_HELD_STATUS, CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS)
+    if any(_in(state, EV_PLUGGED_STATES, CHARGER_READY_STATUS, CHARGER_HELD_STATUS, CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS, CHARGER_PLUGGED_UNKNOWN_STATUS)
            for state in states):
         return True
     if any(_in(state, EV_UNPLUGGED_STATES, CHARGER_NOT_READY_STATUS) for state in states):

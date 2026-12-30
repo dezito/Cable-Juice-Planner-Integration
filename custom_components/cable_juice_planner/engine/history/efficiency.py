@@ -8,6 +8,7 @@ from ...const import (
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
     EV_PLUGGED_STATES,
@@ -120,7 +121,7 @@ class HistoryEfficiency:
         for key in ("drive_efficiency", "km_per_kwh", "estimated_range"):
             self.set_attr(key, "last_drive_distance", f"{round(kilometers, 1)}{distance_type}")
             self.set_attr(key, "last_drive_used", f"{round(used_kwh, 2)}kWh ({round(used_battery, 1)}%)")
-            self.set_attr(key, "last_drive_cost", f"{round(cost, 2)}{self.t('ui.common.valuta')}")
+            self.set_attr(key, "last_drive_cost", "–" if cost is None else f"{round(cost, 2)}{self.t('ui.common.valuta')}")
             self.set_attr(key, "last_drive_efficiency", f"{round(efficiency, 1)}% {round(distance_per_kwh, 2)} {self.t('ui.common.distance_kwh')} ({wh_km} {self.t('ui.common.wh_distance')})")
 
     def peak_battery_level_after_last_plug(self) -> float:
@@ -136,7 +137,7 @@ class HistoryEfficiency:
                 value = status_dict[ts]
                 if value in CHARGER_NOT_READY_STATUS:
                     break
-                if value in CHARGER_READY_STATUS:
+                if value in CHARGER_READY_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS:
                     last_connected = ts
             if last_connected is None:
                 return 0.0
@@ -221,7 +222,7 @@ class HistoryEfficiency:
                 "distance": float(attributes["distance"]),
                 "usedkWh": float(attributes["usedkWh"]),
                 "usedBattery": float(attributes["usedBattery"]),
-                "cost": float(attributes["cost"]),
+                "cost": None if attributes["cost"] is None else float(attributes["cost"]),  # None: the drive's price is unknown (kept, not 0)
                 "efficiency": float(attributes["efficiency"]),
                 "distancePerkWh": float(attributes["distancePerkWh"]),
                 "wh_km": float(attributes["wh_km"]),
@@ -245,11 +246,11 @@ class HistoryEfficiency:
 
     def drive_efficiency(self, state=None) -> None:  # noqa: C901
         state = str(state).lower()
-        if self.preheating and not self.preheat_running() and state in (*CHARGER_READY_STATUS, *CHARGER_CHARGING_STATUS, *CHARGER_COMPLETED_STATUS, *EV_PLUGGED_STATES):
+        if self.preheating and not self.preheat_running() and state in (*CHARGER_READY_STATUS, *CHARGER_CHARGING_STATUS, *CHARGER_COMPLETED_STATUS, *CHARGER_PLUGGED_UNKNOWN_STATUS, *EV_PLUGGED_STATES):
             # plugged in after an unplug these statistics did not see (unavailable between, a restart, away): the flag of
             # that preheating is over, so the next unplug saves them again (also a plug-in straight to charging)
             self.preheating = False
-        states = (*CHARGER_READY_STATUS, *CHARGER_NOT_READY_STATUS, *EV_PLUGGED_STATES, *EV_UNPLUGGED_STATES, *HEATING_STATES)
+        states = (*CHARGER_READY_STATUS, *CHARGER_NOT_READY_STATUS, *EV_PLUGGED_STATES, *EV_UNPLUGGED_STATES, *HEATING_STATES, *CHARGER_PLUGGED_UNKNOWN_STATUS)
         if state not in states:
             _LOGGER.warning("Ignoring state not in %s: %s", states, state)
             return
@@ -273,7 +274,7 @@ class HistoryEfficiency:
                         self.analysis_unplugged()
                 self.preheating = False
                 return
-            if state not in EV_PLUGGED_STATES + CHARGER_READY_STATUS:
+            if state not in EV_PLUGGED_STATES + CHARGER_READY_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS:
                 return
             if "reported" in self.last_drive_efficiency_data and self.last_drive_efficiency_data["reported"]:
                 return
@@ -336,8 +337,8 @@ class HistoryEfficiency:
                 self.km_kwh_efficiency_db = self.km_kwh_efficiency_db[: self.config["database"]["km_kwh_efficiency_db_data_to_save"]]
                 self.save_km_kwh_efficiency()
 
-            cost = 0.0
-            cost_per_distance = 0.0
+            cost = None  # unknown (None) when the battery's energy has no price: never reported as 0
+            cost_per_distance = None
             if self.battery_level_expenses.get("battery_level_expenses_unit") is not None:
                 cost = round(self.battery_level_expenses["battery_level_expenses_unit"] * used_kwh, 2)
                 cost_per_distance = round(cost / kilometers, 2) if kilometers > 0 else 0.0
@@ -362,7 +363,7 @@ class HistoryEfficiency:
                 lines = [
                     f"{t('ui.drive_efficiency.distance')}: {round(kilometers, 1)}{distance_type}",
                     f"{t('ui.drive_efficiency.used')}: {round(used_kwh, 2)}kWh ({round(used_battery, 1)}%)",
-                    f"{t('ui.common.price')}: {cost:.2f}{t('ui.common.valuta')} ({cost_per_distance:.2f} {t('ui.common.valuta')}/{distance_type})",
+                    f"{t('ui.common.price')}: " + ("–" if cost is None else f"{cost:.2f}{t('ui.common.valuta')} ({cost_per_distance:.2f} {t('ui.common.valuta')}/{distance_type})"),
                     f"{t('ui.common.drive_efficiency')}: {round(efficiency, 1)}%",
                     f"{round(distance_per_kwh, 2)} {distance_type}/kWh ({wh_km} Wh/{distance_type})",
                 ]

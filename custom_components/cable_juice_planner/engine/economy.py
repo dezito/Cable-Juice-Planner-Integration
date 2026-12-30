@@ -422,8 +422,8 @@ class Economy:
             if "achieved" in window or window["end"] is None or now - window["end"] < ECONOMY_WINDOW_SETTLE:
                 continue
             inside = self._economy_window_sessions(window, sessions)
-            if any(not session["cost_valid"] for session in inside):
-                continue  # incomplete history must never become a favourable zero-cost comparison
+            if any(not session["cost_valid"] or session["kwh_unpriced"] > 0.0 for session in inside):
+                continue  # incomplete history (a kWh without a price) must never become a favourable zero-cost comparison
             kwh = sum(s["kwh"] for s in inside)
             if kwh <= 0.0:
                 window["achieved"] = 0.0
@@ -501,7 +501,7 @@ class Economy:
             cost_valid = _finite(value.get("cost"))
             sessions.append({
                 "ts": self._economy_ts(key), "month": key.strftime("%Y-%m"), "public": public,
-                "kwh": kwh, "cost": float(value["cost"]) if cost_valid else 0.0, "cost_valid": cost_valid,
+                "kwh": kwh, "kwh_unpriced": float(value.get("kWh_unpriced") or 0.0), "cost": float(value["cost"]) if cost_valid else 0.0, "cost_valid": cost_valid,
                 "grid": 0.0 if public else max(float(value.get("kWh_from_grid", kwh - local) or 0.0), 0.0),
                 "solar": float(value.get("solar_kwh_of_local_energy") or 0.0),
                 "powerwall": float(value.get("powerwall_kwh_of_local_energy") or 0.0),
@@ -528,13 +528,14 @@ class Economy:
                 "month": key, "kwh": 0.0, "cost": 0.0, "grid": 0.0, "solar": 0.0, "powerwall": 0.0, "public": 0.0, "public_cost": 0.0,
                 "compared_kwh": 0.0, "achieved": 0.0, "average": 0.0, "daily": 0.0, "lowest": 0.0, "windows": 0,
                 "scored_kwh": 0.0, "scored_achieved": 0.0, "scored_average": 0.0, "scored_lowest": 0.0, "scored_windows": 0,
-                "charging_sessions": 0, "cost_valid": True,
+                "charging_sessions": 0, "cost_valid": True, "kwh_without_price": 0.0,
             })
 
         sessions = self._economy_sessions()
         for s in sessions:
             m = month(s["month"])
             m["kwh"] += s["kwh"]
+            m["kwh_without_price"] += s["kwh_unpriced"]
             m["cost"] += s["cost"]
             m["charging_sessions"] += 1
             m["cost_valid"] = m["cost_valid"] and s["cost_valid"]
@@ -572,10 +573,13 @@ class Economy:
             km = odometer_months.get(key)
             compared = m["compared_kwh"]
             row = {k: round(v, 3) if isinstance(v, float) else v for k, v in m.items()}
-            row["cost"] = round(m["cost"], 3) if m["cost_valid"] else None
+            # kWh with no price and none with a price: the cost is unknown (a dash), not 0; partly priced, the cost is the priced part
+            fully_unpriced = m["kwh_without_price"] > 0.0 and m["kwh"] - m["kwh_without_price"] <= 1e-9
+            row["cost"] = round(m["cost"], 3) if m["cost_valid"] and not fully_unpriced else None
             row["km"] = round(km, 1) if km else None
-            row["price_per_km"] = round(m["cost"] / km, 3) if m["cost_valid"] and km else None
-            row["unit_price"] = round(m["cost"] / m["kwh"], 3) if m["cost_valid"] and m["kwh"] else None
+            row["price_per_km"] = round(m["cost"] / km, 3) if m["cost_valid"] and km and m["kwh_without_price"] <= 0.0 else None
+            priced_kwh = m["kwh"] - m["kwh_without_price"]  # the price per kWh is of the kWh that have a price
+            row["unit_price"] = round(m["cost"] / priced_kwh, 3) if m["cost_valid"] and priced_kwh > 1e-9 else None
             for ref in ("achieved", "average", "daily", "lowest"):
                 row[f"{ref}_unit"] = round(m[ref] / compared, 3) if compared else None
             row["saving_daily"] = round(m["daily"] - m["achieved"], 2) if compared else None
@@ -589,7 +593,7 @@ class Economy:
                 row["subscription_status"] = "disabled"
             elif key >= current_month:
                 row["subscription_status"] = "current"
-            elif not m["cost_valid"] or not m["charging_sessions"]:
+            elif not m["cost_valid"] or not m["charging_sessions"] or m["kwh_without_price"] > 0.0:
                 row["subscription_status"] = "incomplete"
             else:
                 row["subscription_status"] = "recorded"
@@ -602,11 +606,13 @@ class Economy:
         self.set_attr("economy", "months", result)
         self.set_attr("economy", "subscription_chart_points", points_subscription(result))  # (the dashboard hides a chart without points)
         totals = {key: round(sum(r[key] or 0.0 for r in result), 2) for key in (
-            "kwh", "achieved", "daily", "lowest", "average", "compared_kwh", "scored_kwh", "scored_achieved", "scored_average", "scored_lowest")}
+            "kwh", "kwh_without_price", "achieved", "daily", "lowest", "average", "compared_kwh", "scored_kwh", "scored_achieved", "scored_average", "scored_lowest")}
         for key in ("windows", "scored_windows", "left_out_windows"):
             totals[key] = sum(r[key] for r in result)
-        totals["cost"] = None if any(row["cost"] is None for row in result) else round(
-            sum(row["cost"] for row in result), 2)
+        # a month with no known price (all its kWh unpriced) adds no amount; the total is unknown only when a month is invalid or no month has a price
+        priced_rows = [row for row in result if row["cost"] is not None]
+        invalid = any(not row["cost_valid"] for row in result)
+        totals["cost"] = None if invalid or (result and not priced_rows) else round(sum(row["cost"] for row in priced_rows), 2)
         totals["saving_daily"] = round(totals["daily"] - totals["achieved"], 2)
         totals["score"] = self._economy_score(totals)
         comparable = [row for row in result if row["subscription_status"] == "recorded"]
