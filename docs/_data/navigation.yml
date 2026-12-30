@@ -33,6 +33,8 @@
       url: "/rules/weekly.html"
     - title: "Trip"
       url: "/rules/trip.html"
+    - title: "Maximum kWh per charge"
+      url: "/rules/kwh-per-charge.html"
     - title: "Solar surplus charging"
       url: "/rules/solar.html"
     - title: "Cheap power"

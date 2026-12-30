@@ -176,6 +176,8 @@ SELECTORS: dict[str, Any] = {
     "climate_entity_id": _entity(["climate", "switch", "button", "input_boolean", "input_button"]),
     "battery_size": _number(1, 250, 0.1, "kWh"),
     "last_charging_hour_before_departure_buffer": _number(0, 12, 1, "h"),
+    # 0 = no limit; the count and the stop are in engine/control/connection_kwh.py
+    "max_kwh_per_charge": _number(0, 1000, 0.1, "kWh"),
     # home / home battery
     "power_consumption_entity_id": _entity("sensor", device_class="power"),
     "power_consumption_entity_id_include_powerwall_charging": BOOLEAN,
@@ -281,6 +283,7 @@ REQUIRED_KEYS = {
     "charging_loss",
     "battery_size",
     "last_charging_hour_before_departure_buffer",
+    "max_kwh_per_charge",
     "powerwall_battery_size",
     "powerwall_charging_power_limit",
     "powerwall_discharging_power",

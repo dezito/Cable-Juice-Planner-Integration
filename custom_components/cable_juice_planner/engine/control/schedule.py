@@ -40,6 +40,8 @@ class ControlSchedule:
     _always_full: tuple[float | None, float] | None = None
     # Always charge is offering current: (since when, the limit then). Runtime state
     _always_offered: tuple[datetime.datetime, float] | None = None
+    # the last charge_if_needed failed, also when the mode is not "error" (the kWh per charge limit is reached). Runtime state
+    plan_failed = False
 
     def always_charge_is_full(self, limit: float, charger_status: str) -> bool:
         """Always charge: whether the car is full, so no current is given: at the limit (a virtual battery level counts only to
@@ -549,11 +551,14 @@ class ControlSchedule:
         updated time of the last calculation; an automation can fall back to charging
                 when it gets old (the integration stopped or hangs)
         """
+        # before the hold: the charger test's kWh count for the kWh per charge limit too (connection_kwh.py)
+        self.count_connection_kwh()
         if self.charger_hold_active():
             # the test of the automation holds the current: nothing is planned or published until it ends
             self._charger_test_publish()
             return self.charger_action
         self.charger_mode = "normal"
+        self.plan_failed = False
         self.solar_phases_decided = False
         self.solar_stop_state_used = False
         self.curtail_used = False
@@ -571,6 +576,18 @@ class ControlSchedule:
             self.publish_site()
             self.set_attr("charger_action", "mode", self.charger_mode)
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
+
+    def _kwh_limit_stop(self) -> str:
+        """The kWh per charge limit is reached: end what goes on behind the stop, and give the charging rule."""
+        if self._charger_restart_gave_up:
+            self._charger_restart_reset(full=True)  # it no longer asks for a charge: charging on is seen below
+        if self.is_calculating_charging_loss():
+            # the stop would read as a full car, and the loss would be calculated from it
+            self._stop_charging_loss(self.t("ui.calculate_charging_loss.kwh_limit"))
+        if self.charging_without_rule():
+            return f"{self.last_charging_rule_text}\n{self.kwh_per_charge_rule()}"
+        self.stop_current_charging_session()
+        return self.kwh_per_charge_rule()
 
     def _charge_if_needed(self, force_recalculate=False):  # noqa: C901
         t = self.t
@@ -681,6 +698,12 @@ class ControlSchedule:
                     off = self.charging_method() == CHARGING_METHOD_OFF
                     charging_rule = f"⛔{t('ui.charge_if_needed.charging_off' if off else 'ui.charge_if_needed.no_charging_modes_active')}"
                     _LOGGER.debug("No charging modes active, not charging")
+            elif self.kwh_per_charge_reached():
+                # the user's own limit (connection_kwh.py) wins over every rule below, the fail-safe included: a plain stop until
+                # the unplug. None of the rules runs, so nothing of them (a solar wait, a session, a wake-up) goes on behind it
+                fail_safe = False
+                charger_amps = [0.0, 0.0, 0.0]
+                charging_rule = self._kwh_limit_stop()
             # the charging loss measurement charges a car that is plugged in: with the charger unplugged it falls to the
             # not-ready branch below like the plan
             elif self.is_calculating_charging_loss() and not charger_unplugged:
@@ -892,11 +915,16 @@ class ControlSchedule:
             self.set_charger_phase_limits(circuit_amps, charger_amps)
             self.error_count = 0  # only errors in a row ask for a reload
         except Exception as err:  # noqa: BLE001
-            self.charger_mode = "error"
-            message = f"Error running charge_if_needed(), setting charger and car to max: {err} {type(err)}"
+            # the fallback charges at the maximum, so the car is not left without power. Not when the kWh per charge limit is known
+            # to be reached: then it stays stopped, and the mode is not "error" (the charger automation starts the charger on it)
+            stopped = self.kwh_per_charge_reached()
+            self.plan_failed = True
+            self.charger_mode = "normal" if stopped else "error"
+            fallback = "the kWh per charge limit is reached, the charger stays stopped" if stopped else "setting charger and car to max"
+            message = f"Error running charge_if_needed(), {fallback}: {err} {type(err)}"
             _LOGGER.exception(message)
             self.persistent_notification(
-                f"Error running charge_if_needed(), setting charger and car to max\nTrying to restart script to fix error in {self.error_count}/3: {err} {type(err)}",
+                f"Error running charge_if_needed(), {fallback}\nTrying to restart script to fix error in {self.error_count}/3: {err} {type(err)}",
                 title=f"{self.title} error",
                 notification_id=f"{self.name}_charge_if_needed_restart_count_error",
             )
@@ -906,6 +934,21 @@ class ControlSchedule:
                 if self._out is not None:
                     self._out.request_reload = True
             self.error_count += 1
+            if stopped:
+                self.solar_phases_decided = self.solar_stop_state_used = self.curtail_used = False
+                self.requested_charger_amps = [0, 0, 0]
+                for step in (
+                    self.stop_charging,
+                    lambda: self.set_charging_rule(self.kwh_per_charge_rule()),
+                    lambda: self.set_charger_phase_limits(self._stop_circuit_amps(), [0.0, 0.0, 0.0]),
+                    self.set_charger_charging_amps,  # 0 A, also when the limits above are what fails
+                    lambda: self.set_charging_rule(self._kwh_limit_stop()),  # closes the session, stops a charger that goes on
+                ):
+                    try:
+                        step()
+                    except Exception:  # noqa: BLE001 - what failed the plan can fail here too: the other steps stand
+                        _LOGGER.exception("A step of the stop at the kWh per charge limit failed")
+                return self.charger_action
             self.publish_charging_limit(self.verify_charge_limit(self.get_max_recommended_charge_limit_battery_level()))
             self.start_charging()
             self.charging_history({"Price": 0.0, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "error": True}, "error")

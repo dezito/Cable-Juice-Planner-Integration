@@ -133,7 +133,9 @@ class Site:
         put first on unknown data), and says so once in the log until a check works again."""
         try:
             urgent = False
-            if self.battery_level() < self.get_min_daily_battery_level():
+            if self.kwh_per_charge_reached():
+                pass  # it charges no more on this connection: it goes ahead of nobody
+            elif self.battery_level() < self.get_min_daily_battery_level():
                 urgent = True
             elif self.is_trip_planned():
                 trip = self.get_trip_date_time()

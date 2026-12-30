@@ -84,6 +84,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "workday_distance_needed_saturday": 50.0,
         "workday_distance_needed_sunday": 50.0,
         "last_charging_hour_before_departure_buffer": 2,
+        # at most this many kWh from the charger's kWh meter from plug-in to unplug; 0 = no limit (engine/control/connection_kwh.py)
+        "max_kwh_per_charge": 0.0,
     },
     "forecast": {
         "entity_ids": {
@@ -243,6 +245,7 @@ OPTION_PATHS: dict[str, str] = {
     "climate_entity_id": "ev_car.entity_ids.climate_entity_id",
     "battery_size": "ev_car.battery_size",
     "last_charging_hour_before_departure_buffer": "ev_car.last_charging_hour_before_departure_buffer",
+    "max_kwh_per_charge": "ev_car.max_kwh_per_charge",
     # home
     "power_consumption_entity_id": "home.entity_ids.power_consumption_entity_id",
     "power_consumption_entity_id_include_powerwall_charging": "home.power_consumption_entity_id_include_powerwall_charging",
@@ -364,7 +367,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "reread_at_plugin",
         "climate_entity_id",
     ],
-    "ev_specs": ["battery_size", "last_charging_hour_before_departure_buffer"],
+    "ev_specs": ["battery_size", "last_charging_hour_before_departure_buffer", "max_kwh_per_charge"],
     "home": [
         "power_consumption_entity_id",
         "ignore_consumption_from_entity_ids",

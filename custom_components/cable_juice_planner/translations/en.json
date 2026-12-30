@@ -125,11 +125,13 @@
         "description": "The battery of the car and how early charging must be done before departure.",
         "data": {
           "battery_size": "Usable battery capacity",
-          "last_charging_hour_before_departure_buffer": "Charging done before departure"
+          "last_charging_hour_before_departure_buffer": "Charging done before departure",
+          "max_kwh_per_charge": "Maximum kWh per charge"
         },
         "data_description": {
           "battery_size": "Usable battery capacity; verify via OBD2",
-          "last_charging_hour_before_departure_buffer": "Hours before departure when charging must be completed. If energy is missing, additional charging will be scheduled."
+          "last_charging_hour_before_departure_buffer": "Hours before departure when charging must be completed. If energy is missing, additional charging will be scheduled.",
+          "max_kwh_per_charge": "The most kWh the charger may deliver from when the car is plugged in until it is unplugged. 0 = no limit. The plan picks the cheapest hours within what is left. When the limit is reached, all charging stops, also manual charging and solar charging. The charging loss is included, and the charger can deliver a little more than the limit before it stops."
         }
       },
       "home": {
@@ -702,6 +704,36 @@
           "offgrid_limit": "The most current per phase (A) the cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. While the grid-available sensor is off, the cars may draw at most this when it is lower than the main fuse, less the margin. The house is not measured then (the phase sensors are on the grid side), so it is not subtracted again. 0 = no island limit. The plan for the coming hours is not changed, only what the cars draw now. Used by the whole grid connection."
         }
       },
+      "site_suggested": {
+        "title": "Shared grid connection",
+        "description": "Load balancing between several cars: the cars are planned by priority, so together they never use more current per phase than the main fuse. A car with lower priority charges with fewer amps or in other hours.\n\n**Suggestion:** the phase sensors below are filled in from **{device}**, which was recognised as the reader of the house's electricity meter:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nNothing is saved until you submit the page. If this is not the meter of the whole house, change or clear all three.\n\n**Try every phase:** turn on a large load, such as an oven or a kettle, on each phase in turn and see that the right sensor rises. Never use a sensor that stays at 0: some meters don't measure every phase. The sensors must measure the whole house: the main fuse is the supply fuse of the house, and if it blows because a sensor misses part of the load, the house has no power until an electrician comes.\n\nCurrent (A) is safer than power (W, kW), especially with motors and heat pumps. If the sensors show power, look on the device's page for current sensors you can enable.",
+        "data": {
+          "fuse_l1": "Main fuse L1",
+          "fuse_l2": "Main fuse L2",
+          "fuse_l3": "Main fuse L3",
+          "margin": "Safety margin",
+          "voltage": "Grid voltage",
+          "phase_l1_entity_id": "Current/power L1",
+          "phase_l2_entity_id": "Current/power L2",
+          "phase_l3_entity_id": "Current/power L3",
+          "urgent_trip_hours": "Trip soon",
+          "grid_available_entity_id": "Grid available (island operation)",
+          "offgrid_limit": "Island limit"
+        },
+        "data_description": {
+          "fuse_l1": "The main fuse (or the limit the cars may use together) per phase.",
+          "fuse_l2": "The main fuse (or the limit the cars may use together) per phase.",
+          "fuse_l3": "The main fuse (or the limit the cars may use together) per phase.",
+          "margin": "Subtracted from the fuse to leave room for short peaks.",
+          "voltage": "Used when the phase sensors measure power (W, kW …) or apparent power (VA, kVA …) instead of current (A).",
+          "phase_l1_entity_id": "Optional: measured current (A or mA), power (W, kW, mW, MW or GW) or apparent power (VA, kVA or mVA) per phase of the whole house (e.g. a HAN/P1 meter). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) can't be used: it doesn't show the current right now. With all three the house consumption is subtracted. Without them the fuse is a fixed budget for the cars, and each car's charging power sensor shows what it really draws. Either way an overloaded phase limits the last car at once.",
+          "phase_l2_entity_id": "Optional: measured current (A or mA), power (W, kW, mW, MW or GW) or apparent power (VA, kVA or mVA) per phase of the whole house (e.g. a HAN/P1 meter). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) can't be used: it doesn't show the current right now. With all three the house consumption is subtracted. Without them the fuse is a fixed budget for the cars, and each car's charging power sensor shows what it really draws. Either way an overloaded phase limits the last car at once.",
+          "phase_l3_entity_id": "Optional: measured current (A or mA), power (W, kW, mW, MW or GW) or apparent power (VA, kVA or mVA) per phase of the whole house (e.g. a HAN/P1 meter). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) can't be used: it doesn't show the current right now. With all three the house consumption is subtracted. Without them the fuse is a fixed budget for the cars, and each car's charging power sensor shows what it really draws. Either way an overloaded phase limits the last car at once.",
+          "urgent_trip_hours": "A planned trip within this many hours gives the car precedence.",
+          "grid_available_entity_id": "Optional: a binary sensor that is on while the grid is there and off when it is gone (a template sensor can turn a fault or off-grid sensor around). Only an explicit off counts as island operation: unavailable or unknown changes nothing.",
+          "offgrid_limit": "The most current per phase (A) the cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. While the grid-available sensor is off, the cars may draw at most this when it is lower than the main fuse, less the margin. The house is not measured then (the phase sensors are on the grid side), so it is not subtracted again. 0 = no island limit. The plan for the coming hours is not changed, only what the cars draw now. Used by the whole grid connection."
+        }
+      },
       "site_battmind": {
         "title": "Shared grid connection",
         "description": "BattMind's **Main fuse** protects the main fuse, so this grid connection uses its fuses, margin, voltage and phase sensors. Change them in the settings of BattMind's Main fuse. This grid connection keeps values of its own for them, also while they are hidden here, and uses them again when BattMind's Main fuse is disabled, deleted or no longer protects the main fuse. A grid connection added while BattMind protects the main fuse takes BattMind's values of that moment as its own.",
@@ -990,11 +1022,13 @@
         "description": "The battery of the car and how early charging must be done before departure.",
         "data": {
           "battery_size": "Usable battery capacity",
-          "last_charging_hour_before_departure_buffer": "Charging done before departure"
+          "last_charging_hour_before_departure_buffer": "Charging done before departure",
+          "max_kwh_per_charge": "Maximum kWh per charge"
         },
         "data_description": {
           "battery_size": "Usable battery capacity; verify via OBD2",
-          "last_charging_hour_before_departure_buffer": "Hours before departure when charging must be completed. If energy is missing, additional charging will be scheduled."
+          "last_charging_hour_before_departure_buffer": "Hours before departure when charging must be completed. If energy is missing, additional charging will be scheduled.",
+          "max_kwh_per_charge": "The most kWh the charger may deliver from when the car is plugged in until it is unplugged. 0 = no limit. The plan picks the cheapest hours within what is left. When the limit is reached, all charging stops, also manual charging and solar charging. The charging loss is included, and the charger can deliver a little more than the limit before it stops."
         }
       },
       "home": {
@@ -1505,6 +1539,36 @@
       "site": {
         "title": "Shared grid connection",
         "description": "Load balancing between several cars: the cars are planned by priority, so together they never use more current per phase than the main fuse. A car with lower priority charges with fewer amps or in other hours.",
+        "data": {
+          "fuse_l1": "Main fuse L1",
+          "fuse_l2": "Main fuse L2",
+          "fuse_l3": "Main fuse L3",
+          "margin": "Safety margin",
+          "voltage": "Grid voltage",
+          "phase_l1_entity_id": "Current/power L1",
+          "phase_l2_entity_id": "Current/power L2",
+          "phase_l3_entity_id": "Current/power L3",
+          "urgent_trip_hours": "Trip soon",
+          "grid_available_entity_id": "Grid available (island operation)",
+          "offgrid_limit": "Island limit"
+        },
+        "data_description": {
+          "fuse_l1": "The main fuse (or the limit the cars may use together) per phase.",
+          "fuse_l2": "The main fuse (or the limit the cars may use together) per phase.",
+          "fuse_l3": "The main fuse (or the limit the cars may use together) per phase.",
+          "margin": "Subtracted from the fuse to leave room for short peaks.",
+          "voltage": "Used when the phase sensors measure power (W, kW …) or apparent power (VA, kVA …) instead of current (A).",
+          "phase_l1_entity_id": "Optional: measured current (A or mA), power (W, kW, mW, MW or GW) or apparent power (VA, kVA or mVA) per phase of the whole house (e.g. a HAN/P1 meter). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) can't be used: it doesn't show the current right now. With all three the house consumption is subtracted. Without them the fuse is a fixed budget for the cars, and each car's charging power sensor shows what it really draws. Either way an overloaded phase limits the last car at once.",
+          "phase_l2_entity_id": "Optional: measured current (A or mA), power (W, kW, mW, MW or GW) or apparent power (VA, kVA or mVA) per phase of the whole house (e.g. a HAN/P1 meter). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) can't be used: it doesn't show the current right now. With all three the house consumption is subtracted. Without them the fuse is a fixed budget for the cars, and each car's charging power sensor shows what it really draws. Either way an overloaded phase limits the last car at once.",
+          "phase_l3_entity_id": "Optional: measured current (A or mA), power (W, kW, mW, MW or GW) or apparent power (VA, kVA or mVA) per phase of the whole house (e.g. a HAN/P1 meter). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) can't be used: it doesn't show the current right now. With all three the house consumption is subtracted. Without them the fuse is a fixed budget for the cars, and each car's charging power sensor shows what it really draws. Either way an overloaded phase limits the last car at once.",
+          "urgent_trip_hours": "A planned trip within this many hours gives the car precedence.",
+          "grid_available_entity_id": "Optional: a binary sensor that is on while the grid is there and off when it is gone (a template sensor can turn a fault or off-grid sensor around). Only an explicit off counts as island operation: unavailable or unknown changes nothing.",
+          "offgrid_limit": "The most current per phase (A) the cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. While the grid-available sensor is off, the cars may draw at most this when it is lower than the main fuse, less the margin. The house is not measured then (the phase sensors are on the grid side), so it is not subtracted again. 0 = no island limit. The plan for the coming hours is not changed, only what the cars draw now. Used by the whole grid connection."
+        }
+      },
+      "site_suggested": {
+        "title": "Shared grid connection",
+        "description": "Load balancing between several cars: the cars are planned by priority, so together they never use more current per phase than the main fuse. A car with lower priority charges with fewer amps or in other hours.\n\n**Suggestion:** no phase sensors are chosen. **{device}** was recognised as the reader of the house's electricity meter and has a sensor for each phase:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nThe fields below stay empty until you choose the sensors yourself.\n\n**Try every phase:** turn on a large load, such as an oven or a kettle, on each phase in turn and see that the right sensor rises. Never use a sensor that stays at 0: some meters don't measure every phase. The sensors must measure the whole house: the main fuse is the supply fuse of the house, and if it blows because a sensor misses part of the load, the house has no power until an electrician comes.\n\nCurrent (A) is safer than power (W, kW), especially with motors and heat pumps. If the sensors show power, look on the device's page for current sensors you can enable.",
         "data": {
           "fuse_l1": "Main fuse L1",
           "fuse_l2": "Main fuse L2",

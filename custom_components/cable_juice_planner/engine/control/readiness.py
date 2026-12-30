@@ -19,6 +19,7 @@ import math
 from collections.abc import Callable
 
 from ...const import (
+    CHARGING_METHOD_ALWAYS,
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_PLUGGED_UNKNOWN_STATUS,
@@ -30,6 +31,7 @@ from ...const import (
 from ...utils.helpers import reset_time_to_hour, to_datetime
 from ...utils.power import power_to_w
 from ..soc_power import virtual_slowest_known_kw, virtual_usual_ends
+from .connection_kwh import kwh_per_charge_limit
 from .schedule import NOT_FOLLOWING_AFTER_TEST
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,6 +68,8 @@ CAR_STOPPED = "car_stopped"
 SLOW = "slow"
 REASON_HOURS = "hours"
 REASON_LIMIT = "limit"
+# the kWh per charge limit left the plan less than the departure needs (planner/kwh_limit.py)
+REASON_KWH = "kwh_limit"
 WORK = "work"
 TRIP = "trip"
 
@@ -116,6 +120,9 @@ class ControlReadiness:
             "limit": round(cap),
             "over": max(round(over), 1) if at_limit else 0,
         }
+        if (kwh_limit := self.kwh_limit_holds_back(ctx.charging_plan, departure)) is not None:
+            # more hours, or a higher charge limit, would not help
+            plan_day["departure_shortfall"].update(reason=REASON_KWH, over=0, **kwh_limit)
         if self._site().get("house_unknown"):  # kept with the plan: the meter can report before the plan is made again
             plan_day["departure_shortfall"]["house_unknown"] = True
 
@@ -217,7 +224,10 @@ class ControlReadiness:
             _LOGGER.exception("Departure readiness notification failed")
 
     def _notify_departure_readiness(self) -> None:
-        if self.plan_disabled():  # Always charge and Do not charge: no plan, nothing to tell about a departure
+        # Always charge and Do not charge: no plan, nothing to tell about a departure. Except what the kWh per charge limit
+        # keeps Always charge from
+        always_limited = self.charging_method() == CHARGING_METHOD_ALWAYS and self.kwh_per_charge_budget() is not None
+        if self.plan_disabled() and not always_limited:
             return
         now = self.now()
         self._forget_departure_notices(now)
@@ -236,6 +246,10 @@ class ControlReadiness:
         plan = getattr(self, "charging_plan", None) or {}
         days = [plan[day] for day in sorted(key for key in plan if isinstance(key, int)) if isinstance(plan[day], dict)]
         horizon = now + datetime.timedelta(hours=DEPARTURE_NOTICE_HOURS)
+        if always_limited:
+            if (shortfall := self._always_kwh_shortfall(self._departures(now, days, horizon), level)) is not None:
+                self._notify_not_ready(now, shortfall)
+            return
         shortfalls = [
             shortfall for day in days
             if isinstance(shortfall := day.get("departure_shortfall"), dict)
@@ -255,6 +269,22 @@ class ControlReadiness:
         self._notify_plug_in(now, departures)
         self._notify_while_charging(now, days, departures, level)
         self._notify_car_limit_at_plug_in(now, days, departures, level)
+
+    def _always_kwh_shortfall(self, departures: list[tuple[dict, str, datetime.datetime]], level: float) -> dict | None:
+        """Always charge has no plan to record a shortfall: what the kWh per charge limit leaves for the next departure, from the
+        level now. Only up to what Always charge would charge to without it."""
+        if not departures:
+            return None
+        plan_day, kind, departure = departures[0]
+        need = min(self._needed_level(plan_day, kind), self._plan_cap(plan_day))
+        left = self.kwh_per_charge_budget()
+        missing = need - level - self.kwh_to_percentage(left, include_charging_loss=True)
+        if missing < MIN_SHORTFALL_PERCENT:
+            return None
+        return {
+            "set_departure": departure, "kind": kind, "missing": round(missing, 1), "reason": REASON_KWH,
+            "limit_kwh": round(kwh_per_charge_limit(self.config), 2), "left_kwh": round(left, 2),
+        }
 
     def _departures(self, now: datetime.datetime, days: list[dict], horizon: datetime.datetime) -> list[tuple[dict, str, datetime.datetime]]:
         """(plan day, kind, departure as set) of the departures after now and within the horizon, the first first."""
@@ -281,7 +311,10 @@ class ControlReadiness:
             return
         t = self.t
         plan_action = {"action": "URI", "title": t("ui.notify_departure.action_plan"), "uri": f"entityId:{self.own_entity_id('sensor', 'current_charging_rule')}"}
-        if shortfall["reason"] == REASON_LIMIT:
+        if shortfall["reason"] == REASON_KWH:
+            reason = t("ui.notify_departure.reason_kwh_limit", limit=f"{shortfall['limit_kwh']:g}", left=f"{shortfall['left_kwh']:g}")
+            action = plan_action  # the limit is an option of the entry: no entity to open
+        elif shortfall["reason"] == REASON_LIMIT:
             reason = t("ui.notify_departure.reason_limit", limit=shortfall["limit"], over=shortfall["over"])
             # at 100 % (a trip above the max recommended limit) there is no limit left to raise
             action = plan_action if shortfall["limit"] >= 100 else {
@@ -357,7 +390,8 @@ class ControlReadiness:
         """A planned slot before the next departure charges now, the car is below what the departure needs, and the car
         does not follow the plan. The car's limit and a car that stops need its integration; slow charging is also checked
         for a car without one (its level is counted from the charger meter)."""
-        if not departures or not self._plan_in_charge() or self._after_a_set_departure(now, days):
+        # stopped by the kWh per charge limit on purpose: the car follows (connection_kwh.py)
+        if not departures or not self._plan_in_charge() or self._after_a_set_departure(now, days) or self.kwh_per_charge_reached():
             self._readiness_seen.clear()
             return
         plan_day, kind, departure = departures[0]

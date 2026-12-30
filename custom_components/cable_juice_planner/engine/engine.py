@@ -330,6 +330,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             _LOGGER.exception("Cable Juice Planner job %s failed", getattr(func, "__name__", func))
             result.error = err
         finally:
+            self.note_charging_offered()  # (control/connection_kwh.py)
             for key in self._changed_sensors:
                 result.states[key] = self.sensor_states.get(key)
                 result.attributes[key] = dict(self.sensor_attrs.get(key, {}))
@@ -376,6 +377,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "charger_meter": self.charger_meter_state(),
             "charger_plugged": self.charger_plugged,
             "charger_was_away": self.charger_was_away,
+            "connection_kwh": self.connection_kwh_state(),
             "unbooked_sessions": self.unbooked_sessions_state(),
             "curtailment": self.curtailment_runtime(),
             "live_status": self.live_status_runtime(),

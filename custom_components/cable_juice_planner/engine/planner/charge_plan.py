@@ -384,7 +384,16 @@ class ChargePlan:
             if self.soc_power_learning_enabled():
                 min_charging_kwh = min(min_charging_kwh, max(kwh, 0.0) / 2)
 
-            if kwh > min_charging_kwh:
+            enough = kwh > min_charging_kwh
+            if enough and self.kwh_connections is not None:
+                # the kWh per charge limit: what is left of it, or nothing (kwh_limit.py)
+                asked = min(kwh, kwhNeeded * kwh_ratio)
+                room = self.kwh_limit_room(charging_plan, chargeHours, hour, asked)
+                if room < asked:
+                    kwh = room
+                    enough = kwh > 0.0
+
+            if enough:
                 if hour not in chargeHours:
                     chargeHours[hour] = {
                         "Cost": 0.0,

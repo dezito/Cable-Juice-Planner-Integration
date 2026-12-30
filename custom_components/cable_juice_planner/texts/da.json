@@ -183,7 +183,9 @@
       "solar_production_title": "Overskydende solproduktion tilgængelig",
       "no_solar_production": "Ingen overskydende solproduktion tilgængelig",
       "last_scheduled": "Sidst planlagt",
-      "no_data": "Ingen data"
+      "no_data": "Ingen data",
+      "kwh_limit": "Grænsen for kWh pr. opladning: bilen kan højst få {left} kWh, før den kører næste gang. Det er {cut} kWh mindre, end planen ellers ville lade. De billigste timer er valgt.",
+      "kwh_limit_uncounted": "Grænsen for kWh pr. opladning kan ikke holdes lige nu: ladningen kan ikke tælles, fordi laderens kWh-måler ikke kan aflæses, eller laderen ikke viser, at bilen er sat til. Bilen lades som uden en grænse."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Husbatteri {powerwall_battery_level}% lader ikke, selvom batteriniveauet er <{powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "Ikke flere soltest i dag: de mislykkede må højst købe {kwh} kWh om dagen",
       "local_energy_charging_not_needed": "Solcelle lader ikke, batteri over {percentage}%",
       "not_charging": "Lader ikke",
-      "error_charging_max": "Fejl: planlægningen mislykkedes, lader med maksimal effekt"
+      "error_charging_max": "Fejl: planlægningen mislykkedes, lader med maksimal effekt",
+      "kwh_limit_reached": "Stoppet: grænsen på {limit} kWh pr. opladning er nået ({charged} kWh ladet)"
     },
     "notify_set_battery_level": {
       "action": "Sæt batteriniveau",
@@ -286,7 +289,8 @@
       "car_stopped": "Afgang {departure}: bilen stoppede opladningen ved {level} %, men der skal bruges {needed} %.",
       "slow": "Afgang {departure}: lader med {actual} kW i stedet for de planlagte {planned} kW. Med den fart mangler der ca. {missing} %.",
       "action_car_limit": "Ret bilens ladegrænse",
-      "no_limit_steps": "Laderautomationen har intet trin, der sætter ladegrænsen i bilen: tilføj et, eller hæv grænsen i bilen."
+      "no_limit_steps": "Laderautomationen har intet trin, der sætter ladegrænsen i bilen: tilføj et, eller hæv grænsen i bilen.",
+      "reason_kwh_limit": "Årsagen er grænsen på {limit} kWh pr. opladning: der er {left} kWh tilbage af den."
     },
     "notify_more": {
       "title_charger_offline": "Laderen svarer ikke",
@@ -452,7 +456,8 @@
       "failed": "Beregningen af ladetab mislykkedes",
       "failed_title": "Fejl",
       "meter_changed": "Laderens kWh-måler er skiftet. Start beregningen igen.",
-      "other_charger": "Ladetabet m\u00e5les kun p\u00e5 bilens standardlader. Start beregningen, n\u00e5r bilen er p\u00e5 den."
+      "other_charger": "Ladetabet m\u00e5les kun p\u00e5 bilens standardlader. Start beregningen, n\u00e5r bilen er p\u00e5 den.",
+      "kwh_limit": "Grænsen for kWh pr. opladning er nået, så bilen blev ikke ladet færdig. Sæt grænsen op, eller slå den fra, og start beregningen igen."
     },
     "site": {
       "limited": "Lastfordeling: {amps} A på {phases} fase(r)",

@@ -64,6 +64,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[🎯 Smart](docs/rules/smart.md):** charge to the max recommended level in the cheapest hours before the next departure (the work plan's on work days, 07:00 on days off, or a trip)
 - **[📅 Optimal weekly charging](docs/rules/weekly.md):** the daily need in the day's cheapest hours, the rest in the week's cheapest
 - **[🧳 Trip](docs/rules/trip.md):** charge to a percentage or a number of km before a departure
+- **[⚡ Maximum kWh per charge](docs/rules/kwh-per-charge.md):** an optional limit on the kWh the charger delivers from plug-in to unplug; the plan takes only what is left and every rule stops when it is reached
 - **[🔌 Manual charging](docs/rules/manual-forced.md)** and **[🪫 forced charging below the daily battery level](docs/rules/manual-forced.md#-forced-charging-below-the-daily-battery-level)**
 - **[💸 Cheap and very cheap power](docs/rules/cheap-power.md):** charge higher when the power is cheap
 - **[💯 Full charge every X days](docs/rules/full-charge.md):** for LFP batteries that need a periodic 100 % charge

@@ -115,6 +115,8 @@ integration (virtual EV).
 - **Charge limit:** the car's current limit. The wanted limit is published as `sensor.cjp_<prefix>_charging_limit`.
 - **Climate:** needed for preheating.
 - **Hours before departure:** when charging must be done before a departure (default 2).
+- **Maximum kWh per charge:** the most the charger may deliver from plug-in to unplug (default 0, no limit).
+  See [Maximum kWh per charge](rules/kwh-per-charge.md).
 
 ### House and home battery
 

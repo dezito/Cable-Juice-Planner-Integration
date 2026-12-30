@@ -183,7 +183,9 @@
       "solar_production_title": "Produzione solare in eccesso disponibile",
       "no_solar_production": "Nessuna produzione solare in eccesso disponibile",
       "last_scheduled": "Ultima pianificazione",
-      "no_data": "Nessun dato"
+      "no_data": "Nessun dato",
+      "kwh_limit": "Limite di kWh per ricarica: l’auto può ricevere al massimo {left} kWh prima di ripartire. Sono {cut} kWh in meno di quanto il piano caricherebbe altrimenti. Sono scelte le ore più economiche.",
+      "kwh_limit_uncounted": "Al momento il limite di kWh per ricarica non può essere rispettato: la ricarica non può essere contata, perché il contatore dei kWh del caricatore non è leggibile o il caricatore non indica che l’auto è collegata. L’auto viene ricaricata come senza limite."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Batteria domestica {powerwall_battery_level}% non in carica, anche se il livello è < {powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "Niente altri test solari oggi: quelli non riusciti possono acquistare al massimo {kwh} kWh al giorno",
       "local_energy_charging_not_needed": "Il solare non ricarica; batteria sopra il {percentage}%",
       "not_charging": "Non si ricarica",
-      "error_charging_max": "Errore: il pianificatore non è riuscito, ricarica a piena potenza"
+      "error_charging_max": "Errore: il pianificatore non è riuscito, ricarica a piena potenza",
+      "kwh_limit_reached": "Fermata: è stato raggiunto il limite di {limit} kWh per ricarica ({charged} kWh caricati)"
     },
     "notify_set_battery_level": {
       "action": "Imposta livello batteria",
@@ -286,7 +289,8 @@
       "car_stopped": "Partenza {departure}: l’auto ha smesso di ricaricarsi al {level} %, ma servono {needed} %.",
       "slow": "Partenza {departure}: ricarica a {actual} kW invece dei {planned} kW pianificati. A questa velocità mancherà circa il {missing} %.",
       "action_car_limit": "Cambia il limite di ricarica dell’auto",
-      "no_limit_steps": "L’automazione del caricatore non ha un passo che imposta il limite di ricarica nell’auto: aggiungine uno, oppure alza il limite nell’auto."
+      "no_limit_steps": "L’automazione del caricatore non ha un passo che imposta il limite di ricarica nell’auto: aggiungine uno, oppure alza il limite nell’auto.",
+      "reason_kwh_limit": "Il motivo è il limite di {limit} kWh per ricarica: ne restano {left} kWh."
     },
     "notify_more": {
       "title_charger_offline": "Il caricatore non risponde",
@@ -452,7 +456,8 @@
       "failed": "Calcolo della perdita di ricarica non riuscito",
       "failed_title": "Errore",
       "meter_changed": "Il contatore kWh del caricatore è cambiato. Avvia di nuovo il calcolo.",
-      "other_charger": "La perdita di ricarica si misura solo sul caricatore predefinito dell’auto. Avvia il calcolo quando l’auto è su di esso."
+      "other_charger": "La perdita di ricarica si misura solo sul caricatore predefinito dell’auto. Avvia il calcolo quando l’auto è su di esso.",
+      "kwh_limit": "È stato raggiunto il limite di kWh per ricarica, quindi l’auto non è stata caricata del tutto. Aumenta il limite o disattivalo e avvia di nuovo il calcolo."
     },
     "site": {
       "limited": "Gestione del carico: {amps} A su {phases} fase/i",

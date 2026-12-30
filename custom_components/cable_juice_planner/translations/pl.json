@@ -125,11 +125,13 @@
         "description": "Bateria auta i jak wcześnie ładowanie ma się zakończyć przed wyjazdem.",
         "data": {
           "battery_size": "Użyteczna pojemność baterii",
-          "last_charging_hour_before_departure_buffer": "Ładowanie zakończone przed wyjazdem"
+          "last_charging_hour_before_departure_buffer": "Ładowanie zakończone przed wyjazdem",
+          "max_kwh_per_charge": "Maksimum kWh na jedno ładowanie"
         },
         "data_description": {
           "battery_size": "Użyteczna pojemność baterii; zweryfikuj przez OBD2",
-          "last_charging_hour_before_departure_buffer": "Liczba godzin przed wyjazdem, kiedy ładowanie musi być zakończone. Jeśli brakuje energii, zostanie zaplanowane dodatkowe ładowanie."
+          "last_charging_hour_before_departure_buffer": "Liczba godzin przed wyjazdem, kiedy ładowanie musi być zakończone. Jeśli brakuje energii, zostanie zaplanowane dodatkowe ładowanie.",
+          "max_kwh_per_charge": "Tyle kWh ładowarka może najwyżej dostarczyć od podłączenia do odłączenia samochodu. 0 = bez limitu. Plan wybiera najtańsze godziny w ramach tego, co zostało. Po osiągnięciu limitu zatrzymuje się każde ładowanie, także ręczne i solarne. Strata ładowania jest wliczona, a ładowarka może dostarczyć trochę więcej niż limit, zanim się zatrzyma."
         }
       },
       "home": {
@@ -702,6 +704,36 @@
           "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
         }
       },
+      "site_suggested": {
+        "title": "Wspólne przyłącze",
+        "description": "Rozdział mocy między kilka aut według priorytetu, aby razem nigdy nie przekroczyły bezpiecznika głównego na fazę.\n\n**Propozycja:** poniższe czujniki faz wypełniono czujnikami urządzenia **{device}**, które rozpoznano jako czytnik licznika energii domu:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nNic nie zostanie zapisane, dopóki nie prześlesz strony. Jeśli to nie jest licznik całego domu, zmień lub wyczyść wszystkie trzy.\n\n**Sprawdź każdą fazę:** włączaj po kolei na każdej fazie duży odbiornik, np. piekarnik lub czajnik, i zobacz, czy rośnie właściwy czujnik. Nigdy nie używaj czujnika, który stale pokazuje 0: niektóre liczniki nie mierzą każdej fazy. Czujniki muszą mierzyć cały dom: bezpiecznik główny to zabezpieczenie przyłącza domu, a jeśli zadziała, bo czujnik pomija część obciążenia, dom nie ma prądu, dopóki nie przyjedzie elektryk.\n\nPrąd (A) jest bezpieczniejszy niż moc (W, kW), zwłaszcza przy silnikach i pompach ciepła. Jeśli czujniki pokazują moc, sprawdź na stronie urządzenia, czy możesz włączyć czujniki prądu.",
+        "data": {
+          "fuse_l1": "Bezpiecznik główny L1",
+          "fuse_l2": "Bezpiecznik główny L2",
+          "fuse_l3": "Bezpiecznik główny L3",
+          "margin": "Margines bezpieczeństwa",
+          "voltage": "Napięcie sieci",
+          "phase_l1_entity_id": "Prąd/moc L1",
+          "phase_l2_entity_id": "Prąd/moc L2",
+          "phase_l3_entity_id": "Prąd/moc L3",
+          "urgent_trip_hours": "Podróż wkrótce",
+          "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
+          "offgrid_limit": "Limit pracy wyspowej"
+        },
+        "data_description": {
+          "fuse_l1": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
+          "fuse_l2": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
+          "fuse_l3": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
+          "margin": "Odejmowany od bezpiecznika.",
+          "voltage": "Gdy czujniki faz mierzą moc (W, kW …) lub moc pozorną (VA, kVA …) zamiast prądu (A).",
+          "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
+          "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
+          "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
+        }
+      },
       "site_battmind": {
         "title": "Wspólne przyłącze",
         "description": "**Zabezpieczenie główne** BattMind chroni bezpiecznik główny, więc to przyłącze używa jego bezpieczników, zapasu, napięcia i czujników faz. Zmień je w ustawieniach Zabezpieczenia głównego BattMind. Przyłącze zachowuje własne wartości tych ustawień, także gdy są tu ukryte, i znów ich używa, gdy Zabezpieczenie główne BattMind zostanie wyłączone, usunięte lub przestanie chronić bezpiecznik główny. Przyłącze dodane, gdy BattMind chroni bezpiecznik główny, przyjmuje wartości BattMind z tej chwili jako własne.",
@@ -990,11 +1022,13 @@
         "description": "Bateria auta i jak wcześnie ładowanie ma się zakończyć przed wyjazdem.",
         "data": {
           "battery_size": "Użyteczna pojemność baterii",
-          "last_charging_hour_before_departure_buffer": "Ładowanie zakończone przed wyjazdem"
+          "last_charging_hour_before_departure_buffer": "Ładowanie zakończone przed wyjazdem",
+          "max_kwh_per_charge": "Maksimum kWh na jedno ładowanie"
         },
         "data_description": {
           "battery_size": "Użyteczna pojemność baterii; zweryfikuj przez OBD2",
-          "last_charging_hour_before_departure_buffer": "Liczba godzin przed wyjazdem, kiedy ładowanie musi być zakończone. Jeśli brakuje energii, zostanie zaplanowane dodatkowe ładowanie."
+          "last_charging_hour_before_departure_buffer": "Liczba godzin przed wyjazdem, kiedy ładowanie musi być zakończone. Jeśli brakuje energii, zostanie zaplanowane dodatkowe ładowanie.",
+          "max_kwh_per_charge": "Tyle kWh ładowarka może najwyżej dostarczyć od podłączenia do odłączenia samochodu. 0 = bez limitu. Plan wybiera najtańsze godziny w ramach tego, co zostało. Po osiągnięciu limitu zatrzymuje się każde ładowanie, także ręczne i solarne. Strata ładowania jest wliczona, a ładowarka może dostarczyć trochę więcej niż limit, zanim się zatrzyma."
         }
       },
       "home": {
@@ -1505,6 +1539,36 @@
       "site": {
         "title": "Wspólne przyłącze",
         "description": "Rozdział mocy między kilka aut według priorytetu, aby razem nigdy nie przekroczyły bezpiecznika głównego na fazę.",
+        "data": {
+          "fuse_l1": "Bezpiecznik główny L1",
+          "fuse_l2": "Bezpiecznik główny L2",
+          "fuse_l3": "Bezpiecznik główny L3",
+          "margin": "Margines bezpieczeństwa",
+          "voltage": "Napięcie sieci",
+          "phase_l1_entity_id": "Prąd/moc L1",
+          "phase_l2_entity_id": "Prąd/moc L2",
+          "phase_l3_entity_id": "Prąd/moc L3",
+          "urgent_trip_hours": "Podróż wkrótce",
+          "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
+          "offgrid_limit": "Limit pracy wyspowej"
+        },
+        "data_description": {
+          "fuse_l1": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
+          "fuse_l2": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
+          "fuse_l3": "Bezpiecznik główny (lub wspólny limit aut) na fazę.",
+          "margin": "Odejmowany od bezpiecznika.",
+          "voltage": "Gdy czujniki faz mierzą moc (W, kW …) lub moc pozorną (VA, kVA …) zamiast prądu (A).",
+          "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
+          "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
+          "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
+        }
+      },
+      "site_suggested": {
+        "title": "Wspólne przyłącze",
+        "description": "Rozdział mocy między kilka aut według priorytetu, aby razem nigdy nie przekroczyły bezpiecznika głównego na fazę.\n\n**Propozycja:** nie wybrano czujników faz. **{device}** rozpoznano jako czytnik licznika energii domu; ma on czujnik dla każdej fazy:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nPoniższe pola pozostaną puste, dopóki sam nie wybierzesz czujników.\n\n**Sprawdź każdą fazę:** włączaj po kolei na każdej fazie duży odbiornik, np. piekarnik lub czajnik, i zobacz, czy rośnie właściwy czujnik. Nigdy nie używaj czujnika, który stale pokazuje 0: niektóre liczniki nie mierzą każdej fazy. Czujniki muszą mierzyć cały dom: bezpiecznik główny to zabezpieczenie przyłącza domu, a jeśli zadziała, bo czujnik pomija część obciążenia, dom nie ma prądu, dopóki nie przyjedzie elektryk.\n\nPrąd (A) jest bezpieczniejszy niż moc (W, kW), zwłaszcza przy silnikach i pompach ciepła. Jeśli czujniki pokazują moc, sprawdź na stronie urządzenia, czy możesz włączyć czujniki prądu.",
         "data": {
           "fuse_l1": "Bezpiecznik główny L1",
           "fuse_l2": "Bezpiecznik główny L2",

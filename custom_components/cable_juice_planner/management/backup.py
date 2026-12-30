@@ -178,6 +178,11 @@ async def async_restore_databases(storage: CJPStorage, backup: dict[str, Any]) -
     restored = []
     for name, raw in (backup.get("databases") or {}).items():
         if name in DB_NAMES and raw is not None:
+            if name == "runtime" and isinstance(raw, dict):
+                # what the charger delivered since the plug-in is of the car that is plugged in now, not of the backup's
+                # (the kWh per charge limit: an old count would stop a car that has not charged)
+                current = (await storage.async_load_raw()).get("runtime")
+                raw = {**raw, "connection_kwh": current.get("connection_kwh") if isinstance(current, dict) else None}
             await storage.async_save(name, raw)
             restored.append(name)
     return sorted(restored)

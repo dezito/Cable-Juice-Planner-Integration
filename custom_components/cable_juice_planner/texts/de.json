@@ -183,7 +183,9 @@
       "solar_production_title": "Überschüssige Solarproduktion verfügbar",
       "no_solar_production": "Keine überschüssige Solarproduktion verfügbar",
       "last_scheduled": "Zuletzt geplant",
-      "no_data": "Keine Daten"
+      "no_data": "Keine Daten",
+      "kwh_limit": "Limit für kWh pro Ladevorgang: Das Auto kann höchstens {left} kWh bekommen, bevor es das nächste Mal fährt. Das sind {cut} kWh weniger, als der Plan sonst laden würde. Die günstigsten Stunden sind ausgewählt.",
+      "kwh_limit_uncounted": "Das Limit für kWh pro Ladevorgang kann gerade nicht eingehalten werden: Die Ladung kann nicht gezählt werden, weil der kWh-Zähler der Ladestation nicht lesbar ist oder die Ladestation nicht anzeigt, dass das Auto angesteckt ist. Das Auto wird wie ohne Limit geladen."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Hausbatterie {powerwall_battery_level}% lädt nicht, obwohl < {powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "Keine weiteren Solartests heute: die fehlgeschlagenen dürfen höchstens {kwh} kWh pro Tag zukaufen",
       "local_energy_charging_not_needed": "Kein Solar-Laden, Akku über {percentage}%",
       "not_charging": "Kein Laden",
-      "error_charging_max": "Fehler: Planung fehlgeschlagen, lädt mit Maximalleistung"
+      "error_charging_max": "Fehler: Planung fehlgeschlagen, lädt mit Maximalleistung",
+      "kwh_limit_reached": "Gestoppt: Das Limit von {limit} kWh pro Ladevorgang ist erreicht ({charged} kWh geladen)"
     },
     "notify_set_battery_level": {
       "action": "Akkustand setzen",
@@ -286,7 +289,8 @@
       "car_stopped": "Abfahrt {departure}: das Auto hat das Laden bei {level} % beendet, benötigt werden aber {needed} %.",
       "slow": "Abfahrt {departure}: es wird mit {actual} kW statt der geplanten {planned} kW geladen. Bei diesem Tempo fehlen ca. {missing} %.",
       "action_car_limit": "Ladelimit des Autos ändern",
-      "no_limit_steps": "Die Laderautomation hat keinen Schritt, der das Ladelimit im Auto setzt: füge einen hinzu oder erhöhe das Limit im Auto."
+      "no_limit_steps": "Die Laderautomation hat keinen Schritt, der das Ladelimit im Auto setzt: füge einen hinzu oder erhöhe das Limit im Auto.",
+      "reason_kwh_limit": "Der Grund ist das Limit von {limit} kWh pro Ladevorgang: Davon sind noch {left} kWh übrig."
     },
     "notify_more": {
       "title_charger_offline": "Ladegerät antwortet nicht",
@@ -452,7 +456,8 @@
       "failed": "Berechnung des Ladeverlusts fehlgeschlagen",
       "failed_title": "Fehler",
       "meter_changed": "Der kWh-Zähler der Wallbox wurde gewechselt. Starte die Berechnung erneut.",
-      "other_charger": "Der Ladeverlust wird nur an der Standard-Ladestation des Fahrzeugs gemessen. Starte die Berechnung, wenn das Fahrzeug dort ist."
+      "other_charger": "Der Ladeverlust wird nur an der Standard-Ladestation des Fahrzeugs gemessen. Starte die Berechnung, wenn das Fahrzeug dort ist.",
+      "kwh_limit": "Das Limit für kWh pro Ladevorgang ist erreicht, daher wurde das Auto nicht fertig geladen. Erhöhe das Limit oder schalte es aus und starte die Berechnung erneut."
     },
     "site": {
       "limited": "Lastverteilung: {amps} A auf {phases} Phase(n)",

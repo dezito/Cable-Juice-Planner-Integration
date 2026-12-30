@@ -226,7 +226,13 @@ class ChargerMeterSource:
             price = entry.get("unit")
             if not _finite(price) or price == 0:
                 # an entry's unit of 0 is "no price known" (a failed or unpriced hour), not free charging
-                price = self._highest_buy_price(start, now)
+                try:
+                    price = self._highest_buy_price(start, now)
+                except Exception as err:  # noqa: BLE001
+                    if not allow_unpriced:
+                        raise
+                    log("Could not look up a price for the session of %s: %s %s", start, err, type(err))
+                    price = None  # the last try: the kWh are known and are kept without a price
             if not _finite(price):
                 if not allow_unpriced:
                     # no price at all: nothing is booked (not a cost of 0, which would look like free charging)

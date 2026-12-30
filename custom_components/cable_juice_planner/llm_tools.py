@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import llm_state
 from .const import CHARGER_ACTION_STATES, DOMAIN, is_car_entry
 from .coordinator import CJPCoordinator
+from .engine.control.connection_kwh import kwh_per_charge_limit
 from .engine.economy import ECONOMY_MONTHS
 from .engine.planner.lookup import FAILED
 
@@ -284,6 +285,29 @@ def _recent_changes(coordinator: CJPCoordinator) -> list[dict[str, Any]]:
         return []
 
 
+def _kwh_per_charge(coordinator: CJPCoordinator) -> dict[str, Any] | None:
+    """The kWh per charge limit and its count on this connection; None without a limit (the answer is then as it was).
+    counted_kwh and left_kwh are None when no count is running: never a 0 that was not counted. A guest's car, or another one, on
+    the charger is not under this car's limit: nothing is told of the count then (asked of the coordinator, as _charger_view does:
+    outside a job the engine does not know)."""
+    engine = getattr(coordinator, "engine", None)
+    if engine is None:
+        return None
+    limit = kwh_per_charge_limit(engine.config)
+    if limit <= 0.0:
+        return None
+    if _charger_view(coordinator) is not None:
+        return {"limit_kwh": round(limit, 2), "counted_kwh": None, "left_kwh": None, "reached": None}
+    counted = engine.kwh_per_charge_counted()
+    left = engine.kwh_per_charge_left()
+    return {
+        "limit_kwh": round(limit, 2),
+        "counted_kwh": None if counted is None else round(counted, 2),
+        "left_kwh": None if left is None else round(left, 2),
+        "reached": engine.kwh_per_charge_reached(),
+    }
+
+
 def _status(coordinator: CJPCoordinator, now: datetime.datetime) -> dict[str, Any]:
     lookup = _lookup_of(coordinator)
     fresh = _freshness(lookup, now)
@@ -294,6 +318,8 @@ def _status(coordinator: CJPCoordinator, now: datetime.datetime) -> dict[str, An
     answer: dict[str, Any] = {"car": _car_name(coordinator), "plan": fresh, "currency": (lookup or {}).get("currency")}
     if (changes := _recent_changes(coordinator)):
         answer["recent_changes"] = changes
+    if (kwh_limit := _kwh_per_charge(coordinator)) is not None:
+        answer["kwh_per_charge"] = kwh_limit
     answer["battery"] = _battery_answer(lookup, fresh)
     answer["departures"] = _departures_answer(lookup, now, withheld)
     if (blocked := _charger_view(coordinator)) is not None:

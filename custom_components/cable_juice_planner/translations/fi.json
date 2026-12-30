@@ -125,11 +125,13 @@
         "description": "Auton akku ja se, kuinka aikaisin lataus on oltava valmis ennen lähtöä.",
         "data": {
           "battery_size": "Akun käytettävissä oleva kapasiteetti",
-          "last_charging_hour_before_departure_buffer": "Lataus valmis ennen lähtöä"
+          "last_charging_hour_before_departure_buffer": "Lataus valmis ennen lähtöä",
+          "max_kwh_per_charge": "Enimmäis-kWh latauskertaa kohden"
         },
         "data_description": {
           "battery_size": "Akun todellinen käytettävissä oleva kapasiteetti; varmista OBD2:n kautta",
-          "last_charging_hour_before_departure_buffer": "Tuntia ennen lähtöä, jolloin latauksen on oltava valmis. Jos energiaa puuttuu, lisälataus ajoitetaan."
+          "last_charging_hour_before_departure_buffer": "Tuntia ennen lähtöä, jolloin latauksen on oltava valmis. Jos energiaa puuttuu, lisälataus ajoitetaan.",
+          "max_kwh_per_charge": "Näin monta kWh laturi saa enintään antaa auton kytkemisestä sen irrottamiseen. 0 = ei rajaa. Suunnitelma valitsee halvimmat tunnit jäljellä olevan määrän puitteissa. Kun raja saavutetaan, kaikki lataus pysähtyy, myös manuaalinen lataus ja aurinkolataus. Lataushäviö lasketaan mukaan, ja laturi voi ehtiä antaa hieman rajaa enemmän ennen pysähtymistä."
         }
       },
       "home": {
@@ -702,6 +704,36 @@
           "offgrid_limit": "Suurin virta vaihetta kohden (A), jonka autot saavat vetää verkon ollessa poissa: se, mitä invertterin varalähtö voi antaa, vähennettynä talon omalla tarpeella. Kun verkossa-anturi on pois, autot saavat vetää enintään tämän, kun se on pienempi kuin pääsulake, vähennettynä marginaali. Taloa ei mitata silloin (vaihe-anturit ovat verkon puolella), joten sitä ei vähennetä uudelleen. 0 = ei saarirajaa. Seuraavien tuntien suunnitelmaa ei muuteta, vain se, mitä autot vetävät nyt. Käytetään koko verkkoliitännälle."
         }
       },
+      "site_suggested": {
+        "title": "Yhteinen sähköliittymä",
+        "description": "Kuormanjako useiden autojen välillä: autot suunnitellaan prioriteetin mukaan, joten yhdessä ne eivät koskaan käytä enempää virtaa vaihetta kohden kuin pääsulake. Alemman prioriteetin auto latautuu pienemmällä virralla tai muina tunteina.\n\n**Ehdotus:** alla olevat vaiheanturit on täytetty laitteesta **{device}**, joka tunnistettiin talon sähkömittarin lukijaksi:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nMitään ei tallenneta ennen kuin lähetät sivun. Jos tämä ei ole koko talon mittari, vaihda tai tyhjennä kaikki kolme.\n\n**Kokeile jokaista vaihetta:** kytke vuorotellen jokaiseen vaiheeseen suuri kuorma, esimerkiksi uuni tai vedenkeitin, ja katso, että oikea anturi nousee. Älä koskaan käytä anturia, joka pysyy arvossa 0: jotkin mittarit eivät mittaa kaikkia vaiheita. Anturien on mitattava koko taloa: pääsulake on talon liittymän sulake, ja jos se palaa, koska anturi ei näe osaa kulutuksesta, talo on ilman sähköä, kunnes sähköasentaja tulee.\n\nVirta (A) on turvallisempi kuin teho (W, kW), varsinkin moottorien ja lämpöpumppujen kanssa. Jos anturit näyttävät tehoa, katso laitteen sivulta, voitko ottaa käyttöön virta-antureita.",
+        "data": {
+          "fuse_l1": "Pääsulake L1",
+          "fuse_l2": "Pääsulake L2",
+          "fuse_l3": "Pääsulake L3",
+          "margin": "Turvamarginaali",
+          "voltage": "Verkkojännite",
+          "phase_l1_entity_id": "Virta/teho L1",
+          "phase_l2_entity_id": "Virta/teho L2",
+          "phase_l3_entity_id": "Virta/teho L3",
+          "urgent_trip_hours": "Matka pian",
+          "grid_available_entity_id": "Verkko saatavilla (saarikäyttö)",
+          "offgrid_limit": "Saarikäytön raja"
+        },
+        "data_description": {
+          "fuse_l1": "Pääsulake (tai raja, jonka autot saavat käyttää yhdessä) vaihetta kohden.",
+          "fuse_l2": "Pääsulake (tai raja, jonka autot saavat käyttää yhdessä) vaihetta kohden.",
+          "fuse_l3": "Pääsulake (tai raja, jonka autot saavat käyttää yhdessä) vaihetta kohden.",
+          "margin": "Vähennetään sulakkeesta, jotta jää tilaa lyhyille piikeille.",
+          "voltage": "Käytetään, kun vaihe-anturit mittaavat tehoa (W, kW …) tai näennäistehoa (VA, kVA …) virran (A) sijaan.",
+          "phase_l1_entity_id": "Valinnainen: mitattu virta (A tai mA), teho (W, kW, mW, MW tai GW) tai näennäisteho (VA, kVA tai mVA) per vaihe koko talolle (esim. HAN/P1-mittari). Energiayksikön (Wh, kWh) tai loistehon (var, kvar) anturia ei voi käyttää: se ei näytä virtaa juuri nyt. Kaikilla kolmella talon kulutus vähennetään. Ilman niitä sulake on kiinteä budjetti autoille, ja kunkin auton latausteho-anturi näyttää, mitä se todella vetää. Kummassakin tapauksessa ylikuormittunut vaihe rajoittaa viimeistä autoa heti.",
+          "phase_l2_entity_id": "Valinnainen: mitattu virta (A tai mA), teho (W, kW, mW, MW tai GW) tai näennäisteho (VA, kVA tai mVA) per vaihe koko talolle (esim. HAN/P1-mittari). Energiayksikön (Wh, kWh) tai loistehon (var, kvar) anturia ei voi käyttää: se ei näytä virtaa juuri nyt. Kaikilla kolmella talon kulutus vähennetään. Ilman niitä sulake on kiinteä budjetti autoille, ja kunkin auton latausteho-anturi näyttää, mitä se todella vetää. Kummassakin tapauksessa ylikuormittunut vaihe rajoittaa viimeistä autoa heti.",
+          "phase_l3_entity_id": "Valinnainen: mitattu virta (A tai mA), teho (W, kW, mW, MW tai GW) tai näennäisteho (VA, kVA tai mVA) per vaihe koko talolle (esim. HAN/P1-mittari). Energiayksikön (Wh, kWh) tai loistehon (var, kvar) anturia ei voi käyttää: se ei näytä virtaa juuri nyt. Kaikilla kolmella talon kulutus vähennetään. Ilman niitä sulake on kiinteä budjetti autoille, ja kunkin auton latausteho-anturi näyttää, mitä se todella vetää. Kummassakin tapauksessa ylikuormittunut vaihe rajoittaa viimeistä autoa heti.",
+          "urgent_trip_hours": "Suunniteltu matka tämän määrän tunnin sisällä antaa autolle etusijan.",
+          "grid_available_entity_id": "Valinnainen: binäärianturi, joka on päällä, kun verkko on paikalla, ja pois, kun se on poissa (mallianturi voi kääntää vian tai verkon ulkopuolisen anturin). Vain nimenomainen pois vastaa saarikäyttöä: unavailable tai unknown ei muuta mitään.",
+          "offgrid_limit": "Suurin virta vaihetta kohden (A), jonka autot saavat vetää verkon ollessa poissa: se, mitä invertterin varalähtö voi antaa, vähennettynä talon omalla tarpeella. Kun verkossa-anturi on pois, autot saavat vetää enintään tämän, kun se on pienempi kuin pääsulake, vähennettynä marginaali. Taloa ei mitata silloin (vaihe-anturit ovat verkon puolella), joten sitä ei vähennetä uudelleen. 0 = ei saarirajaa. Seuraavien tuntien suunnitelmaa ei muuteta, vain se, mitä autot vetävät nyt. Käytetään koko verkkoliitännälle."
+        }
+      },
       "site_battmind": {
         "title": "Yhteinen sähköliittymä",
         "description": "BattMindin **Pääsulake** suojaa pääsulaketta, joten tämä verkkoliitäntä käyttää sen sulakkeita, marginaalia, jännitettä ja vaihe-antureita. Muuta ne BattMindin Pääsulake-asetuksissa. Tämä verkkoliitäntä pitää omia arvoja niille, myös silloin kun ne ovat piilossa täällä, ja käyttää niitä taas, kun BattMindin Pääsulake poistetaan käytöstä, poistetaan tai ei enää suojaa pääsulaketta. BattMindin suojatessa pääsulaketta lisätty verkkoliitäntä ottaa silloisen BattMindin arvot omikseen.",
@@ -990,11 +1022,13 @@
         "description": "Auton akku ja se, kuinka aikaisin lataus on oltava valmis ennen lähtöä.",
         "data": {
           "battery_size": "Akun käytettävissä oleva kapasiteetti",
-          "last_charging_hour_before_departure_buffer": "Lataus valmis ennen lähtöä"
+          "last_charging_hour_before_departure_buffer": "Lataus valmis ennen lähtöä",
+          "max_kwh_per_charge": "Enimmäis-kWh latauskertaa kohden"
         },
         "data_description": {
           "battery_size": "Akun todellinen käytettävissä oleva kapasiteetti; varmista OBD2:n kautta",
-          "last_charging_hour_before_departure_buffer": "Tuntia ennen lähtöä, jolloin latauksen on oltava valmis. Jos energiaa puuttuu, lisälataus ajoitetaan."
+          "last_charging_hour_before_departure_buffer": "Tuntia ennen lähtöä, jolloin latauksen on oltava valmis. Jos energiaa puuttuu, lisälataus ajoitetaan.",
+          "max_kwh_per_charge": "Näin monta kWh laturi saa enintään antaa auton kytkemisestä sen irrottamiseen. 0 = ei rajaa. Suunnitelma valitsee halvimmat tunnit jäljellä olevan määrän puitteissa. Kun raja saavutetaan, kaikki lataus pysähtyy, myös manuaalinen lataus ja aurinkolataus. Lataushäviö lasketaan mukaan, ja laturi voi ehtiä antaa hieman rajaa enemmän ennen pysähtymistä."
         }
       },
       "home": {
@@ -1505,6 +1539,36 @@
       "site": {
         "title": "Yhteinen sähköliittymä",
         "description": "Kuormanjako useiden autojen välillä: autot suunnitellaan prioriteetin mukaan, joten yhdessä ne eivät koskaan käytä enempää virtaa vaihetta kohden kuin pääsulake. Alemman prioriteetin auto latautuu pienemmällä virralla tai muina tunteina.",
+        "data": {
+          "fuse_l1": "Pääsulake L1",
+          "fuse_l2": "Pääsulake L2",
+          "fuse_l3": "Pääsulake L3",
+          "margin": "Turvamarginaali",
+          "voltage": "Verkkojännite",
+          "phase_l1_entity_id": "Virta/teho L1",
+          "phase_l2_entity_id": "Virta/teho L2",
+          "phase_l3_entity_id": "Virta/teho L3",
+          "urgent_trip_hours": "Matka pian",
+          "grid_available_entity_id": "Verkko saatavilla (saarikäyttö)",
+          "offgrid_limit": "Saarikäytön raja"
+        },
+        "data_description": {
+          "fuse_l1": "Pääsulake (tai raja, jonka autot saavat käyttää yhdessä) vaihetta kohden.",
+          "fuse_l2": "Pääsulake (tai raja, jonka autot saavat käyttää yhdessä) vaihetta kohden.",
+          "fuse_l3": "Pääsulake (tai raja, jonka autot saavat käyttää yhdessä) vaihetta kohden.",
+          "margin": "Vähennetään sulakkeesta, jotta jää tilaa lyhyille piikeille.",
+          "voltage": "Käytetään, kun vaihe-anturit mittaavat tehoa (W, kW …) tai näennäistehoa (VA, kVA …) virran (A) sijaan.",
+          "phase_l1_entity_id": "Valinnainen: mitattu virta (A tai mA), teho (W, kW, mW, MW tai GW) tai näennäisteho (VA, kVA tai mVA) per vaihe koko talolle (esim. HAN/P1-mittari). Energiayksikön (Wh, kWh) tai loistehon (var, kvar) anturia ei voi käyttää: se ei näytä virtaa juuri nyt. Kaikilla kolmella talon kulutus vähennetään. Ilman niitä sulake on kiinteä budjetti autoille, ja kunkin auton latausteho-anturi näyttää, mitä se todella vetää. Kummassakin tapauksessa ylikuormittunut vaihe rajoittaa viimeistä autoa heti.",
+          "phase_l2_entity_id": "Valinnainen: mitattu virta (A tai mA), teho (W, kW, mW, MW tai GW) tai näennäisteho (VA, kVA tai mVA) per vaihe koko talolle (esim. HAN/P1-mittari). Energiayksikön (Wh, kWh) tai loistehon (var, kvar) anturia ei voi käyttää: se ei näytä virtaa juuri nyt. Kaikilla kolmella talon kulutus vähennetään. Ilman niitä sulake on kiinteä budjetti autoille, ja kunkin auton latausteho-anturi näyttää, mitä se todella vetää. Kummassakin tapauksessa ylikuormittunut vaihe rajoittaa viimeistä autoa heti.",
+          "phase_l3_entity_id": "Valinnainen: mitattu virta (A tai mA), teho (W, kW, mW, MW tai GW) tai näennäisteho (VA, kVA tai mVA) per vaihe koko talolle (esim. HAN/P1-mittari). Energiayksikön (Wh, kWh) tai loistehon (var, kvar) anturia ei voi käyttää: se ei näytä virtaa juuri nyt. Kaikilla kolmella talon kulutus vähennetään. Ilman niitä sulake on kiinteä budjetti autoille, ja kunkin auton latausteho-anturi näyttää, mitä se todella vetää. Kummassakin tapauksessa ylikuormittunut vaihe rajoittaa viimeistä autoa heti.",
+          "urgent_trip_hours": "Suunniteltu matka tämän määrän tunnin sisällä antaa autolle etusijan.",
+          "grid_available_entity_id": "Valinnainen: binäärianturi, joka on päällä, kun verkko on paikalla, ja pois, kun se on poissa (mallianturi voi kääntää vian tai verkon ulkopuolisen anturin). Vain nimenomainen pois vastaa saarikäyttöä: unavailable tai unknown ei muuta mitään.",
+          "offgrid_limit": "Suurin virta vaihetta kohden (A), jonka autot saavat vetää verkon ollessa poissa: se, mitä invertterin varalähtö voi antaa, vähennettynä talon omalla tarpeella. Kun verkossa-anturi on pois, autot saavat vetää enintään tämän, kun se on pienempi kuin pääsulake, vähennettynä marginaali. Taloa ei mitata silloin (vaihe-anturit ovat verkon puolella), joten sitä ei vähennetä uudelleen. 0 = ei saarirajaa. Seuraavien tuntien suunnitelmaa ei muuteta, vain se, mitä autot vetävät nyt. Käytetään koko verkkoliitännälle."
+        }
+      },
+      "site_suggested": {
+        "title": "Yhteinen sähköliittymä",
+        "description": "Kuormanjako useiden autojen välillä: autot suunnitellaan prioriteetin mukaan, joten yhdessä ne eivät koskaan käytä enempää virtaa vaihetta kohden kuin pääsulake. Alemman prioriteetin auto latautuu pienemmällä virralla tai muina tunteina.\n\n**Ehdotus:** vaiheantureita ei ole valittu. **{device}** tunnistettiin talon sähkömittarin lukijaksi, ja sillä on anturi jokaiselle vaiheelle:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nAlla olevat kentät pysyvät tyhjinä, kunnes valitset anturit itse.\n\n**Kokeile jokaista vaihetta:** kytke vuorotellen jokaiseen vaiheeseen suuri kuorma, esimerkiksi uuni tai vedenkeitin, ja katso, että oikea anturi nousee. Älä koskaan käytä anturia, joka pysyy arvossa 0: jotkin mittarit eivät mittaa kaikkia vaiheita. Anturien on mitattava koko taloa: pääsulake on talon liittymän sulake, ja jos se palaa, koska anturi ei näe osaa kulutuksesta, talo on ilman sähköä, kunnes sähköasentaja tulee.\n\nVirta (A) on turvallisempi kuin teho (W, kW), varsinkin moottorien ja lämpöpumppujen kanssa. Jos anturit näyttävät tehoa, katso laitteen sivulta, voitko ottaa käyttöön virta-antureita.",
         "data": {
           "fuse_l1": "Pääsulake L1",
           "fuse_l2": "Pääsulake L2",

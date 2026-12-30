@@ -17,6 +17,7 @@ from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from ..utils.battmind import battmind_site
 from .energy_prefs import async_energy_suggestions
+from .grid_meter import async_suggest_phase_sensors
 from .pages import CJPFlowPages
 from .options import CJPChargerOptionsFlow, CJPOptionsFlow, CJPSiteOptionsFlow
 from .schema import build_schema, CHARGER_PREFIX_RE, CONFIG_FLOW_STEPS,normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, RESERVED_PREFIXES, SELECTORS, options_from_legacy, site_options, site_schema
@@ -112,7 +113,18 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
             return await self.async_step_site_battmind()
         if user_input is not None:
             return self.async_create_entry(title=SITE_TITLE, data={CONF_SITE: True}, options=site_options(user_input))
+        if (suggestion := await async_suggest_phase_sensors(self.hass)) is not None:
+            return self.async_show_form(
+                step_id="site_suggested",
+                data_schema=site_schema({**SITE_DEFAULTS, **suggestion.sensors}),
+                description_placeholders=suggestion.placeholders,
+            )
         return self.async_show_form(step_id="site", data_schema=site_schema(dict(SITE_DEFAULTS)))
+
+    async def async_step_site_suggested(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The site's page with the phase sensors filled in from the meter at the grid connection (flow/grid_meter.py): only
+        what the user sends is saved."""
+        return await self.async_step_site(user_input)
 
     async def async_step_site_battmind(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """BattMind protects the main fuse: its fuses, margin, voltage and phase sensors are used, the page has the rest. The

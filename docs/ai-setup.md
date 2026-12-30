@@ -224,7 +224,9 @@ use_blueprint:
     # only the inputs that are needed
 ```
 
-- With several cars, a main fuse or chargers on a shared circuit, also follow `load-balancing.md`.
+- With several cars, a main fuse or chargers on a shared circuit, also follow `load-balancing.md`. The phase sensors of
+  the shared grid connection must measure the whole house. The page may suggest a set: have me check it with a large load
+  on each phase, and never pick a sensor that stays at 0 or one of a single circuit, the charger, the heat pump or the inverter.
 - Use only input names that exist in the blueprint file. If you couldn't read it, these are the names:
   - `control_charger.yaml`: `action_sensor`, `start_actions`, `stop_actions`, `amps_actions`, `circuit_actions`,
     `enable_actions`, `disable_actions`, `command_delay`, `charger_status`, `charging_states`,

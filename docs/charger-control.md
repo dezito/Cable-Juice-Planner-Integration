@@ -527,7 +527,8 @@ After three restarts it gives up and notifies you once more (on the alarm channe
 is then `charge` at full power (the charger's maximum current; the charge limit is the plan's, or the max
 recommended level if that is higher), whatever the plan says – also in hours the plan wouldn't charge, and
 from the grid in the solar modes (but not with
-[every charging rule off](rules/manual-forced.md#no-rules-at-all)) – so the car charges as soon as it can; the site's load balancing still
+[every charging rule off](rules/manual-forced.md#no-rules-at-all), and not when the
+[maximum kWh per charge](rules/kwh-per-charge.md) is reached) – so the car charges as soon as it can; the site's load balancing still
 limits the current, and the cars behind it get what it doesn't draw (see
 [Multiple cars](load-balancing.md#how-it-works)). The charging rule shows why and the fail-safe. It lasts, and no new restart is tried,
 until the charger reports charging (with power, when the power can be read) or done, *Charging power* shows
@@ -560,7 +561,8 @@ If `charger_action` becomes unavailable, or its `updated` attribute is older tha
 (default 20 min), the integration has stopped or hangs. The blueprint then charges with **Fail-safe charging
 current** (default 16 A) on **Fail-safe phases** (default 3) and sends the **Notification**. The variable
 `fail_safe` is `true` in your actions. With several chargers behind one main fuse, see
-[Fail-safe with several chargers](load-balancing.md#fail-safe).
+[Fail-safe with several chargers](load-balancing.md#fail-safe). The blueprint does not know what has been charged, so it also charges
+a car that has reached its [maximum kWh per charge](rules/kwh-per-charge.md#known-limits).
 
 The car's automation also starts the car then (**Start the car in fail-safe**, on by default). The car's attributes are
 gone with the sensor, so it is not known which charger the car is on, or whether another car is on a shared charger:

@@ -12,7 +12,7 @@ it (a car ahead that starts after all, the house), the last car is limited at on
 |---|---|
 | Main fuse L1/L2/L3 | the limit per phase (or the share the cars may use together) – default 25 A |
 | Safety margin | subtracted from the fuse for short peaks (default 1 A) |
-| Current/power L1/L2/L3 (optional) | the house's measured current (A, mA), power (W, kW, mW, MW, GW) or apparent power (VA, kVA, mVA) per phase, e.g. from a HAN/P1 meter; not an energy (Wh, kWh) or a reactive power (var, kvar). An apparent power is the current itself; a power counts the phase at a power factor of 1, so with large motor or heat pump loads a current or apparent power sensor is the safer choice. Any other unit is read as amps |
+| Current/power L1/L2/L3 (optional) | the house's measured current (A, mA), power (W, kW, mW, MW, GW) or apparent power (VA, kVA, mVA) per phase, e.g. from a HAN/P1 meter; not an energy (Wh, kWh) or a reactive power (var, kvar). An apparent power is the current itself; a power counts the phase at a power factor of 1, so with large motor or heat pump loads a current or apparent power sensor is the safer choice. Any other unit is read as amps. See [Which fuse and which sensors](#which-fuse-and-which-sensors) |
 | Grid voltage | converts W and VA to A |
 | Trip soon | a trip within this many hours gives the car precedence (default 12) |
 | Grid available (island operation) (optional) | a binary sensor that is on while the grid is there and off when it is gone: see [Island operation](#island-operation) |
@@ -32,6 +32,72 @@ Then, for each car (under **Configure → Charger**, the *Load balancing* page):
 | Phase order | which grid phases the charger's L1/L2/L3 are connected to: L1-L2-L3, L2-L3-L1 or L3-L1-L2. 1-phase charging uses the charger's L1, so the right grid phase is loaded |
 | Phase sensors include this car's charger | on by default. Turn it off when the charger is on its own meter that the phase sensors above do not include (but behind the same main fuse): see [A charger outside the phase sensors](#a-charger-outside-the-phase-sensors) |
 | Chargers on the same circuit (optional) | the chargers (HA devices) sharing one circuit limit, e.g. Easee chargers behind a master – see [Shared circuit](#shared-circuit-eg-easee-master) |
+
+### Which fuse and which sensors
+
+The **main fuse** here is the supply fuse of the house: the one between the grid and everything in the house, often in a cabinet by
+the road or where the cable enters the house. It is not a breaker in your own panel, such as the charger's. If it blows, the
+whole house is without power, and you usually can't replace it yourself: an electrician or the grid company has to come. The size
+is on your grid agreement or on the fuse itself; ask an electrician if you are not sure, and don't open a sealed cabinet.
+
+So the phase sensors must measure **everything behind that fuse**: the electricity meter itself (its HAN or P1 port) or a meter
+right after it. A sensor for one circuit, the charger, the heat pump or the inverter shows only part of the current, and load
+balancing then gives the cars more than there is room for. The one exception is a charger on its own meter: see
+[A charger outside the phase sensors](#a-charger-outside-the-phase-sensors).
+
+**Suggested sensors.** When Home Assistant has one meter that clearly reads the electricity meter of the house, the page of a new
+grid connection is filled in with its L1, L2 and L3 and names the device they come from. Nothing is saved until you submit the
+page, and you can change or clear them. On an existing grid connection saved sensors are never touched. With none saved, the page
+only names the sensors it found; you choose them yourself. While BattMind's main fuse protects the main fuse, its sensors are used and nothing is suggested.
+
+A set is only suggested when all of this holds:
+
+- It comes from one of these integrations: Bitvis Power Hub, DSMR Smart Meter, EARN-E P1 Meter, HomeWizard (only the P1 meter), P1 Monitor or Tibber (Pulse).
+- L1, L2 and L3 are on the same device, enabled, not hidden, and show a number now in the same unit. Current (A) is preferred to
+  power (W, kW). Some of these integrations have the current sensors disabled until you enable them on the device's page.
+- None of the meter's phase sensors shows exactly 0 at that moment: see [Grids without neutral](#grids-without-neutral). A phase
+  that just happens to use nothing also gives no suggestion; open the page again later.
+- There is only one such meter in Home Assistant, and no name, entity id or title of its integration points to a heat pump, a
+  charger or another single load.
+- The grid consumption in the Energy dashboard, if you have set it up, comes from the same meter (the same integration entry).
+  When it comes from another one, a template or a helper, the meter found may be a sub-meter. Without grid consumption in the
+  dashboard, its export and its whole-home meter count instead. Home Assistant's Energy integration must be loaded (it is
+  part of the default configuration).
+- Tibber has no other home, and BattMind's main fuse has no other sensor on any of the phases.
+
+No suggestion does not mean that something is wrong: your meter may be read by another integration (Zigbee, MQTT, ESPHome, YouLess, DSMR
+Reader, a clamp meter or an inverter's meter), where Home Assistant can't tell what it measures. Choose the sensors yourself then.
+
+**Check them, suggested or not.** Turn on a large load, such as an oven or a kettle, and see that the sensor of the phase it is on
+rises by about what it draws (2300 W is 10 A at 230 V). Do it on **each** phase, and in each part of the house (the garage, an annex), so you
+know that nothing is left out. Never use a sensor that stays at 0.
+
+**Current or power.** Choose current (A) when the meter has it. A power (W, kW) counts at a power factor of 1, so it shows too little for
+motors and heat pumps.
+
+**With solar.** Load balancing can't tell export from use: a current without a sign, and a power that is negative during export,
+both count as use. That is safe for the fuse, but while you export a lot, the car gets less current or none. Sensors with only the power taken from the
+grid (import) avoid that, but they are power, with the drawback above.
+
+**Tibber.** When a measurement from the Pulse lacks the current of a phase, Home Assistant keeps the last value and reports it again.
+Load balancing then takes an old value for a new one and can't see a rise on that phase. Don't use the sensors if one of them often stands still
+while the load changes.
+
+**One-phase house.** The meter has no L2 and L3, so nothing is suggested. The house is only measured with all three fields
+filled in: with fewer, the fuse is a fixed budget for the cars, as without phase sensors.
+
+### Grids without neutral
+
+In some grids there is no neutral, and the loads are connected between two phases (3x230 V, such as the IT grids in Norway and some
+older grids in Belgium). Some meters there measure only two of the three conductors, and some of them report a constant 0 for the
+third, often L2. Load balancing would believe that nothing uses that phase and give the cars the whole fuse on it. So:
+
+- Test every phase as above. A sensor that stays at 0, or doesn't follow the load, must not be used.
+- If one phase isn't measured, leave all three fields empty and set *Main fuse* to the share the cars may use together (see below), or
+  use a meter that measures all three conductors.
+- Use current sensors (A). A power per phase is not the current of a conductor there.
+
+### Without phase sensors
 
 Without phase sensors, the fuse is a fixed budget for the cars, and the chargers' *Charging power* sensors
 show what each car really draws. With all three, the house's consumption is subtracted too. Either way, an

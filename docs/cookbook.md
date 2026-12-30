@@ -101,7 +101,7 @@ Cable Juice Planner 2.0 gives every charger an entry of its own: BattMind knows 
 ## Two cars on one main fuse
 
 Add a [shared grid connection](load-balancing.md), give each car a priority and the right phase order, and
-add the house's phase sensors (HAN/P1) if you have them.
+add the house's phase sensors (HAN/P1) if you have them ([which ones](load-balancing.md#which-fuse-and-which-sensors)).
 
 ## A charger with a slow kWh meter (e.g. Easee)
 
