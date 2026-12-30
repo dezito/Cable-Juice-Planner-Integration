@@ -254,7 +254,7 @@ def test_a_session_that_could_not_be_booked_is_tried_again_at_the_next_jobs(monk
     assert engine.unbooked_sessions == []
 
 
-def test_a_session_that_still_cannot_be_booked_is_tried_every_ten_minutes_and_dropped_after_a_day(monkeypatch, caplog) -> None:
+def test_a_session_that_still_cannot_be_booked_is_tried_every_ten_minutes_and_booked_without_a_price_after_a_day(monkeypatch, caplog) -> None:
     engine, start = _planned_session_cut_short(monkeypatch, price=False)
     _later_job(engine, start, minutes=5)  # under ten minutes since it was kept: not tried
     assert engine.unbooked_sessions[0]["tried"] == NOW.isoformat()
@@ -263,8 +263,11 @@ def test_a_session_that_still_cannot_be_booked_is_tried_every_ten_minutes_and_dr
     _later_job(engine, start, minutes=15)  # three minutes after the last try: not tried
     assert engine.unbooked_sessions[0]["tried"] == (NOW + datetime.timedelta(minutes=12)).isoformat()
     _later_job(engine, start, minutes=60 * 24 + 5)
-    assert engine.unbooked_sessions == [] and start not in engine.charging_history_db
-    assert "is dropped" in caplog.text
+    # the power was known, the price never came: the kWh are kept, all of them without a price (not dropped, not free)
+    assert engine.unbooked_sessions == [] and start in engine.charging_history_db
+    booked = engine.charging_history_db[start]
+    assert booked["kWh"] > 0.1 and booked["kWh_unpriced"] == pytest.approx(booked["kWh"])
+    assert "is dropped" not in caplog.text
 
 
 def test_a_charger_that_drew_nothing_leaves_nothing_to_book_again(monkeypatch) -> None:

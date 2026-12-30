@@ -1068,3 +1068,47 @@ def test_an_unplugged_count_is_restored() -> None:
 def test_a_broken_saved_count_is_not_restored(anchor) -> None:
     car = Car(_at(5, 0), options=VIRTUAL, settings={"battery_level": 40.0}, databases={"runtime": {"virtual_charge_anchor": anchor}})
     assert car.engine.virtual_charge_anchor is None
+
+
+def test_a_plugged_in_finish_that_does_not_say_why_below_the_need_is_reported_after_the_start() -> None:
+    """Zaptec shows connected_finished when the car stops (its own limit or a fault): below the need, the stop is reported."""
+    car = Car(_at(5, 0), level=40)
+    kwargs = {"status": "connected_finished", "states": {"number.ev_charge_limit": "90"}}
+    assert not _charge(car, _at(5, 0), **kwargs)
+    [notice] = _charge(car, _at(5, 10), **kwargs)
+    today = TEXTS["ui.notify_departure.today"].format(time="08:00")
+    assert notice["message"] == TEXTS["ui.notify_departure.car_stopped"].format(departure=today, level=40, needed=NEEDED)
+
+
+def test_a_plugged_in_finish_that_still_draws_power_is_no_stopped_notice() -> None:
+    """Zaptec shows connected_finished also while the car still charges: the charger draws power, so the car did not stop."""
+    car = Car(_at(5, 0), level=40)
+    kwargs = {"status": "connected_finished", "power": 3000.0, "states": {"number.ev_charge_limit": "90"}}
+    assert not _charge(car, _at(5, 0), **kwargs) + _charge(car, _at(5, 10), **kwargs) + _charge(car, _at(5, 20), **kwargs)
+
+
+def test_a_plugged_in_finish_of_a_full_car_is_no_stopped_notice() -> None:
+    car = Car(_at(5, 0), level=85)
+    kwargs = {"status": "connected_finished", "level": 85, "states": {"number.ev_charge_limit": "90"}}
+    assert not _charge(car, _at(5, 0), **kwargs) + _charge(car, _at(5, 10), **kwargs) + _charge(car, _at(5, 20), **kwargs)
+
+
+def test_a_plugged_in_finish_without_a_known_level_is_no_stopped_notice() -> None:
+    car = Car(_at(5, 0), level=40)
+    kwargs = {"status": "connected_finished", "level_changed": None, "states": {"number.ev_charge_limit": "90"}}
+    assert not _charge(car, _at(5, 0), **kwargs) + _charge(car, _at(5, 10), **kwargs) + _charge(car, _at(5, 20), **kwargs)
+
+
+def test_an_ordinary_stop_below_the_need_is_no_stopped_notice() -> None:
+    car = Car(_at(5, 0), level=40)
+    kwargs = {"status": "awaiting_start", "states": {"number.ev_charge_limit": "90"}}
+    assert not _charge(car, _at(5, 0), **kwargs) + _charge(car, _at(5, 10), **kwargs) + _charge(car, _at(5, 20), **kwargs)
+
+
+def test_a_plugged_in_finish_at_the_car_limit_is_the_car_limit_once() -> None:
+    car = Car(_at(5, 0), level=60)
+    kwargs = {"status": "connected_finished", "level": 59.5, "states": LOW}
+    for minute in (0, 10, 20):
+        _charge(car, _at(5, minute), **kwargs)
+    [notice] = car.titled(NOT_READY)
+    assert notice["message"].startswith(TEXTS["ui.notify_departure.car_limit"].split("{limit}")[0].format(departure=TEXTS["ui.notify_departure.today"].format(time="08:00")))

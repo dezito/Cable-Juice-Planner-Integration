@@ -165,6 +165,208 @@ circuit keeps the charger from charging at a stop, so **Start charging** (`resum
 above are optional for such a charger: fill them in only if the charger itself should be paused and resumed, and try
 the charger without them first.
 
+## Zaptec
+
+[Zaptec](https://github.com/custom-components/zaptec) (HACS) controls the current on the **installation**, with the
+number *Available current*. A value under 6 A gives the car no current, so 0 A is the stop, and the current is all
+you need to fill in. Leave **Start charging** and **Stop charging** empty.
+
+**Set charging current**
+
+```yaml
+- action: number.set_value
+  target:
+    entity_id: number.YOUR_INSTALLATION_AVAILABLE_CURRENT
+  data:
+    value: "{{ max_phase }}"
+```
+
+What has to be in place, according to the integration:
+
+- The Zaptec user needs the role *Owner* or *Service* on the installation.
+- *Zaptec Sense* (APM) and stand-alone mode must be off. In stand-alone mode the available current has no effect.
+- *Available current* applies to **every charger on the installation**. Use this only when the charger is alone on it.
+
+**At most one change every 15 minutes.** Zaptec asks for this, because frequent changes can interrupt the charging.
+The [charger test](charger-control.md#test-your-charger-automation) changes the current several times within a few minutes,
+so run it only when you need it. A plan by price stays well within it. [Solar surplus charging](rules/solar.md) and [load balancing](load-balancing.md)
+can change the current more often:
+
+- Set CJP's calculation interval to 15 minutes if you charge from solar surplus: *Interval* under
+  *Advanced* in the car's settings.
+- Do not hold back a lower current from load balancing: it protects the main fuse. If your house often needs it, the
+  charger's own load balancing may suit you better than CJP's.
+
+**Status.** Use *Charger mode*. Its states are `disconnected`, `connected_requesting`, `connected_charging` and `connected_finished`.
+In the blueprint, add `connected_charging` to *States that mean charging*, and `disconnected`, `connected_requesting` and
+`connected_finished` to *States that mean the charger is not ready*, written exactly like this. Without them the blueprint can't see that a start or a
+stop worked and sends it again. Don't add `connected_finished` to *States that mean done*: Zaptec shows it both for a full
+car and after a stop. Fill in *Charge power* as the power sensor too.
+
+**Energy.** The integration says that *Energy meter* can be about an hour behind. Use a Riemann sum integral of
+*Charge power* as the kWh meter instead ([Getting started](getting-started.md)).
+
+**If 0 A does not stop your charger**, use the switch *Charging* as well:
+
+```yaml
+# Start charging
+- action: switch.turn_on
+  target:
+    entity_id: switch.YOUR_CHARGER_CHARGING
+```
+
+```yaml
+# Stop charging
+- action: switch.turn_off
+  target:
+    entity_id: switch.YOUR_CHARGER_CHARGING
+```
+
+The switch is unavailable when Zaptec would refuse the command, and nothing is sent then. Turning it on only resumes a
+charge that was stopped with the switch or the *Stop charging* button. Zaptec also unlocks the cable while
+charging is stopped this way, unless *Permanent cable lock* is on. The actions `zaptec.stop_charging` and
+`zaptec.resume_charging` are deprecated, so don't use them in a new automation.
+
+That 0 A also stops a charge that is already running is not verified on a charger.
+
+## go-e
+
+Two HACS integrations have the entities you need, and one is enough:
+[go-eCharger APIv2](https://github.com/marq24/ha-goecharger-api2) (local network or cloud; turn on *Allow local HTTP API v2* in the go-e app
+for local access) and [go-eCharger MQTT](https://github.com/syssi/homeassistant-goecharger-mqtt) (needs an MQTT broker, and
+*Enable MQTT API* in the go-e app). Charging is started and stopped with the select *Force state*, and the current is
+the number *Requested current* (6 to 32 A).
+
+The options of *Force state* differ:
+
+| Integration | Charge | Don't charge | Neutral |
+|---|---|---|---|
+| go-eCharger APIv2 | `"2"` | `"1"` | `"0"` |
+| go-eCharger MQTT | `charge` | `dont_charge` | `neutral` |
+
+**Start charging**
+
+```yaml
+- action: select.select_option
+  target:
+    entity_id: select.YOUR_CHARGER_FORCE_STATE
+  data:
+    option: "2"   # MQTT: charge
+```
+
+**Stop charging**
+
+```yaml
+- action: select.select_option
+  target:
+    entity_id: select.YOUR_CHARGER_FORCE_STATE
+  data:
+    option: "1"   # MQTT: dont_charge
+```
+
+**Set charging current**
+
+```yaml
+- if:
+    - condition: template
+      value_template: "{{ max_phase | int(0) >= 6 }}"
+  then:
+    - action: number.set_value
+      target:
+        entity_id: number.YOUR_CHARGER_REQUESTED_CURRENT
+      data:
+        value: "{{ max_phase }}"
+```
+
+The check is there because CJP sends 0 A at a stop, and the number refuses values under 6 A. *Stop charging* is what
+stops the charger, so it must be filled in.
+
+- **Quote the numbers** in `option: "2"`: without the quotes Home Assistant refuses the option.
+- **Turn off the charger's own planning** in the go-e app (Eco mode, PV surplus, schedules and trip planning), so that only CJP decides. How
+  they act together with *Force state* is not verified.
+- **When you stop using CJP**, set *Force state* to neutral. On *Don't charge*, expect the car to get no power.
+- **Status.** Use *Car state*. The MQTT integration has the states `idle` (no car), `wait_for_car`, `charging`, `complete` and `error`.
+  The APIv2 integration shows German labels when Home Assistant is in German, and English ones in every other language. CJP knows the states of both integrations.
+  In the blueprint, add yours exactly as they are written here:
+
+  | List in the blueprint | MQTT | APIv2 | APIv2, Home Assistant in German |
+  |---|---|---|---|
+  | States that mean charging | `charging` | `Charging` | `Laden` |
+  | States that mean done | `complete` | `Complete` | `Abgeschlossen` |
+  | States that mean the charger is not ready | `idle`, `wait_for_car` | `Idle`, `Wait for car` | `Inaktiv/Frei`, `Warte auf Fahrzeug` |
+
+- **Power** is *Power total now* (APIv2) or *Current power* (MQTT), in W. Fill it in as the power sensor too.
+
+Whether the charger stores every new current permanently, and whether *Force state* survives an unplug or a power cut, is
+not described in the documentation we read.
+
+## OCPP
+
+[OCPP](https://github.com/lbbrhzn/ocpp) lets Home Assistant be the server that a charger from almost any brand
+connects to. Which entities work depends on the charger. Charging is started and stopped with the switch *Charge Control*,
+and the current is the number *Maximum Current*.
+
+**Start charging**
+
+```yaml
+- action: switch.turn_on
+  target:
+    entity_id: switch.YOUR_CHARGER_CHARGE_CONTROL
+```
+
+**Stop charging**
+
+```yaml
+- action: switch.turn_off
+  target:
+    entity_id: switch.YOUR_CHARGER_CHARGE_CONTROL
+```
+
+**Set charging current**
+
+```yaml
+- if:
+    - condition: template
+      value_template: "{{ max_phase | int(0) >= 6 }}"
+  then:
+    - action: number.set_value
+      target:
+        entity_id: number.YOUR_CHARGER_MAXIMUM_CURRENT
+      data:
+        value: "{{ max_phase }}"
+```
+
+**Try a stop and a start without unplugging the car.** CJP often stops and starts several times in one night. A stop
+ends the session, and some chargers then stay in `Finishing` and refuse a new start until the cable has been out. If yours does:
+
+1. Leave **Start charging** and **Stop charging** empty.
+2. Use *Set charging current* without the check, so 0 A is sent at a stop:
+
+```yaml
+- action: number.set_value
+  target:
+    entity_id: number.YOUR_CHARGER_MAXIMUM_CURRENT
+  data:
+    value: "{{ max_phase }}"
+```
+
+Some owners report that 0 A pauses the charge, but it is not the same for every charger. Try it by hand first.
+
+- **Maximum Current is unavailable** when the charger doesn't report *Smart Charging*. Then CJP can only start and
+  stop it, and solar surplus charging and load balancing can't regulate the current. The number applies to the whole charger, also
+  one with two connectors.
+- **Frequent changes.** The integration warns that some chargers save every new limit in memory that wears out, and advises
+  against using *Maximum Current* for fast regulation unless the manufacturer says it is safe. Ask the manufacturer
+  before you use solar surplus charging or load balancing, or choose a longer calculation interval for CJP.
+- **Status.** Use *Status Connector*, not *Status*, which on many chargers only tells whether the charger is available. In the
+  blueprint, add `Charging` to *States that mean charging*, and `Available`, `SuspendedEV`, `SuspendedEVSE` and `Finishing` to
+  *States that mean the charger is not ready*, with capital letters. Leave `Preparing` out, as OCPP 2.0.1 can show it while the car charges, and add
+  nothing to *States that mean done*: `Finishing` also comes after a stop.
+- **Power** is *Power Active Import*. Fill it in as the power sensor too. If it is missing, select it among the measurands in
+  the integration's settings; not every charger sends it.
+- **Don't use *Current Import* as a phase sensor** for load balancing. With three phases it is the average of them, and it measures
+  the charger, not the house.
+
 ## myenergi (zappi)
 
 [myenergi](https://github.com/CJNE/ha-myenergi) (HACS) has no setting for the current. The zappi is started and
@@ -223,6 +425,25 @@ and `paused`, among others.
 
 Stopping doesn't put the mode back to the one you used before. Whether `paused` only pauses or ends the
 session is not verified. Check the real entity id, as it can depend on your language.
+
+## A status CJP does not know
+
+CJP knows the states of Zaptec, go-e and OCPP in this document. The plugged-in states that do not say why (Zaptec `connected_finished`, go-e `Wait for car`, OCPP `Preparing`, `SuspendedEV`, `SuspendedEVSE`, `Finishing`) count as plugged in: never full or done, and load balancing frees their current only while the power sensor reads below 500 W (never for `Preparing`).
+
+A state CJP does not know for 10 minutes gives the repair *The charger status is a value Cable Juice Planner does not know*, and CJP then doesn't see when a car is plugged in. Only a template helper can translate such a state, for a charger that is not in this document or a sensor you made yourself. OCPP `Available` gives the repair above, and CJP cannot see a plug-in or an unplug from it: on some chargers it is the status of the whole station, and one OCPP 2.0.1 firmware shows `Available` after every session with the cable still in. Choose *Ignore* on that repair if your charger shows it like that. If `Available` on your connector means exactly that the cable is out, a template helper can translate it (*Settings → Devices & services → Helpers → Create helper → Template → Sensor*) and you choose the helper as **Charger → Status**. Do not do this for a charger that shows `Available` with the cable in: CJP would read the car as unplugged.
+
+```jinja
+{% set status = states('sensor.YOUR_CHARGER_STATUS') %}
+{{ {
+  'Available': 'disconnected'
+}.get(status, status) }}
+```
+
+Check the state in *Developer tools → States* first. Do not translate faults (`Faulted`, `unknown_error`): the repair is wanted for them.
+
+- **A full car is not told apart from a stopped one.** On Zaptec and OCPP the charger shows the same plugged-in state after a stop command as for a full car. CJP therefore never counts these states as full: the car's battery level decides, as for any car.
+- **OCPP 2.0.1** can show `Preparing` while the car charges. It never frees the car's current in load balancing.
+- **Load balancing** gives a car's unused current to others only when its status was reported within the last 5 minutes. A helper reports only when the status changes, so that current is given on less often. This is on the safe side for the main fuse.
 
 ## A charger that cannot lower the current while charging
 

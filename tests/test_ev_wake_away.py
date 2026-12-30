@@ -135,9 +135,8 @@ def test_status_states_never_match_a_missing_value(state) -> None:
     "state",
     # may mean either, or a fault or no data: no class (CJP then does not know the status, which is the honest answer)
     [
-        "paused", "Suspended", "sleeping", "scheduled", "idle", "Occupied", "Preparing", "SuspendedEV", "Finishing", "Available", "error",
+        "paused", "Suspended", "sleeping", "scheduled", "idle", "Occupied", "Available", "error",
         "Faulted", "Discharging", "locked", "waiting",
-        "Connected_Finished",  # Zaptec: also shown after a stop or pause command, so not "full"
     ],
 )
 def test_a_state_that_can_mean_either_is_in_no_set(state: str) -> None:

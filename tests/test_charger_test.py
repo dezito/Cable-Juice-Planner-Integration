@@ -481,7 +481,7 @@ def fast_runner():
 def wire_charger(
     hass: HomeAssistant, max_amp: int = 16, min_amp: int = 6, working: bool = True, car_phases: int = 3, cap_w: float | None = None,
     three_phases_always: bool = False, power_at=None, limit_follows=lambda value: True, limits: list | None = None, on_limit=None,
-    status_on_stop: str | None = None, status_on_charge: str | None = None,
+    status_on_stop: str | None = None, status_on_charge: str | None = None, brief_on_restart: str | None = None,
 ):
     """The user's automation and charger: the power follows the published action and amps, like a charger would.
 
@@ -491,9 +491,11 @@ def wire_charger(
     charge limit (the automation's *Set charge limit in the car*); limits gets (action, charge limit) of every publish, and
     on_limit(value) is called when the car took one. status_on_stop: the charger status after a stop that follows a charge
     (an automation that stops the charging in the car: the charger then reports what it reports for a full car).
-    status_on_charge: the status at the test's first charge, which then gives no power (a car that is full at once)."""
+    status_on_charge: the status at the test's first charge, which then gives no power (a car that is full at once). brief_on_restart: the status shown for a moment (0.05 s) at a charge that follows a stop, before the
+    charging (a charger that reports its car as suspended while it starts)."""
     seen: list[tuple] = []
     test_charges: list[bool] = []
+    stopped: list[bool] = [False]
 
     def update(_event=None) -> None:
         state = hass.states.get(ACTION)
@@ -509,8 +511,14 @@ def wire_charger(
             # function), and the status has listeners in the event loop
             if state.state == "charge":
                 test_charges.append(True)
-                hass.loop.call_soon_threadsafe(hass.states.async_set, CHARGER_STATUS, "charging")
+                if brief_on_restart is not None and stopped[0]:
+                    stopped[0] = False
+                    hass.loop.call_soon_threadsafe(hass.states.async_set, CHARGER_STATUS, brief_on_restart)
+                    hass.loop.call_soon_threadsafe(hass.loop.call_later, 0.05, hass.states.async_set, CHARGER_STATUS, "charging")
+                else:
+                    hass.loop.call_soon_threadsafe(hass.states.async_set, CHARGER_STATUS, "charging")
             elif test_charges:
+                stopped[0] = True
                 hass.loop.call_soon_threadsafe(hass.states.async_set, CHARGER_STATUS, status_on_stop)
         full = status_on_charge is not None and (bool(test_charges) or (state.state == "charge" and any(held)))
         if full and not test_charges:
@@ -822,6 +830,18 @@ async def test_a_car_that_stops_itself_on_the_stop_passes_it_and_the_charge_limi
     assert steps["stop"]["status"] == "ok" and steps["limit"]["status"] == "ok"
 
 
+async def test_a_charger_that_reports_finished_after_each_stop_and_suspends_briefly_at_each_start_still_runs_the_test(hass, solar_entry, fast_runner) -> None:
+    """Zaptec shows connected_finished after CJP's own stop, and SuspendedEVSE for a moment when the next charge starts. Neither
+    ends the test: the test goes on to the stop and the charge limit."""
+    wire_charger(hass, status_on_stop="connected_finished", brief_on_restart="suspendedevse")
+    with patch(FOUND, return_value=[]):
+        await _start(hass)
+    state = hass.states.get(RESULT)
+    steps = _steps_of(hass)
+    assert state.state == "done" and state.attributes["reason"] is None, steps
+    assert steps["stop"]["status"] == "ok" and steps["limit"]["status"] == "ok"
+
+
 async def test_a_car_that_is_full_during_a_charge_step_has_its_limit_tested_at_a_stop(hass, charger_entry, fast_runner) -> None:
     """The charger reports completed during the charging: the held charge is replaced by a stop before the limit step (the
     engine takes a stop over the test's own hold whatever the status), so the car can't resume on the test's charge."""
@@ -837,6 +857,17 @@ async def test_a_car_that_is_full_during_a_charge_step_has_its_limit_tested_at_a
     assert steps["limit"]["status"] == "ok"
     assert {action for action, limit in limits if limit == test} == {"stop"}
     assert charger_entry.runtime_data.engine._charger_hold is None
+
+
+async def test_a_plugged_in_finish_after_the_stop_passes_it_like_a_stop_that_the_car_made(hass, charger_entry, fast_runner) -> None:
+    """The same as completed after the stop: connected_finished is what a Zaptec shows after the stop, and the power shows it."""
+    wire_charger(hass, status_on_stop="connected_finished")
+    with patch(FOUND, return_value=[]):
+        await _start(hass)
+    state = hass.states.get(RESULT)
+    steps = _steps_of(hass)
+    assert state.state == "done" and state.attributes["reason"] is None, steps
+    assert steps["stop"]["status"] == "ok" and steps["limit"]["status"] == "ok"
 
 
 async def test_a_car_unplugged_after_the_stop_does_not_prove_the_stop(hass, charger_entry, fast_runner) -> None:

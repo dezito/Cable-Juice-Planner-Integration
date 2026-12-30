@@ -223,8 +223,8 @@ ENTITY_UNAVAILABLE_STATES = (None, "unavailable", "unknown")
 # The states of the charger integrations, read from their sources (strings.json / const.py / README): Easee, Zaptec, Ohme, Wallbox,
 # myenergi, OpenEVSE, Peblar, Tesla Wall Connector, Tesla BLE. Only states that surely mean the one thing are listed; a state that
 # can mean either (paused, suspended, sleeping, idle, occupied) or is a fault (error, faulted, unknown) is deliberately not: a
-# status CJP does not know raises the repair, and a paused charger read as "ready" would be restarted. OCPP (Available, Preparing,
-# SuspendedEV, Finishing ...) is not listed: Preparing is also shown while charging on OCPP 2.0.1.
+# status CJP does not know raises the repair, and a paused charger read as "ready" would be restarted. The ambiguous plugged-in states are in CHARGER_PLUGGED_UNKNOWN_STATUS below. Available and idle are in no set: Available is
+# also the station-level OCPP status and idle is go-e or MQTT alike, so both stay unknown (the repair says so).
 CHARGER_READY_STATUS = StateSet(
     "on", "connect", "connected", "ready", "ready_to_charge", "awaiting_authorization", "awaiting_start",
     "awaiting_load_balancing", "awaiting_smart_start", "awaiting_scheduled_start",  # Easee
@@ -251,7 +251,18 @@ CHARGER_NOT_READY_STATUS = StateSet(
 CHARGER_COMPLETED_STATUS = StateSet(
     "completed", "complete", "charge_complete", "finished",  # complete: Tesla (Teslemetry, Tesla BLE), go-e
     "charging_finished",  # Tesla Wall Connector
-    # not Zaptec connected_finished: it is also shown after a stop or pause command, not only for a full car (unverified)
+    # not Zaptec connected_finished, not OCPP Finishing: each is also shown when the car is not full (see below)
+)
+# Plugged in, but the charger does not say whether the car charges or what holds the charge back: a Zaptec connected_finished is
+# shown for a full car AND after a stop command (confirmed ambiguous); go-e wait_for_car is a car that has not started; OCPP 1.6
+# Preparing is a car that has not started (2.0.1 shows it while charging too), SuspendedEV / SuspendedEVSE a pause by the car or the
+# station, Finishing a session that ended with the cable still in. Plugged in (a plug-in and an unplug are seen), but never full or
+# done: no learning, no "done" repair, and no restart (the charger would be restarted for a car that may simply be full). In load
+# balancing the charger's measured power decides (site.py). Matching is case-insensitive, as for every set here.
+CHARGER_PLUGGED_UNKNOWN_STATUS = StateSet(
+    "connected_finished",  # Zaptec
+    "wait_for_car",  # go-e (MQTT car state)
+    "preparing", "suspendedev", "suspendedevse", "finishing",  # OCPP (connector status)
 )
 CHARGER_CHARGING_STATUS = StateSet(
     "charging",

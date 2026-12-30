@@ -17,11 +17,13 @@ _LOGGER = logging.getLogger(__name__)
 class EnergyPrice:
     """Energy prices and the price database."""
 
-    def get_current_hour_price(self) -> float:
+    def get_current_hour_price(self) -> float | None:
+        """The buy price of the current hour, or None when no price is known: never 0, which is a real price (free, or
+        negative). A charge in such an hour is kept with its kWh but without a price (kWh_unpriced)."""
         value = self.own_state("kwh_cost_price", float_type=True, error_state=None)
         if value is None:
-            _LOGGER.warning("Cant get current hour price, using default 0.0")
-            return 0.0
+            _LOGGER.warning("Cant get current hour price, no price is known for it")
+            return None
         return value
 
     def get_powerwall_kwh_price(self, kwh=None) -> float:

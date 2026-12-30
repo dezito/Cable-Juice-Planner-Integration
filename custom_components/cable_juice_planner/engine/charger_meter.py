@@ -200,7 +200,7 @@ class ChargerMeterSource:
         return self.config["charger"]["entity_ids"]["charger_power_entity_id"]
 
     def _book_from_power(
-        self, start: datetime.datetime, entry: dict, end: datetime.datetime | None = None, retry: bool = False
+        self, start: datetime.datetime, entry: dict, end: datetime.datetime | None = None, retry: bool = False, allow_unpriced: bool = False
     ) -> tuple[float, str | None]:
         """Write the session's kWh and cost from the charger's average power from its start to its end (now); returns
         (kWh, problem). Nothing booked is (0, None) when the charger drew almost nothing, and (0, problem) when it could not
@@ -228,16 +228,23 @@ class ChargerMeterSource:
                 # an entry's unit of 0 is "no price known" (a failed or unpriced hour), not free charging
                 price = self._highest_buy_price(start, now)
             if not _finite(price):
-                # no price at all: nothing is booked (not a cost of 0, which would look like free charging)
-                log("No price for the session of %s: its charging is not booked yet", start)
-                return 0.0, "no_price"
+                if not allow_unpriced:
+                    # no price at all: nothing is booked (not a cost of 0, which would look like free charging)
+                    log("No price for the session of %s: its charging is not booked yet", start)
+                    return 0.0, "no_price"
+                price = None  # given up: the kWh are kept with no price (kWh_unpriced), not as a price of 0
+
         except Exception as err:  # noqa: BLE001
             log("Could not read the charger's power for the session of %s: %s %s", start, err, type(err))
             return 0.0, "error"
         entry.update(
             kWh=kwh, kWh_from_grid=kwh, kWh_from_local_energy=0.0, solar_kwh_of_local_energy=0.0, powerwall_kwh_of_local_energy=0.0,
-            cost=round(kwh * price, 3), unit=round(price, 3), percentage=round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
+            cost=round(kwh * price, 3) if price is not None else 0.0, unit=round(price, 3) if price is not None else 0.0,
+            percentage=round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1),
         )
+        # a price that is known now prices the whole charge: an unpriced marker the entry carried (a planned one) is cleared, never left
+        if price is None or "kWh_unpriced" in entry:
+            entry["kWh_unpriced"] = kwh if price is None else 0.0
         if _finite(entry.get("start_charger_meter")):
             entry["end_charger_meter"] = entry["start_charger_meter"] + kwh
         return kwh, None
@@ -253,7 +260,7 @@ class ChargerMeterSource:
         # power_entity: the sensor the session was measured by (a car that moves to another charger gets another one)
         record = {
             "start": start.isoformat(), "end": now.isoformat(), "entry": dict(entry), "tried": now.isoformat(),
-            "power_entity": self._configured_power_entity(),
+            "power_entity": self._configured_power_entity(), "problem": problem,
         }
         self.unbooked_sessions = [*kept, record]
         self.mark_dirty("runtime")
@@ -270,6 +277,18 @@ class ChargerMeterSource:
             if start is None or end is None or not isinstance(entry, dict):
                 continue
             if now - end > datetime.timedelta(hours=UNBOOKED_GIVE_UP_HOURS):
+                if record.get("power_entity") == self._configured_power_entity() and start not in self.charging_history_db:
+                    # one last try: with the power known the kWh are booked, with no price when it never came (not dropped, not a price of 0)
+                    given_up = dict(entry)
+                    kwh, _problem = self._book_from_power(start, given_up, end, retry=True, allow_unpriced=True)
+                    if kwh > 0.1:
+                        given_up["ended"] = end.strftime("%H:%M")
+                        given_up["left_charger"] = True
+                        self.charging_history_db[start] = given_up
+                        self.charging_history_combine_and_set()
+                        self.mark_dirty("charging_history")
+                        _LOGGER.warning("The charging session of %s is booked at the last try%s: %.2f kWh", start, " without a price" if given_up.get("kWh_unpriced") else "", kwh)
+                        continue
                 _LOGGER.warning("The charging session of %s could not be booked in %s hours: it is dropped", start, UNBOOKED_GIVE_UP_HOURS)
                 continue
             if tried is not None and now - tried < datetime.timedelta(minutes=UNBOOKED_RETRY_MINUTES):
@@ -289,7 +308,7 @@ class ChargerMeterSource:
                 self.mark_dirty("charging_history")
                 _LOGGER.info("The charging session of %s is booked now: %.2f kWh", start, kwh)
             elif problem:
-                remaining.append({**record, "tried": now.isoformat()})
+                remaining.append({**record, "tried": now.isoformat(), "problem": problem})  # the reason may have changed (no price now, no power before)
         if remaining != self.unbooked_sessions:
             self.unbooked_sessions = remaining
             self.mark_dirty("runtime")
@@ -303,7 +322,7 @@ class ChargerMeterSource:
         self.unbooked_sessions = [
             {
                 "start": record["start"], "end": record["end"], "entry": dict(record["entry"]), "tried": record.get("tried"),
-                "power_entity": record.get("power_entity"),
+                "power_entity": record.get("power_entity"), "problem": record.get("problem"),
             }
             for record in (stored if isinstance(stored, list) else [])
             if isinstance(record, dict) and _time(record.get("start")) is not None and _time(record.get("end")) is not None

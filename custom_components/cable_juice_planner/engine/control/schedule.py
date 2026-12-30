@@ -11,6 +11,7 @@ from ...const import (
     CHARGING_METHOD_OFF,
     CHARGER_HELD_STATUS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     CHARGING_ALLOWED_AFTER_GOTO_TIME,
     ENTITY_UNAVAILABLE_STATES,
@@ -163,7 +164,7 @@ class ControlSchedule:
                 # that is not known is not "unplugged"), nor with the port closed or an entity unavailable
                 _LOGGER.debug("To long away from home")
                 # the status only counts when there is a status entity (without one it reads "connected")
-                status_plugged = self.is_entity_configured(charger["status_entity_id"]) and charger_status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS
+                status_plugged = self.is_entity_configured(charger["status_entity_id"]) and charger_status in CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS
                 plugged_in = ev_charger_connector in EV_PLUGGED_STATES or status_plugged
                 self.set_charging_rule(f"⛔{self.t('ui.ready_to_charge.cable_connected_ev_not_home' if plugged_in else 'ui.ready_to_charge.ev_not_home')}")
                 return None
@@ -698,7 +699,7 @@ class ControlSchedule:
                 charger_amps = max_amps()
                 battery = round(completed_battery_level - self.battery_level(), 1)
                 kwh = round(self.percentage_to_kwh(battery, include_charging_loss=True))
-                cost = round(current_price * kwh, 2)
+                cost = 0.0 if current_price is None else round(current_price * kwh, 2)
                 self.charging_history({"Price": current_price, "Cost": cost, "kWh": kwh, "battery_level": battery, "charging_loss": True, "solar": solar, "powerwall": powerwall}, "charging_loss")
             elif (self.manual_charging_enabled() or self.manual_charging_solar_enabled()) and not manual_unplugged:
                 charging_limit = self.get_max_recommended_charge_limit_battery_level()
@@ -776,7 +777,7 @@ class ControlSchedule:
                     else:
                         battery = round(self.get_min_daily_battery_level() - self.battery_level(), 1)
                         kwh = round(self.percentage_to_kwh(battery, include_charging_loss=True))
-                        cost = round(current_price * kwh, 2)
+                        cost = 0.0 if current_price is None else round(current_price * kwh, 2)
                         self.charging_history({"Price": current_price, "Cost": cost, "kWh": kwh, "battery_level": battery, "low_battery": True, "solar": solar, "powerwall": powerwall}, "low_battery")
                         charging_limit = self.get_min_daily_battery_level()
                         circuit_amps = max_amps()

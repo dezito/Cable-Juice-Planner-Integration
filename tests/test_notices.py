@@ -478,6 +478,22 @@ def test_no_site_notice_without_charging_or_with_the_switch_off(action: str, kwa
     assert not car.titled(SITE)
 
 
+@pytest.mark.parametrize("status", ["connected_finished", "SuspendedEVSE", "Preparing"])
+def test_a_site_stop_is_reported_when_the_charger_is_plugged_in_without_saying_why(status: str) -> None:
+    """A stop by the load balancing: the charger then pauses in a state that does not say why (Zaptec connected_finished,
+    OCPP SuspendedEVSE or Preparing). It is the same stop as while charging, so it is reported the same way."""
+    car = Car(_at(12, 0), options={}, **{**CHARGING, "status": status})
+    _site(car, _at(12, 0), [10, 10, 10])
+    _site(car, _at(12, 10), [10, 10, 10])
+    _site(car, _at(12, 20), [8, 8, 8])
+    _site(car, _at(12, 30), [0, 0, 0])
+    _site(car, _at(12, 40), [0, 0, 0])
+    _site(car, _at(12, 50), [0, 0, 0])
+    reduced, stopped = car.titled(SITE)
+    assert reduced["message"] == TEXTS["ui.notify_more.site_reduced"].format(time="12:00", before=_kw(48), after=_kw(30))
+    assert stopped["message"] == TEXTS["ui.notify_more.site_stopped"].format(time="12:30", before=_kw(48))
+
+
 @pytest.mark.parametrize(("hold", "sent"), [(False, True), (True, False)])  # the charger test holds its own current
 def test_site_limit_from_the_load_balancing(monkeypatch: pytest.MonkeyPatch, hold: bool, sent: bool) -> None:
     car = Car(_at(12, 0), **CHARGING)

@@ -125,7 +125,7 @@ The PyScript version had limits. It was heavy: calculating the charging plan cou
 The rewrite changed the foundation:
 
 - **HACS and the UI.** CJP is installed through HACS and [set up in a config flow](getting-started.md), instead of YAML files, `input_*` helpers and shell scripts.
-- **No direct commands to the charger or car.** CJP exposes action entities, and [blueprints](charger-control.md) turn them into commands. [Ready-made actions](chargers.md) exist for KEBA, Wallbox, Easee, myenergi and Ohme.
+- **No direct commands to the charger or car.** CJP exposes action entities, and [blueprints](charger-control.md) turn them into commands. [Ready-made actions](chargers.md) exist for KEBA, Wallbox, Easee, Zaptec, go-e, OCPP, myenergi and Ohme.
 - **A real code structure.** The single file became packages: `engine` (planner, pricing, energy, history, analysis, what-if), `coordinator`, `prices` (one module per provider), `flow` (setup) and `management` (blueprint install, dashboard build, health checks, backup and downgrade).
 - **Its own worker thread.** Where the PyScript version could spend several minutes on a plan, the integration plans in its own thread without blocking Home Assistant, and reads history from an in-memory buffer instead of more than 70 recorder queries per planning run.
 - **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them. The new entities are named `cjp_*`, so they do not collide with the old `ev_*`.

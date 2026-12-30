@@ -20,8 +20,7 @@ class HistoryRecalculate:
         now = self.now()
         sorted_keys = sorted(db.keys(), reverse=True)
         start = sorted_keys[0]
-        # a reference like ev.py: with one session in the hour the comparison below is False
-        last_session = db[start]
+        last_session = dict(db[start])  # a copy: the entry is changed below, and the return says whether it changed
         remove_keys = [start]
         if not (hours_between(now, start) == 0 and now.hour == start.hour):
             return False
@@ -74,6 +73,8 @@ class HistoryRecalculate:
             if price is None:
                 return False  # the recalculation only refines: without a price the entries stay as they were booked
 
+            if len(remove_keys) > 1:
+                self.merge_session_deviations([(start, db[start]), *((key, db[key]) for key in remove_keys if key != start)], price)
             for key in remove_keys:  # (only now: their charge goes into the entry written below)
                 if key != start:
                     _LOGGER.info("Removing key %s from CHARGING_HISTORY_DB", key)
@@ -87,6 +88,8 @@ class HistoryRecalculate:
             db[start]["powerwall_kwh_of_local_energy"] = powerwall_kwh_of_local_energy
             db[start]["percentage"] = 0.0 if db[start].get("guest") else round(added_percentage, 1)
             db[start]["unit"] = round(price, 3)
+            if db[start].get("kWh_unpriced"):
+                db[start]["kWh_unpriced"] = 0.0  # the price of the hour is known now: the whole charge is priced
             db[start]["cost"] = round(cost, 3)
             db[start]["emoji"] = emoji
             db[start]["ended"] = ended

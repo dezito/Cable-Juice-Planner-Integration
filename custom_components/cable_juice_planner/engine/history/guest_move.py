@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 
 SUMMED = (
     "kWh", "kWh_from_public", "kWh_from_grid", "kWh_from_local_energy", "solar_kwh_of_local_energy", "powerwall_kwh_of_local_energy",
-    "cost", "public_cost",
+    "cost", "public_cost", "kWh_unpriced",
 )
 # a charge that spans more than this is not folded: its entry would end on another day than its key (unbooked.py)
 MAX_SPAN = datetime.timedelta(hours=20)
@@ -87,12 +87,15 @@ class HistoryGuestMove:
         last = db[last_key]
         merged = dict(last)
         for name in SUMMED:
+            if name == "kWh_unpriced" and not any(name in part for part in parts):
+                continue  # only where a part carries it: other entries keep their shape
             merged[name] = round(sum(float(part.get(name) or 0.0) for part in parts), 3)
         start_meter = min((part["start_charger_meter"] for part in parts if _finite(part.get("start_charger_meter"))), default=None)
         if start_meter is not None:
             merged["start_charger_meter"] = start_meter
         merged["percentage"] = 0.0  # a guest's car has its own battery
-        merged["unit"] = round(merged["cost"] / merged["kWh"], 3) if merged["kWh"] > 0.0 else last.get("unit", 0.0)
+        priced_kwh = merged["kWh"] - float(merged.get("kWh_unpriced") or 0.0)
+        merged["unit"] = round(merged["cost"] / priced_kwh, 3) if priced_kwh > 1e-9 else last.get("unit", 0.0)
         emojis = ""
         for part in parts:
             emojis = join_unique_emojis(emojis, part.get("emoji") or "")

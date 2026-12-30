@@ -23,6 +23,8 @@ no record (the entries before it may be gone: nothing is known, never a favourab
 What the cost is: the price CJP booked, one per session, set when the session ends (or is recalculated in its last hour), so
 it can differ from the hourly prices the session was charged at. A booked cost of 0 for grid energy is what CJP writes when
 it could not calculate a price: such an entry is invalid, never a free night. After a merge a zero inside a sum cannot be seen.
+An entry with kWh that have no known price (kWh_unpriced) is invalid too: its cost leaves those kWh out, so it is no record of
+the charging.
 Entries within the last week are merged per day as well (not only the older ones), and a merged entry ends at the end of its
 newest session: when that session runs past midnight the end is read as the same day, so such an entry can be given to the
 connection of its first session.
@@ -82,6 +84,8 @@ def history_rows(
         valid = None not in (kwh, percent, local, cost, public_kwh if value.get("kWh_from_public") is not None else 0.0)
         if valid and abs(cost or 0.0) < 1e-9 and (kwh or 0.0) - (local or 0.0) - (public_kwh or 0.0) > MIN_BOOKED_GRID_KWH:
             valid = False  # grid energy booked at 0: CJP could not calculate the price, it is not a free night
+        if valid and (_number(value.get("kWh_unpriced")) or 0.0) > 0.0:
+            valid = False  # kWh with no known price: the booked cost leaves them out (an entry without the key is as before)
         if valid and public_kwh:
             # a merged day can hold public charging next to home charging: take it out (its percent from its kWh)
             battery = battery_kwh if battery_kwh and battery_kwh > 0 else None

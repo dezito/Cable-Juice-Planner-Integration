@@ -138,7 +138,7 @@ and *States*:
 If neither the charger nor the car can set the current, the blueprint only starts and stops charging –
 solar surplus charging and load balancing then can't regulate the current.
 
-For ready-made actions for KEBA, Wallbox, Easee, myenergi and Ohme, see [Ready-made charger actions](chargers.md). A charger that
+For ready-made actions for KEBA, Wallbox, Easee, Zaptec, go-e, OCPP, myenergi and Ohme, see [Ready-made charger actions](chargers.md). A charger that
 cannot lower the current while it charges needs a stop, the lower current and a start: see
 [the recipe](chargers.md#a-charger-that-cannot-lower-the-current-while-charging).
 
@@ -470,8 +470,8 @@ automation they are the car's own, **and the status and power of the charger the
 | Input | Meaning |
 |---|---|
 | Status or "charging" entities | the status sensor, or a switch/binary sensor that is `on` while charging |
-| States that mean charging / done | e.g. `charging` and `completed`, `finished` (OCPP: `Charging`, `Finishing`) |
-| States that mean the charger is not ready | e.g. `awaiting_start`, `disconnected`, `off` (OCPP: `Preparing`) – the charger gives no power (yet or any more) |
+| States that mean charging / done | e.g. `charging` and `completed`, `finished`. Add the states of your charger exactly as it shows them: Zaptec `connected_charging`, OCPP `Charging`, go-e `Charging` and `Complete` (the blueprint compares them exactly; all of them are under [Ready-made charger actions](chargers.md)) |
+| States that mean the charger is not ready | e.g. `awaiting_start`, `disconnected`, `off` – the charger gives no power (yet or any more). Also the states your charger shows after a stop, e.g. Zaptec `connected_finished` or OCPP `Finishing`, or the blueprint sends the stop once more |
 | Charging power + Charging above | power sensors, with a threshold (default 500 W) |
 | Check that it charges or stops | on by default – see below |
 

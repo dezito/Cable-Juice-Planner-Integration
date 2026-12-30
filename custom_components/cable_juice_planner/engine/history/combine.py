@@ -50,6 +50,7 @@ class HistoryCombine:
                 "cost": {"total": 0.0},
                 "public_cost": {"total": 0.0},
                 "kwh": {"total": 0.0},
+                "kwh_unpriced": {"total": 0.0},
                 "percentage": {"total": 0.0},
                 "kWh_from_local_energy": {"total": 0.0},
                 "kWh_from_public": {"total": 0.0},
@@ -105,6 +106,8 @@ class HistoryCombine:
                     emoji = data["emoji"]
                     percentage = data.get("percentage", 0.0)
                     kWh = data.get("kWh", 0.0)  # noqa: N806
+                    unpriced = data.get("kWh_unpriced", 0.0)  # noqa: N806
+                    carries_unpriced = "kWh_unpriced" in data  # the merged entry gets the key only when a part has it (old entries keep their shape)
                     kWh_from_public = data.get("kWh_from_public", 0.0)  # noqa: N806
                     kWh_from_grid = data.get("kWh_from_grid", 0.0)  # noqa: N806
                     kWh_from_local_energy = data.get("kWh_from_local_energy", 0.0)  # noqa: N806
@@ -147,6 +150,8 @@ class HistoryCombine:
                             started = next_when
                             percentage += next_data["percentage"]
                             kWh += next_data["kWh"]  # noqa: N806
+                            unpriced += next_data.get("kWh_unpriced", 0.0)  # noqa: N806
+                            carries_unpriced = carries_unpriced or "kWh_unpriced" in next_data
                             kWh_from_public += next_data.get("kWh_from_public", 0.0)  # noqa: N806
                             kWh_from_grid += next_data.get("kWh_from_grid", 0.0)  # noqa: N806
                             kWh_from_local_energy += next_data.get("kWh_from_local_energy", 0.0)  # noqa: N806
@@ -154,8 +159,8 @@ class HistoryCombine:
                             powerwall_kwh_of_local_energy += next_data.get("powerwall_kwh_of_local_energy", 0.0)
                             cost += next_data["cost"]
                             public_cost += next_data.get("public_cost", 0.0)
-                            if kWh > 0.0:
-                                unit = cost / kWh
+                            if kWh - unpriced > 1e-9:
+                                unit = cost / (kWh - unpriced)  # the kWh without a price are not in the price
                             if "start_charger_meter" in next_data:
                                 start_charger_meter = next_data["start_charger_meter"]
                             if "odometer" in next_data and odometer:
@@ -174,6 +179,7 @@ class HistoryCombine:
                         "emoji": emoji,
                         "ended": ended,
                         "kWh": round(kWh, 3),
+                        **({"kWh_unpriced": round(unpriced, 3)} if carries_unpriced else {}),
                         "kWh_from_public": round(kWh_from_public, 3),
                         "kWh_from_grid": round(kWh_from_grid, 3),
                         "kWh_from_local_energy": round(kWh_from_local_energy, 3),
@@ -216,8 +222,9 @@ class HistoryCombine:
                         else:
                             percentage_text = "**0**"
                         kwh_text = f"**{kWh:.1f}**" if isinstance(kWh, (float, int)) else "**0.0**"
-                        cost_text = f"**{cost:.2f}**" if isinstance(cost, (float, int)) else ""
-                        unit_text = f"**{unit:.2f}**" if isinstance(unit, (float, int)) else ""
+                        fully_unpriced = unpriced > 0.0 and kWh - unpriced <= 1e-9
+                        cost_text = "**–**" if fully_unpriced else f"**{cost:.2f}**" if isinstance(cost, (float, int)) else ""
+                        unit_text = "**–**" if fully_unpriced else f"**{unit:.2f}**" if isinstance(unit, (float, int)) else ""
                         history_loop_append(f"| {started_text}{from_to}{ended_text} | {emoji_text} | {percentage_text} | {kwh_text} | {cost_text} ({unit_text}) |")
                         current_history_counter += 1
                 else:
@@ -228,12 +235,13 @@ class HistoryCombine:
 
                 month = month_first_day(when)
                 if month not in total["cost"]:
-                    for key in ("cost", "public_cost", "kwh", "percentage", "kWh_from_public", "kWh_from_local_energy", "charging_kwh_day", "charging_kwh_night", "km"):
+                    for key in ("cost", "public_cost", "kwh", "kwh_unpriced", "percentage", "kWh_from_public", "kWh_from_local_energy", "charging_kwh_day", "charging_kwh_night", "km"):
                         total[key][month] = 0.0
                 if data.get("guest"):
                     continue  # a guest's charging is in the list, not in the car's monthly sums (cost, kWh, km per kWh)
                 total["cost"][month] += data.get("cost", 0.0)
                 total["kwh"][month] += data.get("kWh", 0.0)
+                total["kwh_unpriced"][month] += data.get("kWh_unpriced", 0.0)
                 total["percentage"][month] += data.get("percentage", 0.0)
                 day_or_night = "charging_kwh_day" if self.is_day(when) else "charging_kwh_night"
                 total[day_or_night][month] += data.get("kWh", 0.0)
@@ -249,6 +257,7 @@ class HistoryCombine:
                     total["public_cost"]["total"] += data.get("public_cost", 0.0)
                 total["cost"]["total"] += data.get("cost", 0.0)
                 total["kwh"]["total"] += data.get("kWh", 0.0)
+                total["kwh_unpriced"]["total"] += data.get("kWh_unpriced", 0.0)
                 total["percentage"]["total"] += data.get("percentage", 0.0)
                 if "odometer" in data:
                     if month not in total["odometer"]:
@@ -304,10 +313,18 @@ class HistoryCombine:
             total_local_energy_percentage = round(total["kWh_from_local_energy"]["total"] / total["kwh"]["total"] * 100.0, 1)
             solar_string = f" ({emoji_parse({'solar': True})}{total['kWh_from_local_energy']['total']:.1f}/{total_local_energy_percentage}%)"
 
+        priced_total_kwh = total["kwh"]["total"] - total["kwh_unpriced"]["total"]  # kWh with a known price: the cost is theirs
+        header_unit = f"{round(total['cost']['total'] / priced_total_kwh, 2):.2f}" if priced_total_kwh > 1e-9 else "–"
+
+        def amount(key) -> str:
+            """The cost of a month or the total: a dash when it has kWh and none of them has a known price."""
+            unpriced = total["kwh_unpriced"][key]
+            return "–" if unpriced > 0.0 and total["kwh"][key] - unpriced <= 1e-9 else f"{round(total['cost'][key], 2):.2f}"
+
         history.append("---")
         history.append("<details>")
         history.append(
-            f"\n<summary><b>{t('ui.common.total')} {round(total['kwh']['total'], 1)}kWh {solar_string} {round(total['cost']['total'], 2):.2f}{valuta} ({round(total['cost']['total'] / total['kwh']['total'], 2):.2f})</b></summary>\n"
+            f"\n<summary><b>{t('ui.common.total')} {round(total['kwh']['total'], 1)}kWh {solar_string} {amount('total')}{valuta if amount('total') != '–' else ''} ({header_unit})</b></summary>\n"
         )
         solar_header = f"<br>({emoji_parse({'solar': True})})" if solar_in_months else ""
         km_header = t("ui.common.distance_type").capitalize() if total["km"]["total"] > 0.0 else ""
@@ -325,15 +342,18 @@ class HistoryCombine:
                 percentage = round(total["kWh_from_local_energy"][month] / total["kwh"][month] * 100.0, 1)
                 local_energy = f"<br>({round(total['kWh_from_local_energy'][month], 1)})"
                 solar_percentage = f"<br>({round(percentage, 1)}%)"
-            unit_price = round(total["cost"][month] / total["kwh"][month], 2) if total["kwh"][month] > 0.0 else 0.0
-            if total["km"][month][0] > 0.0:
-                unit_string = f"<br>{unit_price:.2f}<br>({round(total['cost'][month] / total['km'][month][0], 2):.2f})"
+            priced_kwh = total["kwh"][month] - total["kwh_unpriced"][month]
+            unit_price = round(total["cost"][month] / priced_kwh, 2) if priced_kwh > 1e-9 else None
+            unit_label = "–" if unit_price is None else f"{unit_price:.2f}"
+            # the price per km leaves out a month with kWh that have no price (as economy.py does)
+            if total["km"][month][0] > 0.0 and total["kwh_unpriced"][month] <= 0.0:
+                unit_string = f"<br>{unit_label}<br>({round(total['cost'][month] / total['km'][month][0], 2):.2f})"
             else:
-                unit_string = f"<br>{unit_price:.2f}"
+                unit_string = f"<br>{unit_label}"
             month_name = t(f"ui.calendar.month_names.{month.strftime('%b').lower()}")
             history.append(
                 f"| {month_name}<br>{month.strftime('%Y')} | {total['km'][month][1]} | {total['km'][month][2]}"
-                f" | {round(total['kwh'][month], 1)}{local_energy}{solar_percentage} | {round(total['cost'][month], 2):.2f}{unit_string} |"
+                f" | {round(total['kwh'][month], 1)}{local_energy}{solar_percentage} | {amount(month)}{unit_string} |"
             )
 
         total_local_energy = ""
@@ -347,14 +367,17 @@ class HistoryCombine:
             wh_km = round(1000 / km_kwh, 2)
         efficiency_label = f"**{km_kwh:.1f}<br>({wh_km:.1f})**" if km_kwh > 0.0 else ""
         total_km = f"**{round(total['km']['total'], 1)}**" if total["km"]["total"] > 0.0 else ""
-        unit_price = round(total["cost"]["total"] / total["kwh"]["total"], 2) if total["kwh"]["total"] > 0.0 else 0.0
-        if total["km"]["total"] > 0.0:
-            unit_string = f"{unit_price:.2f}<br>({round(total['cost']['total'] / total['km']['total'], 2):.2f})"
+        unit_price = round(total["cost"]["total"] / priced_total_kwh, 2) if priced_total_kwh > 1e-9 else None
+        unit_label = "–" if unit_price is None else f"{unit_price:.2f}"
+        if total["km"]["total"] > 0.0 and total["kwh_unpriced"]["total"] <= 0.0:  # no price per km with kWh that have no price
+            unit_string = f"{unit_label}<br>({round(total['cost']['total'] / total['km']['total'], 2):.2f})"
         else:
-            unit_string = f"{unit_price:.2f}"
+            unit_string = unit_label
         history.append(
-            f"| **{t('ui.common.total')}** | {total_km} | {efficiency_label} | **{round(total['kwh']['total'], 1)}**{total_local_energy} | **{round(total['cost']['total'], 2):.2f}<br>{unit_string}** |"
+            f"| **{t('ui.common.total')}** | {total_km} | {efficiency_label} | **{round(total['kwh']['total'], 1)}**{total_local_energy} | **{amount('total')}<br>{unit_string}** |"
         )
+        if total["kwh_unpriced"]["total"] > 0.0:
+            history.append(f"\n{t('ui.common.kwh_without_price', kwh=round(total['kwh_unpriced']['total'], 1))}")
         history.append("---")
         history.append(f"\n**{t('ui.charging_history_combine_and_set.charging_allocation')}**")
         history.append(f"| {t('ui.charging_history_combine_and_set.month')} | {t('ui.charging_history_combine_and_set.day_kwh')} | {t('ui.charging_history_combine_and_set.night_kwh')} |")
@@ -477,6 +500,7 @@ class HistoryCombine:
             minutes = minutes_between(session["start"], self.now(), error_value=self.now().minute)
             kwh_from_local_energy = solar_kwh_of_local_energy = powerwall_kwh_of_local_energy = 0.0
             price = None
+            kwh_unpriced = 0.0  # kWh of this charge that no price was found for (none booked as a price of 0)
             try:
                 kwh_from_local_energy, solar_kwh_of_local_energy, powerwall_kwh_of_local_energy = self.calc_local_energy_kwh(minutes, kwh, solar_period_current_hour=False)
                 price = self.calc_kwh_price(minutes, solar_period_current_hour=True)
@@ -489,8 +513,10 @@ class HistoryCombine:
                 )
             if price is None:
                 # as for charging no session booked (unbooked.py): the highest buy price of the window. Without any price at
-                # all it stays 0, which the economy and the What-if read as a missing price
+                # all the cost stays 0 and the kWh are marked unpriced (kWh_unpriced): a price of 0 is never read from it
                 highest = self._highest_buy_price(when, self.now())
+                if highest is None:
+                    kwh_unpriced = round(kwh, 3) if kwh > 0.0 else 0.0
                 price = 0.0 if highest is None else highest
             price = round(price, 3)
             cost = round(kwh * price, price_decimals(self.config))
@@ -504,6 +530,9 @@ class HistoryCombine:
             entry["powerwall_kwh_of_local_energy"] = powerwall_kwh_of_local_energy
             entry["cost"] = round(cost, 3)
             entry["unit"] = round(price, 3)
+            # no price at all for this charge: its kWh are kept, unpriced (not a price of 0)
+            if kwh_unpriced or "kWh_unpriced" in entry:  # written only where it says something: older entries keep their shape
+                entry["kWh_unpriced"] = kwh_unpriced
             entry["start_charger_meter"] = session["start_charger_meter"]
             entry["end_charger_meter"] = charger_meter
             entry["charging_session"] = session
@@ -592,7 +621,8 @@ class HistoryCombine:
                     "percentage": round(charging_data.get("battery_level", 0.0), 1),
                     "kWh": round(charging_data.get("kWh", 0.0), 3),
                     "cost": round(charging_data.get("Cost", 0.0), 3),
-                    "unit": round(charging_data.get("Price", 0.0), 3),
+                    "unit": 0.0 if charging_data.get("Price") is None else round(charging_data["Price"], 3),
+                    **({"kWh_unpriced": round(charging_data.get("kWh", 0.0), 3)} if charging_data.get("Price") is None else {}),
                     "charging_session": session,
                     "start_charger_meter": start_charger_meter,
                     "end_charger_meter": start_charger_meter,
@@ -624,6 +654,12 @@ class HistoryCombine:
                         break
 
             if self.now().minute == 59 and self.charging_history_recalc_price():
+                if self.charging_history_db:
+                    # an entry the ledger has counted gets its price there too: only the difference to that count (an open
+                    # session is counted when it ends; sessions that became one entry: merge_session_deviations)
+                    last = max(self.charging_history_db)
+                    if isinstance(self.charging_history_db[last].get("deviation"), dict):
+                        self.record_session_deviation(last, self.charging_history_db[last])
                 self.charging_power_to_emulated_battery_level()
                 update_entity = True
 

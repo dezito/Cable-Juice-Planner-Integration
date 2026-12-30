@@ -55,6 +55,8 @@ Measures one charge from low to full and saves the result in the configuration. 
 3. Turn on *Calculate charging loss* and let the car report when it is full.
 
 The charge has to add at least 30 percentage points. After the charge, CJP waits up to 30 minutes for a
-slow kWh meter, saves the result and sends a notification.
+slow kWh meter, saves the result and sends a notification. A status that does not say why (Zaptec
+`connected_finished`, OCPP `Preparing` or `Finishing`) does not end the measurement: with such a charger it ends at the
+first ready or completed status after the charge.
 
 If the charger's kWh meter setting is changed to another sensor while the measurement runs, the measurement is stopped and switched off, and CJP sends a notification: turn *Calculate charging loss* on again to measure.

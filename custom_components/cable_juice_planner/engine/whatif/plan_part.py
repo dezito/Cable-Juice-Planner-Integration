@@ -135,7 +135,7 @@ class WhatIfNoSolar:
         published["windows"]["derived"] = sum(1 for w in result.plan.windows if w.derived)
         inside = [s for s in sessions if first <= s["ts"] < last and not s["public"]]
         kwh = sum(s["kwh"] for s in inside)
-        cost_valid = bool(inside) and all(s["cost_valid"] for s in inside)
+        cost_valid = bool(inside) and all(s["cost_valid"] and s["kwh_unpriced"] <= 0.0 for s in inside)  # kWh without a price: no cost
         recorded_cost = sum(s["cost"] for s in inside) if cost_valid else None
         # sessions that started before the solar energy was recorded as energy have an unusable solar part (see
         # load_economy_db): their energy and cost count, their solar kWh do not
@@ -209,7 +209,7 @@ class WhatIfNoSolar:
             month = month_of(self._economy_local(session["ts"]).strftime("%Y-%m"))
             month["recorded_kwh"] += session["kwh"]
             month["recorded_cost"] += session["cost"]
-            month["recorded_valid"] = month["recorded_valid"] is not False and session["cost_valid"]  # None: no session yet
+            month["recorded_valid"] = month["recorded_valid"] is not False and session["cost_valid"] and session["kwh_unpriced"] <= 0.0  # None: no session yet
         published["months"] = [
             {
                 "month": m["month"], "windows": m["windows"], "estimated_connections": m["estimated_connections"], "planned_kwh": _round(m["planned_kwh"], 2), "planned_cost": _round(m["planned_cost"], 2),

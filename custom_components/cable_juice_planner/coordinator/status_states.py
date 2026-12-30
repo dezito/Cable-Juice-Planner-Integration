@@ -15,11 +15,15 @@ from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from ..charger_unit import CAR_CANNOT_START, candidate_cars, car_automation_issue_id, duplicated_charger_sensor, old_blueprint_issue_id
 from ..const import AI_UPGRADE_URL, CONF_CHARGER_NUMBER, CONF_CHARGERS, CONF_DEFAULT_CHARGER, CONF_ENTITY_PREFIX, DOMAIN, normalize_prefix, normalize_state, object_prefix
-from ..management.automation_inputs import ACTION_INPUT, AMPS_INPUTS, CAR_BLUEPRINT_PATH, CHARGER_INPUTS, LIMIT_INPUTS, automations_using_blueprint, blueprint_inputs_of, has_steps, status_aliases
+from ..management.automation_inputs import (
+    ACTION_INPUT, AMPS_INPUTS, CAR_BLUEPRINT_PATH, CHARGER_INPUTS, LIMIT_INPUTS, PLATFORM_STATUS_ALIASES, automations_using_blueprint,
+    blueprint_inputs_of, has_steps, status_aliases,
+)
 from ..management.blueprint_recipe import build_recipe, legacy_automations, recipe_name, remove_recipe, write_recipe
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,11 +34,20 @@ class CoordinatorStatusStates:
 
     def _init_status_states(self) -> None:
         self.status_aliases: dict[str, str] = {}
+        # the states of the charger blueprint alone (the lists the user gave): they win over the integration's own states
+        self.blueprint_status_aliases: dict[str, str] = {}
         # whether the charger automation has steps that set the car's charge limit (None: no automation found, not known);
         # read with the states, passed to the engine in the snapshot (the departure notice at plug-in)
         self.car_limit_steps: bool | None = None
         # the same for steps that set the charging current: without them there is no wait before a solar stop
         self.charger_amps_steps: bool | None = None
+
+    def _platform_status_aliases(self, status_entity_id: str) -> dict[str, str]:
+        """The states of the status entity's integration that CJP reads as built-in ones (management/automation_inputs.py)."""
+        if not status_entity_id:
+            return {}
+        entry = er.async_get(self.hass).async_get(status_entity_id)
+        return dict(PLATFORM_STATUS_ALIASES.get(entry.platform, {})) if entry is not None else {}
 
     def canonical_status(self, value: Any) -> Any:
         """The status as CJP reads it: a state the blueprint gave as charging or done is the built in one, anything else is
@@ -42,6 +55,14 @@ class CoordinatorStatusStates:
         if not self.status_aliases or not isinstance(value, str):
             return value
         return self.status_aliases.get(normalize_state(value), value)
+
+    def canonical_status_for(self, entity_id: str, value: Any) -> Any:
+        """The status of any charger's status entity as CJP reads it: its integration's own states (the entity registry's
+        platform), then the blueprint's lists, which win. canonical_status is the same for this coordinator's own entity."""
+        if not isinstance(value, str):
+            return value
+        aliases = {**self._platform_status_aliases(entity_id), **self.blueprint_status_aliases} if entity_id else self.status_aliases
+        return aliases.get(normalize_state(value), value)
 
     def _canonical_state(self, entity_id: str, value: Any) -> Any:
         """The state of an entity as CJP reads it: only the charger's status entity is changed (canonical_status)."""
@@ -190,9 +211,14 @@ class CoordinatorStatusStates:
         # before the comparison below: a reload that only changes these steps is kept too
         self.car_limit_steps = has_steps(found, *LIMIT_INPUTS)
         self.charger_amps_steps = has_steps(found, *AMPS_INPUTS)
-        aliases: dict[str, str] = status_aliases(found, status_entity, car_found) if status_entity else {}
-        if aliases == self.status_aliases:
+        # the states of the integration of the status entity (the entity registry's platform) come first; the blueprint's own lists
+        # win over them, and what the blueprint lists is the user's choice
+        platform = self._platform_status_aliases(status_entity)
+        blueprint = status_aliases(found, status_entity, car_found) if status_entity else {}
+        aliases: dict[str, str] = {**platform, **blueprint} if status_entity else {}
+        if aliases == self.status_aliases and blueprint == self.blueprint_status_aliases:
             return False
+        self.blueprint_status_aliases = blueprint
         self.status_aliases = aliases
         # the rows already in the history buffer take the added states too (a state taken away is read as before until the
         # rows age out: the original value is not kept)

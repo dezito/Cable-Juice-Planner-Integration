@@ -306,3 +306,39 @@ def test_every_language_has_the_texts_with_the_same_placeholders() -> None:
             assert isinstance(notify.get(key), str) and notify[key].strip(), (language, key)
             found = {name for _, name, _, _ in string.Formatter().parse(notify[key]) if name}
             assert found == placeholders.get(key, set()), (language, key)
+
+
+def test_a_manual_charge_without_a_price_keeps_its_kwh_and_no_cost_is_told_as_a_dash() -> None:
+    """20 kWh manual with no known price: the kWh count, the cost is not 0 kr. (it is unknown), and the cost is left out of the sum."""
+    engine = _engine()
+    engine.economy_db["deviations"]["since"] = EARLIER
+    engine.record_entry_deviation(datetime.datetime.combine(DAY, datetime.time(16, 0)), {"kWh": 20.0, "cost": 0.0, "kWh_unpriced": 20.0, "charging_type": ["manual"]})
+    slot = engine.deviations_of_month("2026-10")["manual"]
+    assert slot["kwh"] == pytest.approx(20.0) and slot["cost"] == 0.0 and slot["kwh_unpriced"] == pytest.approx(20.0)
+
+
+def test_an_entry_without_the_unpriced_key_keeps_the_slot_shape_of_before() -> None:
+    engine = _engine()
+    engine.economy_db["deviations"]["since"] = EARLIER
+    engine.record_entry_deviation(datetime.datetime.combine(DAY, datetime.time(16, 0)), {"kWh": 2.0, "cost": 4.0, "charging_type": ["manual"]})
+    assert engine.deviations_of_month("2026-10")["manual"] == {"kwh": 2.0, "cost": 4.0, "sessions": 1}
+
+
+def test_the_monthly_cost_of_a_deviation_is_a_dash_only_when_none_of_its_kwh_has_a_price() -> None:
+    """Full (20 of 20 kWh unpriced): a dash, never 0 kr. Partly (5 of 43): the known cost, as without unpriced kWh."""
+    now = datetime.datetime.combine(NOVEMBER, datetime.time(12, 30))
+    car = Car(now)
+    ledger = {"since": EARLIER, "months": {"2026-10": {
+        "manual": {"kwh": 20.0, "cost": 0.0, "sessions": 1, "kwh_unpriced": 20.0},
+        "trip": {"kwh": 43.0, "cost": 88.0, "sessions": 2, "kwh_unpriced": 5.0},
+        "no_rule": {"kwh": 68.8, "cost": 216.2, "sessions": 34},
+    }}}
+    _monthly_with(car, now, ledger)
+    [notice] = car.titled(MONTHLY)
+    valuta = TEXTS["ui.common.valuta"]
+    labels = {kind: TEXTS[f"ui.notify_more.deviation_{kind}"] for kind in DEVIATION_KINDS}
+    item = TEXTS["ui.notify_more.monthly_deviation_item"]
+    assert item.format(emoji=_icon("manual"), label=labels["manual"], kwh=20, cost="–", valuta=valuta) in notice["message"]
+    assert item.format(emoji=_icon("trip"), label=labels["trip"], kwh=43, cost="88", valuta=valuta) in notice["message"]
+    assert item.format(emoji=_icon("no_rule"), label=labels["no_rule"], kwh=69, cost="216", valuta=valuta) in notice["message"]
+    assert item.format(emoji=_icon("manual"), label=labels["manual"], kwh=20, cost="0", valuta=valuta) not in notice["message"]

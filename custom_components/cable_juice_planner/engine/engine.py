@@ -40,6 +40,7 @@ from ..const import (
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
     CHARGER_NOT_READY_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
     EV_PLUGGED_STATES,
@@ -849,7 +850,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
                 charger = self.config["charger"]["entity_ids"]
                 sources = (
                     # completed counts too: a car that finished charging hours ago is unplugged from completed
-                    (charger["status_entity_id"], CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS, CHARGER_NOT_READY_STATUS),
+                    (charger["status_entity_id"], CHARGER_READY_STATUS + CHARGER_CHARGING_STATUS + CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS, CHARGER_NOT_READY_STATUS),
                     (charger["cable_connected_entity_id"], EV_PLUGGED_STATES, EV_UNPLUGGED_STATES),
                 )
                 configured = False

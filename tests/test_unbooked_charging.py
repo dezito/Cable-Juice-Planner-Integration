@@ -102,6 +102,7 @@ def test_a_burst_with_no_session_is_booked_at_its_own_time_and_price(monkeypatch
     assert entry["charging_type"] == ["no_rule"] and entry["booked_late"] is True and "⚠️" in entry["emoji"]
     assert entry["kWh_from_grid"] == pytest.approx(2.208) and entry["kWh_from_local_energy"] == 0.0
     # the entry before it is not touched
+    # the older entry is not touched: it has no unpriced marker, and the merge writes the marker only where a part carries it
     assert engine.charging_history_db[LAST_KEY] == _entry()
 
 

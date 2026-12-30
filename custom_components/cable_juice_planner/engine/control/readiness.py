@@ -21,6 +21,7 @@ from collections.abc import Callable
 from ...const import (
     CHARGER_CHARGING_STATUS,
     CHARGER_COMPLETED_STATUS,
+    CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_NOT_READY_STATUS,
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
@@ -52,6 +53,8 @@ PLUG_IN_NOTICE_MINUTES = 60
 UNPLUGGED_MINUTES = 15
 # a smaller shortfall is rounding or the cold weather margin, no reason to disturb
 MIN_SHORTFALL_PERCENT = 2.0
+# below this charger power a plugged-in state that does not say why (OCPP Preparing, Zaptec connected_finished) is a car that is not charging
+PLUGGED_UNKNOWN_IDLE_W = 500.0
 # a sent notice is forgotten this long after its departure
 KEEP_NOTICE = datetime.timedelta(days=1)
 
@@ -525,6 +528,15 @@ class ControlReadiness:
         if self._held(CAR_LIMIT, (departure, limit), store) and self._limit_reported(CAR_LIMIT, store):
             self._notify_car_limit(now, departures[0][1], departure, limit, need)
 
+    def _charger_power_below(self, limit_w: float) -> bool:
+        """The charger's power is readable in W and below limit_w now (not when unknown: a state that does not say why is no stop then)."""
+        power_id = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
+        if not self.is_entity_configured(power_id) or not self._charger_power_readable(power_id):
+            return False
+        state = self.get_state(power_id, float_type=True, try_history=False, error_state=None)
+        watt = power_to_w(state, self.history.units.get(power_id)) if state is not None else None
+        return watt is not None and abs(watt) < limit_w
+
     def _check_car_stopped(self, now: datetime.datetime, kind: str, departure: datetime.datetime, need: float, level: float) -> None:
         """The charger says the car is done, below the need and below the limit the plan asks for now (a car that stops at
         the limit set for this hour is not stopped: a later hour asks for more). The level must be newer than the stop: a
@@ -533,7 +545,13 @@ class ControlReadiness:
         status = self.get_state(self.config["charger"]["entity_ids"]["status_entity_id"], try_history=False, error_state="unavailable")
         published = self._published_limit()
         target = min(need, published) if published is not None else need
-        if not self.is_ev_configured() or status not in CHARGER_COMPLETED_STATUS or level >= target - MIN_SHORTFALL_PERCENT:
+        # a plugged-in state that does not say why (Zaptec connected_finished) counts too, but only below the need: a full car is no alarm
+        plugged_unknown = status in CHARGER_PLUGGED_UNKNOWN_STATUS
+        # a plugged-in state that does not say why (OCPP Preparing while the car charges) is a stop only with the charger's power below 500 W
+        if (
+            not self.is_ev_configured() or status not in CHARGER_COMPLETED_STATUS + CHARGER_PLUGGED_UNKNOWN_STATUS
+            or (plugged_unknown and not self._charger_power_below(PLUGGED_UNKNOWN_IDLE_W)) or level >= target - MIN_SHORTFALL_PERCENT
+        ):
             self._readiness_seen.pop(CAR_STOPPED, None)
             return
         if not self._held(CAR_STOPPED, departure):

@@ -410,6 +410,8 @@ def _month_row(row: dict[str, Any], month: str, period: str) -> dict[str, Any]:
         "solar_share_percent": round(solar / kwh * 100, 1) if solar is not None and kwh else None,
         "unit_price": _rounded(row.get("unit_price"), 3),
         "charging_sessions": row.get("charging_sessions"),
+        # kWh of the month with no known price: in kwh, not in cost or unit_price
+        "kwh_without_price": _rounded(_number(row.get("kwh_without_price")), 2),
         # the saving needs a comparable window: with none compared it is not known, not zero
         "saving_against_daily_charging": {"value": _rounded(saving, 2), "estimate": True}
         if saving is not None and compared else None,
@@ -444,6 +446,7 @@ def _costs(coordinator: CJPCoordinator, now: datetime.datetime) -> dict[str, Any
         answer["all_recorded_months"] = {
             "period": f"the last {ECONOMY_MONTHS} recorded months",
             "kwh": _rounded(total.get("kwh"), 2),
+            "kwh_without_price": _rounded(_number(total.get("kwh_without_price")), 2),
             "cost": _rounded(total.get("cost"), 2),
             "cost_null_reason": None if _number(total.get("cost")) is not None else
             "a session in these months has no usable price, so the cost is not known",
