@@ -31,13 +31,14 @@ from .charge_plan import ChargePlan
 from .comparison import PlannerComparison
 from .lookup import publish_lookup, publish_lookup_failed, publish_lookup_unavailable
 from .future import FutureCharging
+from .kwh_limit import PlannerKwhLimit
 from .shadow import PlannerShadow
 
 _LOGGER = logging.getLogger(__name__)
 FUNC_NAME = "cheap_grid_charge_hours"
 
 
-class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
+class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, PlannerKwhLimit):
     """The charging plan, the departure plan and the overview markdown."""
 
     def merge_charge_intervals(self, charge_hours):
@@ -155,6 +156,9 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
         car and the charger do on the way). A plan of other settings is therefore never run on the engine itself, but on
         a clone of it (shadow_plan(), engine/planner/shadow.py)."""
         func_name = FUNC_NAME
+
+        # the kWh per charge limit holds while the plan is made (kwh_limit.py)
+        self.start_kwh_connections(energy_prediction)
 
         # what is paid per kWh: everything the planner compares and books as planned cost is on this basis
         grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}
@@ -488,6 +492,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
                         slots = []
                     # on the curve in the order of the clock: the first period charges from the lowest level
                     for timestamp in sorted(slots) if on_curve else slots:
+                        if self.kwh_connections is not None and trip_kwh_needed > 0.0 and self.kwh_limit_room(charging_plan, chargeHours, timestamp, trip_kwh_needed) <= 0.0:
+                            continue  # nothing is left of the kWh per charge limit for this period (kwh_limit.py)
 
                         try:
                             hour_in_chargeHours, kwh_available = self.kwh_available_in_hour(chargeHours, timestamp)
@@ -589,6 +595,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
             _LOGGER.error(f"Error in future_charging: {e} {type(e)}")
             raise Exception(f"Error in future_charging: {e} {type(e)}")
 
+        self.finish_kwh_connections(charging_plan, chargeHours)
         chargeHours['total_cost'] = totalCost
         chargeHours['total_kwh'] = totalkWh
         chargeHours['total_procent'] = round(self.kwh_to_percentage(totalkWh, include_charging_loss = True), 2)
@@ -782,6 +789,11 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison):
 
             overview.append("<center>\n")
             overview.append(f"## 📖 {self.t('ui.cheap_grid_charge_hours.charging_overview_title')} ##")
+            if self.kwh_limit_plan and self.kwh_limit_plan.get("cut", 0.0) > 0.0:
+                # the plan charges less than it would without the kWh per charge limit: it says why
+                overview.append(f"\n⛔ {self.t('ui.cheap_grid_charge_hours.kwh_limit', **{key: f'{value:g}' for key, value in self.kwh_limit_plan.items()})}\n")
+            if self.kwh_per_charge_uncounted():
+                overview.append(f"\n⚠️ {self.t('ui.cheap_grid_charge_hours.kwh_limit_uncounted')}\n")
 
             if merged_intervals:
                 overview.append(f"|  | {self.t('ui.common.time')} | % | kWh | {self.t('ui.common.valuta_kwh')} | {self.t('ui.common.price')} |")

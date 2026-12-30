@@ -201,6 +201,7 @@ class ControlEvents:
         self.charger_was_away = runtime.get("charger_was_away") is True
         self.unbooked_sessions_load(runtime.get("unbooked_sessions"))
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
+        self.connection_kwh_load(runtime.get("connection_kwh"))  # the count of the kWh per charge limit (connection_kwh.py)
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then
         valid = isinstance(anchor, dict) and all(
@@ -333,7 +334,7 @@ class ControlEvents:
                 self.charging_power_to_emulated_battery_level()
         force = force or var_name == "enforce_planning"
         self.charge_if_needed(force_recalculate=force)
-        plan_ok = self.charger_mode != "error"
+        plan_ok = self.charger_mode != "error" and not self.plan_failed
         self.is_battery_fully_charged()
         # from the stored plan, also when the plan hash skipped the calculation
         self.notify_departure_readiness()
@@ -512,6 +513,8 @@ class ControlEvents:
             return False
         if not self.is_entity_configured(self.config["charger"]["entity_ids"]["status_entity_id"]):
             return False
+        if status in CHARGER_CHARGING_STATUS:
+            self.note_charging_offered(seen=True)
         # a charger the restart (is_charging) disabled may report off or disconnected: not an unplug
         if plugged == self.charger_plugged or (not plugged and self._charger_restart_disabling()):
             return False
@@ -524,7 +527,10 @@ class ControlEvents:
             if self._out is not None and self._snap is not None and not self._snap.charger_away:
                 self._out.charger_unplugged = True
         self.charger_plugged = plugged
-        if not plugged:
+        if plugged:
+            self.count_connection_kwh()  # the count of the kWh per charge limit starts here (connection_kwh.py)
+        else:
+            self.end_connection_kwh()
             self._live_set(done=False)  # the next plug-in may start the live notification again, also when it comes between two plans
         self.mark_dirty("runtime")
         return unplugged

@@ -30,7 +30,7 @@ from ...const import (
 )
 from ...prices.currency import buy_price_currency
 from ...utils.power import power_to_w
-from ..control.readiness import MIN_SHORTFALL_PERCENT, REASON_LIMIT, TRIP, WORK
+from ..control.readiness import MIN_SHORTFALL_PERCENT, REASON_KWH, REASON_LIMIT, TRIP, WORK
 from .comparison import DATABASE, FORECAST, UNKNOWN, price_source_kind
 
 _LOGGER = logging.getLogger(__name__)
@@ -382,6 +382,12 @@ def _under_margin(shortfall: dict) -> bool:
 def _short(answer: dict[str, Any], shortfall: dict, missing: float) -> dict[str, Any]:
     """The shortfall the plan recorded for this departure."""
     at_limit = shortfall.get("reason") == REASON_LIMIT
+    if shortfall.get("reason") == REASON_KWH:  # a limit in kWh, never told as a percent
+        return {
+            **answer, "status": "not_expected_ready", "missing_percent": _rounded(missing, 1), "reason": "kwh_per_charge_limit",
+            "limit_percent": None, "over_percent": None,
+            "limit_kwh": _rounded(shortfall.get("limit_kwh"), 2), "left_kwh": _rounded(shortfall.get("left_kwh"), 2),
+        }
     return {
         **answer,
         "status": "not_expected_ready",

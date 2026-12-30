@@ -201,3 +201,25 @@ def test_a_price_that_comes_later_replaces_the_unpriced_part_of_a_deviation_with
     engine.record_session_deviation(start, entry)
     slot = engine.deviations_of_month("2026-10")["manual"]
     assert (slot["kwh"], slot["cost"], slot["sessions"], slot.get("kwh_unpriced", 0.0)) == (2.0, 6.0, 1, 0.0)
+
+
+def test_a_failing_price_lookup_at_the_last_try_keeps_the_kwh(monkeypatch) -> None:
+    engine, entry = _seeded(monkeypatch, price=None)
+
+    def broken(start, now):
+        raise TypeError("damaged price history")
+
+    monkeypatch.setattr(engine, "_highest_buy_price", broken)
+    start, end = _at(DAY, 16, 0), _at(DAY, 16, 30)
+    assert engine._book_from_power(start, dict(entry), end) == (0.0, "error")
+    kwh, problem = engine._book_from_power(start, entry, end, allow_unpriced=True)
+    assert problem is None and entry["kWh_unpriced"] == pytest.approx(kwh) == pytest.approx(2.5)
+
+
+def test_a_damaged_count_never_makes_the_merged_entry_count_twice() -> None:
+    engine = _deviation_engine()
+    start = datetime.datetime(2026, 10, 22, 16, 0)
+    first = {"deviation": {"kind": "manual", "kwh": 2.0, "cost": 4.0, "kwh_unpriced": 0.0}}
+    second = {"deviation": {"kind": "manual", "kwh": "x", "cost": 1.0, "kwh_unpriced": 0.0}}
+    engine.merge_session_deviations([(start, first), (start.replace(minute=20), second)], 3.0)
+    assert "deviation" not in first  # the caller skips an entry with no count

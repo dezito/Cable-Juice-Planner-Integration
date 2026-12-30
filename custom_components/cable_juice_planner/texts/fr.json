@@ -183,7 +183,9 @@
       "solar_production_title": "Surplus de production solaire disponible",
       "no_solar_production": "Aucun surplus de production solaire disponible",
       "last_scheduled": "Dernière planification",
-      "no_data": "Aucune donnée"
+      "no_data": "Aucune donnée",
+      "kwh_limit": "Limite de kWh par recharge : la voiture peut recevoir au plus {left} kWh avant de repartir. C’est {cut} kWh de moins que ce que le plan chargerait sinon. Les heures les moins chères sont choisies.",
+      "kwh_limit_uncounted": "La limite de kWh par recharge ne peut pas être respectée pour le moment : la recharge ne peut pas être comptée, car le compteur de kWh de la borne est illisible ou la borne n’indique pas que la voiture est branchée. La voiture est rechargée comme sans limite."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Batterie domestique {powerwall_battery_level} % sans recharge, alors que le niveau est < {powerwall_reserved_battery_level} %",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "Plus de tests solaires aujourd’hui: les tests échoués peuvent acheter au maximum {kwh} kWh par jour",
       "local_energy_charging_not_needed": "Pas de recharge solaire; batterie au-dessus de {percentage}%",
       "not_charging": "Pas de recharge",
-      "error_charging_max": "Erreur: le planificateur a échoué, recharge à pleine puissance"
+      "error_charging_max": "Erreur: le planificateur a échoué, recharge à pleine puissance",
+      "kwh_limit_reached": "Arrêté : la limite de {limit} kWh par recharge est atteinte ({charged} kWh chargés)"
     },
     "notify_set_battery_level": {
       "action": "Régler le niveau de batterie",
@@ -286,7 +289,8 @@
       "car_stopped": "Départ {departure}: la voiture a arrêté la recharge à {level} %, mais {needed} % sont nécessaires.",
       "slow": "Départ {departure}: recharge à {actual} kW au lieu des {planned} kW prévus. À cette vitesse, environ {missing} % manqueront.",
       "action_car_limit": "Modifier la limite de charge de la voiture",
-      "no_limit_steps": "L’automatisation de la borne n’a aucune étape qui règle la limite de charge de la voiture: ajoutez-en une, ou relevez la limite dans la voiture."
+      "no_limit_steps": "L’automatisation de la borne n’a aucune étape qui règle la limite de charge de la voiture: ajoutez-en une, ou relevez la limite dans la voiture.",
+      "reason_kwh_limit": "La cause est la limite de {limit} kWh par recharge : il en reste {left} kWh."
     },
     "notify_more": {
       "title_charger_offline": "La borne ne répond pas",
@@ -452,7 +456,8 @@
       "failed": "Échec du calcul des pertes de recharge",
       "failed_title": "Erreur",
       "meter_changed": "Le compteur kWh de la borne a changé. Relancez le calcul.",
-      "other_charger": "La perte de recharge n’est mesurée que sur la borne par défaut de la voiture. Lancez le calcul lorsque la voiture est sur cette borne."
+      "other_charger": "La perte de recharge n’est mesurée que sur la borne par défaut de la voiture. Lancez le calcul lorsque la voiture est sur cette borne.",
+      "kwh_limit": "La limite de kWh par recharge est atteinte, la voiture n’a donc pas été entièrement chargée. Augmentez la limite ou désactivez-la, puis relancez le calcul."
     },
     "site": {
       "limited": "Équilibrage de charge: {amps} A sur {phases} phase(s)",

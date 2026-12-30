@@ -125,11 +125,13 @@
         "description": "La batterie de la voiture, et à quel moment la recharge doit être terminée avant le départ.",
         "data": {
           "battery_size": "Capacité utile de la batterie",
-          "last_charging_hour_before_departure_buffer": "Recharge terminée avant le départ"
+          "last_charging_hour_before_departure_buffer": "Recharge terminée avant le départ",
+          "max_kwh_per_charge": "Maximum de kWh par recharge"
         },
         "data_description": {
           "battery_size": "Capacité utile réelle; vérifiez-la via OBD2",
-          "last_charging_hour_before_departure_buffer": "Heures avant le départ où la recharge doit être terminée. Si de l’énergie manque, une recharge supplémentaire sera planifiée."
+          "last_charging_hour_before_departure_buffer": "Heures avant le départ où la recharge doit être terminée. Si de l’énergie manque, une recharge supplémentaire sera planifiée.",
+          "max_kwh_per_charge": "Le nombre maximal de kWh que la borne peut fournir entre le branchement et le débranchement de la voiture. 0 = pas de limite. Le plan choisit les heures les moins chères dans ce qui reste. Une fois la limite atteinte, toute recharge s’arrête, y compris la recharge manuelle et la recharge solaire. Les pertes de charge sont comprises, et la borne peut fournir un peu plus que la limite avant de s’arrêter."
         }
       },
       "home": {
@@ -702,6 +704,36 @@
           "offgrid_limit": "Le courant maximal par phase (A) que les voitures peuvent tirer lorsque le réseau a disparu: ce que la sortie de secours de l’onduleur peut fournir, moins ce dont la maison a elle-même besoin. Lorsque le capteur de présence du réseau est sur arrêt, les voitures peuvent tirer au plus cette valeur lorsqu’elle est inférieure au fusible principal, moins la marge. La maison n’est alors pas mesurée (les capteurs de phase sont côté réseau), elle n’est donc pas soustraite une seconde fois. 0 = pas de limite en îlotage. Le plan des heures suivantes n’est pas modifié, seulement ce que les voitures tirent maintenant. Utilisé par tout le raccordement réseau."
         }
       },
+      "site_suggested": {
+        "title": "Branchement électrique partagé",
+        "description": "Équilibrage de charge entre plusieurs voitures: elles sont planifiées par priorité, si bien qu’ensemble elles n’utilisent jamais plus de courant par phase que le fusible principal. Une voiture de priorité plus basse charge avec moins d’ampères ou à d’autres heures.\n\n**Suggestion:** les capteurs de phase ci-dessous sont remplis à partir de **{device}**, reconnu comme le lecteur du compteur électrique de la maison:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nRien n’est enregistré avant l’envoi de la page. Si ce n’est pas le compteur de toute la maison, modifiez ou videz les trois.\n\n**Essayez chaque phase:** allumez tour à tour sur chaque phase un gros appareil, comme un four ou une bouilloire, et regardez si le bon capteur augmente. N’utilisez jamais un capteur qui reste à 0: certains compteurs ne mesurent pas toutes les phases. Les capteurs doivent mesurer toute la maison: le fusible principal est celui du branchement de la maison, et s’il saute parce qu’un capteur ne voit pas une partie de la consommation, la maison n’a plus de courant jusqu’à la venue d’un électricien.\n\nLe courant (A) est plus sûr que la puissance (W, kW), surtout avec des moteurs et des pompes à chaleur. Si les capteurs indiquent une puissance, regardez sur la page de l’appareil si vous pouvez activer des capteurs de courant.",
+        "data": {
+          "fuse_l1": "Fusible principal L1",
+          "fuse_l2": "Fusible principal L2",
+          "fuse_l3": "Fusible principal L3",
+          "margin": "Marge de sécurité",
+          "voltage": "Tension du réseau",
+          "phase_l1_entity_id": "Courant/puissance L1",
+          "phase_l2_entity_id": "Courant/puissance L2",
+          "phase_l3_entity_id": "Courant/puissance L3",
+          "urgent_trip_hours": "Trajet bientôt",
+          "grid_available_entity_id": "Réseau disponible (fonctionnement en îlotage)",
+          "offgrid_limit": "Limite en îlotage"
+        },
+        "data_description": {
+          "fuse_l1": "Le fusible principal (ou la limite que les voitures peuvent utiliser ensemble) par phase.",
+          "fuse_l2": "Le fusible principal (ou la limite que les voitures peuvent utiliser ensemble) par phase.",
+          "fuse_l3": "Le fusible principal (ou la limite que les voitures peuvent utiliser ensemble) par phase.",
+          "margin": "Retirée du fusible pour garder une marge pour les pointes courtes.",
+          "voltage": "Utilisé lorsque les capteurs de phase mesurent une puissance (W, kW …) ou une puissance apparente (VA, kVA …) au lieu du courant (A).",
+          "phase_l1_entity_id": "Facultatif: courant (A ou mA), puissance (W, kW, mW, MW ou GW) ou puissance apparente (VA, kVA ou mVA) mesurés par phase pour toute la maison (par exemple un compteur HAN/P1). Un capteur en unité d’énergie (Wh, kWh) ou de puissance réactive (var, kvar) ne peut pas être utilisé: il n’indique pas le courant à l’instant. Avec les trois, la consommation de la maison est soustraite. Sans eux, le fusible est un budget fixe pour les voitures, et le capteur de puissance de chaque voiture montre ce qu’elle consomme réellement. Dans tous les cas, une phase en surcharge limite tout de suite la dernière voiture.",
+          "phase_l2_entity_id": "Facultatif: courant (A ou mA), puissance (W, kW, mW, MW ou GW) ou puissance apparente (VA, kVA ou mVA) mesurés par phase pour toute la maison (par exemple un compteur HAN/P1). Un capteur en unité d’énergie (Wh, kWh) ou de puissance réactive (var, kvar) ne peut pas être utilisé: il n’indique pas le courant à l’instant. Avec les trois, la consommation de la maison est soustraite. Sans eux, le fusible est un budget fixe pour les voitures, et le capteur de puissance de chaque voiture montre ce qu’elle consomme réellement. Dans tous les cas, une phase en surcharge limite tout de suite la dernière voiture.",
+          "phase_l3_entity_id": "Facultatif: courant (A ou mA), puissance (W, kW, mW, MW ou GW) ou puissance apparente (VA, kVA ou mVA) mesurés par phase pour toute la maison (par exemple un compteur HAN/P1). Un capteur en unité d’énergie (Wh, kWh) ou de puissance réactive (var, kvar) ne peut pas être utilisé: il n’indique pas le courant à l’instant. Avec les trois, la consommation de la maison est soustraite. Sans eux, le fusible est un budget fixe pour les voitures, et le capteur de puissance de chaque voiture montre ce qu’elle consomme réellement. Dans tous les cas, une phase en surcharge limite tout de suite la dernière voiture.",
+          "urgent_trip_hours": "Un trajet prévu dans ce nombre d’heures donne la priorité à la voiture.",
+          "grid_available_entity_id": "Facultatif: un capteur binaire actif lorsque le réseau est présent et inactif lorsqu’il a disparu (un capteur template peut inverser un capteur de défaut ou de hors-réseau). Seul un arrêt explicite compte comme fonctionnement en îlotage: indisponible ou inconnu ne change rien.",
+          "offgrid_limit": "Le courant maximal par phase (A) que les voitures peuvent tirer lorsque le réseau a disparu: ce que la sortie de secours de l’onduleur peut fournir, moins ce dont la maison a elle-même besoin. Lorsque le capteur de présence du réseau est sur arrêt, les voitures peuvent tirer au plus cette valeur lorsqu’elle est inférieure au fusible principal, moins la marge. La maison n’est alors pas mesurée (les capteurs de phase sont côté réseau), elle n’est donc pas soustraite une seconde fois. 0 = pas de limite en îlotage. Le plan des heures suivantes n’est pas modifié, seulement ce que les voitures tirent maintenant. Utilisé par tout le raccordement réseau."
+        }
+      },
       "site_battmind": {
         "title": "Branchement électrique partagé",
         "description": "Le **fusible principal** de BattMind protège le fusible principal; ce raccordement réseau utilise donc ses fusibles, sa marge, sa tension et ses capteurs de phase. Modifiez-les dans les paramètres du fusible principal de BattMind. Ce raccordement réseau garde ses propres valeurs pour eux, aussi lorsqu’elles sont masquées ici, et les réutilise lorsque le fusible principal de BattMind est désactivé, supprimé ou ne protège plus le fusible principal. Un raccordement réseau ajouté pendant que BattMind protège le fusible principal reprend les valeurs de BattMind de ce moment comme siennes.",
@@ -990,11 +1022,13 @@
         "description": "La batterie de la voiture, et à quel moment la recharge doit être terminée avant le départ.",
         "data": {
           "battery_size": "Capacité utile de la batterie",
-          "last_charging_hour_before_departure_buffer": "Recharge terminée avant le départ"
+          "last_charging_hour_before_departure_buffer": "Recharge terminée avant le départ",
+          "max_kwh_per_charge": "Maximum de kWh par recharge"
         },
         "data_description": {
           "battery_size": "Capacité utile réelle; vérifiez-la via OBD2",
-          "last_charging_hour_before_departure_buffer": "Heures avant le départ où la recharge doit être terminée. Si de l’énergie manque, une recharge supplémentaire sera planifiée."
+          "last_charging_hour_before_departure_buffer": "Heures avant le départ où la recharge doit être terminée. Si de l’énergie manque, une recharge supplémentaire sera planifiée.",
+          "max_kwh_per_charge": "Le nombre maximal de kWh que la borne peut fournir entre le branchement et le débranchement de la voiture. 0 = pas de limite. Le plan choisit les heures les moins chères dans ce qui reste. Une fois la limite atteinte, toute recharge s’arrête, y compris la recharge manuelle et la recharge solaire. Les pertes de charge sont comprises, et la borne peut fournir un peu plus que la limite avant de s’arrêter."
         }
       },
       "home": {
@@ -1505,6 +1539,36 @@
       "site": {
         "title": "Branchement électrique partagé",
         "description": "Équilibrage de charge entre plusieurs voitures: elles sont planifiées par priorité, si bien qu’ensemble elles n’utilisent jamais plus de courant par phase que le fusible principal. Une voiture de priorité plus basse charge avec moins d’ampères ou à d’autres heures.",
+        "data": {
+          "fuse_l1": "Fusible principal L1",
+          "fuse_l2": "Fusible principal L2",
+          "fuse_l3": "Fusible principal L3",
+          "margin": "Marge de sécurité",
+          "voltage": "Tension du réseau",
+          "phase_l1_entity_id": "Courant/puissance L1",
+          "phase_l2_entity_id": "Courant/puissance L2",
+          "phase_l3_entity_id": "Courant/puissance L3",
+          "urgent_trip_hours": "Trajet bientôt",
+          "grid_available_entity_id": "Réseau disponible (fonctionnement en îlotage)",
+          "offgrid_limit": "Limite en îlotage"
+        },
+        "data_description": {
+          "fuse_l1": "Le fusible principal (ou la limite que les voitures peuvent utiliser ensemble) par phase.",
+          "fuse_l2": "Le fusible principal (ou la limite que les voitures peuvent utiliser ensemble) par phase.",
+          "fuse_l3": "Le fusible principal (ou la limite que les voitures peuvent utiliser ensemble) par phase.",
+          "margin": "Retirée du fusible pour garder une marge pour les pointes courtes.",
+          "voltage": "Utilisé lorsque les capteurs de phase mesurent une puissance (W, kW …) ou une puissance apparente (VA, kVA …) au lieu du courant (A).",
+          "phase_l1_entity_id": "Facultatif: courant (A ou mA), puissance (W, kW, mW, MW ou GW) ou puissance apparente (VA, kVA ou mVA) mesurés par phase pour toute la maison (par exemple un compteur HAN/P1). Un capteur en unité d’énergie (Wh, kWh) ou de puissance réactive (var, kvar) ne peut pas être utilisé: il n’indique pas le courant à l’instant. Avec les trois, la consommation de la maison est soustraite. Sans eux, le fusible est un budget fixe pour les voitures, et le capteur de puissance de chaque voiture montre ce qu’elle consomme réellement. Dans tous les cas, une phase en surcharge limite tout de suite la dernière voiture.",
+          "phase_l2_entity_id": "Facultatif: courant (A ou mA), puissance (W, kW, mW, MW ou GW) ou puissance apparente (VA, kVA ou mVA) mesurés par phase pour toute la maison (par exemple un compteur HAN/P1). Un capteur en unité d’énergie (Wh, kWh) ou de puissance réactive (var, kvar) ne peut pas être utilisé: il n’indique pas le courant à l’instant. Avec les trois, la consommation de la maison est soustraite. Sans eux, le fusible est un budget fixe pour les voitures, et le capteur de puissance de chaque voiture montre ce qu’elle consomme réellement. Dans tous les cas, une phase en surcharge limite tout de suite la dernière voiture.",
+          "phase_l3_entity_id": "Facultatif: courant (A ou mA), puissance (W, kW, mW, MW ou GW) ou puissance apparente (VA, kVA ou mVA) mesurés par phase pour toute la maison (par exemple un compteur HAN/P1). Un capteur en unité d’énergie (Wh, kWh) ou de puissance réactive (var, kvar) ne peut pas être utilisé: il n’indique pas le courant à l’instant. Avec les trois, la consommation de la maison est soustraite. Sans eux, le fusible est un budget fixe pour les voitures, et le capteur de puissance de chaque voiture montre ce qu’elle consomme réellement. Dans tous les cas, une phase en surcharge limite tout de suite la dernière voiture.",
+          "urgent_trip_hours": "Un trajet prévu dans ce nombre d’heures donne la priorité à la voiture.",
+          "grid_available_entity_id": "Facultatif: un capteur binaire actif lorsque le réseau est présent et inactif lorsqu’il a disparu (un capteur template peut inverser un capteur de défaut ou de hors-réseau). Seul un arrêt explicite compte comme fonctionnement en îlotage: indisponible ou inconnu ne change rien.",
+          "offgrid_limit": "Le courant maximal par phase (A) que les voitures peuvent tirer lorsque le réseau a disparu: ce que la sortie de secours de l’onduleur peut fournir, moins ce dont la maison a elle-même besoin. Lorsque le capteur de présence du réseau est sur arrêt, les voitures peuvent tirer au plus cette valeur lorsqu’elle est inférieure au fusible principal, moins la marge. La maison n’est alors pas mesurée (les capteurs de phase sont côté réseau), elle n’est donc pas soustraite une seconde fois. 0 = pas de limite en îlotage. Le plan des heures suivantes n’est pas modifié, seulement ce que les voitures tirent maintenant. Utilisé par tout le raccordement réseau."
+        }
+      },
+      "site_suggested": {
+        "title": "Branchement électrique partagé",
+        "description": "Équilibrage de charge entre plusieurs voitures: elles sont planifiées par priorité, si bien qu’ensemble elles n’utilisent jamais plus de courant par phase que le fusible principal. Une voiture de priorité plus basse charge avec moins d’ampères ou à d’autres heures.\n\n**Suggestion:** aucun capteur de phase n’est choisi. **{device}** est reconnu comme le lecteur du compteur électrique de la maison et a un capteur pour chaque phase:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nLes champs ci-dessous restent vides tant que vous ne choisissez pas les capteurs vous-même.\n\n**Essayez chaque phase:** allumez tour à tour sur chaque phase un gros appareil, comme un four ou une bouilloire, et regardez si le bon capteur augmente. N’utilisez jamais un capteur qui reste à 0: certains compteurs ne mesurent pas toutes les phases. Les capteurs doivent mesurer toute la maison: le fusible principal est celui du branchement de la maison, et s’il saute parce qu’un capteur ne voit pas une partie de la consommation, la maison n’a plus de courant jusqu’à la venue d’un électricien.\n\nLe courant (A) est plus sûr que la puissance (W, kW), surtout avec des moteurs et des pompes à chaleur. Si les capteurs indiquent une puissance, regardez sur la page de l’appareil si vous pouvez activer des capteurs de courant.",
         "data": {
           "fuse_l1": "Fusible principal L1",
           "fuse_l2": "Fusible principal L2",

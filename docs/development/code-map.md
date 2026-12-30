@@ -10,16 +10,19 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── llm_state.py                         In-memory state of the AI control tools: codes (5 min, single use), the rate limit (10 per hour per car) and the change log; it does not import the Home Assistant LLM helpers (local time comes from the Home Assistant dt helper)
 ├── coordinator/                         Shared data, refresh, events, and lifecycle
 ├── config_flow.py / flow/               Setup/options flow, pages, and schemas
+│   └── grid_meter.py                    The suggested phase sensors of the shared grid connection: the table of integrations that read the utility meter itself, and every doubt that gives no suggestion (steps `site_suggested`: filled in on a new site, only named in the options)
 ├── const/                               Configuration, settings, and site constants
 ├── engine/                              Charging plans, calculations, and current actions
 │   ├── engine.py / planning.py          Calculation orchestration
 │   ├── planner/                         Charge plan and price-level decisions
 │   │   ├── lookup.py                    The plan lookup for the AI tools: one attribute (`lookup`) of current_charging_rule, made at the end of each plan job from the plan's own prices and shortfalls; a failed or unplanned run is published as such; changes no plan, hash or notification (rules in `docs/ai-lookup.md`)
 │   │   ├── comparison.py                The comparison under the departure plan: the shadow plan of the other charging method, its totals against the live plan, the price source of each hour (forecast, price history) and the markdown
+│   │   ├── kwh_limit.py                 The maximum kWh per charge while the plan is made: what each connection may take, the cheapest hours for it (from a trial plan without the limit), the sun cut to it (`docs/rules/kwh-per-charge.md`)
 │   │   ├── shadow.py                    A shadow plan: the plan other settings would give, run on a clone of the engine (nothing is published or changed)
 │   │   └── future/                      Departure, scheduled, Smart (smart.py: the cheapest hours before the next departure), solar, and unscheduled plans
 │   ├── control/                         Current charger actions, schedule, triggers, preheat, and charging-loss measurement
 │   │   ├── readiness.py                 Departure notifications: not ready (the shortfall scheduled_planner records; while charging the car's limit, a car that stops, slow charging; the car's limit at plug-in when the automation has no limit step: `car_limit_steps` from `coordinator/status_states.py`), plug in; sent once per departure (runtime state)
+│   │   ├── connection_kwh.py            The maximum kWh per charge (`ev_car.max_kwh_per_charge`): the count from the charger meter per connection (runtime record `connection_kwh`; `counted_look`: a rise counts when the charger's power explains it or a later look confirms it; `note_charging_offered`: a charge between two looks, set after every job) and what is left; `schedule.py` stops every rule on it, `planner/kwh_limit.py` is the plan's side
 │   │   ├── curtailment.py               The test for solar power the inverter holds back (zero export or an export cap): the lowest step as a test, then one step up at a time; state machine in memory, judged by what the sun does not cover, 0.5 kWh a day at most; rules in `docs/rules/solar.md`
 │   │   ├── live_status.py               The live notification of the charging (`notify_live_status`): with the next departure of the plan; started, updated in place for a new kind of rule, target, departure or 5 points of level, removed when done or unplugged; sent to the `mobile_app_*` services only (`coordinator.py`)
 │   │   ├── notices.py                   More notifications: charger offline before a departure, cheap power unplugged, manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from `_apply_site_limit`), battery full, charging loss rise; sent once per event (`sent_notices`, runtime state)
@@ -83,6 +86,7 @@ tests/                                   Pytest suite
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
 ├── test_site_entities.py                The site's entities: status, load of the busiest phase, cars behind the fuse, what they are given, island operation, the device linked via BattMind's main fuse, names and icons in every language
 ├── test_battmind_site.py                BattMind's main fuse: when the site uses its values, the reload and repair on its changes, the site's page without its fields
+├── test_grid_meter_suggestion.py        The suggested phase sensors: the table against the installed Home Assistant, each doubt that gives none, saved and cleared sensors, BattMind's main fuse, the pages and their texts
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
 ├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
@@ -99,6 +103,7 @@ tests/                                   Pytest suite
 ├── test_charger_test.py                 Charger automation test: judging, voltage, runner parts, charge limit step
 ├── test_unbooked_charging.py            Charging no session booked: a burst, the tail of a slow meter, the highest-price fallback, the meter chain
 ├── test_charger_meter_change.py         A changed charger kWh meter: the count starts again from its reading, restarts and reloads, the missing record
+├── test_kwh_per_charge.py                 The maximum kWh per charge: the count from the meter (glitch, jump, reset, unit, another meter, guest, restart, a charge between two looks, and a simulation of faulty meters and chargers), the stop of every rule and after a failed plan, one consistent plan in every method, the departure's shortage, the texts
 ├── test_deviations.py                   The month's charges that were not the usual ones: the kind of a charge, the ledger, the line of the monthly summary
 ├── test_virtual_soc_power.py            The virtual EV's charging curve: model, counting back, done check, slow notice, and the trip hours above the max level
 ├── test_llm_tools.py                    The read-only AI tools: status, plan and costs, the planner's own trip answers, the connected and car-not-home answers, the currency, the converted schema

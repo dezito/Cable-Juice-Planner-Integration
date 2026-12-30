@@ -379,7 +379,8 @@ daily minimum, or the max. recommended limit.
   cover): the solar forecast uses CJP's own history with the weather forecast; an hour with neither counts as no sun.
 - **The calculation fails,** also in a charging rule (a departure's charging, the *Smart* method, the typical daily
   distance on days off, weekly, cheap or full charging): `mode: error`, and the action becomes `charge` with max.
-  current and the max. recommended charge limit; CJP does not carry on with the old plan. Some errors inside a single
+  current and the max. recommended charge limit; CJP does not carry on with the old plan. The exception is a
+  [maximum kWh per charge](rules/kwh-per-charge.md) that is known to be reached: the charger stays stopped. Some errors inside a single
   hour are only notified, and the plan goes on. At the 4th failure in a row, the integration is reloaded.
 - **The price of a charge can't be calculated:** the session is booked at the highest buy price of its time (less the
   *Refund*). The hourly recalculation keeps the price already booked, and it fills in a price that comes later only for
@@ -397,7 +398,7 @@ daily minimum, or the max. recommended limit.
 - **The charger doesn't charge although it should:** it is stopped and started again (or `charger_enabled`
   toggled off and on), up to 3 times, with notifications along the way. Then, as a fail-safe, the action is
   `charge` at max. current in every hour until it charges, is done or the cable is unplugged, unless every
-  charging rule is off ([details](charger-control.md)).
+  charging rule is off or the [maximum kWh per charge](rules/kwh-per-charge.md) is reached ([details](charger-control.md)).
 - **It is not known which car is plugged in** (only when several cars use one charger): the charger stays stopped,
   but for a short trial charge, until the car is found or you choose it
   ([details](charger-control.md#several-cars-on-one-charger)).

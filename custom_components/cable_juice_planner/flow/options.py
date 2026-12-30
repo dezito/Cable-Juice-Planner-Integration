@@ -15,6 +15,7 @@ from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_S
 from ..prices import providers_from_options
 from ..site import circuit_of
 from ..utils.battmind import battmind_site
+from .grid_meter import PHASE_SENSOR_KEYS, async_suggest_phase_sensors
 from .schema import BACKUP_EXPORT, BOOLEAN, SELECTORS, build_schema, normalize_input, site_options, site_schema
 from .pages import CJPFlowPages
 
@@ -302,7 +303,19 @@ class CJPSiteOptionsFlow(OptionsFlow):
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self._save(site_options(user_input))
-        return self.async_show_form(step_id="site", data_schema=site_schema({**SITE_DEFAULTS, **self.config_entry.options}))
+        values = {**SITE_DEFAULTS, **self.config_entry.options}
+        # Saved phase sensors are never mixed with a suggestion. None saved can be the user's choice (cleared), so the page only
+        # names the sensors found, and the fields stay empty until the user picks them
+        suggestion = None if any(values[key] for key in PHASE_SENSOR_KEYS) else await async_suggest_phase_sensors(self.hass)
+        if suggestion is not None:
+            return self.async_show_form(
+                step_id="site_suggested", data_schema=site_schema(values), description_placeholders=suggestion.placeholders
+            )
+        return self.async_show_form(step_id="site", data_schema=site_schema(values))
+
+    async def async_step_site_suggested(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The site's page that also names the phase sensors found (flow/grid_meter.py)."""
+        return await self.async_step_site(user_input)
 
     async def async_step_site_battmind(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """BattMind protects the main fuse: its fuses, margin, voltage and phase sensors are used, the page has the rest

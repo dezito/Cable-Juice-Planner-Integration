@@ -125,11 +125,13 @@
         "description": "De accu van de auto en hoe vroeg er voor vertrek geladen moet zijn.",
         "data": {
           "battery_size": "Bruikbare accucapaciteit",
-          "last_charging_hour_before_departure_buffer": "Laden klaar voor vertrek"
+          "last_charging_hour_before_departure_buffer": "Laden klaar voor vertrek",
+          "max_kwh_per_charge": "Maximaal aantal kWh per laadbeurt"
         },
         "data_description": {
           "battery_size": "Bruikbare accucapaciteit; controleer via OBD2",
-          "last_charging_hour_before_departure_buffer": "Uren voor vertrek waarbinnen het laden klaar moet zijn. Als er energie ontbreekt, wordt extra laden gepland."
+          "last_charging_hour_before_departure_buffer": "Uren voor vertrek waarbinnen het laden klaar moet zijn. Als er energie ontbreekt, wordt extra laden gepland.",
+          "max_kwh_per_charge": "Zoveel kWh mag de lader hoogstens leveren, van het aansluiten tot het loskoppelen van de auto. 0 = geen limiet. Het plan kiest de goedkoopste uren binnen wat er nog over is. Als de limiet is bereikt, stopt al het laden, ook handmatig laden en laden op zonne-energie. Het laadverlies telt mee, en de lader kan iets meer dan de limiet leveren voordat hij stopt."
         }
       },
       "home": {
@@ -702,6 +704,36 @@
           "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
         }
       },
+      "site_suggested": {
+        "title": "Gedeelde netaansluiting",
+        "description": "Belastingverdeling tussen meerdere auto’s: de auto’s worden gepland op prioriteit, zodat ze samen nooit meer stroom per fase gebruiken dan de hoofdzekering. Een auto met lagere prioriteit laadt met minder ampère of op andere uren.\n\n**Voorstel:** de fasesensoren hieronder zijn ingevuld vanuit **{device}**, dat is herkend als de lezer van de elektriciteitsmeter van het huis:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nEr wordt niets opgeslagen voordat je de pagina verzendt. Is dit niet de meter van het hele huis, wijzig of wis dan alle drie.\n\n**Probeer elke fase:** zet om de beurt op elke fase een grote verbruiker aan, zoals een oven of een waterkoker, en kijk of de juiste sensor stijgt. Gebruik nooit een sensor die op 0 blijft staan: sommige meters meten niet elke fase. De sensoren moeten het hele huis meten: de hoofdzekering is de zekering van de huisaansluiting, en als die doorbrandt omdat een sensor een deel van het verbruik mist, zit het huis zonder stroom tot er een elektricien komt.\n\nStroom (A) is veiliger dan vermogen (W, kW), vooral bij motoren en warmtepompen. Tonen de sensoren vermogen, kijk dan op de pagina van het apparaat of je stroomsensoren kunt inschakelen.",
+        "data": {
+          "fuse_l1": "Hoofdzekering L1",
+          "fuse_l2": "Hoofdzekering L2",
+          "fuse_l3": "Hoofdzekering L3",
+          "margin": "Veiligheidsmarge",
+          "voltage": "Netspanning",
+          "phase_l1_entity_id": "Stroom/vermogen L1",
+          "phase_l2_entity_id": "Stroom/vermogen L2",
+          "phase_l3_entity_id": "Stroom/vermogen L3",
+          "urgent_trip_hours": "Rit binnenkort",
+          "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
+          "offgrid_limit": "Eilandlimiet"
+        },
+        "data_description": {
+          "fuse_l1": "De hoofdzekering (of de limiet die de auto’s samen mogen gebruiken) per fase.",
+          "fuse_l2": "De hoofdzekering (of de limiet die de auto’s samen mogen gebruiken) per fase.",
+          "fuse_l3": "De hoofdzekering (of de limiet die de auto’s samen mogen gebruiken) per fase.",
+          "margin": "Dit wordt van de zekering afgetrokken om ruimte te houden voor korte pieken.",
+          "voltage": "Wordt gebruikt wanneer de fasesensoren vermogen (W, kW …) of schijnbaar vermogen (VA, kVA …) meten in plaats van stroom (A).",
+          "phase_l1_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "phase_l2_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "phase_l3_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
+          "grid_available_entity_id": "Optioneel: een binaire sensor die aan staat zolang het net er is en uit als het weg is (een template-sensor kan een storing of een sensor voor buiten het net omdraaien). Alleen een expliciet uit telt als eilandbedrijf: onbeschikbaar of onbekend verandert niets.",
+          "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
+        }
+      },
       "site_battmind": {
         "title": "Gedeelde netaansluiting",
         "description": "De **Hoofdzekering** van BattMind beschermt de hoofdzekering, dus deze netaansluiting gebruikt zijn zekeringen, marge, spanning en fasesensoren. Wijzig ze in de instellingen van de Hoofdzekering van BattMind. Deze netaansluiting houdt eigen waarden voor ze bij, ook terwijl ze hier verborgen zijn, en gebruikt ze weer wanneer de Hoofdzekering van BattMind is uitgeschakeld, verwijderd of de hoofdzekering niet meer beschermt. Een netaansluiting die wordt toegevoegd terwijl BattMind de hoofdzekering beschermt, neemt de waarden van BattMind van dat moment over als eigen waarden.",
@@ -990,11 +1022,13 @@
         "description": "De accu van de auto en hoe vroeg er voor vertrek geladen moet zijn.",
         "data": {
           "battery_size": "Bruikbare accucapaciteit",
-          "last_charging_hour_before_departure_buffer": "Laden klaar voor vertrek"
+          "last_charging_hour_before_departure_buffer": "Laden klaar voor vertrek",
+          "max_kwh_per_charge": "Maximaal aantal kWh per laadbeurt"
         },
         "data_description": {
           "battery_size": "Bruikbare accucapaciteit; controleer via OBD2",
-          "last_charging_hour_before_departure_buffer": "Uren voor vertrek waarbinnen het laden klaar moet zijn. Als er energie ontbreekt, wordt extra laden gepland."
+          "last_charging_hour_before_departure_buffer": "Uren voor vertrek waarbinnen het laden klaar moet zijn. Als er energie ontbreekt, wordt extra laden gepland.",
+          "max_kwh_per_charge": "Zoveel kWh mag de lader hoogstens leveren, van het aansluiten tot het loskoppelen van de auto. 0 = geen limiet. Het plan kiest de goedkoopste uren binnen wat er nog over is. Als de limiet is bereikt, stopt al het laden, ook handmatig laden en laden op zonne-energie. Het laadverlies telt mee, en de lader kan iets meer dan de limiet leveren voordat hij stopt."
         }
       },
       "home": {
@@ -1505,6 +1539,36 @@
       "site": {
         "title": "Gedeelde netaansluiting",
         "description": "Belastingverdeling tussen meerdere auto’s: de auto’s worden gepland op prioriteit, zodat ze samen nooit meer stroom per fase gebruiken dan de hoofdzekering. Een auto met lagere prioriteit laadt met minder ampère of op andere uren.",
+        "data": {
+          "fuse_l1": "Hoofdzekering L1",
+          "fuse_l2": "Hoofdzekering L2",
+          "fuse_l3": "Hoofdzekering L3",
+          "margin": "Veiligheidsmarge",
+          "voltage": "Netspanning",
+          "phase_l1_entity_id": "Stroom/vermogen L1",
+          "phase_l2_entity_id": "Stroom/vermogen L2",
+          "phase_l3_entity_id": "Stroom/vermogen L3",
+          "urgent_trip_hours": "Rit binnenkort",
+          "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
+          "offgrid_limit": "Eilandlimiet"
+        },
+        "data_description": {
+          "fuse_l1": "De hoofdzekering (of de limiet die de auto’s samen mogen gebruiken) per fase.",
+          "fuse_l2": "De hoofdzekering (of de limiet die de auto’s samen mogen gebruiken) per fase.",
+          "fuse_l3": "De hoofdzekering (of de limiet die de auto’s samen mogen gebruiken) per fase.",
+          "margin": "Dit wordt van de zekering afgetrokken om ruimte te houden voor korte pieken.",
+          "voltage": "Wordt gebruikt wanneer de fasesensoren vermogen (W, kW …) of schijnbaar vermogen (VA, kVA …) meten in plaats van stroom (A).",
+          "phase_l1_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "phase_l2_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "phase_l3_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
+          "grid_available_entity_id": "Optioneel: een binaire sensor die aan staat zolang het net er is en uit als het weg is (een template-sensor kan een storing of een sensor voor buiten het net omdraaien). Alleen een expliciet uit telt als eilandbedrijf: onbeschikbaar of onbekend verandert niets.",
+          "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
+        }
+      },
+      "site_suggested": {
+        "title": "Gedeelde netaansluiting",
+        "description": "Belastingverdeling tussen meerdere auto’s: de auto’s worden gepland op prioriteit, zodat ze samen nooit meer stroom per fase gebruiken dan de hoofdzekering. Een auto met lagere prioriteit laadt met minder ampère of op andere uren.\n\n**Voorstel:** er zijn geen fasesensoren gekozen. **{device}** is herkend als de lezer van de elektriciteitsmeter van het huis en heeft een sensor voor elke fase:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nDe velden hieronder blijven leeg totdat je de sensoren zelf kiest.\n\n**Probeer elke fase:** zet om de beurt op elke fase een grote verbruiker aan, zoals een oven of een waterkoker, en kijk of de juiste sensor stijgt. Gebruik nooit een sensor die op 0 blijft staan: sommige meters meten niet elke fase. De sensoren moeten het hele huis meten: de hoofdzekering is de zekering van de huisaansluiting, en als die doorbrandt omdat een sensor een deel van het verbruik mist, zit het huis zonder stroom tot er een elektricien komt.\n\nStroom (A) is veiliger dan vermogen (W, kW), vooral bij motoren en warmtepompen. Tonen de sensoren vermogen, kijk dan op de pagina van het apparaat of je stroomsensoren kunt inschakelen.",
         "data": {
           "fuse_l1": "Hoofdzekering L1",
           "fuse_l2": "Hoofdzekering L2",

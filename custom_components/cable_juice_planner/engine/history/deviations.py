@@ -102,6 +102,8 @@ class HistoryDeviations:
                 kept.pop("deviation", None)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not count the charges of the hour for the monthly summary: %s %s", err, type(err))
+            if parts:
+                parts[0][1].pop("deviation", None)  # the count of one part must not stand for the whole entry: it would count the others twice
 
     def record_entry_deviation(self, key: datetime.datetime, entry: dict, flags: dict | None = None) -> None:
         """An entry booked after the fact (unbooked.py): its types are those of the entry it belongs to (``flags``: the flags of

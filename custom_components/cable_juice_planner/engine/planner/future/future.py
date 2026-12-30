@@ -109,6 +109,10 @@ class FutureCharging(FutureSupport, FutureScheduled, FutureSmart, FutureUnschedu
                 share = self.sun_share_after_departure(charging_plan[day], charging_plan[day]['work_goto'])
                 sun_between = max(sum(charging_plan[day]['solar_prediction']) * share - sun_after, 0.0)
 
+            if self.kwh_connections is not None:
+                # the sun charges through the charger too: no more of it than the kWh per charge limit leaves
+                sun_after, sun_between = self.limit_the_sun(charging_plan, ctx.chargeHours, day, departure, sun_after, sun_between)
+
             battery_level_at_midnight_with_solar = sum(charging_plan[day]['battery_level_at_midnight']) + sum(charging_plan[day]['solar_prediction']) - sun_after
             max_allowed_battery_level = max(self.get_max_recommended_charge_limit_battery_level(), trip_battery_needed)
 

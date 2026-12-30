@@ -5,9 +5,11 @@ import datetime
 import hashlib
 import json
 import logging
+import math
 
 from ..const import CHARGING_TYPES, EMOJI_DESCRIPTION_GROUPS, WEEKDAYS
 from ..utils.helpers import limit_dict_size
+from .control.connection_kwh import kwh_per_charge_limit
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,6 +27,9 @@ class Planning:
             "BATTERY_LEVEL_EXPENSES": self.battery_level_expenses,
             # Smart's 07:00 asks when the car was plugged in (smart_departure): a plug-in then changes nothing else here
             "CONNECTED_SINCE": self.open_connection_start() if self.smart_charging_enabled() else None,
+            # the kWh per charge limit and what the plan may take of it: made again for every kWh used, when nothing is left,
+            # and when the meter can no longer be read (the overview says so)
+            "KWH_PER_CHARGE": None if (left := self.kwh_per_charge_budget()) is None else (kwh_per_charge_limit(self.config), math.ceil(left), self.kwh_per_charge_uncounted()),
             "SETTINGS": (
                 self.is_ev_home(),
                 # also by the charger for a car without its integration: a remembered trip and a night shift ask it, and a

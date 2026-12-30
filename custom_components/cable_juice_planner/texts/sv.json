@@ -183,7 +183,9 @@
       "solar_production_title": "Överskottsproduktion från solen tillgänglig",
       "no_solar_production": "Ingen överskottsproduktion från solen tillgänglig",
       "last_scheduled": "Senast schemalagd",
-      "no_data": "Inga data"
+      "no_data": "Inga data",
+      "kwh_limit": "Gränsen för kWh per laddning: bilen kan få högst {left} kWh innan den körs nästa gång. Det är {cut} kWh mindre än planen annars skulle ladda. De billigaste timmarna är valda.",
+      "kwh_limit_uncounted": "Gränsen för kWh per laddning kan inte hållas just nu: laddningen kan inte räknas, eftersom laddarens kWh-mätare inte kan läsas av eller laddaren inte visar att bilen är ansluten. Bilen laddas som utan gräns."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Hemmabatteri {powerwall_battery_level}% laddar inte, trots att nivån är < {powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "Inga fler soltester idag: de som misslyckades får köpa högst {kwh} kWh per dag",
       "local_energy_charging_not_needed": "Solcellen laddar inte; batteriet över {percentage}%",
       "not_charging": "Laddar inte",
-      "error_charging_max": "Fel: planeringen misslyckades, laddar med full effekt"
+      "error_charging_max": "Fel: planeringen misslyckades, laddar med full effekt",
+      "kwh_limit_reached": "Stoppad: gränsen på {limit} kWh per laddning är nådd ({charged} kWh laddat)"
     },
     "notify_set_battery_level": {
       "action": "Ange batterinivå",
@@ -286,7 +289,8 @@
       "car_stopped": "Avresa {departure}: bilen slutade ladda vid {level} %, men {needed} % behövs.",
       "slow": "Avresa {departure}: laddar med {actual} kW i stället för planerade {planned} kW. I den här takten fattas ungefär {missing} %.",
       "action_car_limit": "Ändra bilens laddgräns",
-      "no_limit_steps": "Laddarautomationen har inget steg som sätter laddningsgränsen i bilen: lägg till ett, eller höj gränsen i bilen."
+      "no_limit_steps": "Laddarautomationen har inget steg som sätter laddningsgränsen i bilen: lägg till ett, eller höj gränsen i bilen.",
+      "reason_kwh_limit": "Orsaken är gränsen på {limit} kWh per laddning: det är {left} kWh kvar av den."
     },
     "notify_more": {
       "title_charger_offline": "Laddaren svarar inte",
@@ -452,7 +456,8 @@
       "failed": "Det gick inte att beräkna laddningsförlusten",
       "failed_title": "Fel",
       "meter_changed": "Laddarens kWh-mätare har ändrats. Starta beräkningen igen.",
-      "other_charger": "Laddningsförlusten mäts bara på bilens standardladdare. Starta beräkningen när bilen står på den."
+      "other_charger": "Laddningsförlusten mäts bara på bilens standardladdare. Starta beräkningen när bilen står på den.",
+      "kwh_limit": "Gränsen för kWh per laddning är nådd, så bilen laddades inte klart. Höj gränsen eller stäng av den och starta beräkningen igen."
     },
     "site": {
       "limited": "Lastbalansering: {amps} A på {phases} fas/faser",

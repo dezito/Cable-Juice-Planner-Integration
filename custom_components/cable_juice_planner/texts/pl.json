@@ -183,7 +183,9 @@
       "solar_production_title": "Dostępna nadwyżka produkcji słonecznej",
       "no_solar_production": "Brak dostępnej nadwyżki produkcji słonecznej",
       "last_scheduled": "Ostatnio zaplanowano",
-      "no_data": "Brak danych"
+      "no_data": "Brak danych",
+      "kwh_limit": "Limit kWh na jedno ładowanie: samochód może dostać najwyżej {left} kWh przed następną jazdą. To o {cut} kWh mniej, niż plan naładowałby bez limitu. Wybrano najtańsze godziny.",
+      "kwh_limit_uncounted": "Limitu kWh na jedno ładowanie nie można teraz dotrzymać: ładowania nie da się policzyć, ponieważ nie można odczytać licznika kWh ładowarki albo ładowarka nie pokazuje, że samochód jest podłączony. Samochód jest ładowany jak bez limitu."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Bateria domowa {powerwall_battery_level}% nie ładuje, choć < {powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "Dziś nie będzie więcej testów słonecznych: nieudane mogą dokupić najwyżej {kwh} kWh dziennie",
       "local_energy_charging_not_needed": "Brak ładowania solarnego - bateria powyżej {percentage}%",
       "not_charging": "Brak ładowania",
-      "error_charging_max": "Błąd: planowanie nie powiodło się, ładowanie z maksymalną mocą"
+      "error_charging_max": "Błąd: planowanie nie powiodło się, ładowanie z maksymalną mocą",
+      "kwh_limit_reached": "Zatrzymano: osiągnięto limit {limit} kWh na jedno ładowanie (naładowano {charged} kWh)"
     },
     "notify_set_battery_level": {
       "action": "Ustaw poziom baterii",
@@ -286,7 +289,8 @@
       "car_stopped": "Wyjazd {departure}: samochód zakończył ładowanie przy {level} %, a potrzeba {needed} %.",
       "slow": "Wyjazd {departure}: ładowanie mocą {actual} kW zamiast planowanych {planned} kW. W tym tempie zabraknie ok. {missing} %.",
       "action_car_limit": "Zmień limit ładowania samochodu",
-      "no_limit_steps": "Automatyzacja ładowarki nie ma kroku ustawiającego limit ładowania w samochodzie: dodaj go albo podnieś limit w samochodzie."
+      "no_limit_steps": "Automatyzacja ładowarki nie ma kroku ustawiającego limit ładowania w samochodzie: dodaj go albo podnieś limit w samochodzie.",
+      "reason_kwh_limit": "Powodem jest limit {limit} kWh na jedno ładowanie: zostało z niego {left} kWh."
     },
     "notify_more": {
       "title_charger_offline": "Ładowarka nie odpowiada",
@@ -452,7 +456,8 @@
       "failed": "Nie udało się obliczyć strat ładowania",
       "failed_title": "Błąd",
       "meter_changed": "Licznik kWh ładowarki został zmieniony. Uruchom obliczanie ponownie.",
-      "other_charger": "Straty \u0142adowania s\u0105 mierzone tylko na domy\u015blnej \u0142adowarce samochodu. Uruchom obliczanie, gdy samoch\u00f3d jest przy niej."
+      "other_charger": "Straty \u0142adowania s\u0105 mierzone tylko na domy\u015blnej \u0142adowarce samochodu. Uruchom obliczanie, gdy samoch\u00f3d jest przy niej.",
+      "kwh_limit": "Osiągnięto limit kWh na jedno ładowanie, więc samochód nie został w pełni naładowany. Zwiększ limit lub wyłącz go i uruchom obliczenie ponownie."
     },
     "site": {
       "limited": "Rozdział mocy: {amps} A na {phases} fazach",

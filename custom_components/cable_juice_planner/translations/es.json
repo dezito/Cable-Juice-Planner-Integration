@@ -125,11 +125,13 @@
         "description": "La batería del coche y con cuánta antelación debe terminar la carga antes de la salida.",
         "data": {
           "battery_size": "Capacidad útil de la batería",
-          "last_charging_hour_before_departure_buffer": "Carga terminada antes de la salida"
+          "last_charging_hour_before_departure_buffer": "Carga terminada antes de la salida",
+          "max_kwh_per_charge": "Máximo de kWh por carga"
         },
         "data_description": {
           "battery_size": "Capacidad útil de la batería; compruébala con OBD2",
-          "last_charging_hour_before_departure_buffer": "Horas antes de la salida en las que la carga debe estar terminada. Si falta energía, se programará carga adicional."
+          "last_charging_hour_before_departure_buffer": "Horas antes de la salida en las que la carga debe estar terminada. Si falta energía, se programará carga adicional.",
+          "max_kwh_per_charge": "Los kWh que el cargador puede entregar como máximo desde que se conecta el coche hasta que se desconecta. 0 = sin límite. El plan elige las horas más baratas dentro de lo que queda. Al alcanzar el límite se detiene toda la carga, también la manual y la solar. La pérdida de carga está incluida, y el cargador puede entregar un poco más del límite antes de parar."
         }
       },
       "home": {
@@ -702,6 +704,36 @@
           "offgrid_limit": "La corriente máxima por fase (A) que los coches pueden consumir cuando no hay red: lo que puede dar la salida de respaldo del inversor, menos lo que necesita la propia casa. Mientras el sensor de red disponible está apagado, los coches pueden consumir como máximo esto cuando es menor que el fusible principal, menos el margen. La casa no se mide entonces (los sensores de fase están en el lado de la red), así que no se vuelve a restar. 0 = sin límite en isla. El plan de las próximas horas no cambia, solo lo que los coches consumen ahora. Lo usa toda la conexión a la red."
         }
       },
+      "site_suggested": {
+        "title": "Conexión compartida a la red",
+        "description": "Equilibrado de carga entre varios coches: los coches se planifican por prioridad, así que juntos nunca usan más corriente por fase que el fusible principal. Un coche con menor prioridad carga con menos amperios o en otras horas.\n\n**Sugerencia:** los sensores de fase de abajo están rellenados con los de **{device}**, reconocido como el lector del contador eléctrico de la casa:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nNo se guarda nada hasta que envíes la página. Si este no es el contador de toda la casa, cambia o vacía los tres.\n\n**Prueba cada fase:** enciende por turnos en cada fase un aparato de gran consumo, como un horno o un hervidor, y mira que suba el sensor correcto. No uses nunca un sensor que se queda en 0: algunos contadores no miden todas las fases. Los sensores deben medir toda la casa: el fusible principal es el de la acometida de la casa, y si se funde porque un sensor no ve parte del consumo, la casa se queda sin luz hasta que venga un electricista.\n\nLa corriente (A) es más segura que la potencia (W, kW), sobre todo con motores y bombas de calor. Si los sensores muestran potencia, mira en la página del dispositivo si puedes activar sensores de corriente.",
+        "data": {
+          "fuse_l1": "Fusible principal L1",
+          "fuse_l2": "Fusible principal L2",
+          "fuse_l3": "Fusible principal L3",
+          "margin": "Margen de seguridad",
+          "voltage": "Tensión de red",
+          "phase_l1_entity_id": "Corriente/potencia L1",
+          "phase_l2_entity_id": "Corriente/potencia L2",
+          "phase_l3_entity_id": "Corriente/potencia L3",
+          "urgent_trip_hours": "Viaje próximo",
+          "grid_available_entity_id": "Red disponible (funcionamiento en isla)",
+          "offgrid_limit": "Límite en isla"
+        },
+        "data_description": {
+          "fuse_l1": "El fusible principal (o el límite que pueden usar los coches juntos) por fase.",
+          "fuse_l2": "El fusible principal (o el límite que pueden usar los coches juntos) por fase.",
+          "fuse_l3": "El fusible principal (o el límite que pueden usar los coches juntos) por fase.",
+          "margin": "Se resta del fusible para dejar margen para picos breves.",
+          "voltage": "Se usa cuando los sensores de fase miden potencia (W, kW …) o potencia aparente (VA, kVA …) en lugar de corriente (A).",
+          "phase_l1_entity_id": "Opcional: corriente medida (A o mA), potencia (W, kW, mW, MW o GW) o potencia aparente (VA, kVA o mVA) por fase de toda la casa (por ejemplo un contador HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no se puede usar: no muestra la corriente en este momento. Con los tres se resta el consumo de la casa. Sin ellos, el fusible es un presupuesto fijo para los coches, y el sensor de potencia de carga de cada coche muestra lo que consume realmente. En cualquier caso, una fase sobrecargada limita de inmediato al último coche.",
+          "phase_l2_entity_id": "Opcional: corriente medida (A o mA), potencia (W, kW, mW, MW o GW) o potencia aparente (VA, kVA o mVA) por fase de toda la casa (por ejemplo un contador HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no se puede usar: no muestra la corriente en este momento. Con los tres se resta el consumo de la casa. Sin ellos, el fusible es un presupuesto fijo para los coches, y el sensor de potencia de carga de cada coche muestra lo que consume realmente. En cualquier caso, una fase sobrecargada limita de inmediato al último coche.",
+          "phase_l3_entity_id": "Opcional: corriente medida (A o mA), potencia (W, kW, mW, MW o GW) o potencia aparente (VA, kVA o mVA) por fase de toda la casa (por ejemplo un contador HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no se puede usar: no muestra la corriente en este momento. Con los tres se resta el consumo de la casa. Sin ellos, el fusible es un presupuesto fijo para los coches, y el sensor de potencia de carga de cada coche muestra lo que consume realmente. En cualquier caso, una fase sobrecargada limita de inmediato al último coche.",
+          "urgent_trip_hours": "Un viaje planificado dentro de estas horas da prioridad al coche.",
+          "grid_available_entity_id": "Opcional: un sensor binario que está encendido mientras la red está y apagado cuando no está (un sensor de plantilla puede invertir un sensor de fallo o de sin red). Solo un apagado explícito cuenta como funcionamiento en isla: no disponible o desconocido no cambia nada.",
+          "offgrid_limit": "La corriente máxima por fase (A) que los coches pueden consumir cuando no hay red: lo que puede dar la salida de respaldo del inversor, menos lo que necesita la propia casa. Mientras el sensor de red disponible está apagado, los coches pueden consumir como máximo esto cuando es menor que el fusible principal, menos el margen. La casa no se mide entonces (los sensores de fase están en el lado de la red), así que no se vuelve a restar. 0 = sin límite en isla. El plan de las próximas horas no cambia, solo lo que los coches consumen ahora. Lo usa toda la conexión a la red."
+        }
+      },
       "site_battmind": {
         "title": "Conexión compartida a la red",
         "description": "El **Fusible principal** de BattMind protege el fusible principal, así que esta conexión a la red usa sus fusibles, margen, tensión y sensores de fase. Cámbialos en los ajustes del Fusible principal de BattMind. Esta conexión mantiene valores propios para ellos, también mientras están ocultos aquí, y los vuelve a usar cuando el Fusible principal de BattMind se desactiva, se borra o deja de proteger el fusible principal. Una conexión a la red añadida mientras BattMind protege el fusible principal toma como propios los valores de BattMind de ese momento.",
@@ -990,11 +1022,13 @@
         "description": "La batería del coche y con cuánta antelación debe terminar la carga antes de la salida.",
         "data": {
           "battery_size": "Capacidad útil de la batería",
-          "last_charging_hour_before_departure_buffer": "Carga terminada antes de la salida"
+          "last_charging_hour_before_departure_buffer": "Carga terminada antes de la salida",
+          "max_kwh_per_charge": "Máximo de kWh por carga"
         },
         "data_description": {
           "battery_size": "Capacidad útil de la batería; compruébala con OBD2",
-          "last_charging_hour_before_departure_buffer": "Horas antes de la salida en las que la carga debe estar terminada. Si falta energía, se programará carga adicional."
+          "last_charging_hour_before_departure_buffer": "Horas antes de la salida en las que la carga debe estar terminada. Si falta energía, se programará carga adicional.",
+          "max_kwh_per_charge": "Los kWh que el cargador puede entregar como máximo desde que se conecta el coche hasta que se desconecta. 0 = sin límite. El plan elige las horas más baratas dentro de lo que queda. Al alcanzar el límite se detiene toda la carga, también la manual y la solar. La pérdida de carga está incluida, y el cargador puede entregar un poco más del límite antes de parar."
         }
       },
       "home": {
@@ -1505,6 +1539,36 @@
       "site": {
         "title": "Conexión compartida a la red",
         "description": "Equilibrado de carga entre varios coches: los coches se planifican por prioridad, así que juntos nunca usan más corriente por fase que el fusible principal. Un coche con menor prioridad carga con menos amperios o en otras horas.",
+        "data": {
+          "fuse_l1": "Fusible principal L1",
+          "fuse_l2": "Fusible principal L2",
+          "fuse_l3": "Fusible principal L3",
+          "margin": "Margen de seguridad",
+          "voltage": "Tensión de red",
+          "phase_l1_entity_id": "Corriente/potencia L1",
+          "phase_l2_entity_id": "Corriente/potencia L2",
+          "phase_l3_entity_id": "Corriente/potencia L3",
+          "urgent_trip_hours": "Viaje próximo",
+          "grid_available_entity_id": "Red disponible (funcionamiento en isla)",
+          "offgrid_limit": "Límite en isla"
+        },
+        "data_description": {
+          "fuse_l1": "El fusible principal (o el límite que pueden usar los coches juntos) por fase.",
+          "fuse_l2": "El fusible principal (o el límite que pueden usar los coches juntos) por fase.",
+          "fuse_l3": "El fusible principal (o el límite que pueden usar los coches juntos) por fase.",
+          "margin": "Se resta del fusible para dejar margen para picos breves.",
+          "voltage": "Se usa cuando los sensores de fase miden potencia (W, kW …) o potencia aparente (VA, kVA …) en lugar de corriente (A).",
+          "phase_l1_entity_id": "Opcional: corriente medida (A o mA), potencia (W, kW, mW, MW o GW) o potencia aparente (VA, kVA o mVA) por fase de toda la casa (por ejemplo un contador HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no se puede usar: no muestra la corriente en este momento. Con los tres se resta el consumo de la casa. Sin ellos, el fusible es un presupuesto fijo para los coches, y el sensor de potencia de carga de cada coche muestra lo que consume realmente. En cualquier caso, una fase sobrecargada limita de inmediato al último coche.",
+          "phase_l2_entity_id": "Opcional: corriente medida (A o mA), potencia (W, kW, mW, MW o GW) o potencia aparente (VA, kVA o mVA) por fase de toda la casa (por ejemplo un contador HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no se puede usar: no muestra la corriente en este momento. Con los tres se resta el consumo de la casa. Sin ellos, el fusible es un presupuesto fijo para los coches, y el sensor de potencia de carga de cada coche muestra lo que consume realmente. En cualquier caso, una fase sobrecargada limita de inmediato al último coche.",
+          "phase_l3_entity_id": "Opcional: corriente medida (A o mA), potencia (W, kW, mW, MW o GW) o potencia aparente (VA, kVA o mVA) por fase de toda la casa (por ejemplo un contador HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no se puede usar: no muestra la corriente en este momento. Con los tres se resta el consumo de la casa. Sin ellos, el fusible es un presupuesto fijo para los coches, y el sensor de potencia de carga de cada coche muestra lo que consume realmente. En cualquier caso, una fase sobrecargada limita de inmediato al último coche.",
+          "urgent_trip_hours": "Un viaje planificado dentro de estas horas da prioridad al coche.",
+          "grid_available_entity_id": "Opcional: un sensor binario que está encendido mientras la red está y apagado cuando no está (un sensor de plantilla puede invertir un sensor de fallo o de sin red). Solo un apagado explícito cuenta como funcionamiento en isla: no disponible o desconocido no cambia nada.",
+          "offgrid_limit": "La corriente máxima por fase (A) que los coches pueden consumir cuando no hay red: lo que puede dar la salida de respaldo del inversor, menos lo que necesita la propia casa. Mientras el sensor de red disponible está apagado, los coches pueden consumir como máximo esto cuando es menor que el fusible principal, menos el margen. La casa no se mide entonces (los sensores de fase están en el lado de la red), así que no se vuelve a restar. 0 = sin límite en isla. El plan de las próximas horas no cambia, solo lo que los coches consumen ahora. Lo usa toda la conexión a la red."
+        }
+      },
+      "site_suggested": {
+        "title": "Conexión compartida a la red",
+        "description": "Equilibrado de carga entre varios coches: los coches se planifican por prioridad, así que juntos nunca usan más corriente por fase que el fusible principal. Un coche con menor prioridad carga con menos amperios o en otras horas.\n\n**Sugerencia:** no hay sensores de fase elegidos. **{device}** se ha reconocido como el lector del contador eléctrico de la casa y tiene un sensor para cada fase:\n- L1: `{l1}`\n- L2: `{l2}`\n- L3: `{l3}`\n\nLos campos de abajo siguen vacíos hasta que elijas tú los sensores.\n\n**Prueba cada fase:** enciende por turnos en cada fase un aparato de gran consumo, como un horno o un hervidor, y mira que suba el sensor correcto. No uses nunca un sensor que se queda en 0: algunos contadores no miden todas las fases. Los sensores deben medir toda la casa: el fusible principal es el de la acometida de la casa, y si se funde porque un sensor no ve parte del consumo, la casa se queda sin luz hasta que venga un electricista.\n\nLa corriente (A) es más segura que la potencia (W, kW), sobre todo con motores y bombas de calor. Si los sensores muestran potencia, mira en la página del dispositivo si puedes activar sensores de corriente.",
         "data": {
           "fuse_l1": "Fusible principal L1",
           "fuse_l2": "Fusible principal L2",

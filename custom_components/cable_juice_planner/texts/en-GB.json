@@ -183,7 +183,9 @@
       "solar_production_title": "Excess solar production available",
       "no_solar_production": "No excess solar production available",
       "last_scheduled": "Last scheduled",
-      "no_data": "No data"
+      "no_data": "No data",
+      "kwh_limit": "Limit of kWh per charge: the car can get at most {left} kWh before it is next driven. That is {cut} kWh less than the plan would otherwise charge. The cheapest hours are chosen.",
+      "kwh_limit_uncounted": "The limit of kWh per charge cannot be kept right now: the charge cannot be counted, because the kWh meter of the charger cannot be read or the charger does not show that the car is plugged in. The car is charged as if there were no limit."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Home battery {powerwall_battery_level}% not charging though below {powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "No more solar tests today: the failed ones may buy at most {kwh} kWh a day",
       "local_energy_charging_not_needed": "Not charging, battery above {percentage}%",
       "not_charging": "Not charging",
-      "error_charging_max": "Error: the planner failed, charging at full power"
+      "error_charging_max": "Error: the planner failed, charging at full power",
+      "kwh_limit_reached": "Stopped: the limit of {limit} kWh per charge has been reached ({charged} kWh charged)"
     },
     "notify_set_battery_level": {
       "action": "Set battery level",
@@ -286,7 +289,8 @@
       "car_stopped": "Departure {departure}: the car stopped charging at {level} %, but {needed} % is needed.",
       "slow": "Departure {departure}: charging at {actual} kW instead of the planned {planned} kW. At this speed about {missing} % will be missing.",
       "action_car_limit": "Change the car's charge limit",
-      "no_limit_steps": "The charger automation has no step that sets the charge limit in the car: add one, or raise the limit in the car."
+      "no_limit_steps": "The charger automation has no step that sets the charge limit in the car: add one, or raise the limit in the car.",
+      "reason_kwh_limit": "The reason is the limit of {limit} kWh per charge: {left} kWh of it is left."
     },
     "notify_more": {
       "title_charger_offline": "Charger not responding",
@@ -452,7 +456,8 @@
       "failed": "Failed to calculate the charging loss",
       "failed_title": "Error",
       "meter_changed": "The charger's kWh meter changed. Start the calculation again.",
-      "other_charger": "The charging loss is only measured on the car's default charger. Start the calculation when the car is on it."
+      "other_charger": "The charging loss is only measured on the car's default charger. Start the calculation when the car is on it.",
+      "kwh_limit": "The limit of kWh per charge was reached, so the car was not fully charged. Raise the limit or turn it off, and start the calculation again."
     },
     "site": {
       "limited": "Load balancing: {amps} A on {phases} phase(s)",

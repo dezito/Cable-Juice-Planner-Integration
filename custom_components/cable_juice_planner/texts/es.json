@@ -183,7 +183,9 @@
       "solar_production_title": "Hay excedente de producción solar disponible",
       "no_solar_production": "No hay excedente de producción solar disponible",
       "last_scheduled": "Última programada",
-      "no_data": "Sin datos"
+      "no_data": "Sin datos",
+      "kwh_limit": "Límite de kWh por carga: el coche puede recibir como máximo {left} kWh antes de volver a circular. Son {cut} kWh menos de lo que el plan cargaría sin él. Se han elegido las horas más baratas.",
+      "kwh_limit_uncounted": "Ahora mismo no se puede respetar el límite de kWh por carga: la carga no se puede contar porque no se puede leer el contador de kWh del cargador o el cargador no indica que el coche esté conectado. El coche se carga como si no hubiera límite."
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Batería doméstica {powerwall_battery_level}% sin cargar, aunque el nivel es < {powerwall_reserved_battery_level}%",
@@ -251,7 +253,8 @@
       "curtailment_day_limit": "No más pruebas solares hoy: las fallidas pueden comprar como máximo {kwh} kWh al día",
       "local_energy_charging_not_needed": "Solar sin carga; batería por encima del {percentage}%",
       "not_charging": "Sin carga",
-      "error_charging_max": "Error: el planificador ha fallado, cargando a plena potencia"
+      "error_charging_max": "Error: el planificador ha fallado, cargando a plena potencia",
+      "kwh_limit_reached": "Detenido: se ha alcanzado el límite de {limit} kWh por carga ({charged} kWh cargados)"
     },
     "notify_set_battery_level": {
       "action": "Indicar nivel de batería",
@@ -286,7 +289,8 @@
       "car_stopped": "Salida {departure}: el coche dejó de cargar al {level} %, pero se necesita {needed} %.",
       "slow": "Salida {departure}: cargando a {actual} kW en lugar de los {planned} kW planificados. A este ritmo faltará aproximadamente un {missing} %.",
       "action_car_limit": "Cambiar el límite de carga del coche",
-      "no_limit_steps": "La automatización del cargador no tiene ningún paso que fije el límite de carga en el coche: añade uno, o sube el límite en el coche."
+      "no_limit_steps": "La automatización del cargador no tiene ningún paso que fije el límite de carga en el coche: añade uno, o sube el límite en el coche.",
+      "reason_kwh_limit": "El motivo es el límite de {limit} kWh por carga: quedan {left} kWh."
     },
     "notify_more": {
       "title_charger_offline": "El cargador no responde",
@@ -452,7 +456,8 @@
       "failed": "No se pudo calcular la pérdida de carga",
       "failed_title": "Error",
       "meter_changed": "Ha cambiado el contador de kWh del cargador. Vuelve a iniciar el cálculo.",
-      "other_charger": "La pérdida de carga solo se mide en el cargador predeterminado del coche. Inicia el cálculo cuando el coche esté en él."
+      "other_charger": "La pérdida de carga solo se mide en el cargador predeterminado del coche. Inicia el cálculo cuando el coche esté en él.",
+      "kwh_limit": "Se ha alcanzado el límite de kWh por carga, así que el coche no terminó de cargar. Sube el límite o desactívalo y vuelve a iniciar el cálculo."
     },
     "site": {
       "limited": "Equilibrado de carga: {amps} A en {phases} fase(s)",
