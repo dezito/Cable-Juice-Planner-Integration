@@ -70,8 +70,13 @@ class HistorySession:
         return abs(now - start) > PUBLIC_CHARGING_MAX_ODOMETER_CHANGE
 
     def _charger_meter(self) -> float | None:
-        value = self.get_state(self.config["charger"]["entity_ids"]["kwh_meter_entity_id"], float_type=True, error_state=None)
-        return value if isinstance(value, float) and math.isfinite(value) else None
+        """The home charger's meter in kWh, or its last value of the past day."""
+        return self.charger_meter_kwh(try_history=True)
+
+    @staticmethod
+    def _charger_meter_fields(charger_meter: float | None) -> dict:
+        """The meter values of a public charge (it does not move the home meter). None that is known: none, the charge is booked."""
+        return {} if charger_meter is None else {"start_charger_meter": charger_meter, "end_charger_meter": charger_meter}
 
     def _session_end_time(self, session: dict) -> datetime.datetime:
         """When the charge ended (naive local time like the history keys), not when its cost was entered.
@@ -227,7 +232,7 @@ class HistorySession:
             timestamp = self._session_end_time(current_session)
             charger_meter = current_session.get("charger_meter")
             if not isinstance(charger_meter, (int, float)):
-                charger_meter = float(self.get_state(self.config["charger"]["entity_ids"]["kwh_meter_entity_id"], float_type=True))
+                charger_meter = self._charger_meter()
             self.charging_history_db[timestamp] = {
                 "percentage": round(current_session["added_percentage"], 1),
                 "kWh": round(added_kwh, 3),
@@ -239,8 +244,7 @@ class HistorySession:
                 "public_cost": round(cost, 3),
                 "unit": round(cost / added_kwh if added_kwh > 0.0 else 0.0, 3),
                 "emoji": emoji_parse({"public_charging": True}),
-                "start_charger_meter": charger_meter,
-                "end_charger_meter": charger_meter,
+                **self._charger_meter_fields(charger_meter),
                 "ended": f"{timestamp.strftime('%H:%M')}",
                 "charging_type": "public_charging",
             }
@@ -338,7 +342,6 @@ class HistorySession:
             }
             if not add_to_history:
                 return {"status": "success", "message": "Public charging session results. Nothing was added to history.", "data": data}
-            charger_meter = float(self.get_state(self.config["charger"]["entity_ids"]["kwh_meter_entity_id"], float_type=True))
             self.charging_history_db[charging_session_start] = {
                 "percentage": round(added_percentage, 1),
                 "kWh": round(added_kwh, 3),
@@ -350,8 +353,7 @@ class HistorySession:
                 "public_cost": round(total_charging_cost, 3),
                 "unit": round(kwh_cost, 3),
                 "emoji": emoji_parse({"public_charging": True}),
-                "start_charger_meter": charger_meter,
-                "end_charger_meter": charger_meter,
+                **self._charger_meter_fields(self._charger_meter()),
                 "ended": f"{charging_session_start.strftime('%H:%M')}",
                 "charging_type": "public_charging",
             }

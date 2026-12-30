@@ -187,6 +187,35 @@ async def test_the_meter_and_its_raw_states_keep_their_units(hass: HomeAssistant
     assert values and all(value == pytest.approx(2.0) for value in values)  # 2000 Wh is 2 kWh
 
 
+async def test_the_raw_meter_states_are_read_in_the_unit_each_was_recorded_with(hass: HomeAssistant, loaded_entry) -> None:
+    """The sensor went from Wh to kWh two hours ago: 2000 Wh and 2.5 kWh, never 2000 kWh. A row in a unit that is no energy is left out."""
+    now = dt_util.utcnow()
+    _set_state(hass, METER, "2.5", "kWh")
+    raw = {METER: [
+        State(METER, value, {} if unit is None else {"unit_of_measurement": unit}, last_changed=now - timedelta(hours=hours))
+        for hours, value, unit in ((5, "2000", "Wh"), (4, "7", "m³"), (3, "2250", "Wh"), (2, "2.5", "kWh"), (1, "2.75", None))
+    ]}
+    payloads, _ = await _read_charging_loss(loaded_entry, units={METER: "kWh"}, raw=raw)
+    assert [value for _, value in payloads[0]["meter"]] == pytest.approx([2.0, 2.25, 2.5, 2.75])
+
+
+@pytest.mark.parametrize(
+    ("unit", "stored", "kwh"),
+    [("Wh", 2000.0, 2.0), ("kWh", 2.0, 2.0), ("MWh", 0.002, 2.0), (None, 2.0, 2.0), ("kwh", 2.0, 2.0), ("m³", 2.0, None)],
+)
+async def test_the_meters_hourly_statistics_are_converted_once(hass: HomeAssistant, loaded_entry, unit, stored, kwh) -> None:
+    """Home Assistant has converted a statistic in an energy unit to kWh. One in a unit that is no energy gives no kWh."""
+    _set_state(hass, POWER, "7000", "W")
+    _set_state(hass, METER, str(stored), unit)
+    rows = {
+        "5minute": {POWER: [{"start": T, "mean": 7000.0, "min": 7000.0, "max": 7000.0}]},
+        "hour": {POWER: [{"start": T, "mean": 7000.0, "min": 7000.0, "max": 7000.0}], METER: [{"start": T, "change": stored}]},
+    }
+    payloads, _ = await _read_charging_loss(loaded_entry, units={POWER: "W", METER: unit}, rows=rows, backfill=True)
+    [hours] = [payload["hours"] for payload in payloads if "hours" in payload]
+    assert hours[0].get("kwh") == (None if kwh is None else pytest.approx(kwh))
+
+
 @pytest.mark.parametrize(("unit", "stored", "watts"), POWER_CASES)
 async def test_the_hourly_statistics_are_read_in_watts_and_kwh_and_the_backfill_is_marked_done(hass: HomeAssistant, loaded_entry, unit, stored, watts) -> None:
     _set_state(hass, POWER, str(stored), unit)

@@ -18,7 +18,8 @@ a charger and one for a car.
 | ↳ attribute `decision` | the action, enabled, mode, amps, circuit and charge limit in one text, e.g. `charge, enabled, mode normal, 16/16/16 A, circuit 24/24/24 A, limit 80 %` – trigger on it to run once per change |
 | ↳ attribute `circuit_chargers` | only on a shared circuit: the prefixes of the cars on it |
 | ↳ attribute `charging_limit` | the charge limit for the car in % |
-| ↳ attribute `mode` | `normal` or `error` (the calculation failed) |
+| ↳ attribute `mode` | `normal` or `error`: the calculation failed and the car charges at max. (the blueprints notify and start the charger when the mode becomes `error`). It is `normal` when the charger is stopped all the same: the [maximum kWh per charge](rules/kwh-per-charge.md) is reached, or load balancing has no current for the car. While the calculation keeps failing, it does not go back to `error` after such a stop, so a changing current does not notify you again; the action starts the charger again. The integration reloads itself at the 4th failure in a row, and `error` is shown again after that: a failure that lasts notifies you once per reload |
+| ↳ attribute `plan_failed` | `true` while the latest calculation failed, whatever `mode` says. Not part of `decision` |
 | ↳ attribute `car_active` | only when [several cars use the charger](#several-cars-on-one-charger): `false` while this car is not the one plugged in |
 | ↳ attributes `charger`, `charger_number`, `charger_status_entity`, `charger_power_entity` | which charger the car is on now and that charger's status and power entities; they follow the car to another charger and are not part of `decision` |
 | ↳ attribute `updated` | the time of the latest calculation (heartbeat) |
@@ -529,7 +530,7 @@ recommended level if that is higher), whatever the plan says – also in hours t
 from the grid in the solar modes (but not with
 [every charging rule off](rules/manual-forced.md#no-rules-at-all), and not when the
 [maximum kWh per charge](rules/kwh-per-charge.md) is reached) – so the car charges as soon as it can; the site's load balancing still
-limits the current, and the cars behind it get what it doesn't draw (see
+limits the current, and the cars behind it get what it doesn't draw after 2 minutes (see
 [Multiple cars](load-balancing.md#how-it-works)). The charging rule shows why and the fail-safe. It lasts, and no new restart is tried,
 until the charger reports charging (with power, when the power can be read) or done, *Charging power* shows
 charging (also when the status stays ready), or the cable has been unplugged – not after the hour shift, a stop of the plan or a charger test. Then the plan

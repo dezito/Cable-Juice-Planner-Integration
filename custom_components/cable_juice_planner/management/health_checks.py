@@ -65,6 +65,7 @@ from ..const import (
     ENTITY_UNAVAILABLE_STATES,
     StateSet,
 )
+from ..utils.energy import ENERGY_UNITS, energy_factor_to_kwh
 from ..utils.power import POWER_UNITS, power_unit_known
 from .automation_inputs import LEGACY_BLUEPRINT_PATH, blueprint_automations
 from .blueprint_install import ISSUE_PREFIX as BLUEPRINT_UPDATE_PREFIX
@@ -141,12 +142,11 @@ CONSUMPTION_GRACE = datetime.timedelta(minutes=30)
 
 # the units the code reads. Power: every reader uses utils/power.py (mW, W, kW, MW, GW; a unit with an h such as kWh is read
 # as the unit without it, as in BattMind). The charger power too, except while the installed charger blueprint is older than
-# the bundled one (its update repair is open): that blueprint reads only W and kW, any other unit as W. Energy: the history
-# and the sessions read the kWh meters raw (only the charging loss and engine/battery.py convert Wh and MWh), so only kWh
-# passes. Battery levels: %.
+# the bundled one (its update repair is open): that blueprint reads only W and kW, any other unit as W. Energy: every
+# reader converts the kWh meters to kWh (utils/energy.py), so every energy unit passes; one in another unit is not read.
+# Battery levels: %.
 OLD_BLUEPRINT_POWER_UNITS = ("W", "kW")
 CHARGER_BLUEPRINT_UPDATE_ISSUE = f"{BLUEPRINT_UPDATE_PREFIX}charger_control"
-ENERGY_UNIT = "kWh"
 BATTERY_UNITS = ("%",)
 
 # the statuses CJP knows (const/base.py), "error" (a restart has its own rules), and the unavailable ones (not a value to judge)
@@ -224,7 +224,8 @@ def _power_unit_ok(unit: str) -> bool:
 
 
 def _energy_unit_ok(unit: str) -> bool:
-    return unit == ENERGY_UNIT
+    """The units every reader of the kWh meters converts (utils/energy.py)."""
+    return energy_factor_to_kwh(unit) is not None
 
 
 def _battery_unit_ok(unit: str) -> bool:
@@ -304,6 +305,7 @@ class HealthWatcher:
         price_hour_missing: Callable[[], bool | None] | None = None,
         canonical_status: Callable[[Any], Any] | None = None,
         charger_action_sensors: Callable[[], list[str]] | None = None,
+        lost_unit: Callable[[str], str | None] | None = None,
     ) -> None:
         """entities: the configured entities (the ones DependencyWatcher judges, in watched, are left out here).
         charger_power/power/battery/energy_entities: the sensors whose unit is read, by kind; a sensor listed twice is judged by
@@ -313,7 +315,8 @@ class HealthWatcher:
         charger_in_house_meter: the option of the same name (False: the charger is on its own meter, so there is no
         charger_outside_house_meter repair). close_circuit_on_stop: the option of the same name (only an explicit True: the
         information repair circuit_zero_on_stop is open while it is on). charger_action_sensors: gives the action sensors of
-        the car's chargers, which an automation can use instead (the links can change while running)."""
+        the car's chargers, which an automation can use instead (the links can change while running). lost_unit: the unit a kWh
+        meter without one is still read in ("": none, None: not known yet, engine/charger_meter.py)."""
         self.hass = hass
         self.entry = entry
         self.label = label
@@ -342,6 +345,7 @@ class HealthWatcher:
                 if entity_id:
                     scope.setdefault(entity_id, accepted)
         self._unit_scope: list[tuple[str, Callable[[str], bool]]] = list(scope.items())
+        self._lost_unit = lost_unit or (lambda entity_id: "")
         self._status_entity = status_entity
         # the states the charger blueprint adds count as known (coordinator/status_states.py); the built in ones always do
         self._canonical_status = canonical_status or (lambda value: value)
@@ -681,6 +685,14 @@ class HealthWatcher:
                     verdicts[entity_id] = self._unit_verdicts[entity_id]
                 continue
             unit = str(state.attributes.get("unit_of_measurement") or "")
+            if not unit and accepted == _energy_unit_ok:
+                # a kWh meter that lost its unit: it can be in kWh now, and nothing else shows it. It is listed as "Wh?"
+                if (lost := self._lost_unit(entity_id)) is None:
+                    if entity_id in self._unit_verdicts:
+                        verdicts[entity_id] = self._unit_verdicts[entity_id]
+                    continue
+                verdicts[entity_id] = (f"{lost}?", not lost)
+                continue
             verdicts[entity_id] = (unit, not unit or accepted(unit))
         self._unit_verdicts = verdicts
         wrong = [f"{entity_id} ({unit})" for entity_id, (unit, ok) in verdicts.items() if not ok]
@@ -691,7 +703,7 @@ class HealthWatcher:
                 {
                     "entities": _lines(wrong),
                     "power_units": ", ".join(POWER_UNITS),
-                    "energy_units": ENERGY_UNIT,
+                    "energy_units": ", ".join(ENERGY_UNITS),
                 },
             )
         elif all(entity_id in verdicts for entity_id, _ in self._unit_scope):

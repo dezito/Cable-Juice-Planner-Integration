@@ -23,6 +23,7 @@ from ...utils.formatting import emoji_parse
 from ...utils.helpers import date_to_string, minutes_between, reset_datetime, round_up
 from ...utils.power import power_to_w, power_unit_known
 from ...prices.intervals import naive_timestamp, price_interval_at
+from .fail_safe import FAIL_SAFE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -547,7 +548,8 @@ class ControlSchedule:
         """Plan and set the action entities, then publish the mode and the heartbeat.
 
         Attributes of sensor.<prefix>_charger_action for the user's automations:
-        mode    normal / error (error: charge with max amps, like ev.py)
+        mode    normal / error (error: charge with max amps, like ev.py), see publish_charger_mode()
+        plan_failed  whether the last plan failed, also when the mode is normal
         updated time of the last calculation; an automation can fall back to charging
                 when it gets old (the integration stopped or hangs)
         """
@@ -565,16 +567,16 @@ class ControlSchedule:
         self.curtail_stopped = False
         self.curtail_text = ""
         try:
-            self.is_battery_fully_charged()
+            self.run_step("the check for a full car before the plan", self.is_battery_fully_charged)
             return self._charge_if_needed(force_recalculate)
         finally:
             if not self.solar_phases_decided or self.charger_mode == "error":
                 self.end_solar_phase_wait()
             if not self.solar_stop_state_used or self.charger_mode == "error":
                 self.end_solar_start_stop()
-            self.curtailment_finish()
-            self.publish_site()
-            self.set_attr("charger_action", "mode", self.charger_mode)
+            self.run_step("the end of the solar curtailment test", self.curtailment_finish)
+            self.tell_site()
+            self.publish_charger_mode()
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
 
     def _kwh_limit_stop(self) -> str:
@@ -914,44 +916,42 @@ class ControlSchedule:
                 circuit_amps = self._stop_circuit_amps()
             self.set_charger_phase_limits(circuit_amps, charger_amps)
             self.error_count = 0  # only errors in a row ask for a reload
+            self.fail_safe_over()
         except Exception as err:  # noqa: BLE001
-            # the fallback charges at the maximum, so the car is not left without power. Not when the kWh per charge limit is known
-            # to be reached: then it stays stopped, and the mode is not "error" (the charger automation starts the charger on it)
-            stopped = self.kwh_per_charge_reached()
+            # the fallback charges at the maximum (control/fail_safe.py), so the car is not left without power. Not when the kWh per
+            # charge limit is known to be reached: then it stays stopped, and the mode is not "error" (the charger automation starts
+            # the charger on it)
+            stopped = self.fail_safe_kwh_limit_reached()
             self.plan_failed = True
             self.charger_mode = "normal" if stopped else "error"
-            fallback = "the kWh per charge limit is reached, the charger stays stopped" if stopped else "setting charger and car to max"
-            message = f"Error running charge_if_needed(), {fallback}: {err} {type(err)}"
+            fallback = "the kWh per charge limit is reached, the charger stays stopped" if stopped else "charging at max, or with what the load balancing has for the car"
+            error = f"{err} {type(err)}"
+            message = f"Error running charge_if_needed(), {fallback}: {error}"
             _LOGGER.exception(message)
-            self.persistent_notification(
-                f"Error running charge_if_needed(), {fallback}\nTrying to restart script to fix error in {self.error_count}/3: {err} {type(err)}",
-                title=f"{self.title} error",
-                notification_id=f"{self.name}_charge_if_needed_restart_count_error",
-            )
+            failures = self.error_count
             if self.error_count == 3:
-                _LOGGER.error("Reloading the integration to maybe fix error!!!")
-                self.persistent_notification("Reloading the integration to maybe fix error!!!", title=f"{self.title} error", notification_id=f"{self.name}_charge_if_needed_restart_script")
+                reload_notice = "Reloading the integration to maybe fix error!!!"
+                _LOGGER.error(reload_notice)
+                self.run_step(
+                    f"{FAIL_SAFE}the notification of the reload",
+                    lambda: self.persistent_notification(reload_notice, title=f"{self.title} error", notification_id=f"{self.name}_charge_if_needed_restart_script"),
+                )
                 if self._out is not None:
                     self._out.request_reload = True
             self.error_count += 1
             if stopped:
                 self.solar_phases_decided = self.solar_stop_state_used = self.curtail_used = False
                 self.requested_charger_amps = [0, 0, 0]
-                for step in (
-                    self.stop_charging,
-                    lambda: self.set_charging_rule(self.kwh_per_charge_rule()),
-                    lambda: self.set_charger_phase_limits(self._stop_circuit_amps(), [0.0, 0.0, 0.0]),
-                    self.set_charger_charging_amps,  # 0 A, also when the limits above are what fails
-                    lambda: self.set_charging_rule(self._kwh_limit_stop()),  # closes the session, stops a charger that goes on
-                ):
-                    try:
-                        step()
-                    except Exception:  # noqa: BLE001 - what failed the plan can fail here too: the other steps stand
-                        _LOGGER.exception("A step of the stop at the kWh per charge limit failed")
-                return self.charger_action
-            self.publish_charging_limit(self.verify_charge_limit(self.get_max_recommended_charge_limit_battery_level()))
-            self.start_charging()
-            self.charging_history({"Price": 0.0, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "error": True}, "error")
-            self.set_charging_rule(f"{emoji_parse({'error': True})}{t('ui.charge_if_needed.error_charging_max')}")
-            self.set_charger_phase_limits(max_amps(), max_amps())
+                failed = self.fail_safe_stop()
+            else:
+                failed = self.fail_safe_charge()
+
+            def notify() -> None:
+                # one notification, of what the car was given
+                notice = f"Error running charge_if_needed(), {fallback if stopped else self.fail_safe_text()}\nTrying to restart script to fix error in {failures}/3: {error}"
+                if failed:
+                    notice += f"\nAlso failed in the fail-safe, tried again at the next calculation: {', '.join(failed)}."
+                self.persistent_notification(notice, title=f"{self.title} error", notification_id=f"{self.name}_charge_if_needed_restart_count_error")
+
+            self.run_step(f"{FAIL_SAFE}the notification", notify)
         return self.charger_action

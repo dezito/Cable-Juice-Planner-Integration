@@ -25,7 +25,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
-from ..const import DOMAIN
+from ..const import DOMAIN, ISSUE_SITE_SHARE_UNKNOWN
 from ..prices import stromligning_problems
 from ..prices.currency import forecast_only_sensors
 from ..utils.solcast import SOLCAST_PLATFORM, SOLCAST_UNIQUE_IDS, strip_forecast_suffix
@@ -148,7 +148,7 @@ def _lines(entity_ids: list[str]) -> str:
 @callback
 def remove_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Delete all repairs of a config entry (it was removed): the ones of this watcher and of the health checks."""
-    for issue in (ISSUE_STROMLIGNING, ISSUE_SOLCAST, ISSUE_FORECAST_ONLY, *HEALTH_ISSUES):
+    for issue in (ISSUE_STROMLIGNING, ISSUE_SOLCAST, ISSUE_FORECAST_ONLY, ISSUE_SITE_SHARE_UNKNOWN, *HEALTH_ISSUES):
         ir.async_delete_issue(hass, DOMAIN, f"{entry_id}_{issue}")
     # the saved-copy repair of the dashboard (management/dashboard_build.py); a failed backup below must not keep it
     from .dashboard_build import dashboard_issue_id  # noqa: PLC0415 - the dashboard module imports the price package

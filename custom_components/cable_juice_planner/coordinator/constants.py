@@ -5,6 +5,7 @@ from ..const import CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS, CHARGER_P
 
 STATISTICS_REFRESH_SECONDS = 300
 SETTINGS_DEBOUNCE_SECONDS = 5
+UNLOAD_SAVE_SECONDS = 10  # the most the unload waits for the databases a job could not save
 # a price entity's data changed: the check of the change waits until the burst is over, at most PRICE_CHANGE_DEBOUNCE_MAX_SECONDS
 # after its first change; a check (and so a plan) of the trigger runs at most once per PRICE_CHANGE_MIN_INTERVAL_SECONDS
 PRICE_CHANGE_DEBOUNCE_SECONDS = 30

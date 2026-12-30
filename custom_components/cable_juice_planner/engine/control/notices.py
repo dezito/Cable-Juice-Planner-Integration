@@ -468,11 +468,10 @@ class ControlNotices:
             self._level_watch_reset()
             return
         level = self.get_state(level_id, try_history=False, float_type=True, error_state=None)
-        meter = self.get_state(meter_id, try_history=False, float_type=True, error_state=None)
-        if not isinstance(level, float) or not math.isfinite(level) or not isinstance(meter, float) or not math.isfinite(meter):
+        meter = self.charger_meter_kwh()
+        if not isinstance(level, float) or not math.isfinite(level) or meter is None:
             self._level_watch_reset()
             return
-        meter *= {"Wh": 0.001, "MWh": 1000.0}.get(self._snap.units.get(meter_id) if self._snap else None, 1.0)
         reported = self._car_report_minutes()
         watch = getattr(self, "level_watch", None)
         step = self._minutes_since(watch["last"]) if watch is not None else None

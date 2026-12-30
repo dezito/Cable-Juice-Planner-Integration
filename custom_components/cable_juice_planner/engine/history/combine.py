@@ -5,7 +5,7 @@ import datetime
 import logging
 import math
 
-from ...const import ENTITY_UNAVAILABLE_STATES, price_decimals
+from ...const import price_decimals
 from ...utils.formatting import (
     emoji_parse,
     emoji_sorting,
@@ -442,14 +442,6 @@ class HistoryCombine:
             self.virtual_charge_anchor = anchor
             self.mark_dirty("runtime")
 
-    def charger_meter_kwh(self) -> float | None:
-        """The charger's kWh meter now, in kWh. None when it is unknown."""
-        meter_id = self.config["charger"]["entity_ids"]["kwh_meter_entity_id"]
-        meter = self.get_state(meter_id, float_type=True, try_history=False, error_state=None)
-        if not isinstance(meter, float) or not math.isfinite(meter):
-            return None
-        return meter * {"Wh": 0.001, "MWh": 1000.0}.get(self._snap.units.get(meter_id) if self._snap is not None else None, 1.0)
-
     def virtual_charge_unplugged(self) -> None:
         """Unplugged: the next charge counts from the meter then. The level and its base are kept: plugged in again before
         the cron set the level to 0 %, a level counted up from 0 % is still no entered one."""
@@ -488,13 +480,13 @@ class HistoryCombine:
         def get_current_statistic(charging_ended=False):
             session = self.current_charging_session
             when = session.get("start", None)
-            charger_meter = self.get_state(charger["kwh_meter_entity_id"], float_type=True, error_state=None)
+            charger_meter = self.charger_meter_kwh(try_history=True)
             if when is None:
                 raise ValueError("No current charging session start time, cannot update charging history")
             if self.charger_meter_pending():
                 raise ValueError("The charger's kWh meter changed and its first reading is not there yet, cannot update charging history")
-            if charger_meter in ENTITY_UNAVAILABLE_STATES:
-                raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available, cannot update charging history")
+            if charger_meter is None:
+                raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available (or its unit is no energy), cannot update charging history")
             kwh = round(charger_meter - session["start_charger_meter"], 1)
             added_percentage = round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1)
             minutes = minutes_between(session["start"], self.now(), error_value=self.now().minute)
@@ -585,18 +577,18 @@ class HistoryCombine:
                 self.book_unbooked_charging(force=True, at_session_start=True)
                 db = self.charging_history_db  # an entry booked now has rebuilt the database: write to the new one
                 start = self.now()
-                start_charger_meter = self.get_state(charger["kwh_meter_entity_id"], float_type=True, error_state=None)
-                if start_charger_meter in ENTITY_UNAVAILABLE_STATES:
+                start_charger_meter = self.charger_meter_kwh(try_history=True)
+                if start_charger_meter is None:
                     self.reset_current_charging_session()
-                    raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available, cannot start charging session")
-                start_charger_meter = float(start_charger_meter)
+                    raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available (or its unit is no energy), cannot start charging session")
                 session["charging_type"] = charging_type
                 session["guest"] = bool(charging_data.get("guest"))
                 session["start"] = start
                 session["start_charger_meter"] = start_charger_meter
 
                 if db and len(db) > 1:
-                    last_key, last_data = sorted(db.items(), key=lambda item: item[0], reverse=True)[0]
+                    last_key = self.last_metered_key()
+                    last_data = db[last_key]
                     if "end_charger_meter" in last_data and last_data["end_charger_meter"] is None:
                         _LOGGER.warning("Missing end charger meter from last session, using charger meter value at start of current session")
                     elif "end_charger_meter" in last_data and last_data["end_charger_meter"] is not None:

@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Il solare non ricarica; batteria sopra il {percentage}%",
       "not_charging": "Non si ricarica",
       "error_charging_max": "Errore: il pianificatore non è riuscito, ricarica a piena potenza",
+      "error_charging_limited": "Errore: il pianificatore non è riuscito, ricarica con la corrente che la gestione del carico ha per l’auto",
+      "error_no_current": "Errore: il pianificatore non è riuscito e la gestione del carico non ha corrente per l’auto in questo momento: il caricatore è fermo",
       "kwh_limit_reached": "Fermata: è stato raggiunto il limite di {limit} kWh per ricarica ({charged} kWh caricati)"
     },
     "notify_set_battery_level": {

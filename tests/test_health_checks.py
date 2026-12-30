@@ -22,7 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.cable_juice_planner.const import DOMAIN
+from custom_components.cable_juice_planner.const import DOMAIN, ISSUE_SITE_SHARE_UNKNOWN
 from custom_components.cable_juice_planner.engine.history.history import _CONVERSION_FACTORS
 from custom_components.cable_juice_planner.management import health_checks
 from custom_components.cable_juice_planner.management.automation_inputs import blueprint_automations
@@ -859,9 +859,9 @@ def test_a_power_sensor_accepts_the_units_every_reader_reads(unit: str, accepted
     assert health_checks._power_unit_ok(unit) is accepted
 
 
-@pytest.mark.parametrize(("unit", "accepted"), [("kWh", True), ("Wh", False), ("MWh", False), ("kW", False), ("%", False)])
-def test_a_kwh_meter_accepts_only_kwh(unit: str, accepted: bool) -> None:
-    """The history and the sessions read the meter raw as kWh; only the charging loss and the battery simulation convert."""
+@pytest.mark.parametrize(("unit", "accepted"), [("kWh", True), ("Wh", True), ("MWh", True), ("MJ", True), ("kwh", True), ("kW", False), ("%", False), ("m³", False)])
+def test_a_kwh_meter_accepts_every_energy_unit(unit: str, accepted: bool) -> None:
+    """Every reader converts the meter to kWh (utils/energy.py); a unit that is no energy is not read."""
     assert health_checks._energy_unit_ok(unit) is accepted
 
 
@@ -918,7 +918,7 @@ async def test_a_unit_the_code_cannot_read_is_a_repair_until_the_sensors_read_ri
     assert "- sensor.charger_power (kWh)" in entities
     assert "sensor.power_none" not in entities
     assert found.translation_placeholders["power_units"] == "mW, W, kW, MW, GW"
-    assert found.translation_placeholders["energy_units"] == "kWh"
+    assert found.translation_placeholders["energy_units"].startswith("Wh, kWh, MWh, ")
 
     # the blueprint was updated (the fix deletes its repair and reloads the automations): the charger power in kWh is read
     ir.async_delete_issue(hass, DOMAIN, health_checks.CHARGER_BLUEPRINT_UPDATE_ISSUE)
@@ -1845,6 +1845,7 @@ EXPECTED_PLACEHOLDERS = {
     # the shared grid connection's repairs (site.py), not health checks
     ISSUE_PHASE_UNITS: {"entities"},
     ISSUE_FUSE_EXCEEDED: {"phases", "factor", "hours", "days"},
+    ISSUE_SITE_SHARE_UNKNOWN: {"prefix", "error"},
 }
 
 
@@ -2225,3 +2226,22 @@ async def test_another_house_sensor_keeps_the_repair_and_its_ignore_and_the_next
     found = issue(hass, entry, ISSUE_CHARGER_OUTSIDE_METER)
     assert found.translation_placeholders["entity"] == HOUSE
     assert found.dismissed_version is not None
+
+
+async def test_a_meter_that_lost_its_unit_is_a_repair_until_it_has_one(hass, entry, automations, watchers) -> None:
+    """It is still read in the unit it had: when it is in kWh now, that is 1000 times too little, with no other sign of it."""
+    lost: dict = {"unit": None}
+    hass.states.async_set("sensor.meter", "1234567")
+    create_issue(hass, entry, ISSUE_UNITS)
+    watcher = await start(hass, make(hass, entry, automations, watchers, energy_entities=["sensor.meter"], lost_unit=lambda entity_id: lost["unit"]))
+    assert issue(hass, entry, ISSUE_UNITS), "the engine has not loaded the record yet: not judged"
+    lost["unit"] = ""
+    await advance(hass, **SETTLE_ONE_HOUR)
+    assert issue(hass, entry, ISSUE_UNITS) is None
+    lost["unit"] = "Wh"
+    await advance(hass, **SETTLE_ONE_HOUR)
+    assert issue(hass, entry, ISSUE_UNITS).translation_placeholders["entities"] == "- sensor.meter (Wh?)"
+    hass.states.async_set("sensor.meter", "1234567", {"unit_of_measurement": "Wh"})
+    await advance(hass, **SETTLE_ONE_HOUR)
+    assert issue(hass, entry, ISSUE_UNITS) is None
+    watcher.stop()

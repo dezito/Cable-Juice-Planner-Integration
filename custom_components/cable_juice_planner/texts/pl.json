@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Brak ładowania solarnego - bateria powyżej {percentage}%",
       "not_charging": "Brak ładowania",
       "error_charging_max": "Błąd: planowanie nie powiodło się, ładowanie z maksymalną mocą",
+      "error_charging_limited": "Błąd: planowanie nie powiodło się, ładowanie prądem, który rozdział mocy ma dla samochodu",
+      "error_no_current": "Błąd: planowanie nie powiodło się, a rozdział mocy nie ma teraz prądu dla samochodu: ładowarka jest zatrzymana",
       "kwh_limit_reached": "Zatrzymano: osiągnięto limit {limit} kWh na jedno ładowanie (naładowano {charged} kWh)"
     },
     "notify_set_battery_level": {

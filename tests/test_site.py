@@ -24,6 +24,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.site import (
     OVERLOAD_THROTTLE,
     RAMP_UP,
+    SHOWN_SECONDS,
     SITE_RELEASE_SECONDS,
     STALE_CHECK_SECONDS,
     STALE_SECONDS,
@@ -458,6 +459,14 @@ async def _power_site(hass: HomeAssistant, power_b: str = POWER_B, **site_option
 def _ramped(site: CJPSite, entry_id: str) -> None:
     """The car ahead got its current longer ago than the ramp-up."""
     site._raised_at[entry_id] -= RAMP_UP + 1
+    site._given[entry_id] = [(at - RAMP_UP - 1, *given) for at, *given in site._given[entry_id]]
+
+
+def _long_drawn(site: CJPSite) -> None:
+    """The cars have drawn what they draw now for longer than the phase sensors need to show it (test_site_sensor_lag.py)."""
+    site._note_draws()
+    for entry_id, noted in site._draws.items():
+        site._draws[entry_id] = [(time.monotonic() - SHOWN_SECONDS - 1, noted[-1][1])]
 
 
 def _live_b(site: CJPSite, cars) -> list[float]:
@@ -732,12 +741,14 @@ async def test_power_sensors_are_followed_as_cars_join_and_leave(hass: HomeAssis
 
 
 async def test_unused_current_goes_to_the_car_behind_with_phase_sensors(hass: HomeAssistant) -> None:
-    """With phase sensors the measured draw counts already (also right after a raise)."""
+    """With phase sensors the measured draw counts, after the ramp-up (test_site_sensor_lag.py has the 2 minutes in detail)."""
     phases = {f"phase_l{i}_entity_id": f"sensor.grid_l{i}" for i in (1, 2, 3)}
     for entity_id in phases.values():
         hass.states.async_set(entity_id, "0", {"unit_of_measurement": "A"})
     site, cars = await _power_site(hass, **phases)
     site.update_from_result(cars["a"], _result([16, 16, 16]))
+    assert _live_b(site, cars) == [8.0, 8.0, 8.0]  # a is still starting
+    _ramped(site, "a")
     assert _live_b(site, cars) == [24.0, 24.0, 24.0]
     # the phase sensors are the measurement: a charger power sensor is no overload
     site.update_from_result(cars["b"], _result([16, 16, 16]))
@@ -776,11 +787,13 @@ async def test_a_phase_sensor_that_has_not_reported_falls_back_to_the_power_sens
     for entity_id in phases.values():
         hass.states.async_set(entity_id, "0", {"unit_of_measurement": "A"})
     site, cars = await _power_site(hass, **phases)
+    hass.states.async_set(STATUS_A, "charging")
     site.update_from_result(cars["a"], _result([16, 16, 16]))
+    _ramped(site, "a")
     assert site._metered() and _live_b(site, cars) == [24.0, 24.0, 24.0]
     _make_stale(hass, "sensor.grid_l3")
     assert not site._metered()
-    assert _live_b(site, cars) == [8.0, 8.0, 8.0]  # a is still starting: its request counts
+    assert _live_b(site, cars) == [8.0, 8.0, 8.0]  # a may well charge: its request counts
     await site.async_stop()
 
 
@@ -801,8 +814,10 @@ async def test_a_stale_charger_power_reading_counts_at_most_the_request_from_the
     hass.states.async_set(STATUS_A, "charging")
     site.update_from_result(cars["a"], _result([16, 16, 16]))
     hass.states.async_set(POWER_A, WATT_16A, W)
+    _long_drawn(site)
     assert _live_a(site, cars) == [24.0, 24.0, 24.0]  # fresh: the 16 A measured are a's own charging
     _make_stale(hass, POWER_A)
+    _long_drawn(site)  # the sensor was removed and set again
     # a still has its 16 A and says charging: it may well charge steadily, so its own charging is not the house
     assert _live_a(site, cars) == [24.0, 24.0, 24.0]
     # a's fresh status says it is full: a reading that hangs high must not hide the house's 16 A
@@ -1265,6 +1280,7 @@ async def test_a_car_outside_the_phase_meter_is_not_taken_off_the_meter(hass: Ho
     site.update_from_result(cars["a"], _result([10, 10, 10]))
     hass.states.async_set(STATUS_A, "charging")
     hass.states.async_set(POWER_A, str(3 * 10 * 230), W)
+    _long_drawn(site)
     assert _live_b(site, cars) == [14.0, 14.0, 14.0]
     cars["a"].site_in_phase_meter = False
     assert _live_b(site, cars) == [4.0, 4.0, 4.0]
@@ -1332,7 +1348,13 @@ async def test_a_car_ahead_outside_the_phase_meter_frees_nothing_on_a_fresh_zero
     has had time to start and its status says it does not charge (as without phase sensors)."""
     site, cars = await _phase_site(hass, 0)
     site.update_from_result(cars["a"], _result([16, 16, 16]))
-    assert _live_b(site, cars) == [24.0, 24.0, 24.0]  # inside the meter: the sensors measure its draw, 0 A
+    assert _live_b(site, cars) == [8.0, 8.0, 8.0]  # inside the meter it is kept for the same 2 minutes, whatever its status
+    hass.states.async_set(STATUS_A, "charging")
+    given = site._given["a"]
+    site._given["a"] = [(at - RAMP_UP - 1, *amps) for at, *amps in given]
+    assert _live_b(site, cars) == [24.0, 24.0, 24.0]  # after them the sensors' 0 A count, also when it says that it charges
+    site._given["a"] = given
+    hass.states.async_set(STATUS_A, "ready_to_charge")
     cars["a"].site_in_phase_meter = False
     assert _live_b(site, cars) == [8.0, 8.0, 8.0]  # outside: it is still starting
     _ramped(site, "a")

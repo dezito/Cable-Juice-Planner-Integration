@@ -280,10 +280,23 @@ class ChargerTest:
             _LOGGER.warning("The charger test hold ran out and is dropped")
             self._charger_hold, self._charger_abort = None, "expired"
             self._charger_test_released_at = self.now()
-            self._charger_test_restore()
-            self._charger_restart_reset(full=False)
+            self._charger_test_put_back()
             return False
         return True
+
+    def _charger_test_put_back(self) -> None:
+        """After a hold: the plan's values again, whatever fails, or the test's current would stay (control/fail_safe.py)."""
+        saved = self._charger_saved
+
+        def simply() -> None:
+            self._charger_saved = None
+            if saved is not None:
+                self.charger_action, self.charger_enabled = saved["action"], saved["enabled"]
+                self._write_action_simply()
+                self.publish_current_simply(saved["circuit"], saved["charger"])
+
+        self.run_step("putting back what was published before the charger test", self._charger_test_restore, simply)
+        self.run_step("the restart of the charger after the charger test", lambda: self._charger_restart_reset(full=False))
 
     def _charger_test_restore(self) -> None:
         """Put back the action, enabled and amps from before the test, so a plan that returns early does not
@@ -335,12 +348,12 @@ class ChargerTest:
 
     def _charger_test_publish(self) -> None:
         """Publish the held action and amps (the load balancing may still limit them)."""
-        self._publish_charger_action()
-        self.set_charger_phase_limits()
+        self.run_step("the action of the charger test", self._publish_charger_action, self._write_action_simply)
+        self.run_step("the current of the charger test", self.set_charger_phase_limits, lambda: self.publish_current_simply([], []))
         # what charge_if_needed publishes after every calculation: the blueprint's fail-safe watches the heartbeat, and the
         # load balancing must know what this car asks for while the plan is not calculated
-        self.publish_site()
-        self.set_attr("charger_action", "mode", "normal")
+        self.tell_site()
+        self.publish_charger_mode()
         self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
 
     def charger_test_begin(self) -> dict:
@@ -484,8 +497,7 @@ class ChargerTest:
         # (is_charging) for the grace after a new session, and none from a mark set before the test (the restarts made and
         # a give-up are kept: a test is no reason to notify again)
         self._charger_test_released_at = self.now()
-        self._charger_test_restore()
-        self._charger_restart_reset(full=False)
+        self._charger_test_put_back()
         self.charge_trigger(force=True)
 
 

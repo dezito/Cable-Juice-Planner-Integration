@@ -29,6 +29,7 @@ import datetime
 import logging
 import math
 import time
+from collections.abc import Callable
 from decimal import ROUND_CEILING, Decimal
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -81,10 +82,18 @@ RECALCULATE_DELAY = 15  # s, the cars behind a changed plan are recalculated aft
 # new site, and they are only calculated without a site (full current) when none has come back after SITE_RELEASE_SECONDS.
 SITE_RELEASE_SECONDS = 30
 SITE_GRID_OFF = "site_grid_off"  # hass.data[DOMAIN]: (grid sensor, it said off, monotonic time) for the site after a reload
-SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at, wish)
+SITE_HANDOVER = "site_handover"  # hass.data[DOMAIN]: entry id -> (request, reservation, urgent, raised at, wish, notes)
 OVERLOAD_THROTTLE = 20  # s between two overload reactions for the same car
 SHARE_DEADBAND = 0.5  # A: current kept free for a car below this is a charger's tolerance, not a reservation (home_battery_share)
-RAMP_UP = 120  # s after a car ahead got more current, before only its measured draw counts (no phase sensors); also what home_battery_share keeps free for a car behind the battery
+RAMP_UP = 120  # s after a car ahead got more current, before what it doesn't draw goes to the cars behind; also what home_battery_share keeps free for a car behind the battery
+# the chargers' power sensors and the phase sensors report at different times. A phase reading taken this long after a car's draw
+# changed surely shows it; until then the change does not count as part of what the phase sensors show (_unshown)
+SHOWN_SECONDS = 20
+SHOWN_DEADBAND = 0.5  # A: a draw that varies by this much is standby use and noise, not a car that starts
+HELD_CHECK_SECONDS = 10  # how often it is looked at whether a raise that was held back can be given
+# a car ahead that is given new values again and again and takes no more: a raise to a current it was first given this long ago no longer
+# counts as used by it for the cars behind (_just_given)
+JUST_GIVEN_MOST = 300
 OVERDRAW_SHARE = 0.1  # charger power up to this share above what it was given is the voltage, not an overdraw
 # a charger status or power sensor that has not reported for this long frees no current (a lost cloud push keeps the
 # last value: a car that starts would not be seen)
@@ -109,6 +118,9 @@ STALE_CHECK_SECONDS = 30  # how often the overload check runs without a sensor e
 UNKNOWN_IDLE_W = 500.0
 # charger statuses that surely mean "not charging": only then does a car's measured power free current (no phase sensors)
 SETTLED_STATUS = StateSet(*CHARGER_COMPLETED_STATUS, *CHARGER_NOT_READY_STATUS, "ready_to_charge", "awaiting_start", "awaiting_authorization")
+# the statuses of a charger without a car: it surely does not start on the current it was just given. Not "completed" (it starts again when
+# the car's charge limit is raised) and not "off" (a charger that the car's automation turns on)
+NO_CAR_STATUS = StateSet(*(status for status in CHARGER_NOT_READY_STATUS if status != "off"))
 FORECAST_DAYS = 7
 
 
@@ -277,6 +289,7 @@ class CJPSite:
         self.house_now: list[float] = [0.0, 0.0, 0.0]
         self._last_house: list[float] = [0.0, 0.0, 0.0]  # the last house current measured by the phase sensors
         self._house_measured = False  # whether _last_house is a measurement (not the start value)
+        self._house_sure = False  # and no car's draw that the phase sensors may not show yet is in question in it any more
         self._was_metered = False  # the phase sensors measured at the last phase event
         self.available_now: dict[str, list[float]] = {}
         self.circuits: list[list[str]] = [list(group) for group in entry.options.get(CONF_CIRCUITS) or [] if isinstance(group, list)]
@@ -285,7 +298,21 @@ class CJPSite:
         self._tick_unsub = None  # the timed update of the status and the load (a silent phase sensor sends no event)
         self._pending: dict[str, Any] = {}
         self._last_overload: dict[str, float] = {}
+        self._apart_failed: set[str] = set()  # the steps of update_from_result that failed the last time they ran
         self._raised_at: dict[str, float] = {}  # entry id -> monotonic time its requested current was last raised
+        # what each car drew lately by its charger's power sensor: entry id -> (monotonic time, A per grid phase), noted when it changes
+        self._draws: dict[str, list[tuple[float, list[float]]]] = {}
+        self._lowered_at: dict[str, float] = {}  # entry id -> monotonic time its requested current was last lowered
+        # what each car was given lately: entry id -> (monotonic time, A per grid phase, and how much of it is no new raise), and the
+        # highest it was given since it last drew more: (monotonic time, A per grid phase) (_note_given)
+        self._given: dict[str, list[tuple[float, list[float], list[float]]]] = {}
+        self._offered: dict[str, list[tuple[float, list[float]]]] = {}
+        # the cars whose last calculation had less room: because of a draw that may not show yet, and until when for current a car ahead
+        # was just given (None: not for that)
+        self._kept_back: dict[str, tuple[bool, float | None]] = {}
+        self._held: dict[str, tuple[bool, float | None]] = {}  # of those, the ones that want more: calculated again when it is over
+        self._held_timer = None
+        self._held_due = 0.0  # the monotonic time of the timer
         self._power_unsub = None
         # the phase meter check: samples of the chargers, the phase sensors and the other loads, and the step judgements
         self._meter_watch = PhaseMeterWatch()
@@ -413,6 +440,9 @@ class CJPSite:
         if self._overload_recheck is not None:
             self._overload_recheck()
             self._overload_recheck = None
+        if self._held_timer is not None:
+            self._held_timer()
+            self._held_timer = None
         if self._meter_unsub is not None:
             self._meter_unsub()
             self._meter_unsub = None
@@ -426,6 +456,7 @@ class CJPSite:
             entry_id: (
                 self.requests[entry_id], self.reservations.get(entry_id), self.urgent.get(entry_id, False), self._raised_at.get(entry_id),
                 self.wishes.get(entry_id),
+                (time.monotonic(), {name: notes[entry_id] for name, notes in self._notes().items() if entry_id in notes}),
             )
             for entry_id in self.members if entry_id in self.requests
         }
@@ -449,7 +480,7 @@ class CJPSite:
     def register(self, coordinator: CJPCoordinator) -> None:
         if given := self._handover.pop(coordinator.entry.entry_id, None):
             # what the car was given before the reload counts for the cars behind until it is calculated again
-            request, reservation, urgent, raised_at, wish = (*given, None)[:5]
+            request, reservation, urgent, raised_at, wish, noted = (*given, None, None)[:6]
             entry_id = coordinator.entry.entry_id
             self.requests[entry_id], self.urgent[entry_id] = request, urgent
             if wish is not None:
@@ -458,6 +489,10 @@ class CJPSite:
                 self.reservations[entry_id] = reservation
             if raised_at is not None:
                 self._raised_at[entry_id] = raised_at
+            if noted and time.monotonic() - noted[0] <= SITE_RELEASE_SECONDS:  # an old one says nothing (a car that was disabled)
+                for name, notes in self._notes().items():
+                    if name in noted[1]:
+                        notes[entry_id] = noted[1][name]
         self.members[coordinator.entry.entry_id] = coordinator
         self.devices[coordinator.entry.entry_id] = charger_devices(self.hass, _charger_entities(coordinator))
         self._clear_other_phase_meter_issue(coordinator)
@@ -476,6 +511,8 @@ class CJPSite:
         self.wishes.pop(entry_id, None)
         self.urgent.pop(entry_id, None)
         self._raised_at.pop(entry_id, None)
+        for notes in (*self._notes().values(), self._kept_back, self._held):
+            notes.pop(entry_id, None)
         self._track_car_power()
         self.recalculate_all()
 
@@ -671,12 +708,18 @@ class CJPSite:
             if forecast is None and not self._house_measured:
                 return list(self.fuse())
             return [max(last, hour) for last, hour in zip(self._last_house, forecast or [0.0, 0.0, 0.0])]
-        self._last_house = self._meter_less_cars(measured)
+        house, most = self._meter_less_cars(measured), self._meter_less_cars(measured, careful=True)
+        # a car's draw that the phase sensors may not show yet makes the house look smaller than it is: what is kept for a meter that
+        # stops (and shown) stays what it was, as far as both allow
+        self._last_house = [min(max(last, low), high) for last, low, high in zip(self._last_house, house, most)] if self._house_measured else most
+        self._house_sure = self._house_sure or house == most
         self._house_measured = True
-        return list(self._last_house)
+        return house
 
-    def _meter_less_cars(self, measured: list[float]) -> list[float]:
-        """The phase sensors less what the cars behind the meter draw, per grid phase (a pure calculation)."""
+    def _meter_less_cars(self, measured: list[float], careful: bool = False) -> list[float]:
+        """The phase sensors less what the cars behind the meter draw, per grid phase (a pure calculation).
+
+        careful: less only what of it the phase sensors surely show (_unshown): the most the house can be."""
         cars = [0.0, 0.0, 0.0]
         outside_sensors = {self._power_entity(coordinator) for coordinator in self._outside_members()} - {""}
         for coordinator in self._counted_members():
@@ -687,8 +730,161 @@ class CJPSite:
             if self._power_entity(coordinator) in outside_sensors:
                 continue  # one power sensor for a car inside and one outside: its reading holds the outside car too, so
                 # nothing is taken off the meter for it (the house counts higher, never lower)
-            cars = [a + b for a, b in zip(cars, self._car_draw(coordinator))]
+            draw = self._car_draw(coordinator)
+            if careful:
+                draw = [d - u for d, u in zip(draw, self._unshown(coordinator, draw))]
+            cars = [a + b for a, b in zip(cars, draw)]
         return [max(m - c, 0.0) for m, c in zip(measured, cars)]
+
+    # The chargers' power sensors and the phase sensors report at different times
+
+    def _notes(self) -> dict[str, dict[str, Any]]:
+        """What is remembered of the cars' draw and current, by entry id: handed over to the site after a reload."""
+        return {"draws": self._draws, "lowered": self._lowered_at, "given": self._given, "offered": self._offered}
+
+    def _reading_age(self, entity_id: str) -> float:
+        """Seconds since the sensor reported (also an unchanged value); infinite without a state."""
+        reported = _reported(self.hass.states.get(entity_id)) if entity_id else None
+        return max((dt_util.utcnow() - reported).total_seconds(), 0.0) if reported is not None else math.inf
+
+    def _reading_before_cut(self, coordinator: CJPCoordinator) -> bool:
+        """The charger's power reading may be from before the car's current was lowered, or before its status said that it stopped."""
+        cut = self._lowered_at.get(coordinator.entry.entry_id, -math.inf)
+        return time.monotonic() - cut - self._reading_age(self._power_entity(coordinator)) < SHOWN_SECONDS
+
+    def _note_draws(self) -> None:
+        """Remember what each car draws, when it changes. A power reading that may be from before the car's current was lowered
+        counts at most what the car was given, and one from before its status said that it does not charge counts nothing (the phase
+        sensors may show the cut or the stop first), until the power sensor reports SHOWN_SECONDS after it. Until then the noted draw
+        only falls: a car that is given current again has not started because of an old reading. Not once the reading is stale: a sensor
+        that only reports changes would hold the others for ever (_car_draw counts at most what the car was given then)."""
+        if not self.has_phase_sensors:
+            return
+        now = time.monotonic()
+        for entry_id, coordinator in self.members.items():
+            draw, noted = self._car_draw(coordinator), self._draws.setdefault(entry_id, [])
+            age = self._reading_age(self._power_entity(coordinator))
+            most = self.requests.get(entry_id) or [0.0, 0.0, 0.0]
+            if self._status_says_not_charging(coordinator):
+                status = self.hass.states.get(coordinator.config["charger"]["entity_ids"]["status_entity_id"])
+                stopped = now - (dt_util.utcnow() - status.last_changed).total_seconds()
+                # what it drew when it stopped (not known so far back: the first that is known), not what it draws since: a car just
+                # plugged in may draw before its status says so
+                had = next((drawn for at, drawn in reversed(noted) if at <= stopped), noted[0][1] if noted else [])
+                if any(d > SHOWN_DEADBAND for d in had):
+                    self._lowered_at[entry_id] = max(self._lowered_at.get(entry_id, -math.inf), stopped)
+                if now - stopped - age < SHOWN_SECONDS:
+                    most = [0.0, 0.0, 0.0]
+            if self._reading_before_cut(coordinator):
+                if noted and age <= STALE_SECONDS:
+                    most = [min(a, b) for a, b in zip(most, noted[-1][1])]
+                draw = [min(d, m) for d, m in zip(draw, most)]
+            if not noted or noted[-1][1] != draw:
+                if noted and any(new > old + SHOWN_DEADBAND for new, old in zip(draw, noted[-1][1])):
+                    self._offered.pop(entry_id, None)  # it takes what it is given
+                noted.append((now, draw))
+            while len(noted) > 1 and noted[1][0] < now - STALE_SECONDS - SHOWN_SECONDS:
+                noted.pop(0)
+
+    def _drawn_since_reading(self, coordinator: CJPCoordinator) -> list[list[float]]:
+        """Per grid phase what the car drew SHOWN_SECONDS before the phase's reading was taken and at every change after it. A car
+        that is not known so far back (after a start) counts as not drawing then."""
+        noted = self._draws.get(coordinator.entry.entry_id) or []
+        result = []
+        for phase, entity_id in enumerate(self.phase_entities):
+            since = time.monotonic() - min(self._reading_age(entity_id), STALE_SECONDS) - SHOWN_SECONDS
+            first = max((index for index, (at, _draw) in enumerate(noted) if at <= since), default=None)
+            result.append(([0.0] if first is None else []) + [draw[phase] for _at, draw in noted[first or 0:]])
+        return result
+
+    def _unshown(self, coordinator: CJPCoordinator, draw: list[float]) -> list[float]:
+        """What of the car's draw the phase sensors may not show, per grid phase: what is above the least it drew since the reading
+        was taken. Each car by itself, so another one that stops hides nothing."""
+        above = [now - min(drawn) for now, drawn in zip(draw, self._drawn_since_reading(coordinator))]
+        return [value if value > SHOWN_DEADBAND else 0.0 for value in above]
+
+    def _all_shown(self) -> bool:
+        """The phase sensors show what all the cars draw, and it is steady."""
+        return self._metered() and all(
+            max(drawn) - min(drawn) <= SHOWN_DEADBAND
+            for coordinator in self._counted_members() if self._in_meter(coordinator) for drawn in self._drawn_since_reading(coordinator)
+        ) and not any(
+            any(self._unshown(coordinator, self._car_draw(coordinator))) for coordinator in self._counted_members() if self._in_meter(coordinator)
+        )
+
+    @callback
+    def _schedule_held_check(self, first: bool = True) -> None:
+        """The cars held back are calculated again once what held them is over, not first at their next run: when the phase sensors show
+        what all the cars draw (a draw that keeps swinging gives no such moment: they wait for their next run then, as they did), or
+        when the time of the current that a car ahead was just given is over."""
+        now = time.monotonic()
+        delays = [SHOWN_SECONDS + 1 if first else HELD_CHECK_SECONDS for unshown, _until in self._held.values() if unshown]
+        delays += [max(until - now, 0.0) + 0.1 for _unshown, until in self._held.values() if until is not None]
+        if not delays or (self._held_timer is not None and self._held_due <= now + min(delays)):
+            return
+        if self._held_timer is not None:
+            self._held_timer()
+
+        @callback
+        def _run(_now) -> None:
+            self._held_timer = None
+            self._note_draws()
+            shown = self._all_shown()
+            for entry_id, (unshown, until) in list(self._held.items()):
+                if (unshown and shown) or (until is not None and time.monotonic() >= until):
+                    del self._held[entry_id]
+                    if entry_id in self.members:
+                        self.members[entry_id].async_site_recalculate()
+            self._schedule_held_check(first=False)
+
+        self._held_due = now + min(delays)
+        self._held_timer = async_call_later(self.hass, min(delays), _run)
+
+    def _note_given(self, entry_id: str, request: list[float]) -> None:
+        """Remember what the car is given, when it changes (called before _raised_at knows of it), and what of it is no new raise: what it
+        was first given JUST_GIVEN_MOST ago, has not taken any of since, and is given again."""
+        now, noted = time.monotonic(), self._given.setdefault(entry_id, [])
+        none = [0.0, 0.0, 0.0]
+        old = noted[-1][1] if noted else none
+        drawn = self._draws[entry_id][-1][1] if entry_id in self._draws else none
+        if any(new > given for new, given in zip(request, old)) and (
+            now - self._raised_at.get(entry_id, -math.inf) >= 2 * RAMP_UP  # the first raise in a while
+            or (any(old) and all(d >= given - SHOWN_DEADBAND for d, given in zip(drawn, old)))  # it took all it had
+        ):
+            self._offered.pop(entry_id, None)
+        offered = self._offered.setdefault(entry_id, [])
+        if request != old:
+            noted.append((now, request, next((most for at, most in reversed(offered) if at <= now - JUST_GIVEN_MOST), none)))
+        most = offered[-1][1] if offered else none
+        if any(new > top for new, top in zip(request, most)):
+            offered.append((now, [max(new, top) for new, top in zip(request, most)]))
+        while len(noted) > 1 and noted[1][0] <= now - RAMP_UP:
+            noted.pop(0)
+
+    def _just_given(self, coordinator: CJPCoordinator, draw: list[float]) -> tuple[list[float], float | None]:
+        """What the car was given less than RAMP_UP ago and doesn't draw yet, per grid phase, and when some of that is over (monotonic).
+
+        It counts as used for the cars behind (user choice): a car takes a moment to start. Only the part it was raised by: what it had all
+        that time and doesn't draw goes to the cars behind. A charger without a car (a fresh status) holds nothing. Neither does a raise
+        to what the car was first given JUST_GIVEN_MOST ago without taking any more (solar that comes and goes): each current is
+        held for a while only, but a new one always gets its RAMP_UP."""
+        since = time.monotonic() - RAMP_UP
+        noted = self._given.get(coordinator.entry.entry_id)
+        if not noted or self._no_car(coordinator):
+            return [0.0, 0.0, 0.0], None
+        had = before = [0.0, 0.0, 0.0]
+        for at, given, known in noted:
+            # the first one is what it had when the RAMP_UP began, or its first current
+            had = given if at <= since else [min(g, max(h, k) if g > b else h) for g, h, k, b in zip(given, had, known, before)]
+            before = given
+        undrawn = [min(d, h) + g - h - d for d, h, g in zip(draw, had, before)]
+        undrawn = [value if value > SHOWN_DEADBAND else 0.0 for value in undrawn]
+        return undrawn, min(at + RAMP_UP for at, _given, _known in noted if at > since) if any(undrawn) else None
+
+    def _no_car(self, coordinator: CJPCoordinator) -> bool:
+        """The charger's status reported within STALE_SECONDS and says that no car is plugged in (NO_CAR_STATUS)."""
+        state = self.hass.states.get(coordinator.config["charger"]["entity_ids"].get("status_entity_id") or "")
+        return state is not None and coordinator.canonical_status(state.state) in NO_CAR_STATUS and self._fresh(state)
 
     # Without phase sensors the chargers' power sensors are the measurement
 
@@ -978,6 +1174,33 @@ class CJPSite:
         measured = self._measured() if self.has_phase_sensors else None
         return None if measured is None else self._meter_less_cars(measured)
 
+    def cars_draw(self) -> dict[str, list[float]] | None:
+        """entry id -> the current per grid phase (A) the car draws now by its charger's own power sensor, for the cars inside the phase
+        meter: BattMind compares it with its phase readings (they may be from before a car began to draw). Per car, so a car
+        that stops never hides one that begins. A car whose draw is not known is not in it: no fresh number while it may be
+        charging, or its phases are not sure. Never raises: None when it can not be told at all."""
+        try:
+            return {entry_id: list(draw) for entry_id, draw in self._known_draws().items() if draw is not None}
+        except Exception:  # noqa: BLE001 - BattMind calls it in its own calculation
+            _LOGGER.debug("What the cars draw could not be told", exc_info=True)
+            return None
+
+    def _known_draws(self) -> dict[str, list[float] | None]:
+        """entry id -> what the car draws now per grid phase; None: not known. The cars inside the phase meter, one per charger."""
+        members = [coordinator for coordinator in self._counted_members() if self._in_meter(coordinator)]
+        counted = {coordinator.entry.entry_id for coordinator in self._counted_members()}
+        draws: dict[str, list[float] | None] = {}
+        for coordinator in members:
+            entry_id, entity_id = coordinator.entry.entry_id, self._power_entity(coordinator)
+            watt = self._watt(entity_id)
+            if watt is None or not self._fresh(self.hass.states.get(entity_id)):
+                draws[entry_id] = [0.0, 0.0, 0.0] if self._status_says_not_charging(coordinator) else None
+                continue
+            draw = self._fresh_draw(coordinator, counted)
+            standby = watt <= SHOWN_DEADBAND * self._voltage()
+            draws[entry_id] = draw if any(draw) or standby else None  # a draw whose phases or car are not sure is none
+        return draws
+
     def allocated_watt(self) -> int:
         """What the cars are given now (W): their requests (A on every grid phase) on the voltage."""
         voltage = float(self.config.get("voltage") or 230.0)
@@ -1083,9 +1306,12 @@ class CJPSite:
         fuse = self.fuse()
         plan_fuse = self.plan_fuse()
         ahead = [self.members[e] for e in self.ahead(entry_id) if e in self.members]
-        self.house_now = house = self._house()
+        self._note_draws()
+        house = self._house()
         metered = self._metered()
+        self.house_now = list(self._last_house) if metered else house
         live = list(fuse)
+        just_given, given_until = [0.0, 0.0, 0.0], None  # by the cars ahead: what they don't draw yet of it
         own_group = self._charger_group(coordinator)
         counted = {other.entry.entry_id for other in self._counted_members()}
         for other in ahead:
@@ -1095,13 +1321,32 @@ class CJPSite:
             # a car outside the phase meter is not in what the sensors show, so it counts as without phase sensors: with
             # what it was given until it is settled (a fresh 0 W right after a raise frees nothing), like the overload check
             if metered and self._in_meter(other):
-                if self._unknown_phases(other):
-                    continue  # not taken off the house (_house), so already counted there
-                draw = self._car_draw(other, self.requests.get(other.entry.entry_id) or [0.0, 0.0, 0.0])
+                unknown = self._unknown_phases(other)  # not taken off the house (_house), so already counted there
+                draw = [0.0, 0.0, 0.0] if unknown else self._car_draw(other, self.requests.get(other.entry.entry_id) or [0.0, 0.0, 0.0])
+                undrawn, until = self._just_given(other, draw)
+                just_given = [a + b for a, b in zip(just_given, undrawn)]
+                given_until = min((at for at in (given_until, until) if at is not None), default=None)
             else:
                 draw = self._ahead_draw(other)
             live = [a - b for a, b in zip(live, draw)]
-        live = [max(a - h, 0.0) for a, h in zip(live, house)]
+        budget = live
+        live = [max(a - h, 0.0) for a, h in zip(budget, house)]
+        self._kept_back.pop(entry_id, None)
+        if metered and (measured := self._measured()) is not None:
+            # a start or a raise gets no more than there is room for whichever sensor is ahead of the other: what a car began to draw
+            # and the phase sensors may not show yet is not taken off them. Nor what a car ahead was just given and doesn't draw
+            # yet. What the car has already is not cut by either, only by what the phase sensors show and the cars ahead draw (a car
+            # not calculated since the start has what it draws)
+            has = self.requests.get(entry_id) or (self._draws[entry_id][-1][1] if entry_id in self._draws else [0.0, 0.0, 0.0])
+            most = [a - h for a, h in zip(budget, self._meter_less_cars(measured, careful=True))]
+            shown = [min(a, max(b, given, 0.0)) for a, b, given in zip(live, most, has)]
+            careful = [min(a, max(b - held, given, 0.0)) for a, b, held, given in zip(live, most, just_given, has)]
+            unshown = any(math.floor(a) > math.floor(b) for a, b in zip(live, shown))
+            if not any(math.floor(a) > math.floor(b) for a, b in zip(shown, careful)):
+                given_until = None
+            if unshown or given_until is not None:
+                self._kept_back[entry_id] = (unshown, given_until)
+            live = careful
         self.available_now[entry_id] = live
         hour_capacity = {}
         start = now.replace(minute=0, second=0, microsecond=0)
@@ -1122,8 +1367,8 @@ class CJPSite:
         return {
             "live": self.to_charger(coordinator, live),
             "hour_capacity": hour_capacity,
-            # no measurement and no forecast: the plan has no room (_planned_house), which is missing data, not a real shortfall
-            "house_unknown": self.has_phase_sensors and not self.house_forecast and not self._house_measured,
+            # no measurement (that all the sensors agree on) and no forecast: the plan has no room (_planned_house), which is missing data, not a real shortfall
+            "house_unknown": self.has_phase_sensors and not self.house_forecast and not self._house_sure,
             "urgent_hours": float(self.config.get("urgent_trip_hours") or 12),
             "circuit_phases": self.circuit_phases(entry_id),
             # the live limit is the island limit (the plan's hours are not)
@@ -1135,38 +1380,84 @@ class CJPSite:
         """A car published its plan/request; recalculate the cars behind if it changed. True when the circuit values of the car's
         own charger action changed (the car then publishes the action)."""
         entry_id = coordinator.entry.entry_id
+        # everything that can fail on the values themselves first, then all of them are stored: a caller that gets an error knows
+        # that none of it counts here (coordinator.py _tell_site)
         reservation = {hour: self.to_grid(coordinator, amps) for hour, amps in (site_result.get("reservation") or {}).items()}
         request = self.to_grid(coordinator, site_result.get("request") or [0, 0, 0])
+        wish = self.to_grid(coordinator, site_result.get("wish") or site_result.get("request") or [0, 0, 0])
         urgent = bool(site_result.get("urgent"))
         changed_order = self.urgent.get(entry_id) != urgent
         # the live request counts too: a car ahead that draws more (or less) changes what is left
         changed_plan = self.reservations.get(entry_id) != reservation or self.requests.get(entry_id) != request
         raised = any(new > old for new, old in zip(request, self.requests.get(entry_id) or [0.0, 0.0, 0.0]))
+        self._note_given(entry_id, request)
         if raised:
             self._raised_at[entry_id] = time.monotonic()
+        # a car not calculated since the start had what it drew
+        had = self.requests.get(entry_id) or (self._draws[entry_id][-1][1] if entry_id in self._draws else [0.0, 0.0, 0.0])
+        if any(new < old for new, old in zip(request, had)):
+            self._lowered_at[entry_id] = time.monotonic()
         self.reservations[entry_id] = reservation
         self.requests[entry_id] = request
-        self.wishes[entry_id] = self.to_grid(coordinator, site_result.get("wish") or site_result.get("request") or [0, 0, 0])
+        self.wishes[entry_id] = wish
         self.urgent[entry_id] = urgent
-        if raised and (not self._metered() or not self._in_meter(coordinator)):
+        # the car's request counts from here on, so the car must publish it: what follows fails by itself, never the call
+
+        def check_overload() -> None:
+            if not self._metered() or not self._in_meter(coordinator):
+                self._check_overload()
+
+        def patch_other(other: str) -> None:
+            if self.circuit_patch(self.members[other]):
+                async_dispatcher_send(self.hass, self.members[other].signal, "charger_action")
+
+        def patch_others() -> None:
+            for other in self.circuit_members(entry_id):
+                if other != entry_id:
+                    self._apart(f"the circuit limit of {self.members[other].prefix}", lambda other=other: patch_other(other))
+
+        def recalculate() -> None:
+            if changed_order or self._recalculate_owed:
+                # every car incl. this one: its result was calculated with its old place in the order
+                self.recalculate_all()
+            elif changed_plan:
+                for other in self.behind(entry_id):
+                    self._schedule_recalculate(other)
+
+        patched: list[bool] = []
+        if raised:
             # a car ahead that gets back the current a car behind took over: the car behind is limited at once, not first
             # when the car ahead's power shows it. Also for a car outside the phase meter: the sensors do not show it
-            self._check_overload()
+            self._apart("the overload check", check_overload)
+        self._apart("the cars' draw", self._note_draws)
+        self._held.pop(entry_id, None)
+        if entry_id in self._kept_back and sum(request) < sum(wish):
+            self._held[entry_id] = self._kept_back[entry_id]
+            self._schedule_held_check()
         # this car first: a car on the same charger reads these values when it is told below
-        patched = self.circuit_patch(coordinator)
+        self._apart(f"the circuit limit of {coordinator.prefix}", lambda: patched.append(self.circuit_patch(coordinator)))
         # the other cars of the circuit publish the new sum at once (the master may be one of them)
-        for other in self.circuit_members(entry_id):
-            if other != entry_id and self.circuit_patch(self.members[other]):
-                async_dispatcher_send(self.hass, self.members[other].signal, "charger_action")
+        self._apart("the circuit limit of the other cars", patch_others)
         if changed_order:
             _LOGGER.info("Site: %s is %s", coordinator.prefix, "urgent, charging first" if urgent else "no longer urgent")
-            # every car incl. this one: its result was calculated with its old place in the order
-            self.recalculate_all()
-        elif changed_plan:
-            for other in self.behind(entry_id):
-                self._schedule_recalculate(other)
+        # one that fails is owed: the next car that is told of recalculates them all
+        self._recalculate_owed = not self._apart("the calculation of the other cars", recalculate)
         async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)
-        return patched
+        return any(patched)
+
+    _recalculate_owed = False
+
+    def _apart(self, name: str, step: Callable[[], None]) -> bool:
+        """Run a step that must not take what comes after it down; a failure is logged once, until it works again."""
+        try:
+            step()
+        except Exception:  # noqa: BLE001 - whatever it is
+            if name not in self._apart_failed:
+                _LOGGER.exception("Site: failed: %s (the rest goes on; not logged again until it has worked)", name)
+            self._apart_failed.add(name)
+            return False
+        self._apart_failed.discard(name)
+        return True
 
     def recalculate_all(self) -> None:
         for entry_id in self.members:
@@ -1348,6 +1639,7 @@ class CJPSite:
         starts to draw, or whose status now says it charges)."""
         if not self._metered() or self._outside_members():
             self._check_overload()
+        self._apart("the cars' draw", self._note_draws)
 
     @callback
     def _check_overload(self) -> None:
@@ -1562,7 +1854,7 @@ class CJPSite:
         )
 
     def _limit_on_overload(self, measured: list[float] | None) -> None:
-        """A phase above the fuse less the margin limits the last charging car at once.
+        """A phase above the fuse less the margin limits the last charging car on it at once.
 
         The margin is not a buffer the cars may use for a while: the plan, the live budget (fuse() in snapshot_for) and this
         check all use the fuse less the margin, so what the cars and the home battery draw together is limited to it as fast
@@ -1576,16 +1868,18 @@ class CJPSite:
         # alone above it is nothing CJP can change)
         if any(sum(self.requests.get(entry_id) or [0]) > 0 for entry_id in self.members):
             self._schedule_overload_recheck()
-        for entry_id in reversed(self.order()):
-            if sum(self.requests.get(entry_id) or [0]) <= 0:
-                continue
+        # the last car with current on a phase that is above the limit (another car can't help it), else the last car with current: a
+        # car may draw on another phase than it was given (a wrong phase order, a charger that has not changed to 1 phase yet)
+        over = [phase for phase, (m, f) in enumerate(zip(measured, fuses)) if m > f]
+        charging = [entry_id for entry_id in reversed(self.order()) if sum(self.requests.get(entry_id) or [0]) > 0]
+        on_phase = [entry_id for entry_id in charging if any(self.requests[entry_id][phase] > 0 for phase in over)]
+        for entry_id in (on_phase or charging)[:1]:
             if time.monotonic() - self._last_overload.get(entry_id, 0.0) < OVERLOAD_THROTTLE:
                 return
             self._last_overload[entry_id] = time.monotonic()
             coordinator = self.members[entry_id]
             _LOGGER.warning("Site: phase current %s A above the fuse less the margin %s A, limiting %s", [round(m, 1) for m in measured], fuses, coordinator.prefix)
             coordinator.async_site_limit()
-            return
 
     # ------------------------------------------------------------------ #
     # House forecast (hour of day mean of the last week, without the cars)

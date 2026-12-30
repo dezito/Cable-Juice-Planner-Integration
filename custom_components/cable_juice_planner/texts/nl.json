@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Zon laadt niet; accu boven {percentage}%",
       "not_charging": "Niet laden",
       "error_charging_max": "Fout: de planner is mislukt, laden op volle kracht",
+      "error_charging_limited": "Fout: de planner is mislukt, laden met de stroom die de belastingverdeling voor de auto heeft",
+      "error_no_current": "Fout: de planner is mislukt en de belastingverdeling heeft nu geen stroom voor de auto: de lader is gestopt",
       "kwh_limit_reached": "Gestopt: de limiet van {limit} kWh per laadbeurt is bereikt ({charged} kWh geladen)"
     },
     "notify_set_battery_level": {

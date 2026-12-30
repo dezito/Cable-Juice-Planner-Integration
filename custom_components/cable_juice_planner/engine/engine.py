@@ -25,6 +25,7 @@ import datetime
 import logging
 import threading
 import time
+from functools import partial
 from typing import Any, Callable
 
 import astral.sun
@@ -90,7 +91,7 @@ from .battery import Battery
 from .public_charging import TripAndPublicCharging
 from .pricing import Pricing
 from .planning import Planning
-from .charger_meter import ChargerMeterSource
+from .charger_meter import METER_STEP, ChargerMeterSource
 from .debug import Diagnostics
 
 _LOGGER = logging.getLogger(__name__)
@@ -307,7 +308,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self._snap = snapshot
         self._out = result = JobResult(worker_thread=threading.current_thread().name)
         self._history = History(snapshot.buffers, snapshot.statistics, snapshot.units, snapshot.tz, snapshot.now)
-        self._dirty = set()
+        self._dirty = set(self._unsaved)
         self._job_cache = {}
         self._changed_sensors = set()
         if self.price_provider is not None:
@@ -320,9 +321,10 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             # the change of the kWh meter is committed before the job reads the meter (its first use may be a virtual level or a
             # virtual charge measurement); not before the runtime record is loaded (startup), which would replace it
             if self.charger_meter_loaded:
-                self.sync_charger_meter_source()
-                self.sync_charger_presence()
-                self.retry_unbooked_sessions()
+                # a failure here books nothing (charger_meter.py), and the plan and the load balancing still run
+                self.run_step(METER_STEP, self.sync_charger_meter_source)
+                self.run_step("comparing the charger with the car on it", self.sync_charger_presence)
+                self.run_step("booking the sessions that wait for a price or a power", self.retry_unbooked_sessions)  # (no plan waits for it)
             if snapshot.solar_source is not None:
                 self.set_attr("current_charging_rule", "solar_check", self.solar_check())
             result.value = func(*args, **kwargs)
@@ -330,18 +332,46 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             _LOGGER.exception("Cable Juice Planner job %s failed", getattr(func, "__name__", func))
             result.error = err
         finally:
-            self.note_charging_offered()  # (control/connection_kwh.py)
+            # neither of these may take the job's decision with it (control/fail_safe.py)
+            self.run_step("noting an offered charge", self.note_charging_offered)  # (control/connection_kwh.py)
             for key in self._changed_sensors:
                 result.states[key] = self.sensor_states.get(key)
                 result.attributes[key] = dict(self.sensor_attrs.get(key, {}))
-            databases = self._databases()
-            for name in self._dirty:
-                result.db_saves[name] = encode(databases[name])
+            self._save_databases(result)
             self._snap = self._out = self._history = None
         result.duration = time.perf_counter() - started
         return result
 
-    def _databases(self) -> dict[str, Any]:
+    _unsaved: frozenset[str] = frozenset()  # the databases that could not be saved: every job starts with them
+
+    def _save_databases(self, result: JobResult) -> None:
+        """Each by itself: one that fails is saved by the next job, and the others now."""
+        self._unsaved = self._encode_databases(self._dirty, result.db_saves)
+
+    def _encode_databases(self, names, encoded: dict[str, Any]) -> frozenset[str]:
+        """Put the databases as they are saved in encoded. Returns the ones that failed."""
+
+        def save(name: str) -> None:
+            encoded[name] = encode(self._databases(name)[name])
+
+        return frozenset(name for name in names if not self.run_step(f"saving the database {name}", partial(save, name)))
+
+    @property
+    def has_unsaved(self) -> bool:
+        return bool(self._unsaved)
+
+    def unsaved_databases(self) -> dict[str, Any]:
+        """The databases that could not be saved, for the unload: no job comes after it."""
+        encoded: dict[str, Any] = {}
+        self._unsaved = self._encode_databases(self._unsaved, encoded)
+        return encoded
+
+    def save_again(self, name: str) -> None:
+        """The file could not be written (coordinator.py): the next job saves it as it is then."""
+        self._unsaved = self._unsaved | {name}
+
+    def _databases(self, only: str | None = None) -> dict[str, Any]:
+        """The databases as they are saved; only: the runtime record is made when it is that one (or all are asked for)."""
         return {
             "charging_history": self.charging_history_db,
             "power_values": {**self.power_values_db, "version": 1.0} if self.power_values_db else {},
@@ -349,7 +379,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "kwh_avg_prices": {**self.kwh_avg_prices_db, "version": 2.0} if self.kwh_avg_prices_db else {},
             "drive_efficiency": self.drive_efficiency_db,
             "km_kwh_efficiency": self.km_kwh_efficiency_db,
-            "runtime": self._runtime_state(),
+            "runtime": self._runtime_state() if only in (None, "runtime") else None,
             "charging_loss": self.charging_loss_db,
             "economy": self.economy_db,
             "analysis": self.analysis_db,
@@ -375,6 +405,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "sent_notices": dict(self.sent_notices),
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,
             "charger_meter": self.charger_meter_state(),
+            "charger_meter_unit": self.charger_meter_unit_state(),
             "charger_plugged": self.charger_plugged,
             "charger_was_away": self.charger_was_away,
             "connection_kwh": self.connection_kwh_state(),

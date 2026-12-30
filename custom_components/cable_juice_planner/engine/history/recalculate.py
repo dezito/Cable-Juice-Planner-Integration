@@ -25,13 +25,13 @@ class HistoryRecalculate:
         if not (hours_between(now, start) == 0 and now.hour == start.hour):
             return False
         try:
-            start_charger_meter = db[start]["start_charger_meter"]
             ended = db[start]["ended"]
             emoji = db[start]["emoji"]
             if ended == ">":
                 return False
             if "charging_type" in db[start] and "public_charging" in db[start]["charging_type"]:
-                return False
+                return False  # (its entry can lack the meter's values, session.py)
+            start_charger_meter = db[start]["start_charger_meter"]
             if db[start].get("booked_late"):
                 return False  # booked after the fact at the price of the intervals it charged in (unbooked.py): not this hour's price
             if len(sorted_keys) > 1:
@@ -52,7 +52,10 @@ class HistoryRecalculate:
                     else:
                         break
 
-            end_charger_meter = float(self.get_state(self.config["charger"]["entity_ids"]["kwh_meter_entity_id"], float_type=True))
+            end_charger_meter = self.charger_meter_kwh(try_history=True)
+            if end_charger_meter is None:
+                _LOGGER.warning("Not recalculating the current hour: the charger's kWh meter can't be read in kWh")
+                return False
             added_kwh = end_charger_meter - start_charger_meter
             since = self.charger_meter_since()
             if self.charger_meter_pending() or (since is not None and start < since) or added_kwh < 0.0:

@@ -19,6 +19,7 @@ from ..engine.distance import DISTANCE_WEEKS
 from ..engine.economy import economy_keep_days
 from ..engine.loss import LOSS_GROUP_SIZE, as_series, resample_steps
 from ..engine.soc_power import SOC_POWER_HISTORY_DAYS
+from ..utils.energy import energy_factor_to_kwh, statistic_energy_factor_to_kwh
 from ..utils.helpers import float_or_none
 from ..utils.power import STATISTICS_POWER_UNITS, power_factor_to_w, statistic_power_factor_to_w
 from .constants import CHARGING_LOSS_STATISTICS_CHUNK_DAYS, CHARGING_LOSS_STATISTICS_DAYS, CONNECTED_STATUS
@@ -127,6 +128,14 @@ class CoordinatorRefresh:
         raw_start = end - datetime.timedelta(days=getattr(instance, "keep_days", 10) if backfill else 1.1)
         ids = [soc_id, meter_id, *phase_ids]
 
+        def meter_history() -> list[tuple[float, Any, Any]]:
+            """(time, state, unit) of the meter: with the attributes, as the sensor can have changed its unit since."""
+            rows = history.get_significant_states(
+                self.hass, raw_start, end, [meter_id], None,
+                include_start_time_state=True, significant_changes_only=False, minimal_response=False, no_attributes=False,
+            )
+            return [(state.last_changed.timestamp(), state.state, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)) for state in rows.get(meter_id, [])]
+
         def raw_history(entity_ids):
             return instance.async_add_executor_job(
                 partial(
@@ -137,7 +146,8 @@ class CoordinatorRefresh:
 
         try:
             metadata = await instance.async_add_executor_job(partial(get_metadata, self.hass, statistic_ids={*ids, power_id}))
-            states = await raw_history(ids)
+            states = await raw_history([soc_id, *phase_ids])
+            meter_states = await instance.async_add_executor_job(meter_history)
             power_stats = await instance.async_add_executor_job(
                 statistics_during_period, self.hass, raw_start, end, {power_id}, "5minute", STATISTICS_POWER_UNITS, {"mean", "min", "max"}
             )
@@ -150,10 +160,18 @@ class CoordinatorRefresh:
             _LOGGER.debug("Charging loss: could not load the history: %s", err)
             return
 
-        # the raw states are in the unit the sensor has now; the meter's statistics come in kWh whatever its unit (STATISTICS_POWER_UNITS)
+        # the raw states of the power are in the unit the sensor has now, those of the meter in the unit each was recorded with (none:
+        # the one of now); the meter's statistics come in kWh whatever its unit (STATISTICS_POWER_UNITS)
         power_raw_factor = current_power_factor(self.hass, power_id, metadata)
         meter_known, meter_unit = current_unit(self.hass, meter_id, metadata)
-        meter_factor = {"Wh": 0.001, "MWh": 1000.0}.get(meter_unit, 1.0) if meter_known else 1.0
+        meter_rows = sorted(
+            (ts, value * factor)
+            for ts, state, unit in meter_states
+            if (factor := energy_factor_to_kwh(unit or (meter_unit if meter_known else None))) is not None
+            for _, value in as_series([(ts, state)])
+        )
+        # 1 for every energy unit: Home Assistant has converted them, they are not converted again
+        meter_stat_factor = statistic_energy_factor_to_kwh(metadata[meter_id][1].get("unit_of_measurement")) if meter_id in metadata else 1.0
 
         def series(entity_id, factor=1.0):
             if factor is None:
@@ -176,7 +194,7 @@ class CoordinatorRefresh:
             power_rows = resample_steps(series(power_id, power_raw_factor), raw_start.timestamp(), end.timestamp())
         data: dict[str, Any] = {
             "soc": series(soc_id),
-            "meter": series(meter_id, meter_factor),
+            "meter": meter_rows,
             "power": power_rows,
             "phases": [series(entity_id) for entity_id in phase_ids],
         }
@@ -217,8 +235,8 @@ class CoordinatorRefresh:
                     hours.setdefault(stat_ts(row), {})
                     hours[stat_ts(row)].update(power_mean=row["mean"] * power_stat_factor, power_min=(row.get("min") or 0.0) * power_stat_factor, power_max=(row.get("max") or 0.0) * power_stat_factor)
             for row in hourly.get(meter_id, []):
-                if row.get("change") is not None and stat_ts(row) in hours:
-                    hours[stat_ts(row)]["kwh"] = row["change"]  # kWh: the statistics of a meter come in kWh (STATISTICS_POWER_UNITS)
+                if meter_stat_factor is not None and row.get("change") is not None and stat_ts(row) in hours:
+                    hours[stat_ts(row)]["kwh"] = row["change"] * meter_stat_factor
             for row in hourly.get(soc_id, []):
                 if row.get("mean") is not None and stat_ts(row) in hours:
                     hours[stat_ts(row)]["soc"] = row["mean"]

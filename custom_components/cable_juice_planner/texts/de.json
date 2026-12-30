@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Kein Solar-Laden, Akku über {percentage}%",
       "not_charging": "Kein Laden",
       "error_charging_max": "Fehler: Planung fehlgeschlagen, lädt mit Maximalleistung",
+      "error_charging_limited": "Fehler: Planung fehlgeschlagen, lädt mit dem Strom, den die Lastverteilung für das Auto hat",
+      "error_no_current": "Fehler: Planung fehlgeschlagen, und die Lastverteilung hat gerade keinen Strom für das Auto: Die Wallbox ist gestoppt",
       "kwh_limit_reached": "Gestoppt: Das Limit von {limit} kWh pro Ladevorgang ist erreicht ({charged} kWh geladen)"
     },
     "notify_set_battery_level": {

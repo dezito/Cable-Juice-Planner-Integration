@@ -116,9 +116,11 @@ CAR_GUEST = "guest"  # the option of the charger's select: a guest's car, charge
 CHARGER_PHASE_SENSORS = ("charger_phase_1_amps", "charger_phase_2_amps", "charger_phase_3_amps", "charging_watts")
 CHARGER_FACING_SENSORS = ("charger_action", *CHARGER_PHASE_SENSORS)
 CHARGER_FACING_ATTRIBUTES = (
-    "charger_enabled", "stop_request", "mode", "updated", "site_limited", "site_available", "circuit_chargers",
+    "charger_enabled", "stop_request", "mode", "plan_failed", "updated", "site_limited", "site_available", "circuit_chargers",
     "phase_1_amps", "phase_2_amps", "phase_3_amps", "circuit_phase_1_amps", "circuit_phase_2_amps", "circuit_phase_3_amps",
 )
+# the repair of a car whose share of the load balancing cannot be told (coordinator/data.py)
+ISSUE_SITE_SHARE_UNKNOWN = "site_share_unknown"
 # the sensors that identify a physical charger
 CHARGER_KEY_FIELDS = ("status_entity_id", "charger_power_entity_id", "kwh_meter_entity_id", "lifetime_kwh_meter_entity_id")
 SIGNAL_CHARGER_LINKS = "cable_juice_planner_charger_links"

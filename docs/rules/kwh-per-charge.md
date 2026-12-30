@@ -21,7 +21,7 @@ rented charger. Without a limit (0, the default) every plan and every decision i
 
 - What the **charger delivers**, on its kWh meter, from the plug-in to the unplug. The charging loss is in it, so a little less
   reaches the battery. Manual charging, solar charging and the charger test count too.
-- The meter is read in its own unit (Wh, kWh or MWh; no unit is kWh). A meter in another unit cannot be counted.
+- The meter is read in its own unit (Wh, kWh, MWh or another energy unit; no unit is kWh). A meter in a unit that is no energy cannot be counted.
 - The count goes on after a restart, a reload and a changed setting. It starts from 0 at the next plug-in, also when the charger
   was unavailable while the car was unplugged. A limit set during a charge counts from the plug-in.
 - A **guest's car** is not counted and not stopped, and does not change the car's own count.

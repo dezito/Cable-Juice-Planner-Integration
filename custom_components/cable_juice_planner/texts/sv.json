@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Solcellen laddar inte; batteriet över {percentage}%",
       "not_charging": "Laddar inte",
       "error_charging_max": "Fel: planeringen misslyckades, laddar med full effekt",
+      "error_charging_limited": "Fel: planeringen misslyckades, laddar med den ström lastbalanseringen har till bilen",
+      "error_no_current": "Fel: planeringen misslyckades, och lastbalanseringen har ingen ström till bilen just nu: laddaren är stoppad",
       "kwh_limit_reached": "Stoppad: gränsen på {limit} kWh per laddning är nådd ({charged} kWh laddat)"
     },
     "notify_set_battery_level": {

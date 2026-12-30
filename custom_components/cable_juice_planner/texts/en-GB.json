@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Not charging, battery above {percentage}%",
       "not_charging": "Not charging",
       "error_charging_max": "Error: the planner failed, charging at full power",
+      "error_charging_limited": "Error: the planner failed, charging with the current the load balancing has for the car",
+      "error_no_current": "Error: the planner failed, and the load balancing has no current for the car right now: the charger is stopped",
       "kwh_limit_reached": "Stopped: the limit of {limit} kWh per charge has been reached ({charged} kWh charged)"
     },
     "notify_set_battery_level": {
