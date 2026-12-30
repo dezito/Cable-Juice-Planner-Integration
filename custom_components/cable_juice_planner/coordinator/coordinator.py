@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+import math
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -28,6 +29,7 @@ from homeassistant.util import dt as dt_util
 
 from ..charger_unit import async_forget_unplugged_car, current_charger_id
 from ..const import (
+    CHARGER_PHASE_SENSORS,
     CONF_CAR_NAME,
     CONF_CHARGER_NUMBER,
     CONF_CHARGERS,
@@ -51,7 +53,7 @@ from ..engine import CJPEngine, JobResult
 from ..prices import CombinedPriceProvider
 from ..utils.chargers import lower_priority_charger_power_entities, own_meter_chargers_ahead
 from ..utils.formatting import translate
-from ..utils.helpers import unique_entity_ids
+from ..utils.helpers import float_or_none, unique_entity_ids
 from ..management.storage import CJPStorage
 from .data import CoordinatorData
 from .events import CoordinatorEvents
@@ -62,6 +64,14 @@ from .charger_test import CoordinatorChargerTest
 from .what_if import CoordinatorWhatIf
 
 _LOGGER = logging.getLogger(__name__)
+
+CIRCUIT_ATTRIBUTES = tuple(f"circuit_phase_{i}_amps" for i in (1, 2, 3))
+
+
+def _whole_amps(value: Any) -> int:
+    """The published amps of a phase; what is no number is no current."""
+    amps = float_or_none(value)
+    return int(amps) if amps is not None and math.isfinite(amps) else 0
 
 
 class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates):
@@ -122,6 +132,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self._log_listener: QueueListener | None = None
         self._log_handler: QueueHandler | None = None
         self.last_job: dict[str, Any] = {}
+        self._save_failed: set[str] = set()  # the databases whose file could not be written: logged once
         # last jobs and snapshots for the debug export (management/debug_export.py)
         self.debug = DebugRecorder()
 
@@ -312,17 +323,127 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     # ------------------------------------------------------------------ #
 
     async def _async_publish(self, result: JobResult, job_name: str) -> None:
+        try:
+            await self._async_publish_states(result, job_name)
+        finally:
+            # what the job worked out is kept, whatever became of telling it; also when it is cancelled (Home Assistant waits for
+            # the cancelled tasks of an entry before it goes on)
+            await self._async_save_databases(result)
+
+        if "charging_loss" in result.config_updates:
+            # set before the update (the listener may run inside it), and cleared when the options did not change: an
+            # unchanged update calls no listener, and a flag left set would swallow the next real change (the voltage
+            # repair, the settings) without the reload it needs
+            self.ignore_next_update = True
+            if not self.hass.config_entries.async_update_entry(
+                self.entry, options={**self.entry.options, "charging_loss": result.config_updates["charging_loss"]}
+            ):
+                self.ignore_next_update = False
+        if result.request_reload:
+            self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+
+    async def _async_save_databases(self, result: JobResult) -> None:
+        left = set(result.db_saves)
+        try:
+            for name, encoded in result.db_saves.items():
+                try:
+                    await self.storage.async_save(name, encoded)
+                    _LOGGER.debug("Saved database %s", name)
+                    self._save_failed.discard(name)
+                except Exception as err:  # noqa: BLE001
+                    if name not in self._save_failed:
+                        _LOGGER.error("Could not save database %s, trying again after every calculation: %s", name, err)
+                    self._save_failed.add(name)
+                    self.engine.save_again(name)
+                left.discard(name)
+        finally:
+            for name in left:  # cancelled in the middle
+                self.engine.save_again(name)
+
+    # whether the load balancing could not be told what the car was given (it counts with what it was told last), and whether
+    # the sum of the shared circuit could not be made: each is logged once, until it works again
+    _site_untold = False
+    _circuit_failed = False
+
+    def _published_current(self) -> tuple[list[int], list[int]]:
+        """What the charger was told last: its amps and the circuit's per phase. A stopped charger has no current."""
+        attributes = self.attributes.get("charger_action") or {}
+        charging = self.data.get("charger_action") == "charge"
+        return (
+            [_whole_amps(self.data.get(key)) if charging else 0 for key in CHARGER_PHASE_SENSORS[:3]],
+            [_whole_amps(attributes.get(key)) for key in CIRCUIT_ATTRIBUTES],
+        )
+
+    def _tell_site(self, result: JobResult, before: tuple[list[int], list[int]]) -> set[str]:
+        """Give the load balancing what the job decided, before any of it is published. Returns the sensors it changed.
+
+        A current it could not be told of is not published above what was published before (``before``): it counts with that, and
+        has given the rest to the other cars. Less current, and a stop, go out."""
+        keys: set[str] = set()
+        patched = False
+        if result.site is not None:
+            try:
+                patched = self.site.update_from_result(self, result.site)
+            except Exception:  # noqa: BLE001 - whatever it is, the rest of the job is published
+                if not self._site_untold:
+                    _LOGGER.exception(
+                        "%s: the load balancing could not be told what the car was given. Its current is not raised until it can (not logged again until then)",
+                        self.object_prefix,
+                    )
+                self._site_untold = True
+            else:
+                if self._site_untold:  # it counts with all of it again: so does what is published
+                    self._site_untold = False
+                    keys |= self._publish_engine_current()
+        if self._site_untold:
+            keys |= self._hold_current(before)
+        try:
+            # a shared circuit: its sum replaces the own circuit limit before the action is published
+            if self.site.circuit_patch(self) or patched:
+                keys.add("charger_action")
+            self._circuit_failed = False
+        except Exception:  # noqa: BLE001 - as above
+            if not self._circuit_failed:
+                _LOGGER.exception("%s: the limit of the shared circuit could not be made. It is not raised until it can (not logged again until then)", self.object_prefix)
+            self._circuit_failed = True
+            keys |= self._hold_circuit(before[1])
+        return keys
+
+    def _hold_circuit(self, before: list[int]) -> set[str]:
+        attributes = self.attributes.setdefault("charger_action", {})
+        for key, amps in zip(CIRCUIT_ATTRIBUTES, before):
+            attributes[key] = min(amps, _whole_amps(attributes.get(key)))
+        return {"charger_action"}
+
+    def _hold_current(self, before: tuple[list[int], list[int]]) -> set[str]:
+        attributes = self.attributes.setdefault("charger_action", {})
+        held = [min(amps, _whole_amps(self.data.get(key))) for amps, key in zip(before[0], CHARGER_PHASE_SENSORS)]
+        for i, (key, amps) in enumerate(zip(CHARGER_PHASE_SENSORS, held), start=1):
+            self.data[key] = attributes[f"phase_{i}_amps"] = amps
+        self.data["charging_watts"] = sum(held) * self.config["charger"]["power_voltage"]
+        if sum(held) <= 0 and self.data.get("charger_action") == "charge":
+            self.data["charger_action"] = "stop"  # (a blueprint starts the charger on "charge" also with 0 A, and on the mode "error")
+            attributes["mode"] = "normal"
+        return {"charger_action", *CHARGER_PHASE_SENSORS} | self._hold_circuit(before[1])
+
+    def _publish_engine_current(self) -> set[str]:
+        """What was held back: the engine still has it as it was decided (the job lock is held, so no job runs in it)."""
+        keys = {key for key in ("charger_action", *CHARGER_PHASE_SENSORS) if key in self.engine.sensor_states}
+        for key in keys:
+            self.data[key] = self.engine.sensor_states[key]
+        self.attributes["charger_action"] = dict(self.engine.sensor_attrs.get("charger_action", {}))
+        return keys
+
+    async def _async_publish_states(self, result: JobResult, job_name: str) -> None:
         keys = set(result.states) | set(result.attributes)
+        before = self._published_current()
         for key in keys:
             if key in result.states:
                 self.data[key] = result.states[key]
             if key in result.attributes:
                 self.attributes[key] = result.attributes[key]
         if self.site is not None:
-            patched = result.site is not None and self.site.update_from_result(self, result.site)
-            # a shared circuit: its sum replaces the own circuit limit before the action is published
-            if self.site.circuit_patch(self) or patched:
-                keys.add("charger_action")
+            keys |= self._tell_site(result, before)
         self.last_job = {
             "job": job_name,
             "worker_thread": result.worker_thread,
@@ -361,25 +482,6 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         for update in result.live_updates:
             await self._async_live_update(update)
 
-        for name, encoded in result.db_saves.items():
-            try:
-                await self.storage.async_save(name, encoded)
-                _LOGGER.debug("Saved database %s", name)
-            except Exception as err:  # noqa: BLE001
-                _LOGGER.error("Could not save database %s: %s", name, err)
-
-        if "charging_loss" in result.config_updates:
-            # set before the update (the listener may run inside it), and cleared when the options did not change: an
-            # unchanged update calls no listener, and a flag left set would swallow the next real change (the voltage
-            # repair, the settings) without the reload it needs
-            self.ignore_next_update = True
-            if not self.hass.config_entries.async_update_entry(
-                self.entry, options={**self.entry.options, "charging_loss": result.config_updates["charging_loss"]}
-            ):
-                self.ignore_next_update = False
-        if result.request_reload:
-            self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
-
     async def _async_notify(self, notification: dict) -> None:
         """mynotify.my_notify: the configured notify services (default: notify.notify)."""
         services = self.config.get("notify_list") or ["notify"]
@@ -417,6 +519,13 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     # Worker jobs
     # ------------------------------------------------------------------ #
 
+    _closing = False
+
+    def _refuse_when_closing(self) -> None:
+        """A job that waited for the lock while the unload closes the worker ends as on the closed worker (RuntimeError)."""
+        if self._closing:
+            raise RuntimeError(f"{self.object_prefix} is being unloaded")
+
     async def async_run_job(self, job_name: str, *args, include_prices: bool = False, include_forecast: bool = False, price_trial: bool = False, compare_prices: bool = False) -> JobResult:
         """Collect a snapshot on the event loop and run the job in the worker thread."""
         # other integrations' forecasts are asked for before the lock: one that hangs must not hold up the other jobs, above all
@@ -427,6 +536,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         if include_forecast and self.solar_configured and not self._solcast_snapshot():
             solar_rows = await self._async_energy_forecast_snapshot()
         async with self._job_lock:
+            self._refuse_when_closing()
             snapshot = await self._async_snapshot(
                 include_prices=include_prices, include_forecast=include_forecast, weather=weather, solar_rows=solar_rows, price_trial=price_trial,
                 compare_prices=compare_prices,
@@ -481,6 +591,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
 
     async def _async_run_kwargs(self, job_name: str, kwargs: dict) -> JobResult:
         async with self._job_lock:
+            self._refuse_when_closing()
             snapshot = await self._async_snapshot()
             func = partial(getattr(self.engine, job_name), **kwargs)
             result: JobResult = await self.hass.loop.run_in_executor(self._executor, partial(self.engine.run_job, snapshot, func))

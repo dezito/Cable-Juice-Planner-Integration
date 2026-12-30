@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Aurinko ei lataa; akku yli {percentage}%",
       "not_charging": "Ei lataa",
       "error_charging_max": "Virhe: suunnittelija epäonnistui, ladataan täydellä teholla",
+      "error_charging_limited": "Virhe: suunnittelija epäonnistui, ladataan virralla, jonka kuormanjako antaa autolle",
+      "error_no_current": "Virhe: suunnittelija epäonnistui, eikä kuormanjaolla ole nyt virtaa autolle: laturi on pysäytetty",
       "kwh_limit_reached": "Pysäytetty: latauskerran raja {limit} kWh on saavutettu ({charged} kWh ladattu)"
     },
     "notify_set_battery_level": {

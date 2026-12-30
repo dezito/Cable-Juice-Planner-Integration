@@ -197,6 +197,9 @@ class CJPStorage:
         Before the save, the current file is copied when the newest copy is SNAPSHOT_INTERVAL old; the
         time of the newest copy is remembered, so the other saves don't touch the disk. A failing copy is
         logged, tried again the next day and never stops the save.
+
+        A file that cannot be written does not raise here: Home Assistant's Store logs the WriteError itself and returns as
+        if it was saved. The database is written again the next time it changes.
         """
         store = self._stores[name]
         now = time.time()

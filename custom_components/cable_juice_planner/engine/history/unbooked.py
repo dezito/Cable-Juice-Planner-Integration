@@ -75,6 +75,8 @@ class HistoryUnbooked:
         try:
             if self.charger_elsewhere():
                 return False  # a shared charger: what the meter counts now is another car's
+            if self._meter_change_failed:
+                return False  # the comparison failed in this job (charger_meter.py): the next job tries it again
             self.sync_charger_meter_source()
             return self._book_unbooked_charging(force, at_session_start)
         except Exception as err:  # noqa: BLE001
@@ -86,9 +88,8 @@ class HistoryUnbooked:
         left (the test's energy is not booked into the next session either). The floor is used once, and only while it is
         newer than the newest entry and the meter has not gone back."""
         floor, self._unbooked_floor = self._unbooked_floor, None
-        db = self.charging_history_db
-        keys = [key for key in db if isinstance(key, datetime.datetime)]
-        if floor is not None and chain_meter < floor[0] <= meter_now and (not keys or max(keys) < floor[1]):
+        last_key = self.last_metered_key()
+        if floor is not None and chain_meter < floor[0] <= meter_now and (last_key is None or last_key < floor[1]):
             return floor[0]
         return chain_meter
 
@@ -106,7 +107,7 @@ class HistoryUnbooked:
         keys = [key for key in db if isinstance(key, datetime.datetime) and isinstance(db[key], dict)]
         if not keys or meter is None:
             return False
-        last_key = max(keys)
+        last_key = self.last_metered_key()  # (a public charge without the home meter's values does not break the count)
         last = db[last_key]
         end_meter = self.charger_meter_chain(last_key, last)  # the old meter's entries count from the new meter's reading
         if last.get("ended") == ">" or not _finite(end_meter):
@@ -195,7 +196,7 @@ class HistoryUnbooked:
         if since is not None and candidate < since:
             candidate = since  # booked no earlier than the change of the kWh meter: the entry is the new meter's
         # before now (a session that starts in this job is keyed now), and after the newest entry; never over another entry
-        key = max(min(candidate.replace(microsecond=0), now - datetime.timedelta(seconds=1)), last_key + datetime.timedelta(seconds=1))
+        key = max(min(candidate.replace(microsecond=0), now - datetime.timedelta(seconds=1)), max(keys) + datetime.timedelta(seconds=1))
         while key in db:
             key += datetime.timedelta(seconds=1)
         entry = {

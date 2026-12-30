@@ -26,6 +26,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   │   ├── curtailment.py               The test for solar power the inverter holds back (zero export or an export cap): the lowest step as a test, then one step up at a time; state machine in memory, judged by what the sun does not cover, 0.5 kWh a day at most; rules in `docs/rules/solar.md`
 │   │   ├── live_status.py               The live notification of the charging (`notify_live_status`): with the next departure of the plan; started, updated in place for a new kind of rule, target, departure or 5 points of level, removed when done or unplugged; sent to the `mobile_app_*` services only (`coordinator.py`)
 │   │   ├── notices.py                   More notifications: charger offline before a departure, cheap power unplugged, manual charging in an expensive hour, monthly summary (from `economy_update`), load balancing (from `_apply_site_limit`), battery full, charging loss rise; sent once per event (`sent_notices`, runtime state)
+│   │   ├── fail_safe.py                 The fail-safe of a failed plan (charge at max): `run_step` (a step that fails is logged once and does not stop the next), and the simple way to publish the action and the current when the usual one fails, never above the load balancing's share (a raise the site could not be told of is held back in `coordinator/coordinator.py` `_tell_site`)
 │   │   └── charger_test.py              Test of the user's charger automation: steps, held current, markdown result
 │   │                                    (the runner is `coordinator/charger_test.py`; the seams are in `actions.py`, `schedule.py`, `events.py`)
 │   ├── energy/                          Prices, solar, forecasts, and power inputs (`meter_check.py`: does the house sensor include the charger?; `phase_meter_watch.py`: does the phase current sensor include it, judged from the charger's steps; the site feeds it, `site.py` `_meter_sample`)
@@ -35,7 +36,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
 │   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models (charger entries: `charger_unit.py` at the package root, finding the plugged-in car: `car_detection.py`)
-│   ├── charger_meter.py                 The charger kWh meter the history counts from: a changed entity restarts the count (runtime record `charger_meter`)
+│   ├── charger_meter.py                 The charger kWh meter the history counts from: a changed entity restarts the count (runtime record `charger_meter`). `charger_meter_kwh()` is the one reader of the meter, in kWh whatever its unit (`utils/energy.py`; the unit it was read in: runtime record `charger_meter_unit`)
 │   ├── soc_power.py                     Charging power by battery level: the learner for a car with its integration, and the virtual EV's own (levels counted back from a done, the done check, the planning average)
 │   ├── workplan.py                      Learned departure and homecoming per weekday, and the times the plan uses
 │   ├── temperature_efficiency.py        km/kWh line against the outdoor temperature, moving the learned drives to the forecast
@@ -84,10 +85,12 @@ tests/                                   Pytest suite
 ├── test_departure_totals.py             The departure plan's bought kWh: each row's, counted to a day, and a total that is what the plan buys
 ├── test_future_support.py               The shared helpers of the future-charging rules: where a booked charge counts in the days' battery levels
 ├── test_site.py / test_charging_loss_model.py  Site and charging-loss calculations
+├── test_site_sensor_lag.py / site_sensor_lag.py  Chargers and phase sensors that report at different times: the held raise, what the cars draw for BattMind, and simulated houses (the real site and engine, simulated time, loads and sensors)
 ├── test_site_entities.py                The site's entities: status, load of the busiest phase, cars behind the fuse, what they are given, island operation, the device linked via BattMind's main fuse, names and icons in every language
 ├── test_battmind_site.py                BattMind's main fuse: when the site uses its values, the reload and repair on its changes, the site's page without its fields
 ├── test_grid_meter_suggestion.py        The suggested phase sensors: the table against the installed Home Assistant, each doubt that gives none, saved and cleared sensors, BattMind's main fuse, the pages and their texts
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
+├── test_fail_safe.py                    Steps of the fail-safe that fail too: the car still gets its current, never above the load balancing, and the next interval tries again
 ├── test_unknown_prices.py               A price that can't be calculated is never booked or valued as free
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
 ├── test_recorder_attributes.py          The recorder's 16384-byte attribute limit: every entity class that publishes attributes is MATCH_ALL or listed as small, subclasses keep `description`/`help` out, the UNRECORDED sensors are MATCH_ALL, size through the recorder's own function
@@ -103,6 +106,7 @@ tests/                                   Pytest suite
 ├── test_charger_test.py                 Charger automation test: judging, voltage, runner parts, charge limit step
 ├── test_unbooked_charging.py            Charging no session booked: a burst, the tail of a slow meter, the highest-price fallback, the meter chain
 ├── test_charger_meter_change.py         A changed charger kWh meter: the count starts again from its reading, restarts and reloads, the missing record
+├── test_charger_meter_units.py          The charger's kWh meter in Wh, kWh, MWh or no unit: every reader in kWh, a unit that changes, is lost or corrected, the last value of an unavailable meter, history counted without the unit
 ├── test_kwh_per_charge.py                 The maximum kWh per charge: the count from the meter (glitch, jump, reset, unit, another meter, guest, restart, a charge between two looks, and a simulation of faulty meters and chargers), the stop of every rule and after a failed plan, one consistent plan in every method, the departure's shortage, the texts
 ├── test_deviations.py                   The month's charges that were not the usual ones: the kind of a charge, the ledger, the line of the monthly summary
 ├── test_virtual_soc_power.py            The virtual EV's charging curve: model, counting back, done check, slow notice, and the trip hours above the max level

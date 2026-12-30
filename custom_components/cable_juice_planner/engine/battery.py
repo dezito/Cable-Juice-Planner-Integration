@@ -367,12 +367,14 @@ class Battery:
         return self._job_cache["simulated_battery_level"]
 
     def _simulate_battery_level(self, real_level: float) -> float:
-        meter_id = self.config["charger"]["entity_ids"]["kwh_meter_entity_id"]
-        meter = self.get_state(meter_id, try_history=False, float_type=True, error_state=None) if self.is_entity_configured(meter_id) else None
+        meter = self.charger_meter_kwh()
         if meter is None:
+            sim = self.battery_simulation
+            if self._meter_change_failed and sim:
+                # not read in this job only (charger_meter.py): the level so far stays, unless the car reported another one
+                return sim["level"] if sim["real"] == real_level else real_level
             self.battery_simulation = {}
             return real_level
-        meter *= {"Wh": 0.001, "MWh": 1000.0}.get(self._snap.units.get(meter_id) if self._snap else None, 1.0)
         update_id = self.config["ev_car"]["entity_ids"]["last_update_entity_id"]
         reported = str(self.get_state(update_id, try_history=False, error_state="")) if self.is_entity_configured(update_id) else ""
         if reported in ENTITY_UNAVAILABLE_STATES:

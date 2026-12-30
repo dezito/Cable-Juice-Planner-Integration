@@ -59,4 +59,4 @@ slow kWh meter, saves the result and sends a notification. A status that does no
 `connected_finished`, OCPP `Preparing` or `Finishing`) does not end the measurement: with such a charger it ends at the
 first ready or completed status after the charge.
 
-If the charger's kWh meter setting is changed to another sensor while the measurement runs, the measurement is stopped and switched off, and CJP sends a notification: turn *Calculate charging loss* on again to measure.
+If the charger's kWh meter setting is changed to another sensor while the measurement runs, the measurement is stopped and switched off, and CJP sends a notification: turn *Calculate charging loss* on again to measure. The same happens when the sensor's unit turns out to have been wrong (*The unit of the kWh meter* in [how it works](how-it-works.md)).

@@ -2,7 +2,7 @@
 
 If several cars charge on the same grid connection, together they can exceed the main fuse. A **Shared
 grid connection** plans them together and keeps them within the fuse per phase; if a phase still goes above
-it (a car ahead that starts after all, the house), the last car is limited at once.
+it (a car ahead that starts after all, the house), the last car with current on that phase is limited at once.
 
 ## Setup
 
@@ -101,7 +101,7 @@ third, often L2. Load balancing would believe that nothing uses that phase and g
 
 Without phase sensors, the fuse is a fixed budget for the cars, and the chargers' *Charging power* sensors
 show what each car really draws. With all three, the house's consumption is subtracted too. Either way, an
-overloaded phase limits the last car at once.
+overloaded phase limits the last car with current on it at once.
 
 ## How it works
 
@@ -119,16 +119,28 @@ overloaded phase limits the last car at once.
 - **Changing a setting of load balancing** reloads it: the new one starts from what each car had been given, and the
   reload itself does not calculate the cars without load balancing. When load balancing is removed or disabled, the
   cars are calculated without it after 30 seconds (or at their next calculation).
-- **Without data of the house** (phase sensors that have not reported and no forecast) the plan has no room, and no
+- **Without data of the house** (phase sensors that have not reported and no forecast) the plan has no room (right after a restart without a
+  forecast it may have too little, until the phase sensors surely show the cars' draw), and no
   *not ready* notice is sent for a departure: it is missing data, not a lack of hours. A departure that needs more
   than a full battery is still told.
 - **1 or 3 phases:** the highest power that fits within the available current per phase is chosen. So a car
   can switch to 1 phase when a phase is full.
 - **Live:** the amps are always limited to what is available right now. A car ahead counts with what it
   really draws, not with what it was given, so current it doesn't use (a car that doesn't start, a full
-  battery) goes to the next car in line at that car's next calculation (its interval, at most 15 minutes, or
-  sooner when the plan changes). If a car ahead
-  changes its plan or its current, the cars behind are recalculated after 15 seconds.
+  battery) goes to the next car in line – but not at once: see the next point. If a car ahead
+  changes its plan or its current, the cars behind are recalculated after 15 seconds, and else at their next calculation (their
+  interval, at most 15 minutes).
+- **Current that was just given waits 2 minutes:** a car takes a moment to start. Current that a car ahead was just given and does
+  not draw yet counts as used for the cars behind for 2 minutes. If it is still not drawn then, the cars behind are calculated
+  again and may get it. Only the part the car was raised by waits: what it had before and doesn't use stays with the cars behind. The
+  current a car behind already has is not lowered by this, but it is as soon as the car ahead draws what it was given. Only a
+  charger whose status says that no car is plugged in holds nothing back: a full car that is given current may start again (its charge
+  limit was raised). A car that is given new values again and again (charging on solar) without drawing any more holds back the last raises
+  only, and no raise to a current that it was first given 5 minutes ago or more, so one and the same current is held back for 7 minutes at
+  most. A current it has not been given before always gets its 2 minutes. This starts over when the car draws more or has not been raised
+  for 4 minutes. This is with phase sensors; without them, on a charger on its own meter and in island
+  operation all that the car ahead was given counts for at least those 2 minutes, as described below. The home battery has
+  [its own rule](#home-battery-battmind).
 - **With phase sensors** a sensor that has not reported for 5 minutes (also an unchanged value counts) is no
   reading: a meter that hangs at a low value would free current and hide an overload. Then the cars are
   counted as without phase sensors, below, and the house counts with the higher of its last measured
@@ -151,6 +163,22 @@ overloaded phase limits the last car at once.
   in: after a fix it is updated again once the recorder's own repair for the statistics is fixed (the log says so
   once). A phase sensor in an apparent power unit (VA, kVA, mVA) is VA on the grid voltage; one in any other unit that
   is neither a power nor an apparent power unit is read as amps.
+- **Sensors that report at different times:** the house is what the phase sensors show less what the chargers show. A charger
+  that reports faster or slower than the phase sensors would make the house look smaller than it is for a moment. A car
+  is therefore given more current only when there is room for it whichever of the two is ahead:
+  - what a car began to draw counts as part of what the phase sensors show from a phase reading taken 20 seconds later,
+  - when a car's current was lowered, or its status says that it stopped, its *Charging power* from before that counts at most
+    as what it has now, until the sensor has reported again (at least 20 seconds later) or the number is more than 5 minutes old.
+    Until then it does not count more either when the car is given current again.
+
+  The current a car already has is not lowered by this, only by what the phase sensors show, and a change of up to 0.5 A (standby) does
+  not count. A raise that is held back is calculated again when the draw of all the cars has been steady for those 20 seconds. While a
+  car's draw keeps swinging there may be no such moment: the held car then waits for its next calculation, and gets the raise only
+  if the draw is steady just then. Changing a setting of load balancing keeps what is known of the cars' draw. After a
+  restart a charging car keeps its current, and a raise waits those 20 seconds. What can't be seen: a car that stops or draws less
+  by itself while both its status and its *Charging power* are late looks like a house that uses less, and a car can then get too
+  much until one of them reports. And when the house rises again right after a car was lowered, a *Charging power* from before that may
+  hide it until the charger reports, so the car is lowered again later. Choose sensors that report at least every 30 seconds if the charger has them.
 - **Without phase sensors** the *Charging power* sensor (in a power unit) of each car is the measurement, so the
   cars ahead are counted carefully. A car ahead counts with what it was given, unless **all** of these hold:
   - its current was raised more than 2 minutes ago (the charger needs a moment to start),
@@ -181,8 +209,9 @@ overloaded phase limits the last car at once.
   If the sensors stop reporting, the car ahead counts with its current again after 5 minutes: CJP checks every
   30 seconds and limits the car behind when that is too much for the fuse.
 - **Overload:** if a phase exceeds the fuse less the margin (the same limit the cars' budget uses) – measured by the phase sensors, or without them the sum of the
-  chargers' power (counted the same careful way) – the charging car with the lowest priority is limited at
-  once, and checked again every 21 seconds while it is still too much. Without phase sensors (or when one has
+  chargers' power (counted the same careful way) – a charging car is limited at
+  once: the one with the lowest priority of those that have current on that phase (when none of them has, the one with the lowest
+  priority of all, since a car may draw on another phase than it was given), and checked again every 21 seconds while it is still too much. Without phase sensors (or when one has
   no number or has not reported for 5 minutes; the house then counts as above), the reaction comes when a charger's power or status changes or a car ahead gets more current,
   so a car ahead whose status says it charges, or that gets more current, limits the car behind at once,
   even with a slow power sensor. A charger whose power is more than 10 % above all it was given (it did not
@@ -242,7 +271,7 @@ Nothing is protected less because of it, the charger's draw is only added where 
 
 - **Overload:** its draw (from its *Charging power* sensor, counted the same careful way as without phase sensors, and with
   what the car was given when there is no fresh reading) is added to the measured phase current, and the check also runs
-  when its power or status changes or its current is raised. The last charging car is limited at once if the sum is above the fuse less the margin.
+  when its power or status changes or its current is raised. The last charging car on the phase is limited at once if the sum is above the fuse less the margin.
 - **House:** the car's draw is no longer taken off the measured phase current to get the house, since the sensors never
   held it. The house forecast does the same (it is updated when a car joins, e.g. after you changed the setting). If
   an inside and an outside car share one power sensor, nothing is taken off for either (the house counts higher).
@@ -394,6 +423,14 @@ charger entities have no device cannot be linked. A charger can be on one circui
 
 ## Fail-safe
 
+When only a car's calculation fails, CJP still runs, and so does load balancing: the car charges at max. current, but never
+with more than is available for it. The charging rule and the notification say what it got. If there is not enough for its minimum,
+the charger is stopped until there is (`mode` is `normal` then, because the blueprints start the charger on `error`; `plan_failed` is
+still `true`). If load balancing itself fails for a car, what is available for it is not known: the car gets no current until it is,
+and the log says why. The charging rule can then only say that the car waits for available current, so from the second failure in a row the repair
+*Load balancing can't work out the current for the car* names the error. It disappears when load balancing works for the car
+again. If load balancing can't be told what a car was given, that car's current is not raised until it can.
+
 Load balancing runs inside Cable Juice Planner. When CJP stops calculating (or its action is unavailable) for
 **Fail-safe after** minutes (default 20), the [blueprints](charger-control.md#fail-safe) take over: the charger's
 automation charges with its **Fail-safe charging current** on **Fail-safe phases** (default 16 A on 3 phases), whatever
@@ -412,7 +449,7 @@ its automation's fail-safe current.
 
 | Sensor | Content |
 |---|---|
-| `sensor.cjp_site_available_l1` … `_l3` | current per phase not given to any car (the `cars` attribute shows the order, each car's request, what is available to it now – where unused current of the cars ahead counts – and the cars sharing its circuit) |
+| `sensor.cjp_site_available_l1` … `_l3` | current per phase not given to any car (the `cars` attribute shows the order, each car's request, what is available to it now – where unused current of the cars ahead counts, with phase sensors 2 minutes after they were given it – and the cars sharing its circuit) |
 | `sensor.cjp_site_house_l1` … `_l3` | the house's current per phase, excluding the cars |
 | `sensor.cjp_site_grid_l1` … `_l3` | the current per phase at the main meter: the phase sensors as they are, the house and the cars together, which is what the main fuse carries. **Unavailable** without phase sensors, without a fresh reading on every phase and during island operation: never 0 and never the whole fuse |
 | `sensor.cjp_site_chargers` | the [charger entries](getting-started.md#charger) behind the grid connection |

@@ -98,10 +98,12 @@ class Site:
     # ------------------------------------------------------------------ #
 
     def site_clamp(self, amps: list) -> list:
-        """Limit requested amps per charger phase to the live capacity of the site."""
-        live = self._site().get("live")
-        if live is None or sum(amps) <= 0:
+        """Limit requested amps per charger phase to the live capacity of the site. A capacity that is not known (the load
+        balancing failed) is none until it is: never the charger's maximum."""
+        if not self.site_active() or sum(amps) <= 0:
             return list(amps)
+        if (live := self.site_live_amps()) is None:
+            return [0, 0, 0]
         # the most power within the live capacity, never more than requested
         requested_watt = sum(float(a) for a in amps) * self.config["charger"]["power_voltage"]
         # a car that only charges on one phase is not switched by the circuit
@@ -163,20 +165,37 @@ class Site:
                 reservation[reset_time_to_hour(hour)] = [amps if i < phases else 0 for i in range(3)]
         return reservation
 
+    _site_reserved: dict = {}  # the last reservation that could be made (replaced, never changed in place)
+
+    def _reserve_site(self) -> None:
+        self._site_reserved = self.site_reservation()
+
+    _site_told: tuple = (0, 0, 0)  # the request the site was given last
+
     def publish_site(self) -> None:
+        if self.site_active() and self._out is not None:
+            # a reservation that fails keeps the last one: none would read as room for the cars behind
+            self.run_step("the reservation for the other cars", self._reserve_site)
+            self.publish_site_simply()
+            # (last: the site must know the request whatever happens here)
+            self._out.site["urgent"] = not self._snap.charger_away and self.site_urgent()
+
+    def publish_site_simply(self) -> None:
+        """What the site must know: the request and the wish, with the last reservation."""
         if self.site_active() and self._out is not None:
             # a car away from a shared charger asks for nothing and goes ahead of nobody; its plan stays reserved (the site
             # counts the cars of one charger together)
-            away = self._snap is not None and self._snap.charger_away
-            self._out.site = {
-                "reservation": self.site_reservation(),
+            away = self._snap.charger_away
+            told = {
+                "reservation": dict(self._site_reserved),
                 "request": [int(a) for a in self.current_charging_amps] if self.charger_action == "charge" and not away else [0, 0, 0],
                 # what the plan asks for before the site's limit (BattMind keeps it free for a car ahead of the home battery). Not
                 # by the action: a car the site stopped (no room for its minimum) still wants its current. Every plan sets it,
                 # 0 when the plan itself stops; 0 away from a shared charger (the car on it wishes for it)
                 "wish": [int(a) for a in self.requested_charger_amps] if not away else [0, 0, 0],
-                "urgent": not away and self.site_urgent(),
+                "urgent": False,
             }
+            self._out.site, self._site_told = told, tuple(told["request"])
 
     def site_limit(self) -> None:
         """Job: the site is overloaded or capacity changed, apply the live limit again."""
@@ -184,5 +203,12 @@ class Site:
         # not the test's (the restore applies the plan's amps itself)
         self.charger_hold_active()
         if self.charger_action == "charge":
-            self.set_charger_phase_limits(self.requested_circuit_amps, self.requested_charger_amps)
-        self.publish_site()
+            circuit_amps, charger_amps = self.requested_circuit_amps, self.requested_charger_amps
+            self.run_step(
+                "the load balancing's limit of the current",
+                lambda: self.set_charger_phase_limits(circuit_amps, charger_amps),
+                lambda: self.publish_current_simply(circuit_amps, charger_amps),  # an overload must not wait for the next plan
+            )
+        self.tell_site()
+        self.fail_safe_rule_again()
+        self.publish_charger_mode()

@@ -193,6 +193,24 @@ def _connection(lookup: dict[str, Any] | None) -> Any:
 # the charge control's own fallback when it fails (engine/control/schedule.py charge_if_needed: charger and car to maximum)
 ERROR_NOTE = "The charge control failed, so CJP set the charger and the car to maximum as a fallback. Say so; do not present the plan as followed."
 
+LIMITED_NOTE = "The charge control failed, so CJP charges with the current the load balancing has for the car as a fallback. Say so; do not present the plan as followed."
+STOPPED_NOTE = (
+    "The charge control failed, and the charger is stopped: the load balancing has no current for the car now, or its maximum kWh per charge is reached (see reason). "
+    "Say so; do not present the plan as followed."
+)
+
+
+def _plan_failure(attributes: dict[str, Any], action: Any) -> str | None:
+    """The note when the last plan failed, None when it did not. The mode alone does not say it: it is normal when the charger is
+    stopped all the same."""
+    if attributes.get("plan_failed") is not True and attributes.get("mode") != "error":
+        return None
+    if attributes.get("mode") == "error" and not attributes.get("site_limited"):
+        return ERROR_NOTE
+    if action == "stop":
+        return STOPPED_NOTE
+    return LIMITED_NOTE if attributes.get("site_limited") else ERROR_NOTE
+
 
 def _withheld(reason: str) -> dict[str, Any]:
     return {"available": False, "reason": reason}
@@ -337,10 +355,11 @@ def _status(coordinator: CJPCoordinator, now: datetime.datetime) -> dict[str, An
     limit = _rounded(data.get("charging_limit"), 1)
     answer["charging_limit_percent"] = limit if limit is not None else _withheld("not_known")
     action_attributes = _attributes(coordinator, "charger_action")
-    if action_attributes.get("mode") == "error":
-        # the charger's own mode (an error text is never read for it): the action is still known, with the fallback's note
-        answer["action_now"] = {"action": action if action in CHARGER_ACTION_STATES else None, "mode": "error", "note": ERROR_NOTE}
-        answer["mode"] = "error"
+    if (note := _plan_failure(action_attributes, action)) is not None:
+        # the charger's own attributes (an error text is never read for it): the action is still known, with the fallback's note
+        mode = action_attributes.get("mode")
+        answer["action_now"] = {"action": action if action in CHARGER_ACTION_STATES else None, "mode": mode, "note": note}
+        answer["mode"], answer["plan_failed"] = mode, True
     elif action in CHARGER_ACTION_STATES:
         answer["action_now"] = action
         answer["mode"] = action_attributes.get("mode")
@@ -398,9 +417,9 @@ def _plan(coordinator: CJPCoordinator, now: datetime.datetime) -> dict[str, Any]
         return answer
     answer["connected"] = _connection(lookup)
     answer["connected_note"] = "The plan assumes the car is connected to the charger; when connected is not true the periods are not charging now."
-    if _attributes(coordinator, "charger_action").get("mode") == "error":
-        answer["mode"] = "error"
-        answer["note"] = ERROR_NOTE
+    action_attributes = _attributes(coordinator, "charger_action")
+    if (note := _plan_failure(action_attributes, (coordinator.data or {}).get("charger_action"))) is not None:
+        answer["mode"], answer["plan_failed"], answer["note"] = action_attributes.get("mode"), True, note
     if lookup is None or _failed(lookup) or "unavailable" in lookup:
         answer["periods"] = _from_lookup(lookup, "periods")
         return answer

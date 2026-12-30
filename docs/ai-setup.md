@@ -147,7 +147,7 @@ there and why. Watch for the pitfalls in *Getting started*, among them:
   own pages are *Charger - sensors*, *Charger - specifications* (voltage, *Set circuit limit to 0 A when
   stopped*, the charger's own limit of phases and max. amps) and, with a shared grid connection, *Load
   balancing*. A change there applies to all cars on the charger.
-- Charger **power** in W, **kWh meter** in kWh. A kWh meter that updates slowly (e.g. Easee) → make a
+- Charger **power** in W, **kWh meter** in kWh (another energy unit such as Wh or MWh is converted). A kWh meter that updates slowly (e.g. Easee) → make a
   *Riemann sum integral* helper (left method) of the power sensor and use that.
 - **Phases** and **max. amps** on the car's pages are what the car's on-board charger takes. The charger's
   own limit of phases and amps (what its fuse/circuit and its hardware allow) goes on the charger's *Charger -

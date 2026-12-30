@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Pas de recharge solaire; batterie au-dessus de {percentage}%",
       "not_charging": "Pas de recharge",
       "error_charging_max": "Erreur: le planificateur a échoué, recharge à pleine puissance",
+      "error_charging_limited": "Erreur: le planificateur a échoué, recharge avec le courant que l’équilibrage de charge a pour la voiture",
+      "error_no_current": "Erreur: le planificateur a échoué et l’équilibrage de charge n’a pas de courant pour la voiture en ce moment: la borne est arrêtée",
       "kwh_limit_reached": "Arrêté : la limite de {limit} kWh par recharge est atteinte ({charged} kWh chargés)"
     },
     "notify_set_battery_level": {

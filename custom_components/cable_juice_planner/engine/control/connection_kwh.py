@@ -56,8 +56,6 @@ IDLE_KW = 0.1
 # less than this left is nothing left (the meter's decimals)
 REACHED_TOLERANCE_KWH = 0.005
 
-ENERGY_FACTORS_TO_KWH = {None: 1.0, "": 1.0, "Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}  # no unit is kWh, as for the other readers
-
 
 def _finite(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
@@ -293,12 +291,8 @@ class ControlConnectionKwh:
         return any(_finite(value) and abs(value) >= IDLE_KW for value in values or [])
 
     def _connection_meter_kwh(self, entity: str) -> float | None:
-        """The meter now in kWh. None when it is unavailable (not its last value: that is no look at it) or in a unit that is not known."""
-        if not entity or self._snap is None:
-            return None
-        factor = ENERGY_FACTORS_TO_KWH.get((self._snap.units or {}).get(entity))
-        value = self.get_state(entity, try_history=False, float_type=True, error_state=None)
-        return value * factor if factor is not None and _finite(value) else None
+        """The meter now in kWh. None when it is unavailable (not its last value: that is no look at it) or in a unit that is no energy."""
+        return self.charger_meter_kwh() if entity else None
 
     def _connection_power_kw(self) -> float | None:
         entity = self.config["charger"]["entity_ids"]["charger_power_entity_id"]
@@ -340,8 +334,12 @@ class ControlConnectionKwh:
     def kwh_per_charge_uncounted(self) -> bool:
         """A limit is set and the car is plugged in, but nothing can be counted, so the limit cannot stop it: the meter is not there or
         has not been read for a while, or the charger does not say that something is plugged in."""
-        if kwh_per_charge_limit(self.config) <= 0.0 or self.charger_guest() or self.charger_elsewhere():
+        if kwh_per_charge_limit(self.config) <= 0.0 or self.charger_guest():
             return False
+        if self.charger_elsewhere():
+            # the car has the shared charger back, but its count could not start again (charger_meter.py _charger_taken_back)
+            back = self.charger_was_away and self._snap is not None and not self._snap.charger_away
+            return back and self.charger_plugged is not False
         if self.charger_plugged is None:
             ids = self.config["ev_car"]["entity_ids"]
             cable = any(self.is_entity_configured(ids[key]) for key in ("charge_port_door_entity_id", "charge_cable_entity_id"))

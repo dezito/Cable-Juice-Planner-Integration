@@ -6,6 +6,7 @@ import logging
 from copy import deepcopy
 
 from ...const import POWERWALL_CHARGING_TRIGGER, POWERWALL_DISCHARGING_TRIGGER, SOLAR_PRODUCTION_TRIGGER
+from ...utils.energy import energy_factor_to_kwh
 from ...utils.helpers import (
     get_closest_key,
     limit_dict_size,
@@ -295,7 +296,10 @@ class EnergySolar:
     def solar_charged_percentage(self) -> None:
         if not self.is_solar_configured():
             return
-        total_ev_kwh = self.get_state(self.config["charger"]["entity_ids"]["lifetime_kwh_meter_entity_id"], float_type=True, error_state=None)
+        lifetime_id = self.config["charger"]["entity_ids"]["lifetime_kwh_meter_entity_id"]
+        total_ev_kwh = self.get_state(lifetime_id, float_type=True, error_state=None)
+        factor = energy_factor_to_kwh(self._snap.units.get(lifetime_id))
+        total_ev_kwh = None if total_ev_kwh is None or factor is None else total_ev_kwh * factor
         total_solar_ev_kwh = self.own_state("kwh_charged_by_solar", float_type=True, error_state=None)
         if total_ev_kwh is None or total_solar_ev_kwh is None:
             _LOGGER.warning("total_ev_kwh or total_solar_ev_kwh is None")

@@ -254,6 +254,8 @@
       "local_energy_charging_not_needed": "Solar sin carga; batería por encima del {percentage}%",
       "not_charging": "Sin carga",
       "error_charging_max": "Error: el planificador ha fallado, cargando a plena potencia",
+      "error_charging_limited": "Error: el planificador ha fallado, cargando con la corriente que el equilibrado de carga tiene para el coche",
+      "error_no_current": "Error: el planificador ha fallado y el equilibrado de carga no tiene corriente para el coche ahora: el cargador está parado",
       "kwh_limit_reached": "Detenido: se ha alcanzado el límite de {limit} kWh por carga ({charged} kWh cargados)"
     },
     "notify_set_battery_level": {

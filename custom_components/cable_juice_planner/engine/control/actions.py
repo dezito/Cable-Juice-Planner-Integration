@@ -310,7 +310,7 @@ class ControlActions:
             held["site_stop"] = stopped
             self._publish_charger_action()
         self.set_attr("charger_action", "site_limited", bool(text))
-        self.set_attr("charger_action", "site_available", [int(a) for a in self._site().get("live", [0, 0, 0])])
+        self.set_attr("charger_action", "site_available", [int(a) for a in self.site_live_amps() or [0, 0, 0]])
         if text != self.site_charging_text:
             self.site_charging_text = text
             if self.last_charging_rule_text:

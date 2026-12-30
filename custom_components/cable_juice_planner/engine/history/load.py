@@ -6,6 +6,7 @@ import logging
 from pprint import pformat
 
 from ...utils.helpers import hours_between, months_between
+from ..charger_meter import METER_STEP
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,7 +56,7 @@ class HistoryLoad:
 
         # a changed kWh meter (charger_meter.py): after the open session is restored and before any of it is combined, so no
         # old meter value is subtracted from the new one
-        self.sync_charger_meter_source()
+        self.run_step(METER_STEP, self.sync_charger_meter_source)
 
         odometer_entity = self.config["ev_car"]["entity_ids"]["odometer_entity_id"]
         if self.is_entity_available(odometer_entity) and odometer_history is not None:

@@ -69,12 +69,14 @@ class ControlChargingLoss:
 
         try:
             battery_size = self.config["ev_car"]["battery_size"]
-            charger_current_kwh = float(self.get_state(charger["kwh_meter_entity_id"], float_type=True, error_state=None))
+            charger_current_kwh = self.charger_meter_kwh(try_history=True)
 
             if source == "switch":
                 if not value:
                     reset()
                     return None
+                if charger_current_kwh is None:
+                    raise ValueError(f"The charger's kWh meter {charger['kwh_meter_entity_id']} can't be read in kWh, check its unit")
                 if not self.is_ev_configured() and self.battery_level(real=True) == 0.0:
                     raise ValueError("Battery level is 0.0, make sure battery level is set or car is connected")
                 self.charging_loss_car_begin_battery_level = self.battery_level(real=True)
@@ -107,6 +109,8 @@ class ControlChargingLoss:
 
             if self.charger_meter_pending():
                 return None  # the kWh meter changed and its first reading is not there: nothing completes against the old meter
+            if charger_current_kwh is None:
+                raise ValueError(f"The charger's kWh meter {charger['kwh_meter_entity_id']} can't be read in kWh, check its unit")
             completed_battery_level = self.charging_loss_completed_battery_level()
             added_battery_level = completed_battery_level - self.charging_loss_car_begin_battery_level
             _LOGGER.debug(

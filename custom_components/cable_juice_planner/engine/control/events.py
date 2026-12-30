@@ -13,6 +13,7 @@ from ...const import (
     CHARGER_NOT_READY_STATUS,
     CHARGER_PLUGGED_UNKNOWN_STATUS,
     CHARGER_READY_STATUS,
+    DB_NAMES,
     ENTITY_UNAVAILABLE_STATES,
     EV_UNPLUGGED_STATES,
 )
@@ -201,6 +202,7 @@ class ControlEvents:
         self.charger_was_away = runtime.get("charger_was_away") is True
         self.unbooked_sessions_load(runtime.get("unbooked_sessions"))
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
+        self.charger_meter_unit_load(runtime.get("charger_meter_unit"))  # and the unit it was read in
         self.connection_kwh_load(runtime.get("connection_kwh"))  # the count of the kWh per charge limit (connection_kwh.py)
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then
@@ -271,18 +273,44 @@ class ControlEvents:
         self.publish_charging_loss_model()
         self.publish_soc_power_model()
 
-        self.solar_charged_percentage()
-        self.is_battery_fully_charged()
-        self.set_estimated_range()
-        self.publish_simulated_battery_level()
-        self.calc_kwh_price(self.now().minute, update_entities=True)
+        # only what is shown: none of it may keep the first plan from being made (control/fail_safe.py)
+        info: dict = {}
+        for name, step in (
+            ("the share charged by the sun", self.solar_charged_percentage),
+            ("the check for a full car", self.is_battery_fully_charged),
+            ("the estimated range", self.set_estimated_range),
+            ("the simulated battery level", self.publish_simulated_battery_level),
+            ("the price of a kWh", lambda: self.calc_kwh_price(self.now().minute, update_entities=True)),
+            ("the table of the solar steps", self._publish_amps_table),
+            ("the configuration for the log", lambda: info.update(self._startup_info())),
+        ):
+            self.run_step(f"at the start: {name}", step)
+        _LOGGER.info(
+            "Loaded databases: charging history %s entries, price history %s days, drive efficiency %s drives",
+            len(self.charging_history_db), len(self.kwh_avg_prices_db.get("mean", [])), len(self.drive_efficiency_db),
+        )
 
-        # the solar steps table shown in the help text of the solar charging switch (dashboard, Settings)
+        self.set_charging_rule(f"📟{t('ui.startup.calc_charging_plan')}")
+        # same order as the tasks startup() created
+        self.charge_if_needed()
+        self.run_step("at the start: the preheating", self.preheat_ev)
+        try:
+            self.drive_efficiency_save_car_stats(bootup=True)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.error("drive_efficiency_save_car_stats(bootup=True) failed: %s %s", err, type(err))
+        self.append_overview_output(f"📟{self.title} started")
+        # save everything once, so databases imported from the PyScript YAML files are kept
+        self._dirty.update(DB_NAMES)
+        return info
+
+    def _publish_amps_table(self) -> None:
+        """The solar steps table shown in the help text of the solar charging switch (dashboard, Settings)."""
         if amps_table := self.charging_amps_table():
             self.set_state("charging_amps_table", amps_table)
 
+    def _startup_info(self) -> dict:
         distance_per_percent = self.distance_per_percentage()
-        info = {
+        return {
             "charger_configured": self.is_charger_configured(),
             "ev_configured": self.is_ev_configured(),
             "solar_configured": self.is_solar_configured(),
@@ -293,29 +321,12 @@ class ControlEvents:
             "estimated_range": self.battery_level() * distance_per_percent,
             "amps_report": self.charging_amps_report(),
         }
-        _LOGGER.info(
-            "Loaded databases: charging history %s entries, price history %s days, drive efficiency %s drives",
-            len(self.charging_history_db), len(self.kwh_avg_prices_db.get("mean", [])), len(self.drive_efficiency_db),
-        )
-
-        self.set_charging_rule(f"📟{t('ui.startup.calc_charging_plan')}")
-        # same order as the tasks startup() created
-        self.charge_if_needed()
-        self.preheat_ev()
-        try:
-            self.drive_efficiency_save_car_stats(bootup=True)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.error("drive_efficiency_save_car_stats(bootup=True) failed: %s %s", err, type(err))
-        self.append_overview_output(f"📟{self.title} started")
-        # save everything once, so databases imported from the PyScript YAML files are kept
-        self._dirty.update(self._databases())
-        return info
 
     def cron(self) -> None:
         """triggers_charge_if_needed (time trigger every cron_interval minutes)."""
-        self.calc_kwh_price(self.now().minute, update_entities=True)
+        self.run_step("the price of a kWh before the plan", lambda: self.calc_kwh_price(self.now().minute, update_entities=True))
         # before the cron changes the current or counts the virtual level on: it measures the interval that just ended
-        self.record_virtual_charge_power()
+        self.run_step("the measured charging power before the plan", self.record_virtual_charge_power)
         self.charge_trigger()
 
     def charge_trigger(self, var_name: str | None = None, force: bool = False) -> bool | None:
@@ -328,26 +339,29 @@ class ControlEvents:
             # the test of the automation holds the current: no restart of the charger, no "charging without a rule"
             self._charger_test_publish()
             return
+        # a failure here must not keep the plan from running: the car would stay at its old current, with a heartbeat that looks well
+        self.run_step("the look at the charger before the plan", self._look_at_charger)
+        force = force or var_name == "enforce_planning"
+        self.charge_if_needed(force_recalculate=force)
+        plan_ok = self.charger_mode != "error" and not self.plan_failed
+        for name, step in (
+            ("the check for a full car", self.is_battery_fully_charged),
+            # from the stored plan, also when the plan hash skipped the calculation
+            ("the departure notifications", self.notify_departure_readiness),
+            ("the other notifications", self.notify_notices),
+            ("the live notification", self.notify_live_status),
+            ("the departure in the analysis", lambda: self.analysis_check_departure() if self.is_ev_configured() else None),
+            ("the estimated range", self.set_estimated_range),
+            ("the simulated battery level", self.publish_simulated_battery_level),
+        ):
+            self.run_step(f"after the plan: {name}", step)
+        return plan_ok
+
+    def _look_at_charger(self) -> None:
         if self.is_charging():
             self.wake_up_ev()
             if not self.is_ev_configured():
                 self.charging_power_to_emulated_battery_level()
-        force = force or var_name == "enforce_planning"
-        self.charge_if_needed(force_recalculate=force)
-        plan_ok = self.charger_mode != "error" and not self.plan_failed
-        self.is_battery_fully_charged()
-        # from the stored plan, also when the plan hash skipped the calculation
-        self.notify_departure_readiness()
-        self.notify_notices()
-        try:
-            self.notify_live_status()
-        except Exception:  # noqa: BLE001 - a notification that breaks must not stop the rest of the cron
-            _LOGGER.exception("Live status notification failed")
-        if self.is_ev_configured():
-            self.analysis_check_departure()
-        self.set_estimated_range()
-        self.publish_simulated_battery_level()
-        return plan_ok
 
     def recalculate(self) -> None:
         """A setting changed: recalculate the plan (forced, the plan hash ignores most settings)."""

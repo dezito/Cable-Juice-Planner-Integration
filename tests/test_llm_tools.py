@@ -575,6 +575,13 @@ def test_the_charger_mode_says_a_failed_charge_not_the_words_of_a_reason() -> No
     assert failed_now["mode"] == "error"
     assert "maximum as a fallback" in failed_now["note"]
     assert "Charging failed" not in str(failed_now)
+    # a failed plan the load balancing has no (or less) current for: the mode is normal, and the failure is told all the same
+    for action, limited, words in (("stop", True, "stopped"), ("charge", True, "load balancing has"), ("charge", False, "maximum as a fallback")):
+        car = _car(_lookup(), data={"charger_action": action}, attributes={"charger_action": {"mode": "normal", "plan_failed": True, "site_limited": limited}})
+        status, plan = llm_tools._status(car, NOW), llm_tools._plan(car, NOW)
+        assert status["action_now"]["action"] == action and status["plan_failed"] is True and plan["plan_failed"] is True
+        assert words in status["action_now"]["note"] and words in plan["note"]
+        assert status["mode"] == plan["mode"] == "normal"
     normal =_car(_lookup(), data={"charger_action": "stop", "current_charging_rule": "Charging failed: no plan"},
                   attributes={"charger_action": {"mode": "normal"}})
     assert llm_tools._status(normal, NOW)["reason"] == "Charging failed: no plan"  # a reason is text, not judged

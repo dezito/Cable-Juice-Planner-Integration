@@ -31,6 +31,7 @@ from ..prices.currency import energypriceforecast_entities
 from ..utils.formatting import load_texts
 from ..utils.solcast import solcast_endings_for_days
 from ..utils.helpers import float_or_none
+from .constants import UNLOAD_SAVE_SECONDS
 from ..management.storage import load_legacy_databases
 
 _LOGGER = logging.getLogger(__name__)
@@ -135,6 +136,7 @@ class CoordinatorLifecycle:
             price_problems=self._price_unit_problems,
             price_hour_missing=self._price_hour_missing,
             canonical_status=self.canonical_status,
+            lost_unit=lambda entity_id: self.engine.charger_meter_lost_unit(entity_id),
         )
         await watcher.async_load()
         watcher.start()
@@ -248,9 +250,28 @@ class CoordinatorLifecycle:
         self._what_if_closed = True
         self._what_if_cancel.set()  # a running What-if stops at its next connection instead of planning on after the unload
         self._what_if_executor.shutdown(wait=False, cancel_futures=True)
+        self._closing = True
+        await self._async_save_unsaved()
         self.started = False  # whoever still holds this instance (the site's delayed release) gets no job started on it
         self._executor.shutdown(wait=False, cancel_futures=True)
         await self._async_disable_file_log()
+
+    async def _async_save_unsaved(self) -> None:
+        """The databases a job could not save are tried once more: no job comes after this."""
+        if self.engine is None or not self.engine.has_unsaved:
+            return
+        try:
+            # (a job that runs now saves them too: then nothing is left)
+            async with asyncio.timeout(UNLOAD_SAVE_SECONDS), self._job_lock:
+                if not self.engine.has_unsaved:
+                    return
+                for name, encoded in (await self.hass.loop.run_in_executor(self._executor, self.engine.unsaved_databases)).items():
+                    try:
+                        await self.storage.async_save(name, encoded)
+                    except Exception as err:  # noqa: BLE001 - the others are saved, and the unload goes on
+                        _LOGGER.error("Could not save database %s before the unload: %s", name, err)
+        except Exception as err:  # noqa: BLE001 - also the time that ran out: the unload goes on
+            _LOGGER.error("Could not save the last changes of %s before the unload: %s", self.object_prefix, repr(err))
 
     async def _async_enable_file_log(self) -> None:
         log_path = self.hass.config.path(f"cable_juice_planner_{self.prefix}.log")

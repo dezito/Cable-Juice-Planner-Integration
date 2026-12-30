@@ -13,10 +13,11 @@ import astral
 from homeassistant.core import Event, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from ..const import HISTORY_BUFFER_HOURS, HISTORY_SHORT_BUFFER_HOURS
+from ..const import DOMAIN, HISTORY_BUFFER_HOURS, HISTORY_SHORT_BUFFER_HOURS, ISSUE_SITE_SHARE_UNKNOWN
 from ..engine import Snapshot
 from ..engine.energy.forecast import SOLCAST_ENDINGS, strip_forecast_suffix
 from ..engine.history.history import merge_rows
@@ -83,7 +84,7 @@ class CoordinatorData:
             buffers={entity_id: list(rows) for entity_id, rows in self._buffers.items()},
             statistics={entity_id: list(rows) for entity_id, rows in self._statistics.items()},
             astral=observer,
-            site=self.site.snapshot_for(self, now) if self.site is not None and self.entry.entry_id in self.site.members else None,
+            site=self._site_snapshot(now),
             circuit_linked=self._circuit_linked(),
             car_limit_steps=getattr(self, "car_limit_steps", None),
             charger_amps_steps=getattr(self, "charger_amps_steps", None),
@@ -109,6 +110,37 @@ class CoordinatorData:
             # where the rows were read from: Solcast is told by the platform cached at the start, which the registry may not repeat
             snapshot.solar_source = "solcast_solar" if solcast else self._solar_source()
         return snapshot
+
+    _site_snapshot_last: dict | None = None  # the last one that could be made
+    _site_snapshot_failures: int | None = None  # in a row; None: none made yet (a repair from before a reload may still be there)
+
+    def _site_snapshot(self, now: datetime.datetime) -> dict | None:
+        """This car's share of the load balancing, None without one. When it cannot be made the jobs still run (the plan, and the
+        limit of an overload), with a share that is not known: no current for the car until it is (engine/site.py site_clamp)."""
+        if self.site is None or self.entry.entry_id not in self.site.members:
+            self._site_share_known()
+            return None
+        try:
+            self._site_snapshot_last = self.site.snapshot_for(self, now)
+        except Exception as err:  # noqa: BLE001 - whatever it is, the car must not stay at its old current
+            self._site_snapshot_failures = (self._site_snapshot_failures or 0) + 1
+            if self._site_snapshot_failures == 1:
+                _LOGGER.exception("%s: this car's share of the load balancing cannot be told. It gets no current until it can (not logged again until then)", self.object_prefix)
+            else:
+                # it lasts: the charging rule can only say that the car waits for current, so a repair says why
+                ir.async_create_issue(
+                    self.hass, DOMAIN, f"{self.entry.entry_id}_{ISSUE_SITE_SHARE_UNKNOWN}", is_fixable=False, severity=ir.IssueSeverity.ERROR,
+                    translation_key=ISSUE_SITE_SHARE_UNKNOWN,
+                    translation_placeholders={"prefix": self.prefix, "error": f"{type(err).__name__}: {err}"[:200].replace("`", "'")},
+                )
+            return {**(self._site_snapshot_last or {}), "live": None, "house_unknown": True}
+        self._site_share_known()
+        return self._site_snapshot_last
+
+    def _site_share_known(self) -> None:
+        if self._site_snapshot_failures != 0:
+            ir.async_delete_issue(self.hass, DOMAIN, f"{self.entry.entry_id}_{ISSUE_SITE_SHARE_UNKNOWN}")
+        self._site_snapshot_failures = 0
 
     def _charger_meter_registry_id(self) -> str | None:
         """The entity registry id of the configured charger kWh meter (read here, on the event loop): None when it is not known."""
