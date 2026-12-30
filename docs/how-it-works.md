@@ -166,6 +166,27 @@ and system tariff. A sell sensor from Energi Data Service without tariffs is alr
 net and system tariff come from the buy sensor. Energy Price Forecast has no tariffs in its prices: the sell price is
 the price of its sell sensor (the wholesale price, required: the retail price is higher than what a sale pays) less the sell fee.
 
+**Energi Data Service tariffs that are lost.** Each price sensor is compared with its last good read: the published prices of today and
+tomorrow of the last read whose tariffs were complete and not judged lost. The good read is kept in memory only: it is never stored,
+and a price trial never writes it. A sensor without the tariffs attribute is read as before. Then:
+
+- Hourly tariffs empty (the grid tariff is missing): EDS adds no tariffs to the price at all, whatever the additional tariffs show. The
+  prices of the good read are used; without one, the last complete tariffs kept for the sensor (up to 31 days old) are added.
+- Hourly tariffs there, additional tariffs missing, no good read: the hours have no price, because nothing tells which tariffs are in it.
+- A read whose prices lack a category of tariffs (all, only the grid tariff, or only the fixed tariffs) compared with the good read: the
+  hours are corrected by the good read's amount of that category. Every compared hour of today must fit it. The tolerance follows the
+  decimals the prices are rounded to (4 units of the last decimal); the amount must be at least twice the tolerance on average, and at
+  least 4 hours must be compared.
+- A drop of a complete read that lasts more than 24 hours is accepted as the real price, with one log line. A lost read older than 24
+  hours is no longer judged: the kept day (or no price, as above) applies.
+- Tariffs back: the next read uses them.
+- A corrected hour is never stored as a published price. The good read's own prices are real prices, not corrected ones.
+
+Limits: while Energi Data Service is fetching, its tariffs can look complete although the prices lack them. CJP then uses the too low
+prices until the fetch ends if it has no good read to compare with: after a reload of CJP during the fetch, or when a new day has no hour
+in common with the good read. The same can happen on a day when the tariffs change (1 January, for example), because the new prices are then
+compared with the old tariffs. An own EDS cost template that uses the tariffs is not covered either.
+
 **Spot forecast integrations** (Spot Forecast, Elprisprognos, Wattcast) give a wholesale price: the buy price is the spot price ×
 (1 + VAT) + surcharge, both from the fee page with no default (without them there are no prices), and the sell price is the
 spot price less the sell fee (Wattcast's ct/kWh is read as euro). The published prices are real; the forecast follows them

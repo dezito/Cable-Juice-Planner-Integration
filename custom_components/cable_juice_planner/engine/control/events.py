@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import threading
 import math
 
 from ...const import (
@@ -16,10 +17,44 @@ from ...const import (
 )
 from ...utils.helpers import reset_datetime
 from ..energy.power import ESTIMATED_KEY
+from ...prices.factory import create_price_provider
+from ...prices.intervals import isolated_interval_state
+from ..pricing import price_maps, price_maps_verdict
 
 _LOGGER = logging.getLogger(__name__)
 # the trip's settings (coordinator/constants.py TRIP_KEYS; not imported here: the coordinator imports the engine)
 TRIP_KEYS = ("trip_charge_procent", "trip_range_needed", "trip_date_time", "trip_homecoming_date_time")
+
+PRICE_PACKAGE_LOGGER = "custom_components.cable_juice_planner.prices"
+
+
+class _NoWarnings(logging.Filter):
+    """Drops what the price providers log at warning and above, but only on the thread of the trial: another car's read (another
+    thread) still logs its warnings."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.thread = threading.get_ident()
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return threading.get_ident() != self.thread or record.levelno < logging.WARNING
+
+
+def _quiet_price_logs() -> list[tuple[logging.Logger, logging.Filter]]:
+    """Adds the filter to every existing logger of the price providers (a record is filtered on the logger it is written to). The
+    loggers are looked up by name, so a name that has no logger yet creates none."""
+    quiet = []
+    for name, logger in list(logging.Logger.manager.loggerDict.items()):
+        if name.startswith(PRICE_PACKAGE_LOGGER) and isinstance(logger, logging.Logger):
+            filt = _NoWarnings()
+            logger.addFilter(filt)
+            quiet.append((logger, filt))
+    return quiet
+
+
+def _restore_price_logs(quiet: list[tuple[logging.Logger, logging.Filter]]) -> None:
+    for logger, filt in quiet:
+        logger.removeFilter(filt)
 
 
 class ControlEvents:
@@ -206,6 +241,8 @@ class ControlEvents:
         self.load_power_values_db(databases.get("power_values"))
         self.note_charger_meter()  # judged again from the stored hours: a restart does not wait an hour for the repair
         self.load_solar_available_db(databases.get("solar_available"))
+        # the economy first: its kept tariff days are what the first grid price read after a restart needs (lost tariffs)
+        self.load_economy_db(databases.get("economy"))
         # ev.py loaded the price history before the price provider existed
         provider, self.price_provider = self.price_provider, None
         try:
@@ -221,7 +258,6 @@ class ControlEvents:
         self.load_charging_loss_db(databases.get("charging_loss"))
         if self.charger_meter_changed_at_start:
             self.drop_virtual_charge_power()  # the stored waiting measurements counted the old meter (loaded just above)
-        self.load_economy_db(databases.get("economy"))
         self.update_learned_workplan()
         self.publish_economy()
         self.load_what_if()
@@ -280,10 +316,12 @@ class ControlEvents:
         self.record_virtual_charge_power()
         self.charge_trigger()
 
-    def charge_trigger(self, var_name: str | None = None, force: bool = False) -> None:
+    def charge_trigger(self, var_name: str | None = None, force: bool = False) -> bool | None:
         """triggers_charge_if_needed for the cron and the enforce/manual/charging loss entities.
 
-        force: plan again although the plan hash did not change (the end of the charger test)."""
+        force: plan again although the plan hash did not change (the end of the charger test).
+        Returns True when the plan was made, False when it failed (charge_if_needed sets the charger to max and charger_mode to
+        "error" then; it does not raise, so the job's result has no error). None only while the charger test holds the plan."""
         if self.charger_hold_active():
             # the test of the automation holds the current: no restart of the charger, no "charging without a rule"
             self._charger_test_publish()
@@ -294,6 +332,7 @@ class ControlEvents:
                 self.charging_power_to_emulated_battery_level()
         force = force or var_name == "enforce_planning"
         self.charge_if_needed(force_recalculate=force)
+        plan_ok = self.charger_mode != "error"
         self.is_battery_fully_charged()
         # from the stored plan, also when the plan hash skipped the calculation
         self.notify_departure_readiness()
@@ -306,6 +345,7 @@ class ControlEvents:
             self.analysis_check_departure()
         self.set_estimated_range()
         self.publish_simulated_battery_level()
+        return plan_ok
 
     def recalculate(self) -> None:
         """A setting changed: recalculate the plan (forced, the plan hash ignores most settings)."""
@@ -335,8 +375,65 @@ class ControlEvents:
         self.analysis_record_prices()
         self.economy_store_prices()
 
-    def price_update(self) -> None:
+    _prices_before = None  # the stored price maps before the snapshot of a scheduled read (engine.run_job, in the worker)
+
+    def _copy_price_maps(self) -> dict | None:
+        """A copy of the stored price maps, None when they cannot be read: the read then counts as a change (never stops it)."""
+        try:
+            return {name: dict(prices) for name, prices in price_maps(self.price_provider).items()} if self.price_provider else None
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("The stored prices are not compared", exc_info=True)
+            return None
+
+    def price_update(self) -> bool:
+        """The scheduled read (coordinator/events.py), run in the worker under the job lock. False only when the stored prices were
+        the same before and after it; a comparison that fails counts as changed (the plan is made again, and it plans nothing that
+        did not change)."""
+        before, self._prices_before = self._prices_before, None
         self.update_grid_prices()
+        if before is None or self.price_provider is None:
+            return True
+        try:
+            return price_maps_verdict(before, self._copy_price_maps() or {}, self.current_hour()) != "same"
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("The prices after the read are not compared", exc_info=True)
+            return True
+
+    def price_trial(self) -> str:
+        """A price entity's data changed (coordinator/events.py). The snapshot of this job is judged on a provider of its own, before
+        anything is stored: the engine's provider and caches are not touched unless a map's hourly prices changed and no hour was lost
+        (price_maps_verdict; the hours of the provider's stored maps, so the stored prices are never replaced by partial ones). Then
+        the real read runs on the same snapshot (update_grid_prices, as price_update does) and the answer is "changed"; otherwise the
+        answer is "same" or "worse" and nothing is stored. The trial logs nothing of the provider's own, and the module state it
+        touches is put back (isolated_interval_state)."""
+        if self._snap.price_data is None or self.price_provider is None:
+            return "worse"
+        # a tariff value that went missing (e.g. a sell tariff sensor) is not stored; an Energi Data Service sensor that lost its
+        # tariffs in its attributes is judged on its corrected prices below (set_known_tariff_days), not refused
+        if self.price_provider.tariff_values_missing(self._snap.price_data):
+            return "worse"
+        trial = create_price_provider(self.config)
+        quiet = _quiet_price_logs()
+        try:
+            with isolated_interval_state():
+                trial.set_now(self._snap.now, self._snap.tz)
+                trial.set_snapshot(self._snap.price_data)
+                trial.set_known_tariff_days(self.known_tariff_days())  # the same kept tariffs as the scheduled read: a lost tariff is priced with them
+                trial.set_tariff_memory(self.tariff_memory, record=False)  # the same good reads; the trial records none
+                trial.update_prices()
+                # a provider that failed is judged by what it lost, not by failing: a dead backup that gave no stored hour changes
+                # nothing, a dead main provider loses its hours ("worse")
+                verdict = price_maps_verdict(price_maps(self.price_provider), price_maps(trial), self.current_hour())
+        except Exception:  # noqa: BLE001 - a trial that fails is no change: the scheduled read goes on as before
+            _LOGGER.debug("The price trial failed", exc_info=True)
+            return "worse"
+        finally:
+            _restore_price_logs(quiet)
+        if verdict != "changed":
+            return verdict
+        self.price_provider.set_snapshot(self._snap.price_data)
+        self.update_grid_prices()
+        return "changed"
 
     def append_prices(self) -> None:
         self.append_kwh_prices()

@@ -22,6 +22,10 @@ class Snapshot:
     buffers: dict[str, list] = field(default_factory=dict)
     statistics: dict[str, list] = field(default_factory=dict)
     price_data: dict | None = None
+    # a trial of the prices (engine price_trial): the engine keeps its own prices, the snapshot is judged on a copy of the provider
+    price_trial: bool = False
+    # the scheduled price read: the stored prices as they were before the snapshot are kept for its comparison (price_update)
+    compare_prices: bool = False
     forecast_dict: dict | None = None
     # normalised hourly solar forecast rows by entity id: Solcast's detailedHourly, or the rows of Forecast.Solar or Helios
     # Forecast in the same shape (utils/solar_forecast.py); the name stays for the debug exports that hold it

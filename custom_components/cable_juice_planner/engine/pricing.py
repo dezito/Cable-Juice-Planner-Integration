@@ -31,13 +31,64 @@ def buy_refund(engine) -> float:
     return 0.0 if provider is None else provider.refund
 
 
+# the four maps of a price provider: the real and the forecast prices, buy and sell
+PRICE_MAP_NAMES = ("buy_real", "buy_forecast", "sell_real", "sell_forecast")
+
+
+def price_maps(provider) -> dict[str, dict]:
+    """The hourly prices of a combined price provider, per map (before the engine adds its price history)."""
+    return {
+        "buy_real": provider.get_buy_real_prices(),
+        "buy_forecast": provider.get_buy_forecast_prices(),
+        "sell_real": provider.get_sell_real_prices(),
+        "sell_forecast": provider.get_sell_forecast_prices(),
+    }
+
+
+def price_maps_verdict(before: dict[str, dict], after: dict[str, dict], since: datetime.datetime) -> str:
+    """What a read changed in the provider's hourly prices, judged before anything is stored, for the hours from `since` on.
+
+    Per side (buy, sell): "worse" if an hour that had a real price has none now, or goes to a forecast, or if an hour that
+    had a forecast is in neither the real nor the forecast prices now (nothing is planned for it). A forecast that becomes a
+    published price is no loss. "changed": the prices of the hours changed or hours were added, and none was lost.
+    "same": nothing a plan uses changed. Hours before `since` are not compared: the hourly rollover alone changes nothing.
+    """
+    changed = False
+    for side in ("buy", "sell"):
+        old_real = _hours_from(before.get(f"{side}_real", {}), since)
+        old_forecast = _hours_from(before.get(f"{side}_forecast", {}), since)
+        new_real = _hours_from(after.get(f"{side}_real", {}), since)
+        new_forecast = _hours_from(after.get(f"{side}_forecast", {}), since)
+        if any(hour not in new_real for hour in old_real):
+            return "worse"
+        if any(hour not in new_real and hour not in new_forecast for hour in old_forecast):
+            return "worse"
+    for name in PRICE_MAP_NAMES:
+        if _hours_from(before.get(name, {}), since) != _hours_from(after.get(name, {}), since):
+            changed = True
+    return "changed" if changed else "same"
+
+
+def _hours_from(prices: dict, since: datetime.datetime) -> dict:
+    return {hour: price for hour, price in prices.items() if hour >= since}
+
+
 class Pricing:
     """Grid prices and the forecast."""
+
+    def _lost_tariff_starts(self) -> set:
+        """The hours whose grid price the provider left out because its tariffs are lost (the providers' tariff_lost_starts)."""
+        provider = self.price_provider
+        if provider is None or not hasattr(provider, "tariff_lost_starts"):
+            return set()
+        return provider.tariff_lost_starts()
 
     def update_grid_prices(self, initial_run=False) -> None:
         try:
             if self.price_provider is None:
                 raise ValueError("No supported price provider configured")
+            self.price_provider.set_known_tariff_days(self.known_tariff_days())
+            self.price_provider.set_tariff_memory(self.tariff_memory)
             self.price_provider.update_prices()
             self.get_grid_prices(update_prices=True)
             self.get_sell_prices(update_prices=True)
@@ -52,12 +103,17 @@ class Pricing:
             self.set_attr("current_charging_rule", "price_chart", self.price_chart_rows())
             self.set_attr("current_charging_rule", "price_check", self.price_check())
 
+    def known_tariff_days(self) -> dict | None:
+        """economy_db["sell_tariff_days"]: the complete tariffs kept per price sensor and local day. A sensor that lost its tariffs is
+        priced with the last complete day kept here (prices/energidataservice.py)."""
+        return (getattr(self, "economy_db", None) or {}).get("sell_tariff_days")
+
     def price_check(self) -> dict:
         """The self test of the price providers (attribute price_check, prices/verification.py). It only reports: no price and
         no plan depends on it, and a test that can't run gives no result, never a passed one."""
         try:
-            # the moment the prices were read, not now: the price snapshot is renewed about once an hour, so a later job can
-            # still hold older prices, and a price published since then would be called missing
+            # the moment the prices were read, not now: a job that reads prices takes the states of its own moment, so a later
+            # job can still hold older prices, and a price published since then would be called missing
             now = self.price_provider.last_update
             if now is None:
                 return {}
@@ -87,6 +143,8 @@ class Pricing:
                     raise ValueError("No price provider")
                 hour_prices = provider.get_sell_prices() if sell_prices else provider.get_buy_prices()
                 sources = provider.get_price_sources(sell_prices)
+                if not sell_prices:  # the hours the price's tariffs are lost for: filled from the history (also when no price is left), never stored (economy)
+                    database["lost_tariffs"] = {timestamp: True for timestamp in self._lost_tariff_starts()}
                 if not hour_prices:
                     raise ValueError(f"No {'sell' if sell_prices else 'grid'} prices returned from {type(provider).__name__}")
                 hour_prices = dict(hour_prices)

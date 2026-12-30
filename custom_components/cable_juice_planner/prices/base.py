@@ -133,6 +133,12 @@ class BasePriceProvider:
         self.sell_real_prices: dict = {}
         self.sell_forecast_prices: dict = {}
         self.sell_price_details: dict = {}
+        # {local date: record} of this provider's price sensors, kept by the engine (CombinedPriceProvider.set_known_tariff_days): the
+        # tariffs a sensor that lost them is priced with (Energi Data Service)
+        self.known_tariff_days: dict = {}
+        # the starts of the real prices made with kept tariffs instead of the sensor's own (see _combine: "corrected")
+        self.corrected_buy_starts: set = set()
+        self.corrected_sell_starts: set = set()
         self.shared_data: dict = {"attributes": {}, "values": {}, "version": 0}
         self.now = datetime.datetime.now().replace(microsecond=0)
         # Home Assistant's time zone (set_now): the offset of a price row is converted to it, see price_timestamp()
@@ -382,6 +388,29 @@ class CombinedPriceProvider(BasePriceProvider):
                 values[entity_id] = value if value is not None else math.nan
         return {"attributes": attributes, "values": values, "unavailable": unavailable}
 
+
+    def tariff_values_missing(self, new: dict | None) -> bool:
+        """A tariff value (a sensor's number, e.g. a sell tariff sensor) the stored snapshot had is missing now, or is not a number:
+        the sell prices would be too high without it, so a read that lacks it is not stored (engine price_trial). An Energi Data
+        Service sensor that lost the tariffs in its attributes is NOT a value loss: it is judged on its corrected prices.
+
+        The stored snapshot is shared_data (the last stored read); new is the snapshot of the trial ({"attributes": ..., "values": ...})."""
+        stored, new = self.shared_data or {}, new or {}
+        new_values = new.get("values") or {}
+        for key, value in (stored.get("values") or {}).items():
+            # a tariff sensor that gave no number at the last read (nan) is no loss; one that gave a number now gives none
+            if is_number(value) and not is_number(new_values.get(key)):
+                return True
+        return False
+
+    def tariff_lost_starts(self) -> set:
+        """The hours whose buy price is left out of the read because its Energi Data Service tariffs are lost (the providers' own)."""
+        starts: set = set()
+        for provider in self.providers:
+            if hasattr(provider, "tariff_lost_starts"):
+                starts |= provider.tariff_lost_starts()
+        return starts
+
     def has_unknown_tariff(self, get_state: GetState) -> bool:
         """True while a tariff sensor you selected gives no number (snapshot() has NaN for it): the sell prices that need it are dropped."""
         return any(math.isnan(value) for value in self.snapshot(get_state)["values"].values())
@@ -453,6 +482,19 @@ class CombinedPriceProvider(BasePriceProvider):
         for provider in self.providers:
             provider.now = now
             provider.tz = tz
+
+    def set_known_tariff_days(self, days) -> None:
+        """The tariffs kept per price sensor, the engine's economy_db["sell_tariff_days"] ({entity: {local date: record}}), given to
+        every provider before it reads its prices: a sensor that lost its tariffs is priced with the last complete day kept for it."""
+        for provider in self.providers:
+            provider.known_tariff_days = days if isinstance(days, dict) else {}
+
+    def set_tariff_memory(self, memory: dict, record: bool = True) -> None:
+        """The good reads of the price sensors (the engine's memory, energidataservice._judge_tariffs), given to every provider. A trial
+        judges on them but records nothing (record=False)."""
+        for provider in self.providers:
+            provider.tariff_memory = memory if isinstance(memory, dict) else {}
+            provider.record_tariff_reads = record
 
     def set_snapshot(self, price_data: dict) -> None:
         """New HA snapshot (replaces _update_shared_price_data)."""
@@ -550,7 +592,9 @@ class CombinedPriceProvider(BasePriceProvider):
                         prices[slot] = price
                         if want_real:
                             real_prices[slot] = price
-                        sources[slot] = f"{provider.source_name}:{label}"
+                        # a real price made with tariffs that were kept (not the sensor's own): "corrected", never stored as published
+                        corrected = want_real and start in getattr(provider, f"corrected_{kind}_starts", ())
+                        sources[slot] = f"{provider.source_name}:{'corrected' if corrected else label}"
                         if sell and start in provider.sell_price_details:
                             details[slot] = provider.sell_price_details[start].copy()
         if not prices:
@@ -664,6 +708,28 @@ class CombinedPriceProvider(BasePriceProvider):
             if day is not None:
                 days[entity_id] = day
         return days
+
+    def buy_tariff_days(self) -> dict[str, tuple[str, dict]]:
+        """{buy entity: (local date, record)} of today's tariffs of each buy sensor that keeps them (BasePriceProvider.buy_tariff_day),
+        for pricing a buy sensor that loses them later (set_known_tariff_days)."""
+        days: dict[str, tuple[str, dict]] = {}
+        for provider in self.providers:
+            entity_id = provider.get_buy_price_entity_id()
+            if not entity_id or entity_id in days or not hasattr(provider, "buy_tariff_day"):
+                continue
+            try:
+                day = provider.buy_tariff_day()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Can't read today's buy tariffs from %s: %s %s", provider.source_name, err, type(err))
+                continue
+            if day is not None:
+                days[entity_id] = day
+        return days
+
+    def without_corrected(self, prices: dict, sell_prices: bool = False) -> dict:
+        """The prices without the corrected ones (made with kept tariffs, see _combine): what is stored as published prices."""
+        sources = self.get_price_sources(sell_prices)
+        return {timestamp: price for timestamp, price in prices.items() if not str(sources.get(timestamp, "")).endswith(":corrected")}
 
     def convert_recorded_sell_price(self, entity_id: str, moment: datetime.datetime, price: float, day: Any) -> float | None:
         """A recorded price of the sell entity at the local moment as the sell price, with the tariffs kept for its

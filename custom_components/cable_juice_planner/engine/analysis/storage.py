@@ -118,7 +118,7 @@ class AnalysisStorage:
             lead = days_between(current_hour, hour)
             if 1 <= lead <= PRICE_FORECAST_DAYS:
                 hours.setdefault(hour.strftime("%Y-%m-%dT%H"), {})[str(lead)] = round(price, 3)
-        for hour, price in hourly_prices(provider.get_buy_real_prices()).items():
+        for hour, price in hourly_prices(provider.without_corrected(provider.get_buy_real_prices())).items():  # never a corrected price, see append_kwh_prices
             hours.setdefault(hour.strftime("%Y-%m-%dT%H"), {})["real"] = round(price, 3)
 
         price_days = self.analysis_db["price_days"]

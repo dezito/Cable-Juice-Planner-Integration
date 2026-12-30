@@ -105,6 +105,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self.config = config
         self.name = prefix  # start of the entity ids (cjp or cjp_<prefix>)
         self.texts = texts  # runtime texts, see formatting.translate
+        self.tariff_memory: dict = {}  # the good reads of the price sensors (energidataservice._judge_tariffs): memory only, not stored
         self.title = title or f"Cable Juice Planner ({prefix})"
 
         self.charger_configured = is_charger_configured(config)
@@ -310,7 +311,9 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         self._changed_sensors = set()
         if self.price_provider is not None:
             self.price_provider.set_now(snapshot.now, snapshot.tz)
-            if snapshot.price_data is not None:
+            if snapshot.compare_prices:
+                self._prices_before = self._copy_price_maps()  # before the new snapshot: price_update compares with these
+            if snapshot.price_data is not None and not snapshot.price_trial:
                 self.price_provider.set_snapshot(snapshot.price_data)
         try:
             # the change of the kWh meter is committed before the job reads the meter (its first use may be a virtual level or a

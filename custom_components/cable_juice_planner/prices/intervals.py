@@ -1,10 +1,11 @@
 """Helpers for prices whose timestamps mark the start of each interval."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import logging
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +110,20 @@ def common_interval_minutes(durations: Iterable[datetime.timedelta], warn: bool 
             continue
         grid = math.gcd(grid, int(minutes))
     return grid or 60
+
+
+@contextlib.contextmanager
+def isolated_interval_state() -> Iterator[None]:
+    """The module state of this file, as a price trial (engine price_trial) may use it: the intervals it finds and the warnings it gives
+    are put back afterwards, so the real read still gives its warning, once, and the cache is what it was."""
+    warned = set(_WARNED_INTERVALS)
+    cache = list(_INTERVALS_CACHE)
+    try:
+        yield
+    finally:
+        _WARNED_INTERVALS.clear()
+        _WARNED_INTERVALS.update(warned)
+        _INTERVALS_CACHE[:] = cache
 
 
 def price_grid_minutes(prices: dict[datetime.datetime, float]) -> int:

@@ -5,6 +5,11 @@ from ..const import CHARGER_CHARGING_STATUS, CHARGER_COMPLETED_STATUS, CHARGER_R
 
 STATISTICS_REFRESH_SECONDS = 300
 SETTINGS_DEBOUNCE_SECONDS = 5
+# a price entity's data changed: the check of the change waits until the burst is over, at most PRICE_CHANGE_DEBOUNCE_MAX_SECONDS
+# after its first change; a check (and so a plan) of the trigger runs at most once per PRICE_CHANGE_MIN_INTERVAL_SECONDS
+PRICE_CHANGE_DEBOUNCE_SECONDS = 30
+PRICE_CHANGE_DEBOUNCE_MAX_SECONDS = 120
+PRICE_CHANGE_MIN_INTERVAL_SECONDS = 300
 CHARGING_LOSS_STATISTICS_DAYS = 730  # the most long-term statistics read for the charging loss
 CHARGING_LOSS_STATISTICS_CHUNK_DAYS = 30
 # charger states with the car plugged in (a connection window for the economy)

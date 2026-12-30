@@ -30,7 +30,17 @@ from ..const import (
 )
 from ..utils.formatting import format_charging_rule
 from ..utils.helpers import float_or_none
-from .constants import BATTERY_LEVEL_WAIT, CHARGE_TRIGGER_KEYS, PUBLIC_CHARGING_COST_DELAY, SETTINGS_DEBOUNCE_SECONDS, TRIP_CLEARED, TRIP_KEYS
+from .constants import (
+    BATTERY_LEVEL_WAIT,
+    CHARGE_TRIGGER_KEYS,
+    PRICE_CHANGE_DEBOUNCE_MAX_SECONDS,
+    PRICE_CHANGE_DEBOUNCE_SECONDS,
+    PRICE_CHANGE_MIN_INTERVAL_SECONDS,
+    PUBLIC_CHARGING_COST_DELAY,
+    SETTINGS_DEBOUNCE_SECONDS,
+    TRIP_CLEARED,
+    TRIP_KEYS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +48,16 @@ _LOGGER = logging.getLogger(__name__)
 # a tariff sensor that gave no number when the prices were read (starting up, or just updating) drops the sell prices that need it:
 # they are read again at the next cron runs, this many times before the next full read at minute 2
 PRICE_RETRIES_PER_HOUR = 3
+
+# attributes Home Assistant adds itself (a restored unavailable state carries "restored"): not a change of the prices
+HA_STATE_ATTRIBUTES = frozenset(
+    {"restored", "friendly_name", "icon", "device_class", "state_class", "attribution", "entity_picture", "supported_features"}
+)
+
+
+def _lost_attributes(old_state, new_state) -> set[str]:
+    """The attributes of the old state that the new one no longer has (Home Assistant's own are no price data)."""
+    return (set(old_state.attributes) - set(new_state.attributes)) - HA_STATE_ATTRIBUTES
 
 
 class CoordinatorEvents:
@@ -48,6 +68,17 @@ class CoordinatorEvents:
     # (the open session, the last kWh the meter shows) is the guest's, until it has let go of the charger
     guest_handed_over = False
     _price_retries = 0
+    # the price trigger (_price_entity_changed, _price_step): a change not yet judged, the debounce timer and the time the first change
+    # of it came, the window of the last check, the retry of an owed plan, and the owed plan itself; busy: one price job at a time
+    _price_dirty = False
+    _price_due = False  # the burst's maximum ran out: the check runs at the next window, even while the debounce waits
+    _price_owed = False
+    _price_busy = False
+    _price_at_startup = False  # the check of the startup (it covers the gap before the listener): it does not hold the window
+    _price_ceiling: Callable[[], None] | None = None  # the most a debounce waits after the first change of a burst
+    _price_debounce: Callable[[], None] | None = None
+    _price_window: Callable[[], None] | None = None
+    _price_retry: Callable[[], None] | None = None
 
     def _register_triggers(self) -> None:
         interval = min(int(self.config["cron_interval"]), 15)
@@ -78,6 +109,9 @@ class CoordinatorEvents:
                 listeners.setdefault(port, self._ev_port_changed)
         if listeners:
             self._unsubs.append(async_track_state_change_event(self.hass, list(listeners), partial(self._dispatch_state_change, listeners)))
+        # the price entities of the chosen providers: a change of their data plans again soon (_price_entity_changed)
+        if self.price_entities:
+            self._unsubs.append(async_track_state_change_event(self.hass, self.price_entities, self._price_entity_changed))
         # also a car that was moved to another charger (charger_unit.async_move_car): what is plugged in there is news
         self._was_away = self.charger_away() or self.engine.charger_was_away
         self._was_guest = self.charger_guest()
@@ -130,7 +164,132 @@ class CoordinatorEvents:
     @callback
     def _handle_price_update(self, _now: datetime.datetime) -> None:
         self._price_retries = 0
-        self._background(self.async_run_job("price_update", include_prices=True), "price_update")
+        self._price_covered()  # the read starts now: the states it reads cover a change before it
+        self._background(self._async_scheduled_price_read(), "price_update")
+
+    @callback
+    def _price_entity_changed(self, event: Event) -> None:
+        """A price entity's data changed. Its attributes hold the rows, so a state that ticks over with the same attributes (the
+        current price of the hour) is no change. An attribute that disappeared (a tariff or a fee, say) is no change to judge here,
+        unless the sensor came back from unavailable (Home Assistant restores its attributes then, see _lost_attributes). The change is
+        debounced (PRICE_CHANGE_DEBOUNCE_SECONDS, at most PRICE_CHANGE_DEBOUNCE_MAX_SECONDS after the first one); then _price_step
+        checks it (the engine's price_trial)."""
+        new_state = event.data.get("new_state")
+        old_state = event.data.get("old_state")
+        if new_state is None or (old_state is not None and old_state.attributes == new_state.attributes):
+            return
+        if old_state is not None and old_state.state not in ("unavailable", "unknown") and _lost_attributes(old_state, new_state):
+            _LOGGER.debug("A price entity lost an attribute: its prices are not checked on this change")
+            return
+        if self._price_ceiling is None:  # armed by the first change not yet checked: a burst is checked this long after it began
+            self._price_ceiling = async_call_later(self.hass, PRICE_CHANGE_DEBOUNCE_MAX_SECONDS, self._price_ceiling_ended)
+        self._price_dirty = True
+        if self._price_debounce is not None:
+            self._price_debounce()
+        self._price_debounce = async_call_later(self.hass, PRICE_CHANGE_DEBOUNCE_SECONDS, self._price_debounce_ended)
+
+    @callback
+    def _price_ceiling_ended(self, _now: datetime.datetime) -> None:
+        """A burst of changes that never lets the debounce end: the check is due (it runs when the window allows, with the last state)."""
+        self._price_ceiling = None
+        self._price_due = True
+        if self._price_debounce is not None:
+            self._price_debounce()
+            self._price_debounce = None
+        self._price_step()
+
+    def _price_covered(self) -> None:
+        """A read that starts now has the states as they are: the change is covered, no check of it is needed."""
+        self._price_dirty = False
+        self._price_due = False
+        if self._price_ceiling is not None:
+            self._price_ceiling()
+            self._price_ceiling = None
+
+    @callback
+    def _price_debounce_ended(self, _now: datetime.datetime) -> None:
+        self._price_debounce = None
+        self._price_step()
+
+    @callback
+    def _price_window_ended(self, _now: datetime.datetime) -> None:
+        self._price_window = None
+        self._price_step()
+
+    @callback
+    def _price_retry_ended(self, _now: datetime.datetime) -> None:
+        self._price_retry = None
+        self._price_step()
+
+    @callback
+    def _price_step(self) -> None:
+        """The one place that starts price work, one job at a time. An owed plan runs first and is never held back by the window
+        (the plan after a failure waits PRICE_CHANGE_MIN_INTERVAL_SECONDS). A change is checked once the debounce is over and the
+        window of the last check is over: at most one check per PRICE_CHANGE_MIN_INTERVAL_SECONDS caused by the trigger."""
+        if not self.started or self._unloaded or self._price_busy or self.price_provider is None:
+            return
+        if self._price_owed and self._price_retry is None:
+            self._price_busy = True
+            self._background(self._async_price_plan(), "price_replan")
+            return
+        if self._price_dirty and self._price_window is None and (self._price_debounce is None or self._price_due):
+            self._price_covered()
+            if not self._price_at_startup:
+                self._price_window = async_call_later(self.hass, PRICE_CHANGE_MIN_INTERVAL_SECONDS, self._price_window_ended)
+            self._price_at_startup = False
+            self._price_busy = True
+            self._background(self._async_price_check(), "price_check")
+
+    async def _async_price_check(self) -> None:
+        """The engine's price_trial: judged before anything is stored; stored (and planned) only when the prices changed and no hour
+        was lost. A change that is stored makes the plan owed."""
+        try:
+            result = await self.async_run_job("price_trial", include_prices=True, price_trial=True)
+            if result.error is None and result.value == "changed":
+                self._price_owed = True
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - the change is not forgotten: it is checked again when the next window opens
+            if self._unloaded:
+                _LOGGER.debug("The price check stopped by the unload: %s", err)
+            else:
+                self._price_dirty = True
+                self._price_due = True
+                _LOGGER.warning("The price check failed, it is tried again in the next window: %s %s", err, type(err))
+        finally:
+            self._price_busy = False
+            self._price_step()
+
+    async def _async_price_plan(self) -> None:
+        """The plan for the price change: the same job as a cron run (charge_trigger plans only when the plan's inputs changed). A plan
+        that failed (an error in its result, or an exception) stays owed and is tried again after the retry interval."""
+        ok = False
+        try:
+            result = await self.async_run_job("charge_trigger", include_forecast=True)
+            ok = result.error is None and result.value is not False  # False: the plan failed inside (charge_trigger's answer)
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - the plan raised instead of returning: it is owed all the same
+            if self._unloaded:
+                _LOGGER.debug("The price plan stopped by the unload: %s", err)
+            else:
+                _LOGGER.exception("The plan for a price change failed")
+        finally:
+            self._price_busy = False
+        if ok:
+            self._price_owed = False
+        elif self.started and not self._unloaded:
+            self._price_retry = async_call_later(self.hass, PRICE_CHANGE_MIN_INTERVAL_SECONDS, self._price_retry_ended)
+        self._price_step()
+
+    async def _async_scheduled_price_read(self) -> None:
+        """The scheduled read (minute 2, the tariff retries). It reads the states of its own moment, so a change before it is covered
+        (the debounced check then has nothing to do). The job says whether the stored prices changed (in its own thread, under the
+        job lock); if they did, the plan is owed once (the cron would plan later)."""
+        result = await self.async_run_job("price_update", include_prices=True, compare_prices=True)
+        if result.value is not False:  # False only when the stored prices were the same before and after the read
+            self._price_owed = True
+            self._price_step()
 
     @callback
     def _handle_cron(self, _now: datetime.datetime) -> None:
@@ -149,7 +308,8 @@ class CoordinatorEvents:
             return
         if unknown:
             self._price_retries += 1
-            self._background(self.async_run_job("price_update", include_prices=True), "price_update")
+            self._price_covered()
+            self._background(self._async_scheduled_price_read(), "price_update")
 
     @callback
     def _dispatch_state_change(self, listeners: dict[str, Callable], event: Event) -> None:

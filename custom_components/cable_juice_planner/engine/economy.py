@@ -240,6 +240,20 @@ class Economy:
                 return min(departure, end)
         return end
 
+    def _unmeasured_marks(self) -> dict:
+        """The hours whose stored price is not measured (economy_store_prices): {float timestamp: True}. Whatever else is stored under
+        the key is dropped, and keys that are not numbers are dropped too: a mark is only ever an hour."""
+        marks = self.economy_db.get("prices_unmeasured")
+        clean = {}
+        if isinstance(marks, dict):
+            for key in marks:
+                try:
+                    clean[float(key)] = True
+                except (TypeError, ValueError):
+                    continue
+        self.economy_db["prices_unmeasured"] = clean
+        return clean
+
     def economy_mark_backfilled(self) -> None:
         """The connection windows of the recorder's history were read once."""
         self.economy_db["backfilled"] = True
@@ -265,9 +279,20 @@ class Economy:
         # a published price is final, and this runs at minute 59, so the hour that is ending counts
         complete = _complete_hours(real)
         copies = self.economy_db.setdefault("prices_dst_copy", {})
+        # An hour with a corrected price (kept tariffs, see BasePriceProvider._combine) is not stored, and the recorder would then fill
+        # it with the sensor's price WITHOUT tariffs. It is marked here instead: economy_update leaves the recorder's price out of it.
+        unmeasured = self._unmeasured_marks()
+        lost = getattr(self, "grid_price_cache", {}).get("lost_tariffs") or {}  # the hours a provider left out for lost tariffs
+        for moment, source in sources.items():
+            if isinstance(moment, datetime.datetime) and (
+                    str(source).endswith(":corrected") or (str(source) in ("database", "offline") and moment in lost)):
+                hour_start = moment.replace(minute=0, second=0, microsecond=0)
+                if hour_start <= now and self._economy_ts(hour_start) not in stored:  # a real price stored before the loss stays the price
+                    unmeasured[float(self._economy_ts(hour_start))] = True
         for hour, price in hourly_price_averages(real, full_hours_only=True).items():
             if hour in complete and hour <= now:
                 stored[self._economy_ts(hour)] = round(price, 4)
+                unmeasured.pop(float(self._economy_ts(hour)), None)  # a real price of the hour replaces the mark
                 # the autumn clock change repeats a local hour, but the price vector has one price for
                 # it. The second real hour is kept apart as a copy (only the What-if replay reads it, and
                 # flags it): it must never replace a real price of the monthly economy comparison
@@ -285,6 +310,8 @@ class Economy:
             del stored[ts]
         for ts in [ts for ts in copies if ts < oldest]:
             del copies[ts]
+        for ts in [ts for ts in unmeasured if ts < oldest]:
+            del unmeasured[ts]
         self.mark_dirty("economy")
         try:
             # the What-if solar comparison must never stop the storing of the buy prices above
@@ -296,15 +323,17 @@ class Economy:
             _LOGGER.warning("The What-if solar data could not be stored: %s %s", err, type(err))
 
     def economy_store_sell_tariffs(self, now: datetime.datetime) -> None:
-        """Today's tariffs of the sell price per sell entity: economy_db["sell_tariff_days"] = {entity: {local date:
-        record}} (see BasePriceProvider.sell_tariff_day). The recorded sell price of a day can only be converted to
-        CJP's sell price with the tariffs of that day, and Energi Data Service does not record its tariffs. Written
-        every hour, so the last complete record of a day is kept; kept as long as the sell prices."""
+        """Today's tariffs per price sensor (sell and buy): economy_db["sell_tariff_days"] = {entity: {local date: record}}
+        (see BasePriceProvider.sell_tariff_day and buy_tariff_day). The recorded sell price of a day can only be converted to
+        CJP's sell price with the tariffs of that day, and Energi Data Service does not record its tariffs. A buy sensor that
+        loses its tariffs is priced with the last complete day kept here, with or without solar. Written every hour, so the
+        last complete record of a day is kept; kept as long as the sell prices."""
         days_of_provider = getattr(self.price_provider, "sell_tariff_days", None)
-        if not self.is_solar_configured() or days_of_provider is None:
+        if days_of_provider is None:
             return
+        found = {**self.price_provider.buy_tariff_days(), **days_of_provider()}
         days = self.economy_db.setdefault("sell_tariff_days", {})
-        for entity_id, (date, record) in days_of_provider().items():
+        for entity_id, (date, record) in found.items():
             if not isinstance(days.get(entity_id), dict):
                 days[entity_id] = {}
             days[entity_id][date] = record
@@ -368,6 +397,9 @@ class Economy:
         windows.sort(key=lambda w: w["start"])
         # the price sensor's history (statistics or raw), the plan's own prices win
         prices = {float(ts): float(price) for ts, price in (data.get("prices") or {}).items()}
+        # the hours whose plan price had kept tariffs (economy_store_prices): the recorder's price of them has no tariffs, so it is left out
+        unmeasured = self._unmeasured_marks()
+        prices = {ts: price for ts, price in prices.items() if ts not in unmeasured}
         # keep the statistics prices CJP did not store itself: the What-if replays use them for hours without a stored price
         history = self.economy_db.setdefault("prices_history", {})
         stored_prices = self.economy_db.get("prices", {})
@@ -397,6 +429,8 @@ class Economy:
                 window["achieved"] = 0.0
                 window["kwh"] = 0.0
                 continue
+            if any(ts + 3600 > window["start"] and ts < window["end"] for ts in unmeasured):  # also the hour the window starts in
+                continue  # the hours without a measured price would make the window's saving look better than it was
             lowest = fill_cheapest(prices, window["start"], window["end"], kwh, kw)
             average = average_price(prices, window["start"], window["end"])
             if lowest is None or average is None:

@@ -440,8 +440,9 @@ class EnergyPrice:
         try:
             # only the provider's real prices - never a forecast (a market without published prices stores nothing), and
             # the hours filled from the history must not be stored again
-            grid_prices = self.price_provider.get_buy_real_prices()
-            sell_prices = self.price_provider.get_sell_real_prices() if self.is_solar_configured() else {}
+            # never the corrected prices (made with kept tariffs): they are not stored as published prices
+            grid_prices = self.price_provider.without_corrected(self.price_provider.get_buy_real_prices())
+            sell_prices = self.price_provider.without_corrected(self.price_provider.get_sell_real_prices(), sell_prices=True) if self.is_solar_configured() else {}
             today = self.now().date()
             day_of_week = self.now().weekday()
             max_length = self.config["database"]["kwh_avg_prices_db_data_to_save"]

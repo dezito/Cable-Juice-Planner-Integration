@@ -864,7 +864,7 @@ Instead:
 The production price that applied in an old hour is not recorded, so the one set now is used for hours
 without a stored one (the card says so). The recorded sell sensor is converted to CJP's sell price (the same
 formula as the live sell price) once per hour, with the **tariffs of the hour's own local day**: every hour CJP
-keeps today's tariffs of the sell price (`economy_db["sell_tariff_days"]`, per sell sensor and day, as long as the
+keeps today's tariffs of the sell price (`economy_db["sell_tariff_days"]`, per price sensor (sell, and buy when it is another sensor) and day, as long as the
 sell prices: the hourly distribution tariff, net tariff, system tariff and electricity tax in the price, the net and
 system tariff paid for selling, from the buy sensor when the sell sensor is a raw price, and the sell fee). A day is
 kept only when the sell sensor's prices are that day's and every value is a number. Energi Data Service does not
