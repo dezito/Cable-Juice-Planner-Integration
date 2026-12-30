@@ -276,7 +276,7 @@ from HACS): their sensors already have the VAT, the surcharge and the fees you s
 forecast (Energy Price Forecast, Energi Data Service with Carnot, or a spot forecast integration), and they come **before the estimating
 providers** in the priority: the days after tomorrow come from the other provider's own formula, so the level can step between tomorrow and
 the day after. The price chart of the dashboard (the same for every provider) shows 7 days in one chart: the prices the plan is made on, the
-published ones and, shaded from the first forecast period on, the forecast for the rest (tomorrow is shaded until its prices are out); it follows the price updates (about once an hour), not every minute. A forecast
+published ones and, shaded from the first forecast period on, the forecast for the rest (tomorrow is shaded until its prices are out); it follows the scheduled price reads (about once an hour) and a change of a price sensor (at most once in 5 minutes, see the price change above). A forecast
 price is the forecast provider's price with its small adder per day ahead and the measured correction; the sell series is the sell price the plan has
 (the wholesale price less the sell fee, or one from the price history where no provider has one), not what a fixed solar sell price settles. The **sell price** is the wholesale price less the sell fee: EPEX Spot's *Market Price* sensor (its *Total Price* sensor is
 the buy price), a second Nord Pool sensor without VAT and costs (add the integration twice, the second with VAT off), GE-Spot's `raw_value`
@@ -295,7 +295,8 @@ sensor you selected gives no number (disabled, not provided, unavailable, or the
 day), the calculated sell price is dropped instead of being too high. The last prices are kept for up to two hours; after that a
 price from another provider or the stored price history fills in (without one, CJP reports the missing prices). Prices are read
 again at the start and at minute 2 of every hour, and up to 3 more times an hour while a selected tariff
-gives no number. A tariff sensor you did not select is not taken off the price, so the sell price is too high by that tariff, and
+gives no number. When the data of a price sensor changes (for example when tomorrow's prices are published), the prices are read
+again about 30 seconds later, and the plan is made again at once if the prices changed and no hour was lost. A check of a change runs at most once in 5 minutes; a change in between is checked when that time is over. A sensor that is unavailable is judged on what it still shows: a read that loses an hour that had a price is not stored. When the scheduled read (minute 2) changes the prices, the plan is made again at once. A tariff sensor you did not select is not taken off the price, so the sell price is too high by that tariff, and
 by twice that tariff for the net and system tariff (they are also the selling costs): select all five tariff sensors for an
 accurate sell price.
 

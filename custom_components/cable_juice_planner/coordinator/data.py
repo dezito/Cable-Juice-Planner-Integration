@@ -37,7 +37,9 @@ class CoordinatorData:
         return bool(self.solar_configured or weather_ids.get("hourly_service_entity_id") or weather_ids.get("daily_service_entity_id"))
 
     async def _async_snapshot(
-        self, include_prices: bool = False, include_forecast: bool = False, weather: dict | None = None, solar_rows: dict | None = None
+        self, include_prices: bool = False, include_forecast: bool = False, weather: dict | None = None, solar_rows: dict | None = None,
+        price_trial: bool = False,
+        compare_prices: bool = False,
     ) -> Snapshot:
         """weather, solar_rows: the forecasts already fetched for this job (async_run_job), else they are fetched here."""
         await self._async_refresh_statistics()
@@ -90,10 +92,13 @@ class CoordinatorData:
             charger_away=away,
             charger_guest=self.charger_guest(),
         )
-        # every job that asks for prices reads them (the start, minute 2 of every hour, and the few extra reads while a tariff is
-        # unknown, coordinator/events.py): a limit on the time since the last read would make the extra reads do nothing
+        # every job that asks for prices reads them (the start, minute 2 of every hour, the few extra reads while a tariff is
+        # unknown and the price trial after a change of a price sensor, coordinator/events.py): a limit on the time since the
+        # last read would make the extra reads do nothing
         if include_prices:
             snapshot.price_data = self._price_snapshot()
+            snapshot.price_trial = price_trial
+            snapshot.compare_prices = compare_prices
         if include_forecast and self._weather_wanted():
             snapshot.forecast_dict = weather if weather is not None else await self._async_weather_forecasts()
         if include_forecast and self.solar_configured:

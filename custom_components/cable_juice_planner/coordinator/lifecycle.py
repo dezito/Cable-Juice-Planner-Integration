@@ -221,6 +221,14 @@ class CoordinatorLifecycle:
         self._unsubs.clear()
         if self._settings_debounce:
             self._settings_debounce()
+        # the price trigger's timers (coordinator/events.py): a change waiting for its check, the window, the retry of a plan
+        for timer in ("_price_debounce", "_price_ceiling", "_price_window", "_price_retry"):
+            if (cancel := getattr(self, timer)) is not None:
+                cancel()
+                setattr(self, timer, None)
+        self._price_dirty = False
+        self._price_due = False
+        self._price_owed = False
         if self._charging_loss_timeout:
             self._charging_loss_timeout()
         # a running test of the charger automation puts the plan back while the worker still runs
@@ -339,6 +347,10 @@ class CoordinatorLifecycle:
             # in the background, so a slow recorder never holds up the control (new hours plan again by themselves)
             self._background(self._async_power_values_backfill(), "power_values_backfill")
             self.started = True
+            # a price that changed between the startup read and the listener (or while the read ran) is checked now
+            self._price_dirty = True
+            self._price_at_startup = True
+            self._price_step()
             # its charger may be waiting for this car (charger_unit.py)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             # the first time the whole history, then every hour the last day

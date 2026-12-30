@@ -526,3 +526,71 @@ def test_the_daily_economy_update_keeps_the_price_sensor_statistics_for_the_what
     engine.economy_db["prices"][new_hour] = 2.5
     assert engine.run_job(snap, engine.economy_update, {"prices": {new_hour: 2.0}, "windows": [], "odometer_months": {}}).error is None
     assert new_hour not in engine.economy_db["prices_history"]
+
+
+def _at(hour: int) -> datetime.datetime:
+    return datetime.datetime.combine(DAY, datetime.time(hour))
+
+
+def test_an_hour_filled_from_the_history_while_its_tariffs_are_lost_is_marked_and_no_other_history_hour_is() -> None:
+    """The provider left the hour out for lost tariffs and the history filled it: the recorder must not fill it either."""
+    engine, snap = _engine()
+    prices = {_at(h): 1.0 for h in range(9)}
+    sources = {_at(h): "p:real" for h in range(9)} | {_at(8): "database", _at(5): "database"}
+    engine.get_grid_prices = lambda *args, **kwargs: prices  # type: ignore[method-assign]
+    engine.grid_price_cache = {"sources": sources, "lost_tariffs": {_at(8): True}}
+    assert engine.run_job(snap, engine.economy_store_prices).error is None
+    marks = engine.economy_db["prices_unmeasured"]
+    assert _ts(DAY, 8) in marks
+    assert _ts(DAY, 5) not in marks  # a history hour the provider had no tariff trouble with is the recorder's to fill
+
+
+def test_a_window_with_an_unmeasured_hour_is_not_compared_so_its_saving_cannot_look_better() -> None:
+    yesterday = DAY - datetime.timedelta(days=1)
+    prices = {_ts(yesterday, h): 2.0 for h in range(17, 24)} | {_ts(DAY, h): (0.5 if h < 4 else 1.5) for h in range(7)}
+    window = (_ts(yesterday, 17), _ts(DAY, 7))
+
+    def compared(marks: dict) -> dict:
+        engine, snap = _engine({"workplan_charging": True, "workday_thursday": True, "workday_departure_thursday": datetime.time(7, 0)})
+        engine.charging_history_db[datetime.datetime.combine(DAY, datetime.time(5))] = {"kWh": 11.0, "cost": 16.5, "kWh_from_grid": 11.0}
+        engine.economy_db["prices_unmeasured"] = marks
+        assert engine.run_job(snap, engine.economy_update, {"prices": prices, "windows": [window]}).error is None
+        return next(w for w in engine.economy_db["windows"] if w["start"] == window[0])
+
+    assert "achieved" in compared({})  # the control: without a mark the window is compared
+    assert "achieved" not in compared({_ts(DAY, 3): True})  # the hour 3 has no measured price: the window waits
+    assert "achieved" not in compared({_ts(yesterday, 16) + 1800: True})  # an hour that ends inside the window counts too
+    assert "achieved" in compared({_ts(yesterday, 16): True, _ts(DAY, 7): True})  # the hours before and after it do not
+
+
+def test_an_hour_with_a_stored_real_price_is_not_marked_when_the_tariffs_are_lost_later_the_same_day() -> None:
+    """After a restart in an outage every hour of today is corrected: the hours stored before the loss keep their real price."""
+    engine, snap = _engine()
+    engine.economy_db["prices"] = {_ts(DAY, 5): 1.25}
+    prices = {_at(h): 1.0 for h in range(9)}
+    engine.get_grid_prices = lambda *args, **kwargs: prices  # type: ignore[method-assign]
+    engine.grid_price_cache = {"sources": {_at(h): "p:corrected" for h in range(9)}}
+    assert engine.run_job(snap, engine.economy_store_prices).error is None
+    assert _ts(DAY, 5) not in engine.economy_db["prices_unmeasured"]
+    assert engine.economy_db["prices"][_ts(DAY, 5)] == 1.25
+    assert _ts(DAY, 6) in engine.economy_db["prices_unmeasured"]
+
+
+def test_the_unmeasured_mark_of_an_hour_is_cleared_by_its_real_price_and_an_old_one_is_pruned() -> None:
+    engine, snap = _engine()
+    engine.economy_db["prices_unmeasured"] = {_ts(DAY, 8): True, _ts(DAY - datetime.timedelta(days=500), 8): True}
+    prices = {_at(8): 1.0}
+    engine.get_grid_prices = lambda *args, **kwargs: prices  # type: ignore[method-assign]
+    engine.grid_price_cache = {"sources": {_at(8): "p:real"}}
+    assert engine.run_job(snap, engine.economy_store_prices).error is None
+    assert engine.economy_db["prices_unmeasured"] == {}
+    assert _ts(DAY, 8) in engine.economy_db["prices"]
+
+
+def test_unmeasured_marks_that_are_not_a_dict_or_not_hours_are_read_as_no_marks() -> None:
+    engine, _snap = _engine()
+    engine.economy_db["prices_unmeasured"] = "junk"
+    assert engine._unmeasured_marks() == {}
+    assert engine.economy_db["prices_unmeasured"] == {}
+    engine.economy_db["prices_unmeasured"] = {"not an hour": True, _ts(DAY, 8): True}
+    assert engine._unmeasured_marks() == {_ts(DAY, 8): True}

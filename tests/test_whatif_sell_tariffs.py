@@ -16,7 +16,7 @@ from custom_components.cable_juice_planner.engine.economy import SELL_PRICES_HIS
 from custom_components.cable_juice_planner.prices import create_price_provider
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
-from .test_economy import _engine, _ts
+from .test_economy import _ts
 from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
 from .test_whatif_solar import _data, _solar_engine
 
@@ -243,11 +243,20 @@ def test_attributes_from_before_midnight_are_not_kept_as_the_new_day() -> None:
     assert not engine.economy_db.get("sell_tariff_days")
 
 
-def test_nothing_is_kept_without_solar() -> None:
-    engine, snap = _engine()  # solar is not set up
-    snap.price_data["attributes"]["sensor.price"]["tariffs"] = _eds_tariffs()
+def test_the_tariffs_of_the_buy_and_the_sell_sensor_are_kept_without_solar() -> None:
+    """Solar is not set up, and both price sensors are: the tariffs of each are kept per day, whether or not there is solar (a sensor
+    that loses its tariffs is priced with its own kept day, energidataservice.py)."""
+    engine = CJPEngine(const.build_config({**OPTIONS, "energidataservice_sell_entity_id": "sensor.sell"}), "cjp_test", TEXTS)
+    snap = snapshot(datetime.datetime.combine(DAY, datetime.time(12, 0)))
+    raw = snap.price_data["attributes"]["sensor.price"]["raw_today"]
+    snap.price_data = {**snap.price_data, "attributes": {
+        **snap.price_data["attributes"],
+        "sensor.price": {"raw_today": raw, "tomorrow_valid": False, "tariffs": _eds_tariffs()},
+        "sensor.sell": {"raw_today": raw, "tomorrow_valid": False, "tariffs": _eds_tariffs(0.2)},
+    }}
+    assert engine.run_job(snap, engine.startup, {}).error is None
     assert engine.run_job(snap, engine.economy_store_prices).error is None
-    assert "sell_tariff_days" not in engine.economy_db
+    assert set(engine.economy_db["sell_tariff_days"]) == {"sensor.price", "sensor.sell"}
 
 
 def _started(databases: dict) -> CJPEngine:

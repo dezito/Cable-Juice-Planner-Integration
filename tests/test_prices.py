@@ -649,9 +649,13 @@ def test_a_tariff_is_unknown_while_a_selected_tariff_sensor_gives_no_number() ->
 
 def _events_double(provider, started: list, **extra):
     states = {"sensor.sell_nettariff": _State("unknown")}
-    return SimpleNamespace(
-        price_provider=provider, hass=SimpleNamespace(states=SimpleNamespace(get=states.get)), _price_retries=0, **extra
+    double = SimpleNamespace(
+        price_provider=provider, hass=SimpleNamespace(states=SimpleNamespace(get=states.get)), _price_retries=0, _price_dirty=True,
+        _price_ceiling=None, _price_covered=None, **extra
     )
+    double._price_covered = lambda: CoordinatorEvents._price_covered(double)  # the reads of the events cover a change (coordinator/events.py)
+    double._async_scheduled_price_read = lambda: None  # the scheduled read is a coroutine of the coordinator (the background task is the double's)
+    return double
 
 
 def test_the_prices_are_read_again_at_the_next_runs_while_a_tariff_is_unknown_but_only_3_times_an_hour() -> None:

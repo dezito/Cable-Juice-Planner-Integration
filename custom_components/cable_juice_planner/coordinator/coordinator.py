@@ -417,7 +417,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     # Worker jobs
     # ------------------------------------------------------------------ #
 
-    async def async_run_job(self, job_name: str, *args, include_prices: bool = False, include_forecast: bool = False) -> JobResult:
+    async def async_run_job(self, job_name: str, *args, include_prices: bool = False, include_forecast: bool = False, price_trial: bool = False, compare_prices: bool = False) -> JobResult:
         """Collect a snapshot on the event loop and run the job in the worker thread."""
         # other integrations' forecasts are asked for before the lock: one that hangs must not hold up the other jobs, above all
         # the load balancing's limit (and the snapshot, with the site's capacity, is of the time the job runs)
@@ -428,12 +428,14 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             solar_rows = await self._async_energy_forecast_snapshot()
         async with self._job_lock:
             snapshot = await self._async_snapshot(
-                include_prices=include_prices, include_forecast=include_forecast, weather=weather, solar_rows=solar_rows
+                include_prices=include_prices, include_forecast=include_forecast, weather=weather, solar_rows=solar_rows, price_trial=price_trial,
+                compare_prices=compare_prices,
             )
             func = getattr(self.engine, job_name)
             result: JobResult = await self.hass.loop.run_in_executor(self._executor, partial(self.engine.run_job, snapshot, func, *args))
             await self._async_publish(result, job_name)
-            self.debug.record(job_name, args, snapshot, result, self.data.get("current_charging_rule"))
+            if not price_trial:  # a trial of the prices is no job of the history and the snapshots of the debug export
+                self.debug.record(job_name, args, snapshot, result, self.data.get("current_charging_rule"))
             _LOGGER.debug("Job %s ran in %s for %.3fs", job_name, result.worker_thread, result.duration)
             return result
 
