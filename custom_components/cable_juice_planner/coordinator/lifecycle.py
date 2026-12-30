@@ -250,6 +250,7 @@ class CoordinatorLifecycle:
         self._what_if_closed = True
         self._what_if_cancel.set()  # a running What-if stops at its next connection instead of planning on after the unload
         self._what_if_executor.shutdown(wait=False, cancel_futures=True)
+        await self.async_close_history()  # an import or export of the history that is going on is finished, or stopped
         self._closing = True
         await self._async_save_unsaved()
         self.started = False  # whoever still holds this instance (the site's delayed release) gets no job started on it

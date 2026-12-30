@@ -65,7 +65,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Learning | [learn driving distance](learn-distance.md), [learn departure and homecoming](learn-departure.md), [adjust efficiency to temperature](temperature-efficiency.md), learn charge power by battery level |
 |  | Forecasts | [choose the forecast type automatically](#forecast-accuracy), forecast type, [correct the price forecast](how-it-works.md#prices) |
 | Test, checks and help | Test my charger automation | [a switch that runs the test, its status and the result](charger-control.md) |
-|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the latter only with a solar forecast chosen), and the debug export |
+|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the latter only with a solar forecast chosen), the debug export and [the charging history as CSV](history-csv.md) |
 
 A setting is only shown when it can be used, and a section without settings is left out: *Preheating* and the preheat
 switches need a car integration with a climate entity, *Solar* solar panels, *Home battery* a configured home battery,
@@ -911,7 +911,7 @@ CJP's charging history. This is therefore a comparison with CJP's recorded charg
 the cash amount on the electricity bill. Missing months are not treated as zero-cost months, and the total
 states exactly how many recorded, completed months it covers. The price belongs to this CJP car entry; do
 not set the full price on several cars when one subscription covers them together.
-Only sessions present in CJP's charging history are included. Missing older or public-charging history can
+Only sessions present in CJP's charging history are included, also [older charges you imported](history-csv.md). Missing older or public-charging history can
 therefore understate a month's recorded cost.
 
 ## Editing the dashboard

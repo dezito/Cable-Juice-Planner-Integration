@@ -5,13 +5,14 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import ConfigEntryState, ConfigFlowResult, OptionsFlow
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
 from ..charger_unit import async_set_car_chargers, current_charger_id, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
-from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SHARED_KEYS, CHARGER_SPEC_SHARED_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
+from ..management.history_transfer import HISTORY_DIR, async_export_history, async_import_history, history_dir, list_history_files, notify_export, HISTORY_DOCS_URL
+from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SHARED_KEYS, CHARGER_SPEC_SHARED_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, DOMAIN, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
 from ..site import circuit_of
 from ..utils.battmind import battmind_site
@@ -48,7 +49,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._took_charger_values = False
         self._charger_links = None
         self._charger_at_start = current_charger_id(self.config_entry)
-        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup"])
+        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup", "history"])
 
     async def async_step_backup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Export the data now, or replace it with a backup (the entry is reloaded)."""
@@ -79,6 +80,64 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         )
         prefix = object_prefix(self.config_entry.data.get(CONF_ENTITY_PREFIX))
         return self.async_show_form(step_id="backup", data_schema=schema, description_placeholders={"prefix": prefix, "folder": BACKUP_DIR})
+
+    async def async_step_history(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The charging history as CSV: export it now, or check a file before it is imported."""
+        if user_input is not None:
+            choice = user_input.get("history", BACKUP_EXPORT)
+            try:
+                coordinator = self._loaded_coordinator()
+                if choice == BACKUP_EXPORT:
+                    name, rows = await async_export_history(self.hass, coordinator)
+                    notify_export(self.hass, coordinator, name, rows, link=True)  # (a person is in this dialog)
+                    return self.async_abort(reason="history_exported", description_placeholders={"file": f"{HISTORY_DIR}/{name}", "rows": str(rows)})
+                result = await async_import_history(self.hass, coordinator, choice)
+            except HomeAssistantError as err:
+                return self.async_abort(reason="history_failed", description_placeholders={"error": str(err)})
+            if not result["can_be_added"]:
+                return self.async_abort(reason="history_result", description_placeholders={"result": result["text"]})
+            self._history_file, self._history_hash, self._history_check = choice, result["file_hash"], result["text"]
+            return await self.async_step_history_confirm()
+
+        files = await self.hass.async_add_executor_job(list_history_files, history_dir(self.hass))
+        schema = vol.Schema(
+            {
+                vol.Required("history", default=BACKUP_EXPORT): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[BACKUP_EXPORT, *files], mode=selector.SelectSelectorMode.LIST, translation_key="backup_action",
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="history", data_schema=schema, description_placeholders={"folder": HISTORY_DIR, "docs": HISTORY_DOCS_URL})
+
+    async def async_step_history_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """What the import will do. Nothing is changed before this is submitted, and only the file that was checked and shown is
+        imported: when it was changed meanwhile it is checked, and asked about, again."""
+        if user_input is None:
+            return self.async_show_form(step_id="history_confirm", data_schema=vol.Schema({}), description_placeholders={"result": self._history_check})
+        try:
+            coordinator = self._loaded_coordinator()
+            try:
+                result = await async_import_history(self.hass, coordinator, self._history_file, dry_run=False, file_hash=self._history_hash)
+            except HomeAssistantError as err:
+                if err.translation_key != "history_file_changed":
+                    raise
+                result = await async_import_history(self.hass, coordinator, self._history_file)
+                result["text"] = f"{coordinator.t('ui.history_csv.changed')}\n\n{result['text']}"
+                if result["can_be_added"]:
+                    self._history_hash, self._history_check = result["file_hash"], result["text"]
+                    return await self.async_step_history_confirm()
+        except HomeAssistantError as err:
+            return self.async_abort(reason="history_failed", description_placeholders={"error": str(err)})
+        return self.async_abort(reason="history_result", description_placeholders={"result": result["text"]})
+
+    def _loaded_coordinator(self):
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="history_not_ready", translation_placeholders={"title": self.config_entry.title}
+            )
+        return self.config_entry.runtime_data
 
     async def _async_menu(self, group: str) -> ConfigFlowResult:
         self._queue = list(OPTIONS_MENU[group])

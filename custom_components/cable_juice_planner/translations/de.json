@@ -917,7 +917,8 @@
           "menu_solar": "Solar und Wetter",
           "menu_notifications": "Benachrichtigungen",
           "menu_advanced": "Erweitert und Datenbanken",
-          "backup": "Backup (Export / Import)"
+          "backup": "Backup (Export / Import)",
+          "history": "Ladehistorie als CSV (Export / Import)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Auch die Entitäten und Optionen des Backups verwenden. Ausgeschaltet lassen, wenn das Backup von einem anderen Home Assistant stammt."
         }
+      },
+      "history": {
+        "title": "Ladehistorie als CSV",
+        "description": "Der Export schreibt die Ladehistorie in eine Datei in **{folder}**, die sich in einer Tabellenkalkulation öffnen lässt.\n\nUm ältere Ladevorgänge zu importieren, lege eine CSV-Datei in diesen Ordner im Konfigurationsordner und wähle sie hier aus. Die Datei wird zuerst geprüft, und du siehst das Ergebnis, bevor etwas geändert wird. Nur Ladevorgänge aus der Zeit, bevor Cable Juice Planner das Laden zu Hause zählte, können hinzugefügt werden.\n\n[So muss die Datei aussehen]({docs})",
+        "data": {
+          "history": "Aktion"
+        }
+      },
+      "history_confirm": {
+        "title": "Ladevorgänge importieren?",
+        "description": "{result}\n\nBevor die Ladevorgänge hinzugefügt werden, wird ein Backup gespeichert."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "Das Backup wurde als **{file}** gespeichert.",
       "backup_imported": "**{file}** wurde importiert, die Integration wurde neu geladen.",
       "backup_failed": "Der Import ist fehlgeschlagen: {error}",
+      "history_exported": "{rows} Ladevorgänge wurden als **{file}** gespeichert. In den Benachrichtigungen ist ein Link zum Herunterladen.",
+      "history_result": "{result}",
+      "history_failed": "Das ist fehlgeschlagen: {error}",
       "charger_needs_newer_version": "Dieser Eintrag der Ladestation wurde von einer neueren Version von Cable Juice Planner (2.0) angelegt. Diese Version kann ihn nicht verwenden, aber Ihre Fahrzeuge funktionieren wie bisher. Lassen Sie den Eintrag bestehen und aktualisieren Sie, um ihn wieder zu verwenden."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Debug-Info exportieren"
       },
+      "export_history": {
+        "name": "Historie exportieren (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Ladeverlust neu berechnen"
       },
@@ -2360,6 +2378,38 @@
           "description": "Auch die Konfiguration (Entitäten und Optionen) durch das Backup ersetzen."
         }
       }
+    },
+    "export_history": {
+      "name": "Historie exportieren",
+      "description": "Speichert die Ladehistorie als CSV-Datei für eine Tabellenkalkulation (cable_juice_planner_history) und zeigt eine Benachrichtigung dazu.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanz",
+          "description": "Nur diesen Eintrag exportieren (Standard: alle)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Historie importieren",
+      "description": "Fügt ältere Ladevorgänge aus einer CSV-Datei in cable_juice_planner_history zur Ladehistorie hinzu. Die Datei wird nur geprüft, bis der Probelauf ausgeschaltet wird, und nichts, was schon in der Historie steht, wird geändert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanz",
+          "description": "Der Eintrag, zu dessen Historie die Ladevorgänge hinzugefügt werden."
+        },
+        "file": {
+          "name": "CSV-Datei",
+          "description": "Dateiname in cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Probelauf",
+          "description": "Nur die Datei prüfen und zeigen, was hinzugefügt würde. Zum Importieren ausschalten."
+        },
+        "file_hash": {
+          "name": "Hash der geprüften Datei",
+          "description": "Optional. Der file_hash aus der Antwort des Probelaufs. Der Import bricht dann ab, wenn die Datei nach der Prüfung geändert wurde."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "Diese Version von Cable Juice Planner kann das Format der Sicherung {name} ({format}) nicht lesen. Eine Sicherung aus einer neueren Version kann nach einer Aktualisierung importiert werden"
+    },
+    "history_empty": {
+      "message": "In der Ladehistorie von {title} gibt es keine abgeschlossenen Ladevorgänge, deshalb wurde keine Datei geschrieben"
+    },
+    "history_write_failed": {
+      "message": "Die Datei konnte nicht in {folder} geschrieben werden: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} ist noch nicht bereit. Versuche es nach dem Start noch einmal"
+    },
+    "history_invalid_name": {
+      "message": "Ungültiger Dateiname: {name}. Er muss auf .csv enden und darf nur die Buchstaben a-z, Ziffern, Punkte, Bindestriche und Unterstriche enthalten"
+    },
+    "history_not_found": {
+      "message": "Die Datei {path} wurde nicht gefunden"
+    },
+    "history_too_large": {
+      "message": "{name} ist größer als {limit} MB. Teile die Datei auf"
+    },
+    "history_unreadable": {
+      "message": "{name} konnte nicht gelesen werden: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "Aus {file} wurde nichts importiert, korrigiere zuerst Folgendes:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "Es wurde nichts importiert, weil das Backup nicht geschrieben werden konnte: {error}"
+    },
+    "history_import_failed": {
+      "message": "Der Import ist fehlgeschlagen, und die Ladehistorie ist unverändert: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} wurde nach der Prüfung geändert. Starte den Import noch einmal als Probelauf, sieh dir das Ergebnis an und verwende den neuen file_hash."
+    },
+    "history_not_stored": {
+      "message": "Die importierte Historie konnte nicht gespeichert werden. Der Import wurde deshalb rückgängig gemacht, und nichts wurde geändert. Das Protokoll von Home Assistant nennt den Grund."
+    },
+    "history_reloading": {
+      "message": "{title} wird neu geladen. Es wurde nichts importiert oder exportiert. Versuche es gleich noch einmal."
     },
     "choose_instance": {
       "message": "Wähle die Cable-Juice-Planner-Instanz (config_entry_id)"

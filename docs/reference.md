@@ -36,9 +36,12 @@ are not stored in the recorder database.
 | `cable_juice_planner.export_debug` | Save an anonymised debug file for a GitHub issue |
 | `cable_juice_planner.export_data` | Save a backup of data and settings (see [Backup](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/README.md#backup-export-and-import-of-data)) |
 | `cable_juice_planner.import_data` | Replace data and settings with a backup |
+| `cable_juice_planner.export_history` | Save the charging history as a CSV file for a spreadsheet (see [The charging history as CSV](history-csv.md)) |
+| `cable_juice_planner.import_history` | Add older charges to the history from a CSV file. It only checks the file until `dry_run` is turned off, and its `file_hash` makes the import stop if the file was changed after the check |
 
-All services optionally take `config_entry_id` so they only affect one car (`import_data` requires it).
+All services optionally take `config_entry_id` so they only affect one car (`import_data` and `import_history` require it).
 
-`debug_info`, `export_debug`, `export_data` and `import_data` require an administrator, and so do the buttons for
-export data, export debug info and reset dashboard. Automations can run them. The download link in the notification
-of a debug file works for any logged in user who opens it (the file is anonymised).
+`debug_info`, `export_debug`, `export_data`, `import_data`, `export_history` and `import_history` require an administrator, and so do the
+buttons for export data, export debug info, export history and reset dashboard. Automations can run them. The download link in the notification
+of a debug file works for any logged in user who opens it (the file is anonymised). A history file is not anonymised: only an administrator
+can download it, or whoever has the link of the notification, which works for 24 hours.

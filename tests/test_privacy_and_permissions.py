@@ -16,8 +16,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.management.backup import BACKUP_DIR
 from custom_components.cable_juice_planner.management.debug_export import DEBUG_DIR, REDACTED, Redactor
+from custom_components.cable_juice_planner.management.history_transfer import HISTORY_DIR
 
 from .conftest import EV_LOCATION, MOCK_OPTIONS, OBJECT_PREFIX, async_unload_and_join, set_source_states
+from .test_history_transfer import _charge
 
 
 def _redactor() -> Redactor:
@@ -126,12 +128,12 @@ async def test_the_export_holds_no_zone_name(hass: HomeAssistant, config_dir: Pa
     assert any(str(state).startswith("zone_") for state in data["snapshots"][-1]["snapshot"]["states"].values())
 
 
-ADMIN_SERVICES = ("export_data", "export_debug", "debug_info")
-EXPORT_BUTTONS = ("export_data", "export_debug")
+ADMIN_SERVICES = ("export_data", "export_debug", "export_history", "debug_info")
+EXPORT_BUTTONS = ("export_data", "export_debug", "export_history")
 
 
 def _files(config_dir: Path) -> list[Path]:
-    return [path for folder in (BACKUP_DIR, DEBUG_DIR) if (config_dir / folder).is_dir() for path in (config_dir / folder).iterdir() if path.is_file()]
+    return [path for folder in (BACKUP_DIR, DEBUG_DIR, HISTORY_DIR) if (config_dir / folder).is_dir() for path in (config_dir / folder).iterdir() if path.is_file()]
 
 
 async def _user(hass: HomeAssistant) -> Context:
@@ -162,6 +164,7 @@ async def test_the_export_buttons_need_an_administrator(hass: HomeAssistant, con
     """button.press is not admin checked by Home Assistant: without a check of their own the buttons get around the services."""
     entity = {"entity_id": f"button.{OBJECT_PREFIX}_{button}"}
     assert hass.states.get(entity["entity_id"]) is not None
+    _charge(loaded_entry)  # (an empty history gives no file)
     before = _files(config_dir)
     with pytest.raises(Unauthorized):
         await hass.services.async_call("button", "press", entity, blocking=True, context=await _user(hass))

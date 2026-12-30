@@ -143,7 +143,7 @@
   - the error of each forecast type (EMA, trend, average) for the house consumption and the car's km/kWh, against the actual values, and why another type is suggested when it is more accurate; optionally the most accurate type is chosen automatically
   - battery capacity over time, charging loss by power and learned charging power by battery level
 - **CO₂ emissions** and **kWh charged by solar**
-- **Very detailed charging history**
+- **Very detailed charging history**, which can be [exported to a spreadsheet, and older charges imported from another system](history-csv.md)
   - each charge: time, charging reason, percentage, kWh, price and price/kWh
   - per month: km, kWh, share from solar, price and price/kWh
   - split between day and night

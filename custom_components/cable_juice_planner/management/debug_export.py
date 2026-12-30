@@ -35,21 +35,16 @@ import platform
 import re
 import traceback
 from collections import deque
-from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
-from aiohttp import web
-
 from homeassistant.components import persistent_notification
-from homeassistant.components.http import HomeAssistantView
 from homeassistant.config import AUTOMATION_CONFIG_PATH
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.http import KEY_HASS
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util import dt as dt_util, yaml as yaml_util
 
@@ -57,6 +52,7 @@ from ..utils.codec import encode
 from ..charger_unit import plug_ins_for_debug
 from ..const import DOMAIN
 from .blueprint_install import SOURCE as BLUEPRINT_SOURCE, _normalized
+from .downloads import LINK_VALID, FileDownloadView, signed_link
 
 if TYPE_CHECKING:
     from ..coordinator import CJPCoordinator
@@ -67,7 +63,6 @@ _LOGGER = logging.getLogger(__name__)
 DEBUG_DIR = f"{DOMAIN}_debug"
 DEBUG_FORMAT = 1
 KEEP_FILES = 5  # per instance
-LINK_VALID = datetime.timedelta(hours=24)
 VIEW_URL = f"/api/{DOMAIN}/debug"
 ISSUE_URL = "https://github.com/dezito/Cable-Juice-Planner-Integration/issues/new"
 ISSUE_TEMPLATE = "bug_report.yml"
@@ -75,9 +70,9 @@ LOG_RECORDS = 1000
 LOG_FILE_LINES = 2000
 JOB_HISTORY = 50
 SNAPSHOTS = 2
-# jobs of the debug services themselves are not part of the history
+# jobs of the export services themselves are not part of the history
 # (the What-if jobs hand over copies of the engine and the whole replay input, which cannot be exported)
-DEBUG_JOBS = {"debug_info", "debug_state", "what_if_collect", "what_if_finish", "what_if_progress"}
+DEBUG_JOBS = {"debug_info", "debug_state", "history_rows", "import_history_rows", "stored_analysis", "what_if_collect", "what_if_finish", "what_if_progress"}
 # the snapshot of the last planning job is kept as well, so small jobs cannot push it out
 PLANNING_JOBS = {"cron", "recalculate"}
 # larger job arguments (the databases of startup, statistics) are not kept
@@ -679,17 +674,6 @@ async def async_export_debug(hass: HomeAssistant, coordinator: CJPCoordinator) -
     return name
 
 
-def _download_link(hass: HomeAssistant, name: str) -> str | None:
-    """Signed link to the file, valid for LINK_VALID (None without the http integration)."""
-    try:
-        from homeassistant.components.http.auth import async_sign_path
-
-        return async_sign_path(hass, f"{VIEW_URL}/{name}", LINK_VALID)
-    except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("No download link for %s: %s", name, err)
-        return None
-
-
 async def async_notify_debug(hass: HomeAssistant, coordinator: CJPCoordinator, name: str) -> None:
     """Notification with the download link and how to report the problem on GitHub."""
     version = (await async_get_integration(hass, DOMAIN)).version
@@ -697,7 +681,7 @@ async def async_notify_debug(hass: HomeAssistant, coordinator: CJPCoordinator, n
     issue = f"{ISSUE_URL}?" + urlencode(
         {"template": ISSUE_TEMPLATE, "version": version, "ha_version": HA_VERSION, "when": created, "debug_file": name}
     )
-    link = _download_link(hass, name)
+    link = signed_link(hass, VIEW_URL, name)
     download = f'<a href="{link}" target="_blank" download="{name}">⬇️ {name}</a>' if link else f"`{DEBUG_DIR}/{name}`"
     persistent_notification.async_create(
         hass,
@@ -707,20 +691,11 @@ async def async_notify_debug(hass: HomeAssistant, coordinator: CJPCoordinator, n
     )
 
 
-class DebugDownloadView(HomeAssistantView):
+class DebugDownloadView(FileDownloadView):
     """Download of a debug file (logged in, or the signed link of the notification)."""
 
     url = VIEW_URL + "/{name}"
     name = f"api:{DOMAIN}:debug"
-    requires_auth = True
-
-    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
-        hass: HomeAssistant = request.app[KEY_HASS]
-        if not _NAME_RE.match(name):
-            return web.Response(status=HTTPStatus.NOT_FOUND)
-        path = os.path.join(debug_dir(hass), name)
-        if not await hass.async_add_executor_job(os.path.isfile, path):
-            return web.Response(status=HTTPStatus.NOT_FOUND)
-        return web.FileResponse(
-            path, headers={"Content-Disposition": f'attachment; filename="{name}"', "Content-Type": "application/gzip"}
-        )
+    folder = DEBUG_DIR
+    pattern = _NAME_RE
+    content_type = "application/gzip"

@@ -49,7 +49,7 @@ from ..const import (
 )
 from ..management.debug_export import DebugRecorder
 from ..management.health_checks import HealthWatcher
-from ..engine import CJPEngine, JobResult
+from ..engine import CJPEngine, JobResult, Snapshot
 from ..prices import CombinedPriceProvider
 from ..utils.chargers import lower_priority_charger_power_entities, own_meter_chargers_ahead
 from ..utils.formatting import translate
@@ -57,6 +57,7 @@ from ..utils.helpers import float_or_none, unique_entity_ids
 from ..management.storage import CJPStorage
 from .data import CoordinatorData
 from .events import CoordinatorEvents
+from .history_import import CoordinatorHistoryImport
 from .lifecycle import CoordinatorLifecycle
 from .refresh import CoordinatorRefresh
 from .status_states import CoordinatorStatusStates
@@ -74,7 +75,7 @@ def _whole_amps(value: Any) -> int:
     return int(amps) if amps is not None and math.isfinite(amps) else 0
 
 
-class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates):
+class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates, CoordinatorHistoryImport):
     """Owns the engine, the worker thread and all scheduling for one config entry."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -99,6 +100,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self.setting_limits: dict[str, dict[str, float]] = {}
         self.started = False
         self._unloaded = False  # async_unload has begun: its worker is shut down, so a job that was waiting can not be run
+        self._init_history_import()
         self.ignore_next_update = False
         # the repairs of the health checks (management/health_checks.py), set up in async_setup (lifecycle)
         self.health_watcher: HealthWatcher | None = None
@@ -542,12 +544,16 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
                 compare_prices=compare_prices,
             )
             func = getattr(self.engine, job_name)
-            result: JobResult = await self.hass.loop.run_in_executor(self._executor, partial(self.engine.run_job, snapshot, func, *args))
+            result = await self._async_in_worker(snapshot, func, *args)
             await self._async_publish(result, job_name)
             if not price_trial:  # a trial of the prices is no job of the history and the snapshots of the debug export
                 self.debug.record(job_name, args, snapshot, result, self.data.get("current_charging_rule"))
             _LOGGER.debug("Job %s ran in %s for %.3fs", job_name, result.worker_thread, result.duration)
             return result
+
+    async def _async_in_worker(self, snapshot: Snapshot, func: Callable, *args) -> JobResult:
+        """Run a job of the engine in the worker thread. The caller holds _job_lock."""
+        return await self.hass.loop.run_in_executor(self._executor, partial(self.engine.run_job, snapshot, func, *args))
 
     # ------------------------------------------------------------------ #
     # Recorder buffers

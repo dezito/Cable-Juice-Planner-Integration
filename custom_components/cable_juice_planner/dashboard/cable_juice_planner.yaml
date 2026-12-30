@@ -1081,6 +1081,9 @@ views:
       - entity: button.cjp_export_debug
         name:
           type: entity
+      - entity: button.cjp_export_history
+        name:
+          type: entity
       grid_options: *id001
 - type: sections
   path: analysis

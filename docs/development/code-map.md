@@ -30,7 +30,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   │   └── charger_test.py              Test of the user's charger automation: steps, held current, markdown result
 │   │                                    (the runner is `coordinator/charger_test.py`; the seams are in `actions.py`, `schedule.py`, `events.py`)
 │   ├── energy/                          Prices, solar, forecasts, and power inputs (`meter_check.py`: does the house sensor include the charger?; `phase_meter_watch.py`: does the phase current sensor include it, judged from the charger's steps; the site feeds it, `site.py` `_meter_sample`)
-│   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary; `guest_move.py`: a guest's charge that cars handed over is folded into the last car's guest entry)
+│   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary; `guest_move.py`: a guest's charge that cars handed over is folded into the last car's guest entry; `imported.py`: charges imported from a CSV file, in a store of their own in the analysis database that only the history table, the monthly economy, the export and the import's checks read; from when they can be placed, and the rows of the export)
 │   ├── analysis/                        Economy/forecast analysis and published results (`backtest.py`: the consumption forecast replayed on the stored history, once a day, display only)
 │   ├── economy.py                       Monthly charging economy comparison
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
@@ -55,10 +55,13 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── automation_inputs.py             Reads the inputs of the blueprint automations in automations.yaml (the three blueprint paths)
 │   ├── blueprint_recipe.py              The setup of the earlier blueprint split in the charger and car blueprint, as YAML (never written to automations.yaml)
 │   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
+│   ├── downloads.py                     The download view and the signed link shared by the debug export and the history as CSV (the same structure as BattMind's; only `admin_only` is CJP's own)
+│   ├── history_transfer.py              The charging history as CSV: export (free file name, the 5 newest kept) and import (check first, all or nothing, a backup first), the hash of the checked file, the currency of the price sensors, one at a time per entry (`docs/history-csv.md`); how an import is stored, or taken back, and the closing at an unload are in `coordinator/history_import.py`
 │   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
 ├── utils/                               Shared utilities and datetime/time platform implementations
 │   ├── battmind.py                      BattMind's main fuse read from its entry's options by key (no import of BattMind): the values the site uses while it protects the main fuse, else None
 │   ├── consumption_history.py           The rows of a consumption history the forecast reads: the same weekday once there are 4, else every day (the same file in both repositories)
+│   ├── history_csv.py                   The CSV format of the charging history, pure: the columns, writing, and reading with a problem per wrong line
 │   ├── forecast_metrics.py              The consumption forecast measures (MAE, RMSE, bias, the naive baselines d-1 and d-7, skill) and the backtest (`backtest()`, used by engine/analysis/backtest.py), stdlib only (the same file in both repositories)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
 │   └── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
@@ -97,6 +100,8 @@ tests/                                   Pytest suite
 ├── test_analysis.py / test_config_flow.py      Analysis and setup/options
 ├── test_init.py / test_backup.py / test_debug_export.py  Lifecycle and persistence
 ├── test_health_checks.py / test_value_checks.py / test_value_checks_recorder.py / test_site_fuse_check.py  Repairs: health checks, scale of values, main fuse
+├── test_history_csv.py                  The CSV format of the history: every column and value, the hour that comes twice and the one that is skipped, formulas, dates and numbers that can be read two ways, parts that do not fit, what is wrong in a file
+├── test_history_transfer.py             The history as CSV in Home Assistant: file, link, rights, import and backup, the examples of docs/history-csv.md, the currency, a file that changed, a disk that is full, an unload meanwhile, and that imported charges change only the table and the months
 ├── test_voltage_issue.py                The old-default voltage repair and its fix flow
 ├── test_charger_meter.py                A charger on its own meter (house consumption) and the repair for a wrong setting
 ├── test_phase_meter_watch.py / test_site_phase_meter.py  The phase current check from the charger's steps (pure), and its repairs at the site

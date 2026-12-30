@@ -917,7 +917,8 @@
           "menu_solar": "Aurinkopaneelit ja sää",
           "menu_notifications": "Ilmoitukset",
           "menu_advanced": "Lisäasetukset ja tietokannat",
-          "backup": "Varmuuskopio (vienti / tuonti)"
+          "backup": "Varmuuskopio (vienti / tuonti)",
+          "history": "Lataushistoria CSV-tiedostona (vienti / tuonti)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Käytä myös varmuuskopion entiteettejä ja asetuksia. Jätä pois, kun varmuuskopio on toisesta Home Assistantista."
         }
+      },
+      "history": {
+        "title": "Lataushistoria CSV-tiedostona",
+        "description": "Vienti kirjoittaa lataushistorian kansion **{folder}** tiedostoon, jonka voi avata taulukkolaskennassa.\n\nJos haluat tuoda vanhempia latauksia, laita CSV-tiedosto siihen kansioon määrityskansiossa ja valitse se tästä. Tiedosto tarkistetaan ensin, ja näet tuloksen ennen kuin mitään muutetaan. Vain latauksia ajalta ennen kuin Cable Juice Planner alkoi laskea kotilatausta voi lisätä.\n\n[Miltä tiedoston pitää näyttää]({docs})",
+        "data": {
+          "history": "Toiminto"
+        }
+      },
+      "history_confirm": {
+        "title": "Tuodaanko lataukset?",
+        "description": "{result}\n\nVarmuuskopio tallennetaan ennen latausten lisäämistä."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "Varmuuskopio tallennettiin nimellä **{file}**.",
       "backup_imported": "**{file}** tuotiin, ja integraatio on ladattu uudelleen.",
       "backup_failed": "Tuonti epäonnistui: {error}",
+      "history_exported": "{rows} latausta tallennettiin tiedostoon **{file}**. Latauslinkki on ilmoituksissa.",
+      "history_result": "{result}",
+      "history_failed": "Se epäonnistui: {error}",
       "charger_needs_newer_version": "Tämän laturimerkinnän teki uudempi Cable Juice Planner -versio (2.0). Tämä versio ei voi käyttää sitä, mutta autosi toimivat ennallaan. Jätä merkintä paikalleen ja päivitä, jotta voit käyttää sitä uudelleen."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Vie vianetsintätiedot"
       },
+      "export_history": {
+        "name": "Vie historia (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Laske lataushäviö uudelleen"
       },
@@ -2360,6 +2378,38 @@
           "description": "Korvaa myös asetukset (entiteetit ja valinnat) varmuuskopiolla."
         }
       }
+    },
+    "export_history": {
+      "name": "Vie historia",
+      "description": "Tallentaa lataushistorian CSV-tiedostona taulukkolaskentaa varten (cable_juice_planner_history) ja näyttää siitä ilmoituksen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanssi",
+          "description": "Vie vain tämä merkintä (oletus: kaikki)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Tuo historia",
+      "description": "Lisää vanhempia latauksia kansion cable_juice_planner_history CSV-tiedostosta lataushistoriaan. Tiedosto vain tarkistetaan, kunnes koeajo poistetaan käytöstä, eikä mitään historiassa jo olevaa muuteta.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanssi",
+          "description": "Merkintä, jonka historiaan lataukset lisätään."
+        },
+        "file": {
+          "name": "CSV-tiedosto",
+          "description": "Tiedoston nimi kansiossa cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Koeajo",
+          "description": "Tarkista vain tiedosto ja kerro, mitä lisättäisiin. Poista käytöstä, kun haluat tuoda."
+        },
+        "file_hash": {
+          "name": "Tarkistetun tiedoston tiiviste",
+          "description": "Valinnainen. Koeajon vastauksen file_hash. Tuonti pysähtyy, jos tiedostoa on muutettu tarkistuksen jälkeen."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "Tämä Cable Juice Planner -versio ei osaa lukea varmuuskopion {name} ({format}) muotoa. Uudemman version varmuuskopion voi tuoda päivityksen jälkeen"
+    },
+    "history_empty": {
+      "message": "Lataushistoriassa ({title}) ei ole päättyneitä latauksia, joten tiedostoa ei kirjoitettu"
+    },
+    "history_write_failed": {
+      "message": "Tiedostoa ei voitu kirjoittaa kansioon {folder}: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} ei ole vielä valmis. Yritä uudelleen, kun se on käynnistynyt"
+    },
+    "history_invalid_name": {
+      "message": "Virheellinen tiedoston nimi: {name}. Sen lopussa on oltava .csv, ja siinä saa olla vain kirjaimia a-z, numeroita, pisteitä, yhdysviivoja ja alaviivoja"
+    },
+    "history_not_found": {
+      "message": "Tiedostoa {path} ei löytynyt"
+    },
+    "history_too_large": {
+      "message": "{name} on suurempi kuin {limit} Mt. Jaa tiedosto"
+    },
+    "history_unreadable": {
+      "message": "Tiedostoa {name} ei voitu lukea: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "Tiedostosta {file} ei tuotu mitään, korjaa ensin nämä:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "Mitään ei tuotu, koska varmuuskopiota ei voitu kirjoittaa: {error}"
+    },
+    "history_import_failed": {
+      "message": "Tuonti epäonnistui, ja lataushistoria on ennallaan: {error}"
+    },
+    "history_file_changed": {
+      "message": "Tiedostoa {name} muutettiin tarkistuksen jälkeen. Suorita tuonti uudelleen koeajona, katso tulos ja käytä uutta file_hash-arvoa."
+    },
+    "history_not_stored": {
+      "message": "Tuotua historiaa ei voitu tallentaa, joten tuonti peruttiin eikä mitään muutettu. Syy näkyy Home Assistantin lokissa."
+    },
+    "history_reloading": {
+      "message": "{title} ladataan uudelleen. Mitään ei tuotu tai viety. Yritä hetken päästä uudelleen."
     },
     "choose_instance": {
       "message": "Valitse Cable Juice Planner -instanssi (config_entry_id)"

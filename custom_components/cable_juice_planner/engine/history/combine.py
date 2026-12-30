@@ -13,6 +13,7 @@ from ...utils.formatting import (
     emoji_update_local_energy,
     join_unique_emojis,
 )
+from ...utils.history_csv import end_time
 from ...utils.helpers import (
     add_months,
     days_between,
@@ -21,6 +22,7 @@ from ...utils.helpers import (
     minutes_between,
     month_first_day,
 )
+from .imported import is_public_only
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,7 +35,9 @@ class HistoryCombine:
         history: list[str] = []
         combined_db: dict = {}
         current_history_bytes_size = 0
-        db = self.charging_history_db
+        own = self.charging_history_db
+        imported_store = self.imported_history()  # (imported.py) in the table and its sums only: never in combined_db, which is stored
+        db = {**self.imported_table_entries(), **own}
         now = self.now()
 
         def history_loop_append(lines):
@@ -60,6 +64,9 @@ class HistoryCombine:
                 "km": {"total": 0.0},
                 "odometer": {},
             }
+            imported_months: dict = {}  # month -> imported charges (when, kWh, cost, kWh without a price), for the distance of the months
+            odometer_from: dict = {}  # month -> its first charge with an odometer, and whether that is an imported one
+            public_unpriced = 0.0
             details = False
             length = 10
             sub_length = 50
@@ -70,7 +77,9 @@ class HistoryCombine:
             skip_counter = 0
             solar_in_months = False
             sorted_db = sorted(db.items(), key=lambda item: item[0], reverse=True)
-            sorted_db_length = len(sorted_db)
+            sorted_own = [item for item in sorted_db if item[0] in own]
+            sorted_own_length = len(sorted_own)
+            own_index = -1
             header = f"| {t('ui.common.time')} |  | % | kWh | {t('ui.common.price')} |"
             align = "|:---:|:---|:---:|:---:|:---:|"
             add_header = False
@@ -80,7 +89,9 @@ class HistoryCombine:
             history_loop_append(align)
 
             for i, (when, data) in enumerate(sorted_db):
-                if skip_counter == 0:
+                imported = when not in own  # shown as it was imported: it is never merged, and changes nothing in how the others are
+                own_index += not imported
+                if skip_counter == 0 or imported:
                     if not history_to_big_anounced:
                         if current_history_bytes_size >= max_history_bytes_size:
                             history_to_big_anounced = True
@@ -133,12 +144,13 @@ class HistoryCombine:
                         charging_type.extend(data["charging_type"])
 
                     from_to = "-"
-                    if i > 5 and ended != ">":
+                    parts = [(when, data)]
+                    if own_index > 5 and ended != ">" and not imported:
                         charging_session = None
-                        for x in range(i + 1, sorted_db_length + 1):
-                            if x + 1 > sorted_db_length:
+                        for x in range(own_index + 1, sorted_own_length + 1):
+                            if x + 1 > sorted_own_length:
                                 break
-                            next_when, next_data = sorted_db[x]
+                            next_when, next_data = sorted_own[x]
                             if bool(next_data.get("guest")) != guest:
                                 break
                             if days_between(when, now) > 7:
@@ -148,6 +160,7 @@ class HistoryCombine:
                             elif not (days_between(when, next_when) == 0 and hours_between(when, next_when) <= 1 and emoji == next_data["emoji"]):
                                 break
                             started = next_when
+                            parts.append((next_when, next_data))
                             percentage += next_data["percentage"]
                             kWh += next_data["kWh"]  # noqa: N806
                             unpriced += next_data.get("kWh_unpriced", 0.0)  # noqa: N806
@@ -205,18 +218,32 @@ class HistoryCombine:
                         for marker in ("booked_late", "deviation", "left_charger", "guest_from"):  # left_charger: see charger_meter.py, guest_from: guest_move.py
                             if data.get(marker):
                                 combined_db[started][marker] = data[marker]
+                    # the first reading of the home meter in it (imported.py): of a charge added by hand (session.py), else when the charge was
+                    readings = [part.get("meter_read") or at for at, part in parts if part.get("meter_read") or part.get("end_charger_meter") is not None]
+                    if readings and (any(part.get("meter_read") for _at, part in parts) or (end_charger_meter is None and is_public_only(combined_db[started]))):
+                        combined_db[started]["meter_read"] = min(readings)  # (else the meter values and the time of the entry tell it)
+                    end, shown_end = end_time(when, data), end_time(started, {"ended": ended})
+                    if end is not None and shown_end is not None and end.date() > shown_end.date():
+                        combined_db[started]["ended_next_day"] = True  # the last charge of a merged day went on past midnight (the export, imported.py)
+                    if imported:
+                        del combined_db[started]  # shown below, and never in what is stored: it has its own store
 
                     if current_history_bytes_size < max_history_bytes_size:
                         if add_header:
                             add_header = False
                             history_loop_append([header, align])
                         ended_hour = int(ended.split(":")[0]) if ended != ">" and len(ended) > 0 else now.hour
-                        if started.hour != ended_hour:
+                        end_unknown = imported and not ended
+                        if end_unknown:
+                            from_to = ""
+                        elif started.hour != ended_hour:
                             from_to = "»"
                         started_text = f"**{started.strftime('%d/%m %H:%M')}**" if started else ""
-                        ended_text = f"**{ended}**" if ended else ">"
+                        ended_text = f"**{ended}**" if ended else "" if end_unknown else ">"
                         emoji_text = f"**{emoji_text_format(emoji)}**" if emoji else ""
-                        if isinstance(percentage, (float, int)):
+                        if imported and imported_store[when].get("percentage") is None:
+                            percentage_text = "**–**"
+                        elif isinstance(percentage, (float, int)):
                             shown = get_closest_key(percentage, {1 / 4: "¼", 1 / 2: "½", 3 / 4: "¾"}) if 0.0 < percentage < 1.0 else int(percentage)
                             percentage_text = f"**{shown}**"
                         else:
@@ -255,11 +282,16 @@ class HistoryCombine:
                     total["kWh_from_public"]["total"] += data.get("kWh_from_public", 0.0)
                     total["public_cost"][month] += data.get("public_cost", 0.0)
                     total["public_cost"]["total"] += data.get("public_cost", 0.0)
+                    if imported and imported_store[when].get("public_cost") is None:
+                        public_unpriced += data["kWh_from_public"]
                 total["cost"]["total"] += data.get("cost", 0.0)
                 total["kwh"]["total"] += data.get("kWh", 0.0)
                 total["kwh_unpriced"]["total"] += data.get("kWh_unpriced", 0.0)
                 total["percentage"]["total"] += data.get("percentage", 0.0)
+                if imported:
+                    imported_months.setdefault(month, []).append((when, data.get("kWh", 0.0), data.get("cost", 0.0), data.get("kWh_unpriced", 0.0)))
                 if "odometer" in data:
+                    odometer_from[month] = (when, imported)  # (the newest charge comes first: the last one written is the first of the month)
                     if month not in total["odometer"]:
                         total["odometer"][month] = data["odometer"]
                     else:
@@ -272,9 +304,23 @@ class HistoryCombine:
             for month in total["odometer"]:
                 if add_months(month, 1) in total["odometer"]:
                     total["km"][month] = round(total["odometer"][add_months(month, 1)] - total["odometer"][month], 1)
+                elif odometer_from[month][1] and month != month_first_day(now):
+                    continue  # an imported month without an odometer in the month after it: the distance now is not the month's
                 else:
                     total["km"][month] = round(self.get_state(odometer_entity, float_type=True, error_state=total["odometer"][month]) - total["odometer"][month], 1)
                 total["km"]["total"] += total["km"][month]
+
+            # imported charges whose distance is not known: their kWh and cost are not divided by the distance of the others
+            without_km = {month: {"kwh": 0.0, "cost": 0.0, "kwh_unpriced": 0.0} for month in total["cost"]}
+            for month, charges in imported_months.items():
+                first = odometer_from[month][0] if total["km"][month] > 0.0 else None
+                for when, *amounts in charges:
+                    if first is None or when < first:
+                        for name, value in zip(("kwh", "cost", "kwh_unpriced"), amounts):
+                            without_km[month][name] += value
+                            without_km["total"][name] += value
+            total["without_km"] = without_km
+            total["public_unpriced"] = public_unpriced
 
             if odometer_entity:
                 for month in total["km"]:
@@ -282,8 +328,9 @@ class HistoryCombine:
                         continue
                     km_kwh = 0.0
                     wh_km = 0.0
-                    if total["km"][month] > 0.0 and total["kwh"][month] > 0.0:
-                        km_kwh = round(total["km"][month] / total["kwh"][month], 2)
+                    driven_kwh = total["kwh"][month] - without_km[month]["kwh"]
+                    if total["km"][month] > 0.0 and driven_kwh > 0.0:
+                        km_kwh = round(total["km"][month] / driven_kwh, 2)
                         wh_km = round(1000 / km_kwh, 2) if km_kwh > 0.0 else 0.0
                     efficiency_label = f"{km_kwh:.1f}<br>({wh_km:.1f})" if km_kwh > 0.0 else ""
                     total["km"][month] = [total["km"][month], f"{int(round(total['km'][month], 0))}", efficiency_label]
@@ -346,8 +393,9 @@ class HistoryCombine:
             unit_price = round(total["cost"][month] / priced_kwh, 2) if priced_kwh > 1e-9 else None
             unit_label = "–" if unit_price is None else f"{unit_price:.2f}"
             # the price per km leaves out a month with kWh that have no price (as economy.py does)
-            if total["km"][month][0] > 0.0 and total["kwh_unpriced"][month] <= 0.0:
-                unit_string = f"<br>{unit_label}<br>({round(total['cost'][month] / total['km'][month][0], 2):.2f})"
+            without_km = total["without_km"][month]
+            if total["km"][month][0] > 0.0 and total["kwh_unpriced"][month] - without_km["kwh_unpriced"] <= 1e-9:
+                unit_string = f"<br>{unit_label}<br>({round((total['cost'][month] - without_km['cost']) / total['km'][month][0], 2):.2f})"
             else:
                 unit_string = f"<br>{unit_label}"
             month_name = t(f"ui.calendar.month_names.{month.strftime('%b').lower()}")
@@ -362,15 +410,16 @@ class HistoryCombine:
             total_local_energy = f"<br>**({round(total['kWh_from_local_energy']['total'], 1)})**<br>**({round(percentage, 1)}%)**"
         km_kwh = 0.0
         wh_km = 0.0
-        if total["km"]["total"] > 0.0 and total["kwh"]["total"] > 0.0:
-            km_kwh = round(total["km"]["total"] / total["kwh"]["total"], 2)
+        without_km = total["without_km"]["total"]
+        if total["km"]["total"] > 0.0 and total["kwh"]["total"] - without_km["kwh"] > 0.0:
+            km_kwh = round(total["km"]["total"] / (total["kwh"]["total"] - without_km["kwh"]), 2)
             wh_km = round(1000 / km_kwh, 2)
         efficiency_label = f"**{km_kwh:.1f}<br>({wh_km:.1f})**" if km_kwh > 0.0 else ""
         total_km = f"**{round(total['km']['total'], 1)}**" if total["km"]["total"] > 0.0 else ""
         unit_price = round(total["cost"]["total"] / priced_total_kwh, 2) if priced_total_kwh > 1e-9 else None
         unit_label = "–" if unit_price is None else f"{unit_price:.2f}"
-        if total["km"]["total"] > 0.0 and total["kwh_unpriced"]["total"] <= 0.0:  # no price per km with kWh that have no price
-            unit_string = f"{unit_label}<br>({round(total['cost']['total'] / total['km']['total'], 2):.2f})"
+        if total["km"]["total"] > 0.0 and total["kwh_unpriced"]["total"] - without_km["kwh_unpriced"] <= 1e-9:  # no price per km with kWh that have no price
+            unit_string = f"{unit_label}<br>({round((total['cost']['total'] - without_km['cost']) / total['km']['total'], 2):.2f})"
         else:
             unit_string = unit_label
         history.append(
@@ -395,7 +444,8 @@ class HistoryCombine:
             f"| **{t('ui.common.total')}** | **{round(total['charging_kwh_day']['total'], 1)} ({procent_day}%)** | **{round(total['charging_kwh_night']['total'], 1)} ({procent_night}%)** |"
         )
         if total["kWh_from_public"]["total"] > 0.0 and total["kwh"]["total"] > 0.0:
-            total_public_cost = f"{round(total['public_cost']['total'], 2)}{valuta}"
+            public_known = total["kWh_from_public"]["total"] - total["public_unpriced"] > 1e-9
+            total_public_cost = f"{round(total['public_cost']['total'], 2)}{valuta}" if public_known else "–"
             percentage = round(total["kWh_from_public"]["total"] / total["kwh"]["total"] * 100.0, 1)
             total_public_charging = f"{total_public_cost} {round(total['kWh_from_public']['total'], 1)}kWh ({round(percentage, 1)}%)"
             history.append("---")

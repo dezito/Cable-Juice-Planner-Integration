@@ -490,9 +490,10 @@ class Economy:
             return None
         return round(sum(s["local_energy"] for s in inside), 3)
 
-    def _economy_sessions(self) -> list[dict]:
+    def _economy_sessions(self, history: dict | None = None) -> list[dict]:
+        """The charges of the car as the months and the comparisons need them; history: other charges than the recorded ones."""
         sessions = []
-        for key, value in self.charging_history_db.items():
+        for key, value in (self.charging_history_db if history is None else history).items():
             if not isinstance(key, datetime.datetime) or not isinstance(value, dict) or value.get("guest"):
                 continue  # a guest's car is not this car's charging (charger_unit.py)
             public = "public_charging" in str(value.get("charging_type", "")) or bool(value.get("kWh_from_public"))
@@ -532,7 +533,8 @@ class Economy:
             })
 
         sessions = self._economy_sessions()
-        for s in sessions:
+        # the imported charges (history/imported.py) count in the months, and are never compared with the prices of a connection
+        for s in (*sessions, *self._economy_sessions(self.imported_table_entries())):
             m = month(s["month"])
             m["kwh"] += s["kwh"]
             m["kwh_without_price"] += s["kwh_unpriced"]
