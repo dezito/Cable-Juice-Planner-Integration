@@ -917,7 +917,8 @@
           "menu_solar": "Solceller og vær",
           "menu_notifications": "Varsler",
           "menu_advanced": "Avansert og databaser",
-          "backup": "Backup (eksporter / importer)"
+          "backup": "Backup (eksporter / importer)",
+          "history": "Ladehistorikk som CSV (eksport / import)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Bruk også entitetene og valgene i backupen. La være av når backupen kommer fra en annen Home Assistant."
         }
+      },
+      "history": {
+        "title": "Ladehistorikk som CSV",
+        "description": "Eksport skriver ladehistorikken til en fil i **{folder}** som kan åpnes i et regneark.\n\nFor å importere eldre ladinger legger du en CSV-fil i den mappen i konfigurasjonsmappen og velger den her. Filen kontrolleres først, og du ser resultatet før noe endres. Bare ladinger fra før Cable Juice Planner begynte å telle ladingen hjemme, kan legges til.\n\n[Slik må filen se ut]({docs})",
+        "data": {
+          "history": "Handling"
+        }
+      },
+      "history_confirm": {
+        "title": "Importere ladingene?",
+        "description": "{result}\n\nEn backup lagres før ladingene legges til."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "Backupen ble lagret som **{file}**.",
       "backup_imported": "**{file}** ble importert, og integrasjonen er lastet på nytt.",
       "backup_failed": "Importen mislyktes: {error}",
+      "history_exported": "{rows} ladinger er lagret som **{file}**. Det er en nedlastingslenke i varslene.",
+      "history_result": "{result}",
+      "history_failed": "Det mislyktes: {error}",
       "charger_needs_newer_version": "Denne laderoppføringen er laget av en nyere versjon av Cable Juice Planner (2.0). Denne versjonen kan ikke bruke den, men bilene dine fungerer som før. La oppføringen stå og oppdater for å bruke den igjen."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Eksporter debug-info"
       },
+      "export_history": {
+        "name": "Eksporter historikk (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Beregn ladetap på nytt"
       },
@@ -2360,6 +2378,38 @@
           "description": "Erstatt også konfigurasjonen (entiteter og innstillinger) med backupen."
         }
       }
+    },
+    "export_history": {
+      "name": "Eksporter historikk",
+      "description": "Lagrer ladehistorikken som en CSV-fil til et regneark (cable_juice_planner_history) og viser et varsel med den.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Forekomst",
+          "description": "Eksporter bare denne forekomsten (standard: alle)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importer historikk",
+      "description": "Legger til eldre ladinger fra en CSV-fil i cable_juice_planner_history i ladehistorikken. Filen blir bare kontrollert til prøvekjøringen slås av, og ingenting som allerede er i historikken, endres.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Forekomst",
+          "description": "Oppføringen som ladingene legges til i historikken til."
+        },
+        "file": {
+          "name": "CSV-fil",
+          "description": "Filnavn i cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Prøvekjøring",
+          "description": "Kontroller bare filen, og fortell hva som ville blitt lagt til. Slå av for å importere."
+        },
+        "file_hash": {
+          "name": "Hash av den kontrollerte filen",
+          "description": "Valgfritt. file_hash fra svaret på prøvekjøringen. Importen stopper da hvis filen er endret etter kontrollen."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "Denne versjonen av Cable Juice Planner kan ikke lese formatet til backup {name} ({format}). En backup fra en nyere versjon kan importeres etter en oppdatering"
+    },
+    "history_empty": {
+      "message": "Det er ingen avsluttede ladinger i ladehistorikken for {title}, så ingen fil ble skrevet"
+    },
+    "history_write_failed": {
+      "message": "Filen kunne ikke skrives til {folder}: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} er ikke klar ennå. Prøv igjen når den har startet"
+    },
+    "history_invalid_name": {
+      "message": "Ugyldig filnavn: {name}. Det må slutte på .csv og kan bare ha bokstavene a-z, tall, punktum, bindestrek og understrek"
+    },
+    "history_not_found": {
+      "message": "Filen {path} ble ikke funnet"
+    },
+    "history_too_large": {
+      "message": "{name} er større enn {limit} MB. Del opp filen"
+    },
+    "history_unreadable": {
+      "message": "Kunne ikke lese {name}: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "Ingenting ble importert fra {file}, rett dette først:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "Ingenting ble importert, fordi backupen ikke kunne skrives: {error}"
+    },
+    "history_import_failed": {
+      "message": "Importen mislyktes, og ladehistorikken er som den var: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} ble endret etter at den ble kontrollert. Kjør importen på nytt som prøvekjøring, se på resultatet, og bruk den nye file_hash."
+    },
+    "history_not_stored": {
+      "message": "Den importerte historikken kunne ikke lagres, så importen er angret, og ingenting er endret. Loggen i Home Assistant forteller hvorfor."
+    },
+    "history_reloading": {
+      "message": "{title} lastes inn på nytt. Ingenting er importert eller eksportert. Prøv igjen om litt."
     },
     "choose_instance": {
       "message": "Velg Cable Juice Planner-forekomsten (config_entry_id)"

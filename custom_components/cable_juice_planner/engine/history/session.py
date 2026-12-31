@@ -342,6 +342,8 @@ class HistorySession:
             }
             if not add_to_history:
                 return {"status": "success", "message": "Public charging session results. Nothing was added to history.", "data": data}
+            self.refuse_taken_start(charging_session_start)  # (imported.py) never written over another charge
+            meter_fields = self._charger_meter_fields(self._charger_meter())
             self.charging_history_db[charging_session_start] = {
                 "percentage": round(added_percentage, 1),
                 "kWh": round(added_kwh, 3),
@@ -353,7 +355,9 @@ class HistorySession:
                 "public_cost": round(total_charging_cost, 3),
                 "unit": round(kwh_cost, 3),
                 "emoji": emoji_parse({"public_charging": True}),
-                **self._charger_meter_fields(self._charger_meter()),
+                **meter_fields,
+                # the home meter is read now, not when the charge was: the import of older charges needs to know (imported.py)
+                **({"meter_read": self.now().replace(second=0, microsecond=0, tzinfo=None)} if meter_fields else {}),
                 "ended": f"{charging_session_start.strftime('%H:%M')}",
                 "charging_type": "public_charging",
             }

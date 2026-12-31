@@ -237,6 +237,8 @@ A backup is one JSON file in `/config/cable_juice_planner_backups/` with the dat
 - **Export** (administrators) with the *Export data* button on the device, under **Configure → Backup** or with `cable_juice_planner.export_data`.
 - **Import into a new car**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
 - **Import into an existing car** under **Configure → Backup** or with `cable_juice_planner.import_data` (`file: cjp_tesla_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
+- **The charging history alone** can be exported to a CSV file for a spreadsheet, and older charges can be imported from one: see
+  [The charging history as CSV](docs/history-csv.md). A backup is saved first (`…_before_history_import.json`).
 - A backup in a format this version can't read (for example from a newer version) is not offered, and importing it is refused before anything is changed.
 
 ## Switching from the PyScript version
@@ -271,7 +273,7 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
    let the charger be told to charge once, or set the circuit limit in your charger's own app or integration: the
    circuit stays at 0 A otherwise.
 3. **HACS** → Cable Juice Planner → ⋮ → **Remove**, then restart Home Assistant.
-4. Optional: delete what is left in the config folder: `cable_juice_planner_backups/`, `cable_juice_planner_debug/`,
+4. Optional: delete what is left in the config folder: `cable_juice_planner_backups/`, `cable_juice_planner_debug/`, `cable_juice_planner_history/`,
    `blueprints/automation/cable_juice_planner/`, `cable_juice_planner_<prefix>.log` and `cable_juice_planner_<prefix>_blueprint_setup.yaml`.
 
 ## Support

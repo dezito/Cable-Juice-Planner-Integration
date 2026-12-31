@@ -67,6 +67,8 @@
   pages:
     - title: "Entities and services"
       url: "/reference.html"
+    - title: "The charging history as CSV"
+      url: "/history-csv.html"
     - title: "Emojis"
       url: "/emojis.html"
     - title: "Recipes"

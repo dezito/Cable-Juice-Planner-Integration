@@ -917,7 +917,8 @@
           "menu_solar": "Zonnepanelen en weer",
           "menu_notifications": "Meldingen",
           "menu_advanced": "Geavanceerd en databases",
-          "backup": "Back-up (exporteren / importeren)"
+          "backup": "Back-up (exporteren / importeren)",
+          "history": "Laadgeschiedenis als CSV (export / import)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Gebruik ook de entiteiten en opties van de back-up. Zet dit uit als de back-up van een andere Home Assistant komt."
         }
+      },
+      "history": {
+        "title": "Laadgeschiedenis als CSV",
+        "description": "Exporteren schrijft de laadgeschiedenis naar een bestand in **{folder}** dat je in een spreadsheet kunt openen.\n\nOm oudere laadbeurten te importeren, zet je een CSV-bestand in die map in de configuratiemap en kies je het hier. Het bestand wordt eerst gecontroleerd en je ziet het resultaat voordat er iets wordt gewijzigd. Alleen laadbeurten van vóór het moment dat Cable Juice Planner het laden thuis begon te tellen, kunnen worden toegevoegd.\n\n[Zo moet het bestand eruitzien]({docs})",
+        "data": {
+          "history": "Actie"
+        }
+      },
+      "history_confirm": {
+        "title": "De laadbeurten importeren?",
+        "description": "{result}\n\nVoordat de laadbeurten worden toegevoegd, wordt een back-up opgeslagen."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "De back-up is opgeslagen als **{file}**.",
       "backup_imported": "**{file}** is geïmporteerd, de integratie is opnieuw geladen.",
       "backup_failed": "Het importeren is mislukt: {error}",
+      "history_exported": "{rows} laadbeurten zijn opgeslagen als **{file}**. Er staat een downloadlink in de meldingen.",
+      "history_result": "{result}",
+      "history_failed": "Het is mislukt: {error}",
       "charger_needs_newer_version": "Dit laderitem is gemaakt door een nieuwere versie van Cable Juice Planner (2.0). Deze versie kan het niet gebruiken, maar je auto’s werken net als voorheen. Laat het item staan en werk bij om het weer te gebruiken."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Debug-info exporteren"
       },
+      "export_history": {
+        "name": "Geschiedenis exporteren (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Laadverlies herberekenen"
       },
@@ -2360,6 +2378,38 @@
           "description": "Vervang ook de configuratie (entiteiten en opties) door de back-up."
         }
       }
+    },
+    "export_history": {
+      "name": "Geschiedenis exporteren",
+      "description": "Slaat de laadgeschiedenis op als CSV-bestand voor een spreadsheet (cable_juice_planner_history) en toont er een melding over.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Exemplaar",
+          "description": "Exporteer alleen dit item (standaard: alle)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Geschiedenis importeren",
+      "description": "Voegt oudere laadbeurten uit een CSV-bestand in cable_juice_planner_history toe aan de laadgeschiedenis. Het bestand wordt alleen gecontroleerd totdat proefdraaien wordt uitgezet, en niets wat al in de geschiedenis staat, wordt gewijzigd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Exemplaar",
+          "description": "Het item waarvan de geschiedenis de laadbeurten krijgt."
+        },
+        "file": {
+          "name": "CSV-bestand",
+          "description": "Bestandsnaam in cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Proefdraaien",
+          "description": "Alleen het bestand controleren en vertellen wat er zou worden toegevoegd. Zet dit uit om te importeren."
+        },
+        "file_hash": {
+          "name": "Hash van het gecontroleerde bestand",
+          "description": "Optioneel. De file_hash uit het antwoord van het proefdraaien. De import stopt dan als het bestand na de controle is gewijzigd."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "Deze versie van Cable Juice Planner kan het formaat van back-up {name} ({format}) niet lezen. Een back-up van een nieuwere versie kan na een update worden geïmporteerd"
+    },
+    "history_empty": {
+      "message": "Er zijn geen afgeronde laadbeurten in de laadgeschiedenis van {title}, dus er is geen bestand geschreven"
+    },
+    "history_write_failed": {
+      "message": "Het bestand kon niet naar {folder} worden geschreven: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} is nog niet klaar. Probeer het opnieuw als het is gestart"
+    },
+    "history_invalid_name": {
+      "message": "Ongeldige bestandsnaam: {name}. De naam moet eindigen op .csv en mag alleen de letters a-z, cijfers, punten, koppeltekens en onderstrepingstekens bevatten"
+    },
+    "history_not_found": {
+      "message": "Het bestand {path} is niet gevonden"
+    },
+    "history_too_large": {
+      "message": "{name} is groter dan {limit} MB. Splits het bestand"
+    },
+    "history_unreadable": {
+      "message": "Kan {name} niet lezen: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "Er is niets geïmporteerd uit {file}, verbeter eerst dit:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "Er is niets geïmporteerd, omdat de back-up niet kon worden geschreven: {error}"
+    },
+    "history_import_failed": {
+      "message": "Het importeren is mislukt en de laadgeschiedenis is zoals die was: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} is gewijzigd nadat het was gecontroleerd. Voer de import opnieuw uit met proefdraaien aan, bekijk het resultaat en gebruik de nieuwe file_hash."
+    },
+    "history_not_stored": {
+      "message": "De geïmporteerde geschiedenis kon niet worden opgeslagen, dus de import is ongedaan gemaakt en er is niets gewijzigd. Het logboek van Home Assistant vertelt waarom."
+    },
+    "history_reloading": {
+      "message": "{title} wordt opnieuw geladen. Er is niets geïmporteerd of geëxporteerd. Probeer het zo meteen opnieuw."
     },
     "choose_instance": {
       "message": "Kies het exemplaar van Cable Juice Planner (config_entry_id)"

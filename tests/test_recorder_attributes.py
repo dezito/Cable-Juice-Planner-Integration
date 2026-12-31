@@ -65,6 +65,7 @@ SMALL_ATTRIBUTES = {
     "_AdminButton": "button base: description/help only (excluded)",
     "CJPExportButton": "admin button: description/help only (excluded)",
     "CJPExportDebugButton": "admin button: description/help only (excluded)",
+    "CJPExportHistoryButton": "admin button: description/help only (excluded)",
     "CJPResetDashboardButton": "admin button: description/help only (excluded)",
     "CJPDateTime": "settings entity: description/help only (excluded)",
     "CJPTime": "settings entity: description/help only (excluded)",

@@ -917,7 +917,8 @@
           "menu_solar": "Solar panels and weather",
           "menu_notifications": "Notifications",
           "menu_advanced": "Advanced and databases",
-          "backup": "Backup (export / import)"
+          "backup": "Backup (export / import)",
+          "history": "Charging history as CSV (export / import)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Use the entities and options of the backup as well. Leave off when the backup comes from another Home Assistant."
         }
+      },
+      "history": {
+        "title": "Charging history as CSV",
+        "description": "Export writes the charging history to a file in **{folder}** that opens in a spreadsheet.\n\nTo import older charges, put a CSV file in that folder in the config folder and choose it here. The file is checked first, and you see the result before anything is changed. Only charges from before Cable Juice Planner began to count the charging at home can be added.\n\n[What the file must look like]({docs})",
+        "data": {
+          "history": "Action"
+        }
+      },
+      "history_confirm": {
+        "title": "Import the charges?",
+        "description": "{result}\n\nA backup is saved before the charges are added."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "The backup was saved as **{file}**.",
       "backup_imported": "**{file}** was imported, the integration has been reloaded.",
       "backup_failed": "The import failed: {error}",
+      "history_exported": "{rows} charges were saved as **{file}**. There is a download link in the notifications.",
+      "history_result": "{result}",
+      "history_failed": "It failed: {error}",
       "charger_needs_newer_version": "This charger entry was made by a newer version of Cable Juice Planner (2.0). This version cannot use it, but your cars work as before. Leave the entry in place and update to use it again."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Export debug info"
       },
+      "export_history": {
+        "name": "Export history (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Recalculate charging loss"
       },
@@ -2360,6 +2378,38 @@
           "description": "Also replace the configuration (entities and options) with the backup."
         }
       }
+    },
+    "export_history": {
+      "name": "Export history",
+      "description": "Saves the charging history as a CSV file for a spreadsheet (cable_juice_planner_history) and shows a notification with it.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instance",
+          "description": "Only export this entry (default: all)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Import history",
+      "description": "Adds older charges from a CSV file in cable_juice_planner_history to the charging history. It only checks the file until the dry run is turned off, and nothing already in the history is changed.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instance",
+          "description": "The entry whose history the charges are added to."
+        },
+        "file": {
+          "name": "CSV file",
+          "description": "File name in cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Only check the file and tell what would be added. Turn it off to import."
+        },
+        "file_hash": {
+          "name": "Hash of the checked file",
+          "description": "Optional. The file_hash from the response of the dry run. The import then stops if the file was changed after the check."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "This version of Cable Juice Planner can't read the format of backup {name} ({format}). A backup from a newer version can be imported after an update"
+    },
+    "history_empty": {
+      "message": "There are no finished charges in the charging history of {title}, so no file was written"
+    },
+    "history_write_failed": {
+      "message": "The file could not be written to {folder}: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} is not ready yet. Try again when it has started"
+    },
+    "history_invalid_name": {
+      "message": "Invalid file name: {name}. It must end in .csv, with only the letters a-z, digits, dots, hyphens and underscores"
+    },
+    "history_not_found": {
+      "message": "The file {path} was not found"
+    },
+    "history_too_large": {
+      "message": "{name} is larger than {limit} MB. Split the file"
+    },
+    "history_unreadable": {
+      "message": "Could not read {name}: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "Nothing was imported from {file}, correct this first:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "Nothing was imported, because the backup could not be written: {error}"
+    },
+    "history_import_failed": {
+      "message": "The import failed, and the charging history is as it was: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} was changed after it was checked. Run the import again with the dry run, look at the result and use its new file_hash."
+    },
+    "history_not_stored": {
+      "message": "The imported history could not be saved, so the import was undone and nothing was changed. The log of Home Assistant says why."
+    },
+    "history_reloading": {
+      "message": "{title} is being reloaded. Nothing was imported or exported. Try again in a moment."
     },
     "choose_instance": {
       "message": "Choose the Cable Juice Planner instance (config_entry_id)"

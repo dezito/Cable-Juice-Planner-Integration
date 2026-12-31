@@ -50,6 +50,7 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 | Page | Content |
 |---|---|
 | [Entities and services](reference.md) | the settings entities, the result sensors and every service |
+| [The charging history as CSV](history-csv.md) | export the history to a spreadsheet, and import older charges from another system |
 | [Emojis](emojis.md) | what every emoji in the plan, the history and the current rule means |
 | [Recipes](cookbook.md) | typical setups: no car integration, solar with a fixed sell price, together with BattMind … |
 | [Switching from the PyScript version](migration.md) | import of configuration and databases |

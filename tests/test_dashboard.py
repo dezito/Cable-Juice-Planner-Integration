@@ -502,7 +502,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
         "charger_test": ["charger_test_run", "charger_test"],
         "price_check": [],
         "solar_check": [],
-        "problem": ["export_debug"],
+        "problem": ["export_debug", "export_history"],
     }
     workplan = next(part for part in settings["sections"] if part["cards"][0]["heading"] == "@@section_workplan@@")
     switch, *week = [card for card in workplan["cards"] if card["type"] == "entities"]

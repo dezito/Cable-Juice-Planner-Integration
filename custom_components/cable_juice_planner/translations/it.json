@@ -917,7 +917,8 @@
           "menu_solar": "Pannelli solari e meteo",
           "menu_notifications": "Notifiche",
           "menu_advanced": "Avanzate e database",
-          "backup": "Backup (esporta / importa)"
+          "backup": "Backup (esporta / importa)",
+          "history": "Cronologia di ricarica in CSV (esporta / importa)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Usa anche le entità e le opzioni del backup. Non attivarlo quando il backup viene da un altro Home Assistant."
         }
+      },
+      "history": {
+        "title": "Cronologia di ricarica in CSV",
+        "description": "L’esportazione scrive la cronologia di ricarica in un file in **{folder}** che si apre in un foglio di calcolo.\n\nPer importare ricariche più vecchie, metti un file CSV in quella cartella nella cartella di configurazione e sceglilo qui. Il file viene prima controllato, e vedi il risultato prima che cambi qualcosa. Si possono aggiungere solo ricariche precedenti al momento in cui Cable Juice Planner ha iniziato a contare la ricarica a casa.\n\n[Come deve essere il file]({docs})",
+        "data": {
+          "history": "Azione"
+        }
+      },
+      "history_confirm": {
+        "title": "Importare le ricariche?",
+        "description": "{result}\n\nPrima di aggiungere le ricariche viene salvato un backup."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "Il backup è stato salvato come **{file}**.",
       "backup_imported": "**{file}** è stato importato, l’integrazione è stata ricaricata.",
       "backup_failed": "L’importazione non è riuscita: {error}",
+      "history_exported": "{rows} ricariche sono state salvate come **{file}**. C’è un link per scaricarle nelle notifiche.",
+      "history_result": "{result}",
+      "history_failed": "Non è riuscito: {error}",
       "charger_needs_newer_version": "Questa voce di caricatore è stata creata da una versione più recente di Cable Juice Planner (2.0). Questa versione non può usarla, ma le tue auto funzionano come prima. Lascia la voce al suo posto e aggiorna per usarla di nuovo."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Esporta info di debug"
       },
+      "export_history": {
+        "name": "Esporta cronologia (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Ricalcola la perdita di ricarica"
       },
@@ -2360,6 +2378,38 @@
           "description": "Sostituisci anche la configurazione (entità e opzioni) con il backup."
         }
       }
+    },
+    "export_history": {
+      "name": "Esporta cronologia",
+      "description": "Salva la cronologia di ricarica come file CSV per un foglio di calcolo (cable_juice_planner_history) e mostra una notifica.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Istanza",
+          "description": "Esporta solo questa voce (predefinito: tutte)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importa cronologia",
+      "description": "Aggiunge ricariche più vecchie da un file CSV in cable_juice_planner_history alla cronologia di ricarica. Il file viene solo controllato finché la prova non viene disattivata, e nulla di ciò che è già nella cronologia cambia.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Istanza",
+          "description": "La voce alla cui cronologia vengono aggiunte le ricariche."
+        },
+        "file": {
+          "name": "File CSV",
+          "description": "Nome del file in cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Prova",
+          "description": "Controlla solo il file e indica che cosa verrebbe aggiunto. Disattiva per importare."
+        },
+        "file_hash": {
+          "name": "Hash del file controllato",
+          "description": "Facoltativo. Il file_hash della risposta della prova. L’importazione si ferma se il file è stato modificato dopo il controllo."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "Questa versione di Cable Juice Planner non riesce a leggere il formato del backup {name} ({format}). Un backup di una versione più recente può essere importato dopo un aggiornamento"
+    },
+    "history_empty": {
+      "message": "Non ci sono ricariche concluse nella cronologia di ricarica di {title}, quindi non è stato scritto alcun file"
+    },
+    "history_write_failed": {
+      "message": "Impossibile scrivere il file in {folder}: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} non è ancora pronto. Riprova quando è avviato"
+    },
+    "history_invalid_name": {
+      "message": "Nome di file non valido: {name}. Deve finire con .csv e contenere solo le lettere a-z, cifre, punti, trattini e trattini bassi"
+    },
+    "history_not_found": {
+      "message": "Il file {path} non è stato trovato"
+    },
+    "history_too_large": {
+      "message": "{name} supera {limit} MB. Dividi il file"
+    },
+    "history_unreadable": {
+      "message": "Impossibile leggere {name}: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "Non è stato importato nulla da {file}, correggi prima questo:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "Non è stato importato nulla, perché non è stato possibile scrivere il backup: {error}"
+    },
+    "history_import_failed": {
+      "message": "L’importazione non è riuscita e la cronologia di ricarica è com’era: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} è stato modificato dopo il controllo. Esegui di nuovo l’importazione come prova, guarda il risultato e usa il nuovo file_hash."
+    },
+    "history_not_stored": {
+      "message": "Non è stato possibile salvare la cronologia importata, quindi l’importazione è stata annullata e nulla è cambiato. Il registro di Home Assistant indica il motivo."
+    },
+    "history_reloading": {
+      "message": "{title} viene ricaricato. Non è stato importato né esportato nulla. Riprova tra un momento."
     },
     "choose_instance": {
       "message": "Scegli l’istanza di Cable Juice Planner (config_entry_id)"

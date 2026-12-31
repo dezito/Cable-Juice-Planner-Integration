@@ -88,6 +88,7 @@ class HistoryLoad:
         return [key for key, value in self.charging_history_db.items() if "odometer" not in value]
 
     def save_charging_history(self) -> None:
+        self.prune_imported_history()  # (imported.py)
         if not self.charging_history_db:
             return
         now = self.now()

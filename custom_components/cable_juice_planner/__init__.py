@@ -41,7 +41,9 @@ from .const import (
     SERVICE_ENFORCE_PLANNING,
     SERVICE_EXPORT_DEBUG,
     SERVICE_EXPORT_DATA,
+    SERVICE_EXPORT_HISTORY,
     SERVICE_IMPORT_DATA,
+    SERVICE_IMPORT_HISTORY,
 )
 from .coordinator import CJPCoordinator
 from .const import (
@@ -66,6 +68,7 @@ from .management.downgrade import CHARGER_UNITS_MINOR, async_check_downgrade, as
 from .management.voltage_issue import async_check_voltage, async_remove_voltage_issue
 from .management.health_checks import async_remove_health_store
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
+from .management.history_transfer import HISTORY_DIR, HistoryDownloadView, async_export_history, async_import_history, forget_history_lock, notify_export, notify_import
 from .utils.battmind import BATTMIND_DOMAIN, battmind_site
 from .utils.helpers import float_or_none
 from .site import (
@@ -108,6 +111,15 @@ IMPORT_SCHEMA = vol.Schema(
         vol.Required("config_entry_id"): cv.string,
         vol.Required("file"): cv.string,
         vol.Optional("restore_configuration", default=False): cv.boolean,
+    }
+)
+IMPORT_HISTORY_SCHEMA = vol.Schema(
+    {
+        vol.Required("config_entry_id"): cv.string,
+        vol.Required("file"): cv.string,
+        vol.Optional("dry_run", default=True): cv.boolean,
+        # SHA-256; an empty one is refused, never taken as "do not check"
+        vol.Optional("file_hash"): vol.All(cv.string, vol.Match(r"[0-9A-Fa-f]{64}\Z", msg="expected the file_hash from the response of the dry run")),
     }
 )
 # vol.Range rejects nan and inf as well (their comparisons are false), a bare vol.Coerce(float) does not.
@@ -208,18 +220,53 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         except HomeAssistantError as err:
             raise _validation_error(err) from err
 
+    async def _export_history(call: ServiceCall) -> ServiceResponse:
+        coordinators = _coordinators(hass, call)
+        files, rows = {}, {}
+        for coordinator in coordinators:
+            try:
+                name, count = await async_export_history(hass, coordinator)
+            except HomeAssistantError as err:
+                if err.translation_key != "history_empty" or len(coordinators) == 1:
+                    raise _validation_error(err) from err
+                rows[coordinator.object_prefix] = 0  # one of several cars has not charged yet: the others get their file
+                continue
+            notify_export(hass, coordinator, name, count, link=bool(call.context.user_id))
+            files[coordinator.object_prefix] = f"{HISTORY_DIR}/{name}"
+            rows[coordinator.object_prefix] = count
+        if coordinators and not files:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="history_empty",
+                translation_placeholders={"title": ", ".join(coordinator.title for coordinator in coordinators)},
+            )
+        return {"files": files, "rows": rows} if call.return_response else None
+
+    async def _import_history(call: ServiceCall) -> ServiceResponse:
+        coordinator = _coordinators(hass, call)[0]
+        try:
+            result = await async_import_history(hass, coordinator, call.data["file"].removeprefix(f"{HISTORY_DIR}/"), call.data["dry_run"], call.data.get("file_hash"))
+        except HomeAssistantError as err:
+            raise _validation_error(err) from err
+        notify_import(hass, coordinator, result)
+        return result if call.return_response else None
+
     # they write or show the data of the home, or replace it: administrators only
     for service, handler in (
         (SERVICE_EXPORT_DATA, _export_data),
         (SERVICE_DEBUG_INFO, _debug_info),
         (SERVICE_EXPORT_DEBUG, _export_debug),
+        (SERVICE_EXPORT_HISTORY, _export_history),
     ):
         async_register_admin_service(hass, DOMAIN, service, handler, schema=SERVICE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     # replaces the databases and can rewrite the entry options
     async_register_admin_service(hass, DOMAIN, SERVICE_IMPORT_DATA, _import_data, schema=IMPORT_SCHEMA)
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_IMPORT_HISTORY, _import_history, schema=IMPORT_HISTORY_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
     install_log_buffer()
     if getattr(hass, "http", None) is not None:
         hass.http.register_view(DebugDownloadView())
+        hass.http.register_view(HistoryDownloadView())
     hass.services.async_register(DOMAIN, SERVICE_ENFORCE_PLANNING, _enforce_planning, schema=SERVICE_SCHEMA)
     hass.services.async_register(
         DOMAIN, SERVICE_ADD_PUBLIC_CHARGING, _add_public_charging, schema=PUBLIC_CHARGING_SCHEMA, supports_response=SupportsResponse.ONLY
@@ -590,6 +637,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         await async_remove_health_store(hass, entry.entry_id)
     except Exception:  # noqa: BLE001 - a health store that can't be deleted must not stop the backup below
         _LOGGER.exception("Could not delete the health state of %s", entry.title)
+    # the unload has closed the history; it is still open only when the unload failed: no import may write a database that is deleted
+    if isinstance(coordinator := getattr(entry, "runtime_data", None), CJPCoordinator):
+        await coordinator.async_close_history()
     # the data can be imported again (config flow of a new instance, or import_data)
     try:
         await async_export(hass, entry, "deleted")
@@ -597,6 +647,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         _LOGGER.exception("Could not back up %s, its databases are kept in .storage", entry.title)
         return
     await CJPStorage(hass, entry.entry_id).async_remove()
+    forget_history_lock(hass, entry.entry_id)
     await async_remove_dashboard_file(hass, entry.entry_id)
 
 

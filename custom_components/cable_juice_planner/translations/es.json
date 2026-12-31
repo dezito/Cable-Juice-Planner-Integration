@@ -917,7 +917,8 @@
           "menu_solar": "Paneles solares y tiempo",
           "menu_notifications": "Notificaciones",
           "menu_advanced": "Avanzado y bases de datos",
-          "backup": "Copia de seguridad (exportar / importar)"
+          "backup": "Copia de seguridad (exportar / importar)",
+          "history": "Historial de carga en CSV (exportar / importar)"
         }
       },
       "general": {
@@ -1616,6 +1617,17 @@
         "data_description": {
           "restore_configuration": "Usa también las entidades y las opciones de la copia de seguridad. Desactívalo cuando la copia viene de otro Home Assistant."
         }
+      },
+      "history": {
+        "title": "Historial de carga en CSV",
+        "description": "La exportación escribe el historial de carga en un archivo de **{folder}** que se abre en una hoja de cálculo.\n\nPara importar cargas más antiguas, pon un archivo CSV en esa carpeta de la carpeta de configuración y elígelo aquí. Primero se comprueba el archivo, y ves el resultado antes de que se cambie nada. Solo se pueden añadir cargas anteriores al momento en que Cable Juice Planner empezó a contar la carga en casa.\n\n[Cómo debe ser el archivo]({docs})",
+        "data": {
+          "history": "Acción"
+        }
+      },
+      "history_confirm": {
+        "title": "¿Importar las cargas?",
+        "description": "{result}\n\nAntes de añadir las cargas se guarda una copia de seguridad."
       }
     },
     "error": {
@@ -1659,6 +1671,9 @@
       "backup_exported": "La copia de seguridad se guardó como **{file}**.",
       "backup_imported": "**{file}** se ha importado y la integración se ha recargado.",
       "backup_failed": "La importación ha fallado: {error}",
+      "history_exported": "Se han guardado {rows} cargas como **{file}**. Hay un enlace de descarga en las notificaciones.",
+      "history_result": "{result}",
+      "history_failed": "Ha fallado: {error}",
       "charger_needs_newer_version": "Esta entrada de cargador la creó una versión más nueva de Cable Juice Planner (2.0). Esta versión no puede usarla, pero tus coches siguen funcionando como antes. Deja la entrada en su sitio y actualiza para volver a usarla."
     }
   },
@@ -2050,6 +2065,9 @@
       "export_debug": {
         "name": "Exportar información de depuración"
       },
+      "export_history": {
+        "name": "Exportar historial (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Recalcular pérdidas de carga"
       },
@@ -2360,6 +2378,38 @@
           "description": "Sustituye también la configuración (entidades y opciones) por la de la copia de seguridad."
         }
       }
+    },
+    "export_history": {
+      "name": "Exportar historial",
+      "description": "Guarda el historial de carga como archivo CSV para una hoja de cálculo (cable_juice_planner_history) y muestra una notificación con él.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instancia",
+          "description": "Exporta solo esta entrada (por defecto: todas)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importar historial",
+      "description": "Añade cargas más antiguas de un archivo CSV de cable_juice_planner_history al historial de carga. El archivo solo se comprueba hasta que se desactiva la prueba, y no se cambia nada de lo que ya está en el historial.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instancia",
+          "description": "La entrada a cuyo historial se añaden las cargas."
+        },
+        "file": {
+          "name": "Archivo CSV",
+          "description": "Nombre del archivo en cable_juice_planner_history."
+        },
+        "dry_run": {
+          "name": "Prueba",
+          "description": "Solo comprobar el archivo e indicar qué se añadiría. Desactívalo para importar."
+        },
+        "file_hash": {
+          "name": "Hash del archivo comprobado",
+          "description": "Opcional. El file_hash de la respuesta de la prueba. La importación se detiene entonces si el archivo se modificó después de la comprobación."
+        }
+      }
     }
   },
   "exceptions": {
@@ -2383,6 +2433,45 @@
     },
     "backup_unsupported_format": {
       "message": "Esta versión de Cable Juice Planner no puede leer el formato de la copia de seguridad {name} ({format}). Una copia de una versión más nueva se puede importar tras una actualización"
+    },
+    "history_empty": {
+      "message": "No hay cargas terminadas en el historial de carga de {title}, así que no se ha escrito ningún archivo"
+    },
+    "history_write_failed": {
+      "message": "No se ha podido escribir el archivo en {folder}: {error}"
+    },
+    "history_not_ready": {
+      "message": "{title} todavía no está listo. Inténtalo de nuevo cuando haya arrancado"
+    },
+    "history_invalid_name": {
+      "message": "Nombre de archivo no válido: {name}. Debe terminar en .csv y tener solo las letras a-z, cifras, puntos, guiones y guiones bajos"
+    },
+    "history_not_found": {
+      "message": "No se ha encontrado el archivo {path}"
+    },
+    "history_too_large": {
+      "message": "{name} ocupa más de {limit} MB. Divide el archivo"
+    },
+    "history_unreadable": {
+      "message": "No se ha podido leer {name}: {error}"
+    },
+    "history_rows_wrong": {
+      "message": "No se ha importado nada de {file}, corrige primero esto:\n{problems}"
+    },
+    "history_backup_failed": {
+      "message": "No se ha importado nada, porque no se ha podido escribir la copia de seguridad: {error}"
+    },
+    "history_import_failed": {
+      "message": "La importación ha fallado, y el historial de carga está como estaba: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} se modificó después de comprobarlo. Ejecuta de nuevo la importación como prueba, mira el resultado y usa el nuevo file_hash."
+    },
+    "history_not_stored": {
+      "message": "El historial importado no se pudo guardar, así que la importación se deshizo y no ha cambiado nada. El registro de Home Assistant indica el motivo."
+    },
+    "history_reloading": {
+      "message": "{title} se está recargando. No se ha importado ni exportado nada. Inténtalo de nuevo en un momento."
     },
     "choose_instance": {
       "message": "Elige la instancia de Cable Juice Planner (config_entry_id)"

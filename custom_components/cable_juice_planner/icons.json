@@ -316,6 +316,9 @@
       },
       "run_what_if_no_solar": {
         "default": "mdi:flask-outline"
+      },
+      "export_history": {
+        "default": "mdi:file-delimited-outline"
       }
     },
     "sensor": {
@@ -513,6 +516,12 @@
     },
     "import_data": {
       "service": "mdi:database-import"
+    },
+    "export_history": {
+      "service": "mdi:file-delimited-outline"
+    },
+    "import_history": {
+      "service": "mdi:file-upload-outline"
     }
   }
 }

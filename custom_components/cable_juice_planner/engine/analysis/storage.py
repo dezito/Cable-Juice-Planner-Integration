@@ -4,7 +4,9 @@ from __future__ import annotations
 import datetime
 import logging
 
+from ...utils.codec import encode
 from ...utils.helpers import days_between, reset_time_to_hour
+from ..history.imported import DB_KEY as IMPORTED_KEY, clean_imported_history
 from .backtest import clean_consumption_backtest
 from .helpers import ANALYSIS_DAYS, ANALYSIS_MIN_KM, ANALYSIS_MIN_PERCENT, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, _is_num, evaluate_price_day, hourly_prices
 
@@ -23,6 +25,12 @@ class AnalysisStorage:
         self.analysis_db.setdefault("consumption_days", {})
         self.analysis_db.setdefault("efficiency_drives", [])
         self.analysis_db["consumption_backtest"] = clean_consumption_backtest(self.analysis_db.get("consumption_backtest"))
+        if imported := clean_imported_history(self.analysis_db.pop(IMPORTED_KEY, None)):
+            self.analysis_db[IMPORTED_KEY] = imported
+
+    def stored_analysis(self) -> dict:
+        """The database as it is stored now, for the backup before an import (management/history_transfer.py)."""
+        return encode(self.analysis_db)
 
     def _analysis_ts(self, moment: datetime.datetime | None = None) -> float:
         moment = moment or self.now()

@@ -14,6 +14,7 @@ from .const import BUTTON_KEYS, DOMAIN, EV_BUTTON_KEYS, VIRTUAL_BUTTON_KEYS, is_
 from .coordinator import CJPCoordinator
 from .management.dashboard_build import async_reset_dashboard
 from .management.debug_export import async_export_debug, async_notify_debug
+from .management.history_transfer import async_export_history, notify_export
 from .entity import CJPEntity
 
 # the entities read the coordinator's data and change only the integration's own settings
@@ -33,6 +34,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
             ent_reg.async_remove(entity_id)
     entities = [*(CJPButton(coordinator, "button", key) for key in keys), CJPExportButton(coordinator, "button", "export_data")]
     entities.append(CJPExportDebugButton(coordinator, "button", "export_debug"))
+    entities.append(CJPExportHistoryButton(coordinator, "button", "export_history"))
     if coordinator.config.get("dashboard"):
         entities.append(CJPResetDashboardButton(coordinator, "button", "reset_dashboard"))
     async_add_entities(entities)
@@ -86,6 +88,18 @@ class CJPExportDebugButton(_AdminButton):
         await self._async_require_admin()
         name = await async_export_debug(self.hass, self.coordinator)
         await async_notify_debug(self.hass, self.coordinator, name)
+
+
+class CJPExportHistoryButton(_AdminButton):
+    """Write the charging history as a CSV file for a spreadsheet to cable_juice_planner_history."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    async def async_press(self) -> None:
+        await self._async_require_admin()
+        name, rows = await async_export_history(self.hass, self.coordinator)
+        pressed = self._context is not None and bool(self._context.user_id)
+        notify_export(self.hass, self.coordinator, name, rows, link=pressed)
 
 
 class CJPResetDashboardButton(_AdminButton):

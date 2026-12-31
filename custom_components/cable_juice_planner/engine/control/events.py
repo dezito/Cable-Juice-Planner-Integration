@@ -269,6 +269,8 @@ class ControlEvents:
         self.load_what_if_no_solar()
         self.publish_what_if_solar()
         self.load_analysis_db(databases.get("analysis"))
+        if self.imported_history():  # they are kept with the analysis, which is loaded after the history and the months were made
+            self.run_step("at the start: the imported charges", self.show_imported_history)
         self.publish_analysis()
         self.publish_charging_loss_model()
         self.publish_soc_power_model()
