@@ -7,6 +7,7 @@ import datetime
 import shutil
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -276,6 +277,140 @@ async def test_the_start_is_sent_once_more_when_it_does_not_charge(hass: HomeAss
     await asyncio.sleep(1.2)
     await hass.async_block_till_done()
     assert calls == ["enable", "fail_amps", "charger_start", "fail_amps", "charger_start"]
+
+
+@pytest.mark.parametrize("cut", ["amps", "circuit", "stop"])
+async def test_less_current_does_not_wait_for_the_check(hass: HomeAssistant, calls: list[str], cut: str) -> None:
+    """The check after a start takes 30 s: less current (for the main fuse) or a stop ends it and is sent at once."""
+    hass.states.async_set(STATUS, "awaiting_start")
+    _set_action(hass, "stop")
+    await _setup(hass, charger_status=[STATUS], circuit_actions=_service("circuit"))
+    _set_action(hass, "charge", amps=[16, 16, 16], circuit=[20, 20, 20])
+    await _run_loop(hass)
+    calls.clear()
+
+    _set_action(hass, "charge", amps=[20, 20, 20], circuit=[20, 20, 20])
+    await _run_loop(hass)
+    assert calls == []  # more current waits for the check
+    if cut == "amps":
+        _set_action(hass, "charge", amps=[16, 6, 16], circuit=[20, 20, 20])
+    elif cut == "circuit":
+        _set_action(hass, "charge", amps=[20, 20, 20], circuit=[20, 20, 10])
+    else:
+        _set_action(hass, "stop", circuit=[0, 0, 0])
+    await _run_loop(hass)
+    assert calls[0] == "fail_amps"  # the raise before it, in its turn (test_a_raise_in_the_queue_is_not_sent_after_a_cut)
+    assert calls[1:] == {"amps": ["fail_amps"], "circuit": ["circuit"], "stop": ["enable", "fail_charger_stop", "fail_amps", "circuit"]}[cut]
+    hass.states.async_set(STATUS, "disconnected")
+    await hass.async_block_till_done()
+
+
+def _record(hass: HomeAssistant) -> tuple[list[tuple[str, int]], dict[str, Any]]:
+    """Every current that is sent, and the actions that send it."""
+    sent: list[tuple[str, int]] = []
+    hass.services.async_register("test", "set", lambda call: sent.append((call.data["what"], int(call.data["amps"]))))
+    return sent, {
+        "amps_actions": [{"action": "test.set", "data": {"what": "amps", "amps": "{{ max_phase }}"}}],
+        "circuit_actions": [{"action": "test.set", "data": {"what": "circuit", "amps": "{{ circuit_phase_1 }}"}}],
+    }
+
+
+@pytest.mark.parametrize("last", [16, 6])
+async def test_a_raise_in_the_queue_is_not_sent_after_a_cut(hass: HomeAssistant, calls: list[str], last: int) -> None:
+    sent, actions = _record(hass)
+    hass.states.async_set(STATUS, "awaiting_start")
+    _set_action(hass, "stop")
+    await _setup(hass, charger_status=[STATUS], **actions)
+    _set_action(hass, "charge", amps=[16, 16, 16], circuit=[16, 16, 16])
+    await _run_loop(hass)
+    sent.clear()
+    _set_action(hass, "charge", amps=[20, 20, 20], circuit=[20, 20, 20])
+    await _run_loop(hass)
+    _set_action(hass, "charge", amps=[last] * 3, circuit=[last] * 3)
+    await _run_loop(hass)
+    hass.states.async_set(STATUS, "charging")
+    await _run_loop(hass)
+    assert sent == [("circuit", last), ("amps", last)] * 2
+
+
+@pytest.mark.parametrize("newest", ["charge", "stop"])
+async def test_a_cut_during_the_pause_between_commands(hass: HomeAssistant, calls: list[str], newest: str) -> None:
+    sent, actions = _record(hass)
+    _set_action(hass, "stop")
+    await _setup(hass, command_delay=1, check_charging=False, **actions)
+    calls.clear()
+    sent.clear()
+    _set_action(hass, "charge", amps=[16, 16, 16], circuit=[16, 16, 16])
+    await asyncio.sleep(1.3)  # enable, the pause, the circuit, and in the next pause
+    assert sent == [("circuit", 16)]
+    if newest == "charge":
+        _set_action(hass, "charge", amps=[6, 6, 6], circuit=[6, 6, 6])
+    else:
+        _set_action(hass, "stop", circuit=[0, 0, 0])
+    await asyncio.sleep(1.1)
+    assert sent[1] == ("amps", 6 if newest == "charge" else 0)
+    await asyncio.sleep(5)
+    await hass.async_block_till_done()
+    assert ("charger_start" in calls) is (newest == "charge")
+    assert all(amps <= 6 for _what, amps in sent[1:])
+
+
+async def test_the_stop_is_repeated_when_a_lower_circuit_ends_its_check(hass: HomeAssistant, calls: list[str]) -> None:
+    """The next run only sends the circuit: the charger still charges, so the stop is sent again before it."""
+    hass.states.async_set(STATUS, "charging")
+    _set_action(hass, "charge", circuit=[32, 32, 32])
+    await _setup(hass, charger_status=[STATUS], circuit_actions=_service("circuit"))
+    _set_action(hass, "stop", circuit=[16, 16, 16])
+    await _run_loop(hass)
+    calls.clear()
+    _set_action(hass, "stop", circuit=[10, 10, 10])
+    await _run_loop(hass)
+    assert calls == ["fail_charger_stop", "fail_amps", "circuit"]
+
+
+async def test_the_current_after_a_restart_is_the_one_of_now(hass: HomeAssistant, calls: list[str], tmp_path: Path) -> None:
+    blueprint = tmp_path / "blueprints" / "automation" / DOMAIN / FILE
+    text = blueprint.read_text(encoding="utf-8")
+    assert text.count("- delay: 60\n") == 1
+    blueprint.write_text(text.replace("- delay: 60\n", "- delay: 1\n"), encoding="utf-8")
+    sent: list[int] = []
+    hass.services.async_register("test", "set_amps", lambda call: sent.append(int(call.data["amps"])))
+    hass.states.async_set(STATUS, "awaiting_start")
+    _set_action(hass, "charge", amps=[16, 16, 16])
+    await _setup(
+        hass, charger_status=[STATUS], restart_actions=_service("restart"), check_charging=False,
+        amps_actions=[{"action": "test.set_amps", "data": {"amps": "{{ max_phase }}"}}],
+    )
+    later = dt_util.utcnow().replace(second=0, microsecond=0) + datetime.timedelta(minutes=15 - dt_util.utcnow().minute % 5)
+    with patch("homeassistant.util.dt.utcnow", return_value=later), patch("homeassistant.util.dt.now", return_value=dt_util.as_local(later)):
+        _set_action(hass, "charge", amps=[16, 16, 16], updated=later)
+        async_fire_time_changed(hass, later)
+        await _run_loop(hass)
+    assert "restart" in calls
+    sent.clear()
+    _set_action(hass, "charge", amps=[6, 6, 6], updated=later)
+    await asyncio.sleep(1.2)
+    await hass.async_block_till_done()
+    assert sent and set(sent) == {6}
+
+
+async def test_a_stop_during_the_restart_is_not_followed_by_a_start(hass: HomeAssistant, calls: list[str], tmp_path: Path) -> None:
+    blueprint = tmp_path / "blueprints" / "automation" / DOMAIN / FILE
+    blueprint.write_text(blueprint.read_text(encoding="utf-8").replace("- delay: 60\n", "- delay: 1\n"), encoding="utf-8")
+    hass.states.async_set(STATUS, "awaiting_start")
+    _set_action(hass, "charge")
+    await _setup(hass, charger_status=[STATUS], restart_actions=_service("restart"), check_charging=False)
+    later = dt_util.utcnow().replace(second=0, microsecond=0) + datetime.timedelta(minutes=15 - dt_util.utcnow().minute % 5)
+    with patch("homeassistant.util.dt.utcnow", return_value=later), patch("homeassistant.util.dt.now", return_value=dt_util.as_local(later)):
+        _set_action(hass, "charge", updated=later)
+        async_fire_time_changed(hass, later)
+        await _run_loop(hass)
+    assert "restart" in calls
+    calls.clear()
+    _set_action(hass, "stop", updated=later)
+    await asyncio.sleep(1.2)
+    await hass.async_block_till_done()
+    assert "charger_start" not in calls and "fail_charger_stop" in calls
 
 
 async def test_the_start_is_not_repeated_while_it_charges(hass: HomeAssistant, calls: list[str], tmp_path: Path) -> None:

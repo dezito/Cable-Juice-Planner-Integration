@@ -81,6 +81,7 @@ from .site import (
     battmind_issue_id,
     fuse_issue_id,
     phase_meter_issue_id,
+    grid_power_issue_id,
     phase_units_issue_id,
 )
 
@@ -633,6 +634,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
         # the site's own repair (an unload keeps it, like every repair)
         ir.async_delete_issue(hass, DOMAIN, phase_units_issue_id(entry.entry_id))
         ir.async_delete_issue(hass, DOMAIN, fuse_issue_id(entry.entry_id))
+        ir.async_delete_issue(hass, DOMAIN, grid_power_issue_id(entry.entry_id))
         ir.async_delete_issue(hass, DOMAIN, battmind_issue_id(entry.entry_id))
         async_refresh_devices(hass)
         return

@@ -716,6 +716,7 @@
           "phase_l1_entity_id": "Prąd/moc L1",
           "phase_l2_entity_id": "Prąd/moc L2",
           "phase_l3_entity_id": "Prąd/moc L3",
+          "grid_power_entity_id": "Całkowita moc sieci",
           "urgent_trip_hours": "Podróż wkrótce",
           "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
           "offgrid_limit": "Limit pracy wyspowej"
@@ -729,6 +730,7 @@
           "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "grid_power_entity_id": "Opcjonalnie: całkowita moc (W, kW …) na głównym liczniku, dodatnia, gdy dom pobiera z sieci. Służy tylko do sprawdzania czujników faz: naprawa informuje, gdy pokazują wyraźnie mniej niż ten czujnik. Wymaga wszystkich trzech czujników faz i nie zmienia żadnego prądu.",
           "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
           "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
           "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
@@ -746,6 +748,7 @@
           "phase_l1_entity_id": "Prąd/moc L1",
           "phase_l2_entity_id": "Prąd/moc L2",
           "phase_l3_entity_id": "Prąd/moc L3",
+          "grid_power_entity_id": "Całkowita moc sieci",
           "urgent_trip_hours": "Podróż wkrótce",
           "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
           "offgrid_limit": "Limit pracy wyspowej"
@@ -759,6 +762,7 @@
           "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "grid_power_entity_id": "Opcjonalnie: całkowita moc (W, kW …) na głównym liczniku, dodatnia, gdy dom pobiera z sieci. Służy tylko do sprawdzania czujników faz: naprawa informuje, gdy pokazują wyraźnie mniej niż ten czujnik. Wymaga wszystkich trzech czujników faz i nie zmienia żadnego prądu.",
           "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
           "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
           "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
@@ -768,10 +772,12 @@
         "title": "Wspólne przyłącze",
         "description": "**Zabezpieczenie główne** BattMind chroni bezpiecznik główny, więc to przyłącze używa jego bezpieczników, zapasu, napięcia i czujników faz. Zmień je w ustawieniach Zabezpieczenia głównego BattMind. Przyłącze zachowuje własne wartości tych ustawień, także gdy są tu ukryte, i znów ich używa, gdy Zabezpieczenie główne BattMind zostanie wyłączone, usunięte lub przestanie chronić bezpiecznik główny. Przyłącze dodane, gdy BattMind chroni bezpiecznik główny, przyjmuje wartości BattMind z tej chwili jako własne.",
         "data": {
-          "urgent_trip_hours": "Podróż wkrótce"
+          "urgent_trip_hours": "Podróż wkrótce",
+          "grid_power_entity_id": "Całkowita moc sieci"
         },
         "data_description": {
-          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo."
+          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
+          "grid_power_entity_id": "Opcjonalnie: całkowita moc (W, kW …) na głównym liczniku, dodatnia, gdy dom pobiera z sieci. Służy tylko do sprawdzania czujników faz: naprawa informuje, gdy pokazują wyraźnie mniej niż ten czujnik. Wymaga wszystkich trzech czujników faz i nie zmienia żadnego prądu."
         }
       },
       "import_legacy": {
@@ -1610,6 +1616,7 @@
           "phase_l1_entity_id": "Prąd/moc L1",
           "phase_l2_entity_id": "Prąd/moc L2",
           "phase_l3_entity_id": "Prąd/moc L3",
+          "grid_power_entity_id": "Całkowita moc sieci",
           "urgent_trip_hours": "Podróż wkrótce",
           "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
           "offgrid_limit": "Limit pracy wyspowej"
@@ -1623,6 +1630,7 @@
           "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "grid_power_entity_id": "Opcjonalnie: całkowita moc (W, kW …) na głównym liczniku, dodatnia, gdy dom pobiera z sieci. Służy tylko do sprawdzania czujników faz: naprawa informuje, gdy pokazują wyraźnie mniej niż ten czujnik. Wymaga wszystkich trzech czujników faz i nie zmienia żadnego prądu.",
           "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
           "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
           "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
@@ -1640,6 +1648,7 @@
           "phase_l1_entity_id": "Prąd/moc L1",
           "phase_l2_entity_id": "Prąd/moc L2",
           "phase_l3_entity_id": "Prąd/moc L3",
+          "grid_power_entity_id": "Całkowita moc sieci",
           "urgent_trip_hours": "Podróż wkrótce",
           "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
           "offgrid_limit": "Limit pracy wyspowej"
@@ -1653,6 +1662,7 @@
           "phase_l1_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l2_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
           "phase_l3_entity_id": "Opcjonalnie: zmierzony prąd (A lub mA), moc (W, kW, mW, MW lub GW) lub moc pozorna (VA, kVA lub mVA) na fazę całego domu (np. licznik HAN/P1). Czujnika w jednostce energii (Wh, kWh) ani mocy biernej (var, kvar) nie można użyć: nie pokazuje bieżącego prądu. Z wszystkimi trzema zużycie domu jest odejmowane. Bez nich bezpiecznik jest stałym budżetem dla samochodów, a czujnik mocy ładowania każdego samochodu pokazuje, ile on naprawdę pobiera. W obu przypadkach przeciążona faza natychmiast ogranicza ostatni samochód.",
+          "grid_power_entity_id": "Opcjonalnie: całkowita moc (W, kW …) na głównym liczniku, dodatnia, gdy dom pobiera z sieci. Służy tylko do sprawdzania czujników faz: naprawa informuje, gdy pokazują wyraźnie mniej niż ten czujnik. Wymaga wszystkich trzech czujników faz i nie zmienia żadnego prądu.",
           "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
           "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Tylko wyraźne wyłączenie liczy się jako praca wyspowa: niedostępny lub nieznany niczego nie zmienia.",
           "offgrid_limit": "Największy prąd na fazę (A), jaki samochody mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy czujnik dostępności sieci jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne, minus margines. Dom nie jest wtedy mierzony (czujniki faz są po stronie sieci), więc nie jest odejmowany drugi raz. 0 = brak limitu pracy wyspowej. Plan na kolejne godziny się nie zmienia, tylko to, co samochody pobierają teraz. Dotyczy całego przyłącza."
@@ -1662,10 +1672,12 @@
         "title": "Wspólne przyłącze",
         "description": "**Zabezpieczenie główne** BattMind chroni bezpiecznik główny, więc to przyłącze używa jego bezpieczników, zapasu, napięcia i czujników faz. Zmień je w ustawieniach Zabezpieczenia głównego BattMind. Przyłącze zachowuje własne wartości tych ustawień, także gdy są tu ukryte, i znów ich używa, gdy Zabezpieczenie główne BattMind zostanie wyłączone, usunięte lub przestanie chronić bezpiecznik główny. Przyłącze dodane, gdy BattMind chroni bezpiecznik główny, przyjmuje wartości BattMind z tej chwili jako własne.",
         "data": {
-          "urgent_trip_hours": "Podróż wkrótce"
+          "urgent_trip_hours": "Podróż wkrótce",
+          "grid_power_entity_id": "Całkowita moc sieci"
         },
         "data_description": {
-          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo."
+          "urgent_trip_hours": "Planowana podróż w ciągu tylu godzin daje autu pierwszeństwo.",
+          "grid_power_entity_id": "Opcjonalnie: całkowita moc (W, kW …) na głównym liczniku, dodatnia, gdy dom pobiera z sieci. Służy tylko do sprawdzania czujników faz: naprawa informuje, gdy pokazują wyraźnie mniej niż ten czujnik. Wymaga wszystkich trzech czujników faz i nie zmienia żadnego prądu."
         }
       },
       "backup": {
@@ -2786,6 +2798,10 @@
     "site_fuse_exceeded": {
       "title": "Dom i samochody pobierają więcej niż bezpiecznik główny (rozdział mocy)",
       "description": "W ciągu ostatnich dni ({days}) godzinowa średnia prądu na tych fazach była przez co najmniej {hours} h powyżej bezpiecznika głównego pomnożonego przez {factor}. Każda linia pokazuje fazę, jej bezpiecznik główny → najwyższą godzinową średnią prądu (godziny powyżej limitu > limit, czyli bezpiecznik główny razy {factor}):\n{phases}\n\nBezpiecznik tej wielkości raczej nie wytrzymałby takiego prądu przez godzinę. Więc albo bezpiecznik główny we wspólnym przyłączu jest ustawiony za nisko (samochody dostają wtedy mniej prądu, niż mogłyby), albo ładowarka, którą czujniki faz mierzą, jest ustawiona jako poza nimi (*Czujniki faz obejmują ładowarkę tego samochodu* wyłączone), więc jej pobór jest liczony dwa razy, albo czujnik fazy mierzy coś innego: fazy w złej kolejności, czujnik, który nie jest fazą sieci, albo zła jednostka. Sprawdź wielkość bezpiecznika i czujniki faz. Jeśli bezpiecznik jest naprawdę tak duży, a wartości są poprawne, wybierz przy tej naprawie **Ignoruj**.\n\nGdy Zabezpieczenie główne BattMind chroni bezpiecznik główny, bezpiecznik główny i czujniki faz pochodzą z Zabezpieczenia głównego BattMind: sprawdź je w jego ustawieniach zamiast na stronie wspólnego przyłącza.\n\nNaprawa znika sama, gdy kolejna prognoza jej już nie znajduje: po poprawieniu bezpiecznika, najpóźniej gdy te godziny wypadną z ostatnich dni ({days})."
+    },
+    "site_phases_below_grid_power": {
+      "title": "Czujniki faz pokazują mniej niż całkowita moc sieci (rozdział mocy)",
+      "description": "W ciągu ostatnich 10 sprawdzonych minut czujniki faz pokazywały razem średnio {phases} W, a całkowita moc sieci, {entity}, {total} W. Czujniki faz:\n{entities}\n\nFazy nigdy nie mogą przenosić mniej niż suma, więc coś nie jest mierzone. Rozdział mocy uważa wtedy, że pod bezpiecznikiem głównym jest więcej miejsca, niż jest naprawdę, i samochody mogą dostać za dużo prądu.\n\nSprawdź na stronie wspólnego przyłącza, czy każda faza ma własny czujnik, czy żaden nie jest użyty dwa razy oraz czy jednostka i napięcie sieci są poprawne. Sprawdź też, czy {entity} mierzy ten sam dom i nic więcej.\n\nGdy bezpiecznik główny chroni BattMind, używane są jego czujniki faz: sprawdź je w jego ustawieniach.\n\nTo tylko ostrzeżenie i niczego nie ogranicza. Naprawa znika sama, gdy czujniki zgadzają się przez pół godziny przy co najmniej 1 kW z sieci."
     },
     "site_share_unknown": {
       "title": "Rozdział mocy nie może obliczyć prądu dla samochodu ({prefix})",

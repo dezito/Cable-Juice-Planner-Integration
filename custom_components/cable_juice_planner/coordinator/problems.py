@@ -57,6 +57,7 @@ ISSUES: dict[str, tuple[str, ...]] = {
 SITE_ISSUES: dict[str, tuple[str, ...]] = {
     "fuse_no_measurement": ("site_phase_units",),
     "fuse_exceeded": ("site_fuse_exceeded",),
+    "meter_settings": ("site_phases_below_grid_power",),
 }
 # repairs that are no problem: news after an update, a hint about the setup, a reminder of the user's own choice, something the user can do
 NOT_PROBLEMS = (
@@ -84,6 +85,7 @@ class CoordinatorProblems:
         self._problem_conditions: dict[str, bool | None] = {}
         self._problem_sources_failed: set[str] = set()  # logged once, until they work again
         self._start_failed_at: datetime.datetime | None = None
+        self._plan_fails = False  # what this check found
         self._problems_published: tuple | None = None
 
     def _start_problems(self) -> None:
@@ -109,6 +111,8 @@ class CoordinatorProblems:
         then the plans after it decide (_judge_failed_start)."""
         self._start_failed_at = dt_util.utcnow() if failed else None
         self.problems.report("start_failed", failed, time.time())
+        if failed and not self.started:  # nothing runs: a plan that failed in this start or before it is the same problem
+            self.problems.forget("plan_failed")
         self.check_problems()
 
     @callback
@@ -145,9 +149,11 @@ class CoordinatorProblems:
 
     def _check_problems(self) -> None:
         now = time.time()
+        self._plan_fails = False
         asked = self._ask_problem_sources(now)
         self.problems.evaluate(now, asked)
-        if self._start_failed_at is not None and {"start_failed", "plan_failed"} <= {key for key, _ in self.problems.shown}:
+        # (a plan_failed that is only remembered from before the restart says nothing about this start)
+        if self._start_failed_at is not None and self._plan_fails and {"start_failed", "plan_failed"} <= {key for key, _ in self.problems.shown}:
             self._start_failed_at = None  # it runs, but no plan gets through: that is what is wrong now
             self.problems.report("start_failed", False, now)
             self.problems.evaluate(now, asked)
@@ -177,7 +183,9 @@ class CoordinatorProblems:
         for key, names in ISSUES.items():
             answers[key] = [ask(f"repair {name}", lambda name=name: self._issue_answer(name, checked)) for name in names]
         for key, names in SITE_ISSUES.items():
-            answers[key] = [ask(f"repair {name}", lambda name=name: self.site is not None and self._site_issue_open(name)) for name in names]
+            answers.setdefault(key, []).extend(
+                ask(f"repair {name}", lambda name=name: self.site is not None and self._site_issue_open(name)) for name in names
+            )
         for key in CONDITIONS:
             answers.setdefault(key, []).append(ask(f"condition {key}", lambda key=key: self._condition_answer(key)))
         answers["load_balancing_failed"].append(self._site_untold or self._circuit_failed)
@@ -191,7 +199,8 @@ class CoordinatorProblems:
         answers["plan_failed"] = [ask("plan", lambda: self._plan_answer(action))]
         for key, said in answers.items():
             self.problems.report(key, any_of(said), now)
-        ask("start", lambda: self._judge_failed_start(answers["plan_failed"][0], now))
+        self._plan_fails = answers["plan_failed"][0] is True
+        ask("start", lambda: self._judge_failed_start(answers["plan_failed"][0], action, now))
         return checked and "plan_failed" in action and not self._problem_sources_failed - {"list"}
 
     def _issue_answer(self, name: str, checked: bool) -> bool | None:
@@ -208,14 +217,12 @@ class CoordinatorProblems:
         return self._problem_conditions.get(key)
 
     def _plan_answer(self, action: dict[str, Any]) -> bool | None:
-        """After a failed start only the plans since then count; None while nothing runs: that is start_failed, not two problems."""
-        if self._start_failed_at is not None and not (self.started and self._planned_since(action, self._start_failed_at)):
-            return None
-        return self._plan_failed(action)
+        """None after a start that failed so early that nothing runs: that is start_failed, not two problems."""
+        return None if self._start_failed_at is not None and not self.started else self._plan_failed(action)
 
-    def _judge_failed_start(self, plan_failed: bool | None, now: float) -> None:
-        """A start that failed but goes on is over with the first plan that gets through."""
-        if self._start_failed_at is not None and plan_failed is False:
+    def _judge_failed_start(self, plan_failed: bool | None, action: dict[str, Any], now: float) -> None:
+        """A start that failed but goes on is over with the first plan since then that gets through."""
+        if self._start_failed_at is not None and plan_failed is False and self._planned_since(action, self._start_failed_at):
             self._start_failed_at = None
             self.problems.report("start_failed", False, now)
 

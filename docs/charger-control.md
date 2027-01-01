@@ -105,8 +105,12 @@ The waits:
 | Wait before starting the car | 0 s | Car blueprint: fixed time before **Start charging in the car**, so the charger's own automation has had time. If the car got a command before, the longer of this and *Wait between car commands* is used. |
 | Wait for the charger to be ready | on | Car blueprint: before **Start charging in the car**, wait (at most 30 s) while the status of the charger the car is on (read from the car's *Charger action*) is one of **States that mean the charger is not ready** (default `awaiting_start`, `disconnected`, `off`), e.g. until the Easee cloud has applied the current. A car told to charge before the charger gives power may give up. Without a charger status entity in CJP it does nothing. |
 
-The automation carries out one decision at a time, so while a wait or check runs, a new decision (e.g. stop)
-waits for it – about a minute at most with the defaults. If one action fails (e.g. the charger's cloud doesn't answer), the
+The automation carries out one decision at a time, so a new decision waits for the one before. A decision that gives less current
+or a stop does not wait for the 30 s checks: they end at once, so the main fuse is protected quickly. Nor does it wait for
+*Wait before starting the car*. Less current for the car waits until the charger is ready (at most 30 s), when that wait is on: the
+charger gives no power before. It still waits for the pauses between commands that you set, and for the 60 s after a restart (which only
+runs when the charger did not charge). Every command uses the lowest of its own decision and the newest one, so an older, higher current
+is never sent after a cut, and nothing is started after a stop. A higher current waits for the check, about 30 s. If one action fails (e.g. the charger's cloud doesn't answer), the
 error is logged and the remaining actions still run.
 
 The automation runs **once per change** of the decision (the `decision` attribute), however much changed:

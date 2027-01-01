@@ -66,6 +66,7 @@ from .const import (
     SITE_HOURS_AHEAD,
     StateSet,
 )
+from .engine.energy.grid_power_watch import GridPowerWatch
 from .engine.energy.phase_meter_watch import EVAL_AFTER_S, NOT_SEEN, SEEN, PhaseMeterWatch
 from .management.value_checks import number_text
 from .utils.battmind import BATTMIND_DOMAIN, battmind_site, battmind_site_entry
@@ -109,6 +110,8 @@ ISSUE_PHASE_UNITS = "site_phase_units"
 # the repair for a main fuse that the house and the cars exceed for hours (the house forecast's hourly means, fuse_over_lines).
 # A warning only: the overload check protects the fuse, the repair points at its setting or at the phase sensors
 ISSUE_FUSE_EXCEEDED = "site_fuse_exceeded"
+# the phase sensors show clearly less than the sensor of the total grid power (_check_grid_power)
+ISSUE_GRID_POWER = "site_phases_below_grid_power"
 FUSE_OVER_FACTOR = 1.25  # an hourly mean above this times the raw main fuse counts as over it
 FUSE_OVER_HOURS = 3  # this many such hours in the forecast's days raise the repair
 FUSE_MIN_HOURS = 24  # hours of data per phase before a positive answer (the repair goes)
@@ -153,6 +156,10 @@ def fuse_issue_id(entry_id: str) -> str:
 # (the house is counted too low). EXTRA: the option says they do not, but they show its steps (the house is counted too high)
 ISSUE_PHASE_METER_MISSING = "phase_meter_charger_missing"
 ISSUE_PHASE_METER_EXTRA = "phase_meter_charger_extra"
+
+
+def grid_power_issue_id(entry_id: str) -> str:
+    return f"{entry_id}_{ISSUE_GRID_POWER}"
 
 
 def phase_meter_issue_id(entry_id: str, issue: str) -> str:
@@ -288,6 +295,8 @@ class CJPSite:
         self.house_forecast: dict[int, list[float]] = {}  # hour of day -> grid phases
         self.house_now: list[float] = [0.0, 0.0, 0.0]
         self._last_house: list[float] = [0.0, 0.0, 0.0]  # the last house current measured by the phase sensors
+        # what a phase showed last while another phase's sensor gave nothing: counts if its own sensor then goes too
+        self._last_partly: list[float] = [0.0, 0.0, 0.0]
         self._house_measured = False  # whether _last_house is a measurement (not the start value)
         self._house_sure = False  # and no car's draw that the phase sensors may not show yet is in question in it any more
         self._was_metered = False  # the phase sensors measured at the last phase event
@@ -316,6 +325,7 @@ class CJPSite:
         self._power_unsub = None
         # the phase meter check: samples of the chargers, the phase sensors and the other loads, and the step judgements
         self._meter_watch = PhaseMeterWatch()
+        self._grid_power = GridPowerWatch()
         self._meter_unsub = None
         self._meter_timer = None
         self._meter_issues: dict[str, str | None] = {}  # car entry id -> the repair raised for it (None: none)
@@ -421,6 +431,7 @@ class CJPSite:
                 # no phase sensors (any more): nothing to judge, a positive answer
                 self._set_phase_units_issue(())
                 self._set_fuse_issue(())
+            self._clear_old_grid_power_issue()
             self.link_battmind_device()  # also information; after the start of Home Assistant BattMind's device exists
         finally:
             # Cars starting on the same homeassistant_started event must not
@@ -629,6 +640,19 @@ class CJPSite:
             return abs(value) * va_factor / voltage
         return abs(value)
 
+    def _phase_readings(self) -> list[float | None]:
+        """Each phase sensor by itself: a sensor that gives nothing takes only its own phase with it (_measured needs all of them).
+
+        None for all without the three of them set (the fuse is the cars' budget then) and while islanded (_measured)."""
+        if not self.has_phase_sensors or self.islanded():
+            return [None, None, None]
+        voltage = float(self.config.get("voltage") or 230.0)
+        values: list[float | None] = []
+        for entity_id in self.phase_entities:
+            state = self.hass.states.get(entity_id) if entity_id else None
+            values.append(self._amps(entity_id, voltage) if state is not None and self._fresh(state) else None)
+        return values
+
     def _measured(self) -> list[float] | None:
         """The phase sensors now; None when one has no number or has not reported within STALE_SECONDS (a meter that hangs
         at a low value would free current, and hide an overload).
@@ -636,14 +660,8 @@ class CJPSite:
         None while islanded: the phase sensors are on the grid side, they show nothing of what the house and the cars draw from
         the system without the grid (a valid 0 A would hide the cars' draw). The chargers' power sensors are then the measurement,
         as without phase sensors (the house counts 0 A: the island limit is what the cars may draw, see _house)."""
-        if self.islanded():
-            return None
-        voltage = float(self.config.get("voltage") or 230.0)
-        values = []
-        for entity_id in self.phase_entities:
-            state = self.hass.states.get(entity_id) if entity_id else None
-            values.append(self._amps(entity_id, voltage) if state is not None and self._fresh(state) else None)
-        return None if any(value is None for value in values) else values
+        readings = self._phase_readings()
+        return None if any(value is None for value in readings) else readings
 
     def _car_draw(self, coordinator: CJPCoordinator, fallback: list[float] | None = None) -> list[float]:
         """What the car draws now per grid phase (from its charger power sensor, with phase sensors).
@@ -692,6 +710,21 @@ class CJPSite:
             return [0.0, 0.0, 0.0]
         return list(self._last_house) if self._house_measured else list(self.plan_fuse())
 
+    def _house_estimate(self) -> list[float]:
+        """House current per grid phase while a phase sensor gives nothing (the rule is in _house)."""
+        forecast = self.house_forecast.get(dt_util.now().hour)
+        if forecast is None and self.house_forecast:
+            forecast = [max(hour[i] for hour in self.house_forecast.values()) for i in range(3)]
+        if forecast is None and not self._house_measured:
+            return list(self.fuse())
+        partly = [seen if value is None else 0.0 for value, seen in zip(self._phase_readings(), self._last_partly)]
+        return [max(values) for values in zip(self._last_house, partly, forecast or [0.0, 0.0, 0.0])]
+
+    def _keep_partly(self, readings: list[float | None]) -> None:
+        """Keep the house on the phases that are measured while another phase's sensor gives nothing (_house_estimate)."""
+        most = self._meter_less_cars([value or 0.0 for value in readings], careful=True)
+        self._last_partly = [last if value is None else high for value, last, high in zip(readings, self._last_partly, most)]
+
     def _house(self) -> list[float]:
         """House current per grid phase now, without the cars.
 
@@ -702,23 +735,23 @@ class CJPSite:
         not reported within STALE_SECONDS) the house is not 0 A but the higher of its last measured value and the hour's
         forecast (the highest hour of the forecast when this hour has none), per phase: a missing measurement must not
         free the house's current. Without any of them (after a start, before the meter reported) the house counts as the
-        whole budget: no current for the cars until the meter reports (user choice)."""
+        whole budget: no current for the cars until the meter reports (user choice). While only some of the
+        sensors give nothing, a phase that is measured counts with the higher of what it shows and that estimate."""
         if not self.has_phase_sensors or self.islanded():
             return [0.0, 0.0, 0.0]
-        measured = self._measured()
-        if measured is None:
-            forecast = self.house_forecast.get(dt_util.now().hour)
-            if forecast is None and self.house_forecast:
-                forecast = [max(hour[i] for hour in self.house_forecast.values()) for i in range(3)]
-            if forecast is None and not self._house_measured:
-                return list(self.fuse())
-            return [max(last, hour) for last, hour in zip(self._last_house, forecast or [0.0, 0.0, 0.0])]
+        measured = self._phase_readings()
+        if any(value is None for value in measured):
+            estimate = self._house_estimate()
+            self._keep_partly(measured)
+            seen = self._meter_less_cars([value or 0.0 for value in measured])
+            return [guess if value is None else max(guess, now) for value, guess, now in zip(measured, estimate, seen)]
         house, most = self._meter_less_cars(measured), self._meter_less_cars(measured, careful=True)
         # a car's draw that the phase sensors may not show yet makes the house look smaller than it is: what is kept for a meter that
         # stops (and shown) stays what it was, as far as both allow
         self._last_house = [min(max(last, low), high) for last, low, high in zip(self._last_house, house, most)] if self._house_measured else most
         self._house_sure = self._house_sure or house == most
         self._house_measured = True
+        self._last_partly = [0.0, 0.0, 0.0]
         return house
 
     def _meter_less_cars(self, measured: list[float], careful: bool = False) -> list[float]:
@@ -1337,12 +1370,12 @@ class CJPSite:
         budget = live
         live = [max(a - h, 0.0) for a, h in zip(budget, house)]
         self._kept_back.pop(entry_id, None)
+        # what the car has already (a car not calculated since the start has what it draws)
+        has = self.requests.get(entry_id) or (self._draws[entry_id][-1][1] if entry_id in self._draws else [0.0, 0.0, 0.0])
         if metered and (measured := self._measured()) is not None:
             # a start or a raise gets no more than there is room for whichever sensor is ahead of the other: what a car began to draw
             # and the phase sensors may not show yet is not taken off them. Nor what a car ahead was just given and doesn't draw
-            # yet. What the car has already is not cut by either, only by what the phase sensors show and the cars ahead draw (a car
-            # not calculated since the start has what it draws)
-            has = self.requests.get(entry_id) or (self._draws[entry_id][-1][1] if entry_id in self._draws else [0.0, 0.0, 0.0])
+            # yet. What the car has already is not cut by either, only by what the phase sensors show and the cars ahead draw
             most = [a - h for a, h in zip(budget, self._meter_less_cars(measured, careful=True))]
             shown = [min(a, max(b, given, 0.0)) for a, b, given in zip(live, most, has)]
             careful = [min(a, max(b - held, given, 0.0)) for a, b, held, given in zip(live, most, just_given, has)]
@@ -1352,6 +1385,14 @@ class CJPSite:
             if unshown or given_until is not None:
                 self._kept_back[entry_id] = (unshown, given_until)
             live = careful
+        elif (readings := self._phase_readings()) != [None, None, None]:
+            # one phase sensor gives nothing: on the others a raise still waits until they show what the cars began to draw (the cars
+            # ahead count with at least what they were given here, _ahead_draw)
+            house_most = self._meter_less_cars([value or 0.0 for value in readings], careful=True)
+            live = [
+                room if value is None else min(room, max(total - house_now, given, 0.0))
+                for value, room, total, house_now, given in zip(readings, live, budget, house_most, has)
+            ]
         self.available_now[entry_id] = live
         hour_capacity = {}
         start = now.replace(minute=0, second=0, microsecond=0)
@@ -1501,6 +1542,52 @@ class CJPSite:
     @callback
     def _tick(self, _now: datetime.datetime) -> None:
         async_dispatcher_send(self.hass, SIGNAL_SITE_UPDATE)
+        self._check_grid_power()
+
+    @callback
+    def _check_grid_power(self) -> None:
+        """The phase sensors against the sensor of the total grid power (engine/energy/grid_power_watch.py). Information only."""
+        entity_id = self.config.get("grid_power_entity_id") or ""
+        if not entity_id or not self.has_phase_sensors or (measured := self._measured()) is None:
+            return
+        state = self.hass.states.get(entity_id)
+        if state is None or not self._fresh(state) or (total := self._signed_watt(entity_id)) is None:
+            return
+        if not self._grid_power.sample(total, sum(measured) * self._voltage()):
+            return
+        issue_id = grid_power_issue_id(self.entry.entry_id)
+        if not self._grid_power.verdict:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        existing = ir.async_get(self.hass).async_get_issue(DOMAIN, issue_id)
+        if existing is not None and existing.active:
+            return  # it shows already, with the numbers it was raised for
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            config_entry_id=self.entry.entry_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_GRID_POWER,
+            translation_placeholders={
+                "entity": entity_id,
+                "entities": ", ".join(self.phase_entities),
+                "total": str(round(self._grid_power.total)),
+                "phases": str(round(self._grid_power.phases)),
+            },
+        )
+
+    def _clear_old_grid_power_issue(self) -> None:
+        """At the start: the repair goes when it is about other sensors than the ones that are set now."""
+        issue_id = grid_power_issue_id(self.entry.entry_id)
+        issue = ir.async_get(self.hass).async_get_issue(DOMAIN, issue_id)
+        entity_id = self.config.get("grid_power_entity_id") or ""
+        if issue is None or (entity_id and self.has_phase_sensors and not issue.active):
+            return  # (from before a restart: its sensors are not known, and it is not shown until it is raised again)
+        about = issue.translation_placeholders or {}
+        if not self.has_phase_sensors or (about.get("entity"), about.get("entities")) != (entity_id, ", ".join(self.phase_entities)):
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     @callback
     def _grid_changed(self, _event: Event) -> None:
@@ -1658,7 +1745,17 @@ class CJPSite:
             self._limit_on_overload(measured)
         else:
             # the house too, when phase sensors are configured but measure nothing now (_house)
-            self._limit_on_overload([car + house for car, house in zip(self._cars_draw(), self._house())])
+            readings = self._phase_readings()
+            partly = readings != [None, None, None]
+            if partly:
+                self._keep_partly(readings)
+            load = [car + house for car, house in zip(self._cars_draw(), self._house_estimate() if partly else self._house())]
+            if partly:
+                # one phase sensor gives nothing: the others still show what their phase carries, if that is more than the estimate
+                outside = self._outside_members()
+                extra = self._cars_draw(outside) if outside else [0.0, 0.0, 0.0]
+                load = [guess if value is None else max(guess, value + more) for value, guess, more in zip(readings, load, extra)]
+            self._limit_on_overload(load)
 
     def _schedule_overload_recheck(self) -> None:
         """Check again once the throttle has passed: a sensor that doesn't change again sends no new event."""

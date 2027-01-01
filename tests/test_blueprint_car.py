@@ -287,6 +287,106 @@ async def test_the_start_is_sent_once_more_when_the_charger_does_not_give_power(
     assert calls == ["car_start", "car_start"]
 
 
+@pytest.mark.parametrize("cut", ["amps", "stop"])
+async def test_less_current_does_not_wait_for_the_check(hass: HomeAssistant, calls: list[str], cut: str) -> None:
+    hass.states.async_set(FIRST_STATUS, "ready_to_charge")
+    hass.states.async_set(FIRST_POWER, "0", {"unit_of_measurement": "W"})
+    _set_action(hass, "stop")
+    await _setup(hass, check_charging=True, car_amps_actions=[{"action": "test.car_amps"}])
+    _set_action(hass, "charge")
+    await _run_loop(hass)
+    calls.clear()
+    _set_action(hass, *(("charge", [6, 0, 0]) if cut == "amps" else ("stop",)))
+    await _run_loop(hass)
+    assert calls == (["car_amps"] if cut == "amps" else ["car_stop"])
+
+
+def _record(hass: HomeAssistant, calls: list[str]) -> list[dict[str, Any]]:
+    """The car's current as "amps <A>" in calls."""
+    hass.services.async_register("test", "set", lambda call: calls.append(f"amps {call.data['amps']}"))
+    return [{"action": "test.set", "data": {"amps": "{{ max_phase }}"}}]
+
+
+async def test_less_current_does_not_start_the_car_before_the_charger_is_ready(hass: HomeAssistant, calls: list[str]) -> None:
+    hass.states.async_set(FIRST_STATUS, "awaiting_start")
+    _set_action(hass, "stop")
+    await _setup(hass, car_amps_actions=_record(hass, calls))
+    calls.clear()
+    _set_action(hass, "charge", [16, 0, 0])
+    await _run_loop(hass)
+    _set_action(hass, "charge", [10, 0, 0])
+    await _run_loop(hass)
+    assert calls == ["amps 16"]
+    hass.states.async_set(FIRST_STATUS, "ready_to_charge")
+    await _run_loop(hass)
+    assert calls == ["amps 16", "amps 10", "car_start", "amps 10"]
+
+
+@pytest.mark.parametrize("newest", ["charge", "stop"])
+async def test_less_current_does_not_wait_for_the_time_before_the_start(hass: HomeAssistant, calls: list[str], newest: str) -> None:
+    hass.states.async_set(FIRST_STATUS, "ready_to_charge")
+    _set_action(hass, "stop")
+    await _setup(hass, car_amps_actions=_record(hass, calls), car_start_delay=2)
+    calls.clear()
+    _set_action(hass, "charge", [16, 0, 0])
+    await _run_loop(hass)
+    _set_action(hass, *(("charge", [10, 0, 0]) if newest == "charge" else ("stop",)))
+    await _run_loop(hass)
+    assert calls == ["amps 16", "amps 10" if newest == "charge" else "car_stop"]
+    await asyncio.sleep(2.2)
+    await hass.async_block_till_done()
+    assert calls[2:] == (["car_start", "amps 10"] if newest == "charge" else [])
+
+
+async def test_two_cuts_do_not_shorten_the_time_before_the_start(hass: HomeAssistant, calls: list[str]) -> None:
+    hass.states.async_set(FIRST_STATUS, "ready_to_charge")
+    _set_action(hass, "stop")
+    await _setup(hass, car_amps_actions=_record(hass, calls), car_start_delay=2)
+    calls.clear()
+    for amps in (16, 12, 8):
+        _set_action(hass, "charge", [amps, 0, 0])
+        await _run_loop(hass)
+    assert calls == ["amps 16", "amps 12", "amps 8"]
+    await asyncio.sleep(2.2)
+    await hass.async_block_till_done()
+    assert calls[3:] == ["car_start", "amps 8", "amps 8"]
+
+
+@pytest.mark.parametrize("back", ["stop", None])
+async def test_the_fail_safe_does_not_start_the_car_after_a_stop(hass: HomeAssistant, calls: list[str], tmp_path: Path, back: str | None) -> None:
+    """The planner comes back with a stop while the fail-safe waits to start the car; without it the start is repeated."""
+    _short_checks(tmp_path)
+    hass.states.async_set(CAR_STATUS, "connected")
+    _set_action(hass, "stop", updated=dt_util.now() - datetime.timedelta(hours=1))
+    await _setup(
+        hass, charger_status=[CAR_STATUS], check_charging=True, fail_safe_car=True, car_start_delay=1, car_amps_actions=_record(hass, calls)
+    )
+    calls.clear()
+    async_fire_time_changed(hass, (dt_util.utcnow() + datetime.timedelta(hours=1)).replace(minute=0, second=0, microsecond=0))
+    await _run_loop(hass)
+    assert len(calls) == 1 and calls[0].startswith("amps ")
+    if back:
+        _set_action(hass, "stop", stop_request=1)
+    await asyncio.sleep(2.5)
+    await hass.async_block_till_done()
+    assert calls.count("car_start") == (0 if back else 2)
+    assert "amps 0" not in calls
+    assert ("car_stop" in calls) is bool(back)
+
+
+async def test_a_car_that_waits_for_its_charger_is_not_started_after_a_stop(hass: HomeAssistant, calls: list[str]) -> None:
+    hass.states.async_set(FIRST_STATUS, "awaiting_start")
+    _set_action(hass, "stop")
+    await _setup(hass)
+    calls.clear()
+    _set_action(hass, "charge")
+    await _run_loop(hass)
+    assert "car_start" not in calls
+    _set_action(hass, "stop")
+    await _run_loop(hass)
+    assert "car_start" not in calls and "car_stop" in calls
+
+
 async def test_the_start_is_not_repeated_while_the_charger_gives_power(hass: HomeAssistant, calls: list[str], tmp_path: Path) -> None:
     _short_checks(tmp_path)
     hass.states.async_set(FIRST_STATUS, "ready_to_charge")

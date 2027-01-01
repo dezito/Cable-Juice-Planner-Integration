@@ -716,6 +716,7 @@
           "phase_l1_entity_id": "Corrente/potenza L1",
           "phase_l2_entity_id": "Corrente/potenza L2",
           "phase_l3_entity_id": "Corrente/potenza L3",
+          "grid_power_entity_id": "Potenza totale di rete",
           "urgent_trip_hours": "Viaggio imminente",
           "grid_available_entity_id": "Rete disponibile (funzionamento in isola)",
           "offgrid_limit": "Limite in isola"
@@ -729,6 +730,7 @@
           "phase_l1_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l2_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l3_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
+          "grid_power_entity_id": "Facoltativo: la potenza totale (W, kW …) al contatore principale, positiva quando la casa preleva dalla rete. Serve solo a controllare i sensori di fase: una riparazione avvisa quando mostrano nettamente meno di questo sensore. Servono tutti e tre i sensori di fase e nessuna corrente viene modificata.",
           "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto.",
           "grid_available_entity_id": "Facoltativo: un sensore binario attivo quando la rete c’è e disattivo quando manca (un sensore template può invertire un sensore di guasto o fuori rete). Solo uno spegnimento esplicito conta come funzionamento in isola: non disponibile o sconosciuto non cambia nulla.",
           "offgrid_limit": "La corrente massima per fase (A) che le auto possono assorbire quando la rete manca: ciò che può dare l’uscita di backup dell’inverter, meno ciò che la casa stessa richiede. Mentre il sensore di rete disponibile è disattivo, le auto possono assorbire al massimo questo valore quando è più basso del fusibile principale, meno il margine. La casa non viene misurata in quel momento (i sensori di fase sono dal lato rete), quindi non viene sottratta di nuovo. 0 = nessun limite in isola. Il piano per le ore successive non cambia, cambia solo ciò che le auto assorbono ora. Usato da tutto l’allacciamento alla rete."
@@ -746,6 +748,7 @@
           "phase_l1_entity_id": "Corrente/potenza L1",
           "phase_l2_entity_id": "Corrente/potenza L2",
           "phase_l3_entity_id": "Corrente/potenza L3",
+          "grid_power_entity_id": "Potenza totale di rete",
           "urgent_trip_hours": "Viaggio imminente",
           "grid_available_entity_id": "Rete disponibile (funzionamento in isola)",
           "offgrid_limit": "Limite in isola"
@@ -759,6 +762,7 @@
           "phase_l1_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l2_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l3_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
+          "grid_power_entity_id": "Facoltativo: la potenza totale (W, kW …) al contatore principale, positiva quando la casa preleva dalla rete. Serve solo a controllare i sensori di fase: una riparazione avvisa quando mostrano nettamente meno di questo sensore. Servono tutti e tre i sensori di fase e nessuna corrente viene modificata.",
           "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto.",
           "grid_available_entity_id": "Facoltativo: un sensore binario attivo quando la rete c’è e disattivo quando manca (un sensore template può invertire un sensore di guasto o fuori rete). Solo uno spegnimento esplicito conta come funzionamento in isola: non disponibile o sconosciuto non cambia nulla.",
           "offgrid_limit": "La corrente massima per fase (A) che le auto possono assorbire quando la rete manca: ciò che può dare l’uscita di backup dell’inverter, meno ciò che la casa stessa richiede. Mentre il sensore di rete disponibile è disattivo, le auto possono assorbire al massimo questo valore quando è più basso del fusibile principale, meno il margine. La casa non viene misurata in quel momento (i sensori di fase sono dal lato rete), quindi non viene sottratta di nuovo. 0 = nessun limite in isola. Il piano per le ore successive non cambia, cambia solo ciò che le auto assorbono ora. Usato da tutto l’allacciamento alla rete."
@@ -768,10 +772,12 @@
         "title": "Collegamento alla rete condiviso",
         "description": "Il **Fusibile principale** di BattMind protegge il fusibile principale, quindi questo allacciamento alla rete usa i suoi fusibili, margine, tensione e sensori di fase. Cambiali nelle impostazioni del Fusibile principale di BattMind. Questo allacciamento alla rete mantiene valori propri per essi, anche quando sono nascosti qui, e li usa di nuovo quando il Fusibile principale di BattMind è disattivato, eliminato o non protegge più il fusibile principale. Un allacciamento alla rete aggiunto mentre BattMind protegge il fusibile principale prende come propri i valori di BattMind di quel momento.",
         "data": {
-          "urgent_trip_hours": "Viaggio imminente"
+          "urgent_trip_hours": "Viaggio imminente",
+          "grid_power_entity_id": "Potenza totale di rete"
         },
         "data_description": {
-          "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto."
+          "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto.",
+          "grid_power_entity_id": "Facoltativo: la potenza totale (W, kW …) al contatore principale, positiva quando la casa preleva dalla rete. Serve solo a controllare i sensori di fase: una riparazione avvisa quando mostrano nettamente meno di questo sensore. Servono tutti e tre i sensori di fase e nessuna corrente viene modificata."
         }
       },
       "import_legacy": {
@@ -1610,6 +1616,7 @@
           "phase_l1_entity_id": "Corrente/potenza L1",
           "phase_l2_entity_id": "Corrente/potenza L2",
           "phase_l3_entity_id": "Corrente/potenza L3",
+          "grid_power_entity_id": "Potenza totale di rete",
           "urgent_trip_hours": "Viaggio imminente",
           "grid_available_entity_id": "Rete disponibile (funzionamento in isola)",
           "offgrid_limit": "Limite in isola"
@@ -1623,6 +1630,7 @@
           "phase_l1_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l2_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l3_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
+          "grid_power_entity_id": "Facoltativo: la potenza totale (W, kW …) al contatore principale, positiva quando la casa preleva dalla rete. Serve solo a controllare i sensori di fase: una riparazione avvisa quando mostrano nettamente meno di questo sensore. Servono tutti e tre i sensori di fase e nessuna corrente viene modificata.",
           "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto.",
           "grid_available_entity_id": "Facoltativo: un sensore binario attivo quando la rete c’è e disattivo quando manca (un sensore template può invertire un sensore di guasto o fuori rete). Solo uno spegnimento esplicito conta come funzionamento in isola: non disponibile o sconosciuto non cambia nulla.",
           "offgrid_limit": "La corrente massima per fase (A) che le auto possono assorbire quando la rete manca: ciò che può dare l’uscita di backup dell’inverter, meno ciò che la casa stessa richiede. Mentre il sensore di rete disponibile è disattivo, le auto possono assorbire al massimo questo valore quando è più basso del fusibile principale, meno il margine. La casa non viene misurata in quel momento (i sensori di fase sono dal lato rete), quindi non viene sottratta di nuovo. 0 = nessun limite in isola. Il piano per le ore successive non cambia, cambia solo ciò che le auto assorbono ora. Usato da tutto l’allacciamento alla rete."
@@ -1640,6 +1648,7 @@
           "phase_l1_entity_id": "Corrente/potenza L1",
           "phase_l2_entity_id": "Corrente/potenza L2",
           "phase_l3_entity_id": "Corrente/potenza L3",
+          "grid_power_entity_id": "Potenza totale di rete",
           "urgent_trip_hours": "Viaggio imminente",
           "grid_available_entity_id": "Rete disponibile (funzionamento in isola)",
           "offgrid_limit": "Limite in isola"
@@ -1653,6 +1662,7 @@
           "phase_l1_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l2_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
           "phase_l3_entity_id": "Facoltativo: corrente misurata (A o mA), potenza (W, kW, mW, MW o GW) o potenza apparente (VA, kVA o mVA) per fase di tutta la casa (ad es. un contatore HAN/P1). Un sensore in unità di energia (Wh, kWh) o di potenza reattiva (var, kvar) non può essere usato: non mostra la corrente in questo momento. Con tutti e tre il consumo della casa viene sottratto. Senza di essi il fusibile è un budget fisso per le auto, e il sensore di potenza di ricarica di ogni auto mostra quanto assorbe davvero. In entrambi i casi una fase sovraccarica limita subito l’ultima auto.",
+          "grid_power_entity_id": "Facoltativo: la potenza totale (W, kW …) al contatore principale, positiva quando la casa preleva dalla rete. Serve solo a controllare i sensori di fase: una riparazione avvisa quando mostrano nettamente meno di questo sensore. Servono tutti e tre i sensori di fase e nessuna corrente viene modificata.",
           "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto.",
           "grid_available_entity_id": "Facoltativo: un sensore binario attivo quando la rete c’è e disattivo quando manca (un sensore template può invertire un sensore di guasto o fuori rete). Solo uno spegnimento esplicito conta come funzionamento in isola: non disponibile o sconosciuto non cambia nulla.",
           "offgrid_limit": "La corrente massima per fase (A) che le auto possono assorbire quando la rete manca: ciò che può dare l’uscita di backup dell’inverter, meno ciò che la casa stessa richiede. Mentre il sensore di rete disponibile è disattivo, le auto possono assorbire al massimo questo valore quando è più basso del fusibile principale, meno il margine. La casa non viene misurata in quel momento (i sensori di fase sono dal lato rete), quindi non viene sottratta di nuovo. 0 = nessun limite in isola. Il piano per le ore successive non cambia, cambia solo ciò che le auto assorbono ora. Usato da tutto l’allacciamento alla rete."
@@ -1662,10 +1672,12 @@
         "title": "Collegamento alla rete condiviso",
         "description": "Il **Fusibile principale** di BattMind protegge il fusibile principale, quindi questo allacciamento alla rete usa i suoi fusibili, margine, tensione e sensori di fase. Cambiali nelle impostazioni del Fusibile principale di BattMind. Questo allacciamento alla rete mantiene valori propri per essi, anche quando sono nascosti qui, e li usa di nuovo quando il Fusibile principale di BattMind è disattivato, eliminato o non protegge più il fusibile principale. Un allacciamento alla rete aggiunto mentre BattMind protegge il fusibile principale prende come propri i valori di BattMind di quel momento.",
         "data": {
-          "urgent_trip_hours": "Viaggio imminente"
+          "urgent_trip_hours": "Viaggio imminente",
+          "grid_power_entity_id": "Potenza totale di rete"
         },
         "data_description": {
-          "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto."
+          "urgent_trip_hours": "Un viaggio pianificato entro così tante ore dà precedenza all’auto.",
+          "grid_power_entity_id": "Facoltativo: la potenza totale (W, kW …) al contatore principale, positiva quando la casa preleva dalla rete. Serve solo a controllare i sensori di fase: una riparazione avvisa quando mostrano nettamente meno di questo sensore. Servono tutti e tre i sensori di fase e nessuna corrente viene modificata."
         }
       },
       "backup": {
@@ -2786,6 +2798,10 @@
     "site_fuse_exceeded": {
       "title": "Casa e auto assorbono più del fusibile principale (bilanciamento del carico)",
       "description": "Negli ultimi {days} giorni la corrente media oraria su queste fasi è stata sopra {factor} volte il fusibile principale per {hours} ore o più. Ogni riga mostra la fase, il suo fusibile principale → la corrente media oraria più alta (ore sopra il limite > il limite, che è il fusibile principale moltiplicato per {factor}):\n{phases}\n\nUn fusibile di quella misura difficilmente regge una corrente del genere per un’ora. Quindi o il fusibile principale nella pagina dell’allacciamento alla rete condiviso è impostato troppo basso (le auto ricevono allora meno corrente di quella possibile), oppure un caricatore che i sensori di fase misurano è impostato come esterno a loro (*I sensori di fase includono il caricatore di questa auto* disattivato), quindi il suo assorbimento viene contato due volte, oppure un sensore di fase misura altro: fasi nell’ordine sbagliato, un sensore che non è la fase di rete, o un’unità sbagliata. Controlla la dimensione del fusibile e i sensori di fase. Se il fusibile è davvero così grande e i valori sono corretti, scegli **Ignora** su questa riparazione.\n\nMentre il Fusibile principale di BattMind protegge il fusibile principale, il fusibile principale e i sensori di fase sono quelli del Fusibile principale di BattMind: controllali nelle sue impostazioni invece che nella pagina dell’allacciamento alla rete condiviso.\n\nQuesta riparazione sparisce da sola quando la previsione successiva non la trova più: dopo aver corretto il fusibile, al più tardi quando queste ore sono fuori dagli ultimi {days} giorni."
+    },
+    "site_phases_below_grid_power": {
+      "title": "I sensori di fase mostrano meno della potenza totale di rete (bilanciamento del carico)",
+      "description": "Negli ultimi 10 minuti controllati i sensori di fase hanno mostrato insieme in media {phases} W, mentre la potenza totale di rete, {entity}, mostrava {total} W. Sensori di fase:\n{entities}\n\nLe fasi non possono mai portare meno del totale, quindi qualcosa non viene misurato. Il bilanciamento del carico crede allora che sotto il fusibile principale ci sia più margine di quello reale, e le auto possono ricevere troppa corrente.\n\nControlla nella pagina del collegamento alla rete condiviso che ogni fase abbia il proprio sensore, che nessuno sia usato due volte e che l’unità e la tensione di rete siano corrette. Controlla anche che {entity} misuri la stessa casa e nient’altro.\n\nMentre il fusibile principale di BattMind lo protegge, i sensori di fase sono i suoi: controllali nelle sue impostazioni.\n\nÈ solo un avviso e non limita nulla. La riparazione sparisce da sola quando i sensori concordano per mezz’ora con almeno 1 kW dalla rete."
     },
     "site_share_unknown": {
       "title": "Il bilanciamento del carico non riesce a calcolare la corrente per l’auto ({prefix})",

@@ -716,6 +716,7 @@
           "phase_l1_entity_id": "Ström/effekt L1",
           "phase_l2_entity_id": "Ström/effekt L2",
           "phase_l3_entity_id": "Ström/effekt L3",
+          "grid_power_entity_id": "Total näteffekt",
           "urgent_trip_hours": "Resa snart",
           "grid_available_entity_id": "Elnät tillgängligt (ö-drift)",
           "offgrid_limit": "Gräns vid ö-drift"
@@ -729,6 +730,7 @@
           "phase_l1_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l2_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l3_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
+          "grid_power_entity_id": "Valfritt: den totala effekten (W, kW …) vid huvudmätaren, positiv när huset tar från nätet. Den används bara för att kontrollera fassensorerna: en reparation säger till när de visar klart mindre än den här sensorn. Det kräver alla tre fassensorerna och ändrar ingen ström.",
           "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur.",
           "grid_available_entity_id": "Valfritt: en binär sensor som är på när nätet finns och av när det är borta (en mallsensor kan vända en fel- eller ö-driftssensor). Endast ett uttryckligt av räknas som ö-drift: otillgänglig eller okänd ändrar ingenting.",
           "offgrid_limit": "Högsta ström per fas (A) som bilarna får dra medan nätet är borta: vad växelriktarens reservutgång kan ge, minus vad huset själv behöver. Medan sensorn för tillgängligt nät är av får bilarna dra högst detta när det är lägre än huvudsäkringen, minus marginalen. Huset mäts då inte (fassensorerna sitter på nätsidan), så det dras inte av igen. 0 = ingen ö-driftsgräns. Planen för de kommande timmarna ändras inte, bara vad bilarna drar nu. Används av hela elanslutningen."
@@ -746,6 +748,7 @@
           "phase_l1_entity_id": "Ström/effekt L1",
           "phase_l2_entity_id": "Ström/effekt L2",
           "phase_l3_entity_id": "Ström/effekt L3",
+          "grid_power_entity_id": "Total näteffekt",
           "urgent_trip_hours": "Resa snart",
           "grid_available_entity_id": "Elnät tillgängligt (ö-drift)",
           "offgrid_limit": "Gräns vid ö-drift"
@@ -759,6 +762,7 @@
           "phase_l1_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l2_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l3_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
+          "grid_power_entity_id": "Valfritt: den totala effekten (W, kW …) vid huvudmätaren, positiv när huset tar från nätet. Den används bara för att kontrollera fassensorerna: en reparation säger till när de visar klart mindre än den här sensorn. Det kräver alla tre fassensorerna och ändrar ingen ström.",
           "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur.",
           "grid_available_entity_id": "Valfritt: en binär sensor som är på när nätet finns och av när det är borta (en mallsensor kan vända en fel- eller ö-driftssensor). Endast ett uttryckligt av räknas som ö-drift: otillgänglig eller okänd ändrar ingenting.",
           "offgrid_limit": "Högsta ström per fas (A) som bilarna får dra medan nätet är borta: vad växelriktarens reservutgång kan ge, minus vad huset själv behöver. Medan sensorn för tillgängligt nät är av får bilarna dra högst detta när det är lägre än huvudsäkringen, minus marginalen. Huset mäts då inte (fassensorerna sitter på nätsidan), så det dras inte av igen. 0 = ingen ö-driftsgräns. Planen för de kommande timmarna ändras inte, bara vad bilarna drar nu. Används av hela elanslutningen."
@@ -768,10 +772,12 @@
         "title": "Gemensam elanslutning",
         "description": "BattMinds **Huvudsäkring** skyddar huvudsäkringen, så denna elanslutning använder dess säkringar, marginal, spänning och fassensorer. Ändra dem i inställningarna för BattMinds Huvudsäkring. Denna elanslutning behåller egna värden för dem, även när de är dolda här, och använder dem igen när BattMinds Huvudsäkring är avstängd, borttagen eller inte längre skyddar huvudsäkringen. En elanslutning som läggs till medan BattMind skyddar huvudsäkringen tar BattMinds värden från just då som sina egna.",
         "data": {
-          "urgent_trip_hours": "Resa snart"
+          "urgent_trip_hours": "Resa snart",
+          "grid_power_entity_id": "Total näteffekt"
         },
         "data_description": {
-          "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur."
+          "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur.",
+          "grid_power_entity_id": "Valfritt: den totala effekten (W, kW …) vid huvudmätaren, positiv när huset tar från nätet. Den används bara för att kontrollera fassensorerna: en reparation säger till när de visar klart mindre än den här sensorn. Det kräver alla tre fassensorerna och ändrar ingen ström."
         }
       },
       "import_legacy": {
@@ -1610,6 +1616,7 @@
           "phase_l1_entity_id": "Ström/effekt L1",
           "phase_l2_entity_id": "Ström/effekt L2",
           "phase_l3_entity_id": "Ström/effekt L3",
+          "grid_power_entity_id": "Total näteffekt",
           "urgent_trip_hours": "Resa snart",
           "grid_available_entity_id": "Elnät tillgängligt (ö-drift)",
           "offgrid_limit": "Gräns vid ö-drift"
@@ -1623,6 +1630,7 @@
           "phase_l1_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l2_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l3_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
+          "grid_power_entity_id": "Valfritt: den totala effekten (W, kW …) vid huvudmätaren, positiv när huset tar från nätet. Den används bara för att kontrollera fassensorerna: en reparation säger till när de visar klart mindre än den här sensorn. Det kräver alla tre fassensorerna och ändrar ingen ström.",
           "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur.",
           "grid_available_entity_id": "Valfritt: en binär sensor som är på när nätet finns och av när det är borta (en mallsensor kan vända en fel- eller ö-driftssensor). Endast ett uttryckligt av räknas som ö-drift: otillgänglig eller okänd ändrar ingenting.",
           "offgrid_limit": "Högsta ström per fas (A) som bilarna får dra medan nätet är borta: vad växelriktarens reservutgång kan ge, minus vad huset själv behöver. Medan sensorn för tillgängligt nät är av får bilarna dra högst detta när det är lägre än huvudsäkringen, minus marginalen. Huset mäts då inte (fassensorerna sitter på nätsidan), så det dras inte av igen. 0 = ingen ö-driftsgräns. Planen för de kommande timmarna ändras inte, bara vad bilarna drar nu. Används av hela elanslutningen."
@@ -1640,6 +1648,7 @@
           "phase_l1_entity_id": "Ström/effekt L1",
           "phase_l2_entity_id": "Ström/effekt L2",
           "phase_l3_entity_id": "Ström/effekt L3",
+          "grid_power_entity_id": "Total näteffekt",
           "urgent_trip_hours": "Resa snart",
           "grid_available_entity_id": "Elnät tillgängligt (ö-drift)",
           "offgrid_limit": "Gräns vid ö-drift"
@@ -1653,6 +1662,7 @@
           "phase_l1_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l2_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
           "phase_l3_entity_id": "Valfritt: uppmätt ström (A eller mA), effekt (W, kW, mW, MW eller GW) eller skenbar effekt (VA, kVA eller mVA) per fas för hela huset (till exempel en HAN/P1-mätare). En sensor i en energienhet (Wh, kWh) eller en enhet för reaktiv effekt (var, kvar) kan inte användas: den visar inte strömmen just nu. Med alla tre dras husets förbrukning av. Utan dem är säkringen en fast budget för bilarna, och varje bils laddeffektsensor visar vad den verkligen drar. I båda fallen begränsar en överbelastad fas den sista bilen direkt.",
+          "grid_power_entity_id": "Valfritt: den totala effekten (W, kW …) vid huvudmätaren, positiv när huset tar från nätet. Den används bara för att kontrollera fassensorerna: en reparation säger till när de visar klart mindre än den här sensorn. Det kräver alla tre fassensorerna och ändrar ingen ström.",
           "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur.",
           "grid_available_entity_id": "Valfritt: en binär sensor som är på när nätet finns och av när det är borta (en mallsensor kan vända en fel- eller ö-driftssensor). Endast ett uttryckligt av räknas som ö-drift: otillgänglig eller okänd ändrar ingenting.",
           "offgrid_limit": "Högsta ström per fas (A) som bilarna får dra medan nätet är borta: vad växelriktarens reservutgång kan ge, minus vad huset själv behöver. Medan sensorn för tillgängligt nät är av får bilarna dra högst detta när det är lägre än huvudsäkringen, minus marginalen. Huset mäts då inte (fassensorerna sitter på nätsidan), så det dras inte av igen. 0 = ingen ö-driftsgräns. Planen för de kommande timmarna ändras inte, bara vad bilarna drar nu. Används av hela elanslutningen."
@@ -1662,10 +1672,12 @@
         "title": "Gemensam elanslutning",
         "description": "BattMinds **Huvudsäkring** skyddar huvudsäkringen, så denna elanslutning använder dess säkringar, marginal, spänning och fassensorer. Ändra dem i inställningarna för BattMinds Huvudsäkring. Denna elanslutning behåller egna värden för dem, även när de är dolda här, och använder dem igen när BattMinds Huvudsäkring är avstängd, borttagen eller inte längre skyddar huvudsäkringen. En elanslutning som läggs till medan BattMind skyddar huvudsäkringen tar BattMinds värden från just då som sina egna.",
         "data": {
-          "urgent_trip_hours": "Resa snart"
+          "urgent_trip_hours": "Resa snart",
+          "grid_power_entity_id": "Total näteffekt"
         },
         "data_description": {
-          "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur."
+          "urgent_trip_hours": "En planerad tur inom så här många timmar ger bilen förtur.",
+          "grid_power_entity_id": "Valfritt: den totala effekten (W, kW …) vid huvudmätaren, positiv när huset tar från nätet. Den används bara för att kontrollera fassensorerna: en reparation säger till när de visar klart mindre än den här sensorn. Det kräver alla tre fassensorerna och ändrar ingen ström."
         }
       },
       "backup": {
@@ -2786,6 +2798,10 @@
     "site_fuse_exceeded": {
       "title": "Huset och bilarna drar mer än huvudsäkringen (lastbalansering)",
       "description": "Under de senaste {days} dagarna var den timvisa medelströmmen på de här faserna över {factor} gånger huvudsäkringen i {hours} timmar eller mer. Varje rad visar fasen, dess huvudsäkring → den högsta timvisa medelströmmen (timmar över gränsen > gränsen, som är huvudsäkringen gånger {factor}):\n{phases}\n\nEn säkring av den storleken klarar sannolikt inte en sådan ström i en timme. Så antingen är huvudsäkringen på sidan för den gemensamma elanslutningen satt för lågt (bilarna får då mindre ström än de skulle kunna), eller så är en laddare som fassensorerna mäter satt som utanför dem (*Fassensorerna inkluderar denna bils laddare* avstängd), så att dess uttag räknas två gånger, eller så mäter en fassensor något annat: faser i fel ordning, en sensor som inte är nätfasen, eller fel enhet. Kontrollera säkringens storlek och fassensorerna. Om säkringen verkligen är så stor och värdena är rätta, välj **Ignorera** på den här reparationen.\n\nMedan BattMinds Huvudsäkring skyddar huvudsäkringen är huvudsäkringen och fassensorerna de i BattMinds Huvudsäkring: kontrollera dem i dess inställningar i stället för på sidan för den gemensamma elanslutningen.\n\nReparationen försvinner av sig själv när nästa prognos inte längre hittar den: efter att säkringen rättats, senast när de här timmarna ligger utanför de senaste {days} dagarna."
+    },
+    "site_phases_below_grid_power": {
+      "title": "Fassensorerna visar mindre än den totala näteffekten (lastbalansering)",
+      "description": "Under de senaste 10 minuterna som kontrollerades visade fassensorerna tillsammans i snitt {phases} W medan den totala näteffekten, {entity}, visade {total} W. Fassensorer:\n{entities}\n\nFaserna kan aldrig bära mindre än det totala, så något mäts inte. Lastbalanseringen tror då att det finns mer utrymme under huvudsäkringen än det gör, och bilarna kan få för mycket ström.\n\nKontrollera på sidan för den gemensamma elanslutningen att varje fas har sin egen sensor, att ingen används två gånger och att enheten och nätspänningen stämmer. Kontrollera också att {entity} mäter samma hus och inget mer.\n\nMedan BattMinds huvudsäkring skyddar huvudsäkringen är fassensorerna de från BattMinds huvudsäkring: kontrollera dem i dess inställningar.\n\nDetta är bara en varning och begränsar ingenting. Den försvinner av sig själv när sensorerna har stämt överens i en halvtimme med minst 1 kW från nätet."
     },
     "site_share_unknown": {
       "title": "Lastbalanseringen kan inte beräkna strömmen till bilen ({prefix})",

@@ -716,6 +716,7 @@
           "phase_l1_entity_id": "Strom/Leistung L1",
           "phase_l2_entity_id": "Strom/Leistung L2",
           "phase_l3_entity_id": "Strom/Leistung L3",
+          "grid_power_entity_id": "Gesamte Netzleistung",
           "urgent_trip_hours": "Fahrt bald",
           "grid_available_entity_id": "Netz vorhanden (Inselbetrieb)",
           "offgrid_limit": "Grenze im Inselbetrieb"
@@ -729,6 +730,7 @@
           "phase_l1_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l2_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l3_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
+          "grid_power_entity_id": "Optional: die gesamte Leistung (W, kW …) am Hauptzähler, positiv, wenn das Haus aus dem Netz bezieht. Sie dient nur zur Prüfung der Phasensensoren: Eine Reparatur meldet, wenn sie deutlich weniger als dieser Sensor zeigen. Dafür sind alle drei Phasensensoren nötig, und kein Strom wird dadurch geändert.",
           "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
           "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus gilt als Inselbetrieb: nicht verfügbar oder unbekannt ändert nichts.",
           "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor für Netz vorhanden aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt, abzüglich der Reserve. Das Haus wird dann nicht gemessen (die Phasensensoren sitzen auf der Netzseite) und deshalb nicht noch einmal abgezogen. 0 = keine Grenze im Inselbetrieb. Der Plan für die kommenden Stunden ändert sich nicht, nur was die Autos jetzt ziehen. Gilt für den ganzen Netzanschluss."
@@ -746,6 +748,7 @@
           "phase_l1_entity_id": "Strom/Leistung L1",
           "phase_l2_entity_id": "Strom/Leistung L2",
           "phase_l3_entity_id": "Strom/Leistung L3",
+          "grid_power_entity_id": "Gesamte Netzleistung",
           "urgent_trip_hours": "Fahrt bald",
           "grid_available_entity_id": "Netz vorhanden (Inselbetrieb)",
           "offgrid_limit": "Grenze im Inselbetrieb"
@@ -759,6 +762,7 @@
           "phase_l1_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l2_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l3_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
+          "grid_power_entity_id": "Optional: die gesamte Leistung (W, kW …) am Hauptzähler, positiv, wenn das Haus aus dem Netz bezieht. Sie dient nur zur Prüfung der Phasensensoren: Eine Reparatur meldet, wenn sie deutlich weniger als dieser Sensor zeigen. Dafür sind alle drei Phasensensoren nötig, und kein Strom wird dadurch geändert.",
           "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
           "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus gilt als Inselbetrieb: nicht verfügbar oder unbekannt ändert nichts.",
           "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor für Netz vorhanden aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt, abzüglich der Reserve. Das Haus wird dann nicht gemessen (die Phasensensoren sitzen auf der Netzseite) und deshalb nicht noch einmal abgezogen. 0 = keine Grenze im Inselbetrieb. Der Plan für die kommenden Stunden ändert sich nicht, nur was die Autos jetzt ziehen. Gilt für den ganzen Netzanschluss."
@@ -768,10 +772,12 @@
         "title": "Gemeinsamer Netzanschluss",
         "description": "BattMinds **Hauptsicherung** schützt die Hauptsicherung, daher verwendet dieser Netzanschluss ihre Sicherungen, Reserve, Spannung und Phasensensoren. Ändere sie in den Einstellungen von BattMinds Hauptsicherung. Der Netzanschluss behält dafür seine eigenen Werte, auch solange sie hier ausgeblendet sind, und verwendet sie wieder, wenn BattMinds Hauptsicherung deaktiviert oder gelöscht wird oder die Hauptsicherung nicht mehr schützt. Ein Netzanschluss, der hinzugefügt wird, während BattMind die Hauptsicherung schützt, übernimmt BattMinds Werte dieses Moments als seine eigenen.",
         "data": {
-          "urgent_trip_hours": "Fahrt bald"
+          "urgent_trip_hours": "Fahrt bald",
+          "grid_power_entity_id": "Gesamte Netzleistung"
         },
         "data_description": {
-          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang."
+          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
+          "grid_power_entity_id": "Optional: die gesamte Leistung (W, kW …) am Hauptzähler, positiv, wenn das Haus aus dem Netz bezieht. Sie dient nur zur Prüfung der Phasensensoren: Eine Reparatur meldet, wenn sie deutlich weniger als dieser Sensor zeigen. Dafür sind alle drei Phasensensoren nötig, und kein Strom wird dadurch geändert."
         }
       },
       "import_legacy": {
@@ -1610,6 +1616,7 @@
           "phase_l1_entity_id": "Strom/Leistung L1",
           "phase_l2_entity_id": "Strom/Leistung L2",
           "phase_l3_entity_id": "Strom/Leistung L3",
+          "grid_power_entity_id": "Gesamte Netzleistung",
           "urgent_trip_hours": "Fahrt bald",
           "grid_available_entity_id": "Netz vorhanden (Inselbetrieb)",
           "offgrid_limit": "Grenze im Inselbetrieb"
@@ -1623,6 +1630,7 @@
           "phase_l1_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l2_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l3_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
+          "grid_power_entity_id": "Optional: die gesamte Leistung (W, kW …) am Hauptzähler, positiv, wenn das Haus aus dem Netz bezieht. Sie dient nur zur Prüfung der Phasensensoren: Eine Reparatur meldet, wenn sie deutlich weniger als dieser Sensor zeigen. Dafür sind alle drei Phasensensoren nötig, und kein Strom wird dadurch geändert.",
           "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
           "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus gilt als Inselbetrieb: nicht verfügbar oder unbekannt ändert nichts.",
           "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor für Netz vorhanden aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt, abzüglich der Reserve. Das Haus wird dann nicht gemessen (die Phasensensoren sitzen auf der Netzseite) und deshalb nicht noch einmal abgezogen. 0 = keine Grenze im Inselbetrieb. Der Plan für die kommenden Stunden ändert sich nicht, nur was die Autos jetzt ziehen. Gilt für den ganzen Netzanschluss."
@@ -1640,6 +1648,7 @@
           "phase_l1_entity_id": "Strom/Leistung L1",
           "phase_l2_entity_id": "Strom/Leistung L2",
           "phase_l3_entity_id": "Strom/Leistung L3",
+          "grid_power_entity_id": "Gesamte Netzleistung",
           "urgent_trip_hours": "Fahrt bald",
           "grid_available_entity_id": "Netz vorhanden (Inselbetrieb)",
           "offgrid_limit": "Grenze im Inselbetrieb"
@@ -1653,6 +1662,7 @@
           "phase_l1_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l2_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
           "phase_l3_entity_id": "Optional: gemessener Strom (A oder mA), Leistung (W, kW, mW, MW oder GW) oder Scheinleistung (VA, kVA oder mVA) pro Phase des ganzen Hauses (z. B. HAN/P1-Zähler). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) kann nicht verwendet werden: Er zeigt nicht den aktuellen Strom. Mit allen drei wird der Hausverbrauch abgezogen. Ohne sie ist die Sicherung ein festes Budget für die Autos, und der Ladeleistungssensor jedes Autos zeigt, was es wirklich zieht. In beiden Fällen begrenzt eine überlastete Phase sofort das letzte Auto.",
+          "grid_power_entity_id": "Optional: die gesamte Leistung (W, kW …) am Hauptzähler, positiv, wenn das Haus aus dem Netz bezieht. Sie dient nur zur Prüfung der Phasensensoren: Eine Reparatur meldet, wenn sie deutlich weniger als dieser Sensor zeigen. Dafür sind alle drei Phasensensoren nötig, und kein Strom wird dadurch geändert.",
           "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
           "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus gilt als Inselbetrieb: nicht verfügbar oder unbekannt ändert nichts.",
           "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor für Netz vorhanden aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt, abzüglich der Reserve. Das Haus wird dann nicht gemessen (die Phasensensoren sitzen auf der Netzseite) und deshalb nicht noch einmal abgezogen. 0 = keine Grenze im Inselbetrieb. Der Plan für die kommenden Stunden ändert sich nicht, nur was die Autos jetzt ziehen. Gilt für den ganzen Netzanschluss."
@@ -1662,10 +1672,12 @@
         "title": "Gemeinsamer Netzanschluss",
         "description": "BattMinds **Hauptsicherung** schützt die Hauptsicherung, daher verwendet dieser Netzanschluss ihre Sicherungen, Reserve, Spannung und Phasensensoren. Ändere sie in den Einstellungen von BattMinds Hauptsicherung. Der Netzanschluss behält dafür seine eigenen Werte, auch solange sie hier ausgeblendet sind, und verwendet sie wieder, wenn BattMinds Hauptsicherung deaktiviert oder gelöscht wird oder die Hauptsicherung nicht mehr schützt. Ein Netzanschluss, der hinzugefügt wird, während BattMind die Hauptsicherung schützt, übernimmt BattMinds Werte dieses Moments als seine eigenen.",
         "data": {
-          "urgent_trip_hours": "Fahrt bald"
+          "urgent_trip_hours": "Fahrt bald",
+          "grid_power_entity_id": "Gesamte Netzleistung"
         },
         "data_description": {
-          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang."
+          "urgent_trip_hours": "Eine geplante Fahrt innerhalb dieser Stunden gibt dem Auto Vorrang.",
+          "grid_power_entity_id": "Optional: die gesamte Leistung (W, kW …) am Hauptzähler, positiv, wenn das Haus aus dem Netz bezieht. Sie dient nur zur Prüfung der Phasensensoren: Eine Reparatur meldet, wenn sie deutlich weniger als dieser Sensor zeigen. Dafür sind alle drei Phasensensoren nötig, und kein Strom wird dadurch geändert."
         }
       },
       "backup": {
@@ -2786,6 +2798,10 @@
     "site_fuse_exceeded": {
       "title": "Haus und Autos ziehen mehr als die Hauptsicherung (Lastverteilung)",
       "description": "In den letzten {days} Tagen lag der stündliche Mittelwert des Stroms auf diesen Phasen mindestens {hours} Stunden lang über dem {factor}-Fachen der Hauptsicherung. Jede Zeile zeigt die Phase, ihre Hauptsicherung → den höchsten stündlichen Mittelwert (Stunden über der Grenze > die Grenze, also die Hauptsicherung mal {factor}):\n{phases}\n\nEine Sicherung dieser Größe kann einen solchen Strom kaum eine Stunde lang tragen. Entweder ist die Hauptsicherung auf der Seite des gemeinsamen Netzanschlusses zu niedrig eingestellt (die Autos bekommen dann weniger Strom, als sie könnten), oder ein Ladegerät, das die Phasensensoren messen, ist als außerhalb eingestellt (*Phasensensoren enthalten das Ladegerät dieses Autos* ausgeschaltet), sodass sein Bezug doppelt gezählt wird, oder ein Phasensensor misst etwas anderes: falsche Phasenreihenfolge, ein Sensor, der nicht die Netzphase ist, oder eine falsche Einheit. Prüfe die Größe der Sicherung und die Phasensensoren. Ist die Sicherung wirklich so groß und stimmen die Werte, wähle bei dieser Reparatur **Ignorieren**.\n\nSolange BattMinds Hauptsicherung die Hauptsicherung schützt, sind die Hauptsicherung und die Phasensensoren die von BattMinds Hauptsicherung: prüfe sie in deren Einstellungen statt auf der Seite des gemeinsamen Netzanschlusses.\n\nDie Reparatur verschwindet von selbst, wenn die nächste Prognose sie nicht mehr findet: nach der Korrektur der Sicherung, spätestens wenn diese Stunden aus den letzten {days} Tagen heraus sind."
+    },
+    "site_phases_below_grid_power": {
+      "title": "Die Phasensensoren zeigen weniger als die gesamte Netzleistung (Lastverteilung)",
+      "description": "In den letzten 10 geprüften Minuten zeigten die Phasensensoren im Mittel zusammen {phases} W, während die gesamte Netzleistung, {entity}, {total} W zeigte. Phasensensoren:\n{entities}\n\nDie Phasen können nie weniger führen als die Summe, also wird etwas nicht gemessen. Die Lastverteilung nimmt dann mehr Platz unter der Hauptsicherung an, als vorhanden ist, und die Autos können zu viel Strom bekommen.\n\nPrüfe auf der Seite des gemeinsamen Netzanschlusses, dass jede Phase ihren eigenen Sensor hat, dass keiner doppelt verwendet wird und dass Einheit und Netzspannung stimmen. Prüfe auch, dass {entity} dasselbe Haus misst und nicht mehr.\n\nSolange BattMinds Hauptsicherung die Hauptsicherung schützt, gelten deren Phasensensoren: Prüfe sie in den Einstellungen dort.\n\nDies ist nur eine Warnung, nichts wird dadurch begrenzt. Sie verschwindet von selbst, wenn die Sensoren eine halbe Stunde lang bei mindestens 1 kW aus dem Netz übereinstimmen."
     },
     "site_share_unknown": {
       "title": "Die Lastverteilung kann den Strom für das Auto nicht berechnen ({prefix})",
