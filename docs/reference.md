@@ -14,15 +14,16 @@ The settings from the dashboard are entities that are kept across restarts:
 | `datetime` | the trip's departure and arrival |
 | `select` | forecast type, What-if Smart days, the hour to decide about and the choice for it (only kept until a restart) |
 | `button` | force planning, use the choice for the hour, remove all chosen hours, reset trip, run what-if, run what-if settings, run what-if without solar, recalculate charging loss (with a car integration), reset charging curve (without one), export data, reset dashboard |
-| `binary_sensor` | public charging session done (waiting for the price; with location) |
+| `binary_sensor` | [needs attention](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention) (`problem`: on while something is wrong, with the list as attributes), public charging session done (waiting for the price; with location) |
 
 If you click a setting, a short explanation is shown under **Attributes** (`description`
 and `help`). The plan is recalculated 5 seconds after a change (not for the What-if settings, which never
 affect the plan).
 
 The results include `sensor.cjp_current_charging_rule`, `_overview`, `_charging_history`,
+`_this_charge` (the charge [so far](how-it-works.md#this-charge-so-far)),
 `_emoji_description`, `_kwh_cost_price`, `_drive_efficiency`, `_km_per_kwh`, `_estimated_range`,
-`_co2_emitted`, `_kwh_charged_by_solar`, `_last_full_charge` (set by the integration when the battery was
+`_kwh_charged_by_solar`, `_last_full_charge` (set by the integration when the battery was
 full), `_charging_loss_model`, `_economy`, `_what_if`, `_what_if_settings`, `_what_if_no_solar` and `_what_if_solar` (the What-if results) and `_analysis`. Large attributes (markdown, plans, measurements)
 are not stored in the recorder database.
 

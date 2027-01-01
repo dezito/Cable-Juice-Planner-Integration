@@ -68,6 +68,7 @@ from .management.dependency_checks import remove_issues
 from .management.frontend import async_load_cards, async_unload_cards
 from .management.downgrade import CHARGER_UNITS_MINOR, async_check_downgrade, async_remove_downgrade_issue
 from .management.voltage_issue import async_check_voltage, async_remove_voltage_issue
+from .management.wh_history import async_remove_wh_history_issue
 from .management.health_checks import async_remove_health_store
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
 from .management.history_transfer import HISTORY_DIR, HistoryDownloadView, async_export_history, async_import_history, forget_history_lock, notify_export, notify_import
@@ -652,6 +653,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: CJPConfigEntry) -> None
     remove_issues(hass, entry.entry_id)
     ir.async_delete_issue(hass, DOMAIN, f"{FILL_UP_REMOVED_ISSUE}_{entry.entry_id}")
     async_remove_voltage_issue(hass, entry.entry_id)
+    async_remove_wh_history_issue(hass, entry.entry_id)
     async_remove_downgrade_issue(hass, entry.entry_id)
     try:
         await async_remove_health_store(hass, entry.entry_id)

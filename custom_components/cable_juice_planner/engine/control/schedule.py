@@ -580,6 +580,7 @@ class ControlSchedule:
             self.run_step("the hours the user chose", self.publish_hour_choices)
             self.tell_site()
             self.publish_charger_mode()
+            self.run_step("what the problem sensor is told", self.report_conditions)
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
 
     def _kwh_limit_stop(self) -> str:

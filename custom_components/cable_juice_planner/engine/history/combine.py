@@ -520,6 +520,47 @@ class HistoryCombine:
             self.persistent_notification(f"Charging history queue failed: {err} {type(err)}", f"{self.title} Failed", f"{self.name}_charging_history_worker_failed")
             return None
 
+    def session_amounts(self, session: dict) -> dict:
+        """What the open session has charged until now, as it is booked when it ends (_charging_history) and shown while it goes on
+        (this_charge.py). Raises ValueError when its energy is not known."""
+        when = session.get("start", None)
+        charger_meter = self.charger_meter_kwh(try_history=True)
+        if when is None:
+            raise ValueError("No current charging session start time, cannot update charging history")
+        if self.charger_meter_pending():
+            raise ValueError("The charger's kWh meter changed and its first reading is not there yet, cannot update charging history")
+        if charger_meter is None:
+            raise ValueError(f"Charger meter entity {self.config['charger']['entity_ids']['kwh_meter_entity_id']} is not available (or its unit is no energy), cannot update charging history")
+        kwh = round(charger_meter - session["start_charger_meter"], 1)
+        added_percentage = round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1)
+        minutes = minutes_between(session["start"], self.now(), error_value=self.now().minute)
+        kwh_from_local_energy = solar_kwh_of_local_energy = powerwall_kwh_of_local_energy = 0.0
+        price = None
+        kwh_unpriced = 0.0  # kWh of this charge that no price was found for (none booked as a price of 0)
+        try:
+            kwh_from_local_energy, solar_kwh_of_local_energy, powerwall_kwh_of_local_energy = self.calc_local_energy_kwh(minutes, kwh, solar_period_current_hour=False)
+            price = self.calc_kwh_price(minutes, solar_period_current_hour=True)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.error("Error calculating local energy kWh or price: %s %s", err, type(err))
+            self.persistent_notification(
+                f"Charging history failed to calculate local energy kWh or price: {err} {type(err)}",
+                f"{self.title} failed",
+                f"{self.name}__charging_history_calc_local_energy_kwh_or_price_failed",
+            )
+        if price is None:
+            # as for charging no session booked (unbooked.py): the highest buy price of the window. Without any price at
+            # all the cost stays 0 and the kWh are marked unpriced (kWh_unpriced): a price of 0 is never read from it
+            highest = self._highest_buy_price(when, self.now())
+            if highest is None:
+                kwh_unpriced = round(kwh, 3) if kwh > 0.0 else 0.0
+            price = 0.0 if highest is None else highest
+        price = round(price, 3)
+        cost = round(kwh * price, price_decimals(self.config))
+        return {
+            "kwh": kwh, "percentage": added_percentage, "charger_meter": charger_meter, "local": kwh_from_local_energy, "solar": solar_kwh_of_local_energy,
+            "powerwall": powerwall_kwh_of_local_energy, "price": price, "cost": cost, "kwh_unpriced": kwh_unpriced,
+        }
+
     def _charging_history(self, charging_data=None, charging_type="") -> dict | None:  # noqa: C901
         db = self.charging_history_db
         session = self.current_charging_session
@@ -530,38 +571,10 @@ class HistoryCombine:
         def get_current_statistic(charging_ended=False):
             session = self.current_charging_session
             when = session.get("start", None)
-            charger_meter = self.charger_meter_kwh(try_history=True)
-            if when is None:
-                raise ValueError("No current charging session start time, cannot update charging history")
-            if self.charger_meter_pending():
-                raise ValueError("The charger's kWh meter changed and its first reading is not there yet, cannot update charging history")
-            if charger_meter is None:
-                raise ValueError(f"Charger meter entity {charger['kwh_meter_entity_id']} is not available (or its unit is no energy), cannot update charging history")
-            kwh = round(charger_meter - session["start_charger_meter"], 1)
-            added_percentage = round(self.kwh_to_percentage(kwh, include_charging_loss=True), 1)
-            minutes = minutes_between(session["start"], self.now(), error_value=self.now().minute)
-            kwh_from_local_energy = solar_kwh_of_local_energy = powerwall_kwh_of_local_energy = 0.0
-            price = None
-            kwh_unpriced = 0.0  # kWh of this charge that no price was found for (none booked as a price of 0)
-            try:
-                kwh_from_local_energy, solar_kwh_of_local_energy, powerwall_kwh_of_local_energy = self.calc_local_energy_kwh(minutes, kwh, solar_period_current_hour=False)
-                price = self.calc_kwh_price(minutes, solar_period_current_hour=True)
-            except Exception as err:  # noqa: BLE001
-                _LOGGER.error("Error calculating local energy kWh or price: %s %s", err, type(err))
-                self.persistent_notification(
-                    f"Charging history failed to calculate local energy kWh or price: {err} {type(err)}",
-                    f"{self.title} failed",
-                    f"{self.name}__charging_history_calc_local_energy_kwh_or_price_failed",
-                )
-            if price is None:
-                # as for charging no session booked (unbooked.py): the highest buy price of the window. Without any price at
-                # all the cost stays 0 and the kWh are marked unpriced (kWh_unpriced): a price of 0 is never read from it
-                highest = self._highest_buy_price(when, self.now())
-                if highest is None:
-                    kwh_unpriced = round(kwh, 3) if kwh > 0.0 else 0.0
-                price = 0.0 if highest is None else highest
-            price = round(price, 3)
-            cost = round(kwh * price, price_decimals(self.config))
+            amounts = self.session_amounts(session)
+            kwh, added_percentage, charger_meter = amounts["kwh"], amounts["percentage"], amounts["charger_meter"]
+            kwh_from_local_energy, solar_kwh_of_local_energy, powerwall_kwh_of_local_energy = amounts["local"], amounts["solar"], amounts["powerwall"]
+            price, cost, kwh_unpriced = amounts["price"], amounts["cost"], amounts["kwh_unpriced"]
             entry = db[when]
             # a guest's car has its own battery: what this car's battery would have gained is not booked
             entry["percentage"] = 0.0 if entry.get("guest") else round(added_percentage, 1)

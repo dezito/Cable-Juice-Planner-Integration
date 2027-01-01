@@ -37,6 +37,36 @@
           "dashboard_icon": "Symbol des Dashboards in der Seitenleiste, z. B. mdi:ev-station. Leer lassen für das Standardsymbol."
         }
       },
+      "charger_device": {
+        "title": "Ladestation - Gerät auswählen",
+        "description": "Wähle das Gerät der Ladestation, dann füllt Cable Juice Planner auf der nächsten Seite die Sensoren aus, bei denen es sicher ist. Dort kannst du sie ändern, und nichts wird gespeichert, bevor du diese Seite absendest.\n\nLass das Feld leer, wenn du die Sensoren selbst auswählen möchtest oder deine Ladestation nicht in der Liste steht.",
+        "data": {
+          "charger_device": "Gerät der Ladestation"
+        },
+        "data_description": {
+          "charger_device": "Nur Geräte, die als Ladestation erkannt werden, stehen zur Wahl. Zähler für das ganze Haus sind nicht dabei."
+        }
+      },
+      "charger_suggested": {
+        "title": "Ladegerät - Sensoren",
+        "description": "Die Felder sind aus **{device}** ausgefüllt. Prüfe sie und korrigiere, was nicht stimmt: Nichts wird gespeichert, bevor du die Seite absendest. Ein Feld ohne sicheren Treffer ist leer oder behält den bisherigen Sensor.\n\n- In Home Assistant deaktiviert oder ausgeblendet und deshalb nicht ausgefüllt: {disabled}. Aktiviere die benötigten auf der Seite des Geräts und wähle das Gerät dann erneut.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeleistung",
+          "kwh_meter_entity_id": "kWh-Zähler",
+          "lifetime_kwh_meter_entity_id": "Gesamt-kWh-Zähler",
+          "enabled_entity_id": "Ladegerät aktiviert",
+          "cable_connected_entity_id": "Kabel angeschlossen"
+        },
+        "data_description": {
+          "status_entity_id": "Ladezustand (Unterstützte Zustände: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeleistung in Watt",
+          "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
+          "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
+          "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
+          "cable_connected_entity_id": "Verwendet, wenn das Ladegerät keinen Statussensor hat oder sein Status nicht sicher sagt, dass das Kabel abgezogen ist (OCPP, go-e): zeigt, ob das Auto angeschlossen ist."
+        }
+      },
       "charger": {
         "title": "Ladegerät - Sensoren",
         "description": "Die Sensoren, die Cable Juice Planner vom Ladegerät liest. Status, Leistung und die beiden kWh-Zähler sind erforderlich.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
           "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
           "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
-          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+          "cable_connected_entity_id": "Verwendet, wenn das Ladegerät keinen Statussensor hat oder sein Status nicht sicher sagt, dass das Kabel abgezogen ist (OCPP, go-e): zeigt, ob das Auto angeschlossen ist."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
           "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
           "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
-          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+          "cable_connected_entity_id": "Verwendet, wenn das Ladegerät keinen Statussensor hat oder sein Status nicht sicher sagt, dass das Kabel abgezogen ist (OCPP, go-e): zeigt, ob das Auto angeschlossen ist."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Ladestation",
         "menu_options": {
           "charger_unit": "Ladestation - Sensoren",
+          "charger_unit_device": "Ladestation - vom Gerät ausfüllen",
           "charger_unit_specs": "Ladestation - Daten",
           "charger_unit_load_balancing": "Lastverteilung"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
           "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
           "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
-          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+          "cable_connected_entity_id": "Verwendet, wenn das Ladegerät keinen Statussensor hat oder sein Status nicht sicher sagt, dass das Kabel abgezogen ist (OCPP, go-e): zeigt, ob das Auto angeschlossen ist."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Symbol des Dashboards in der Seitenleiste, z. B. mdi:ev-station. Leer lassen für das Standardsymbol."
         }
       },
+      "charger_device": {
+        "title": "Ladestation - Gerät auswählen",
+        "description": "Wähle das Gerät der Ladestation, dann füllt Cable Juice Planner auf der nächsten Seite die Sensoren aus, bei denen es sicher ist. Dort kannst du sie ändern, und nichts wird gespeichert, bevor du diese Seite absendest.\n\nLass das Feld leer, wenn du die Sensoren selbst auswählen möchtest oder deine Ladestation nicht in der Liste steht.",
+        "data": {
+          "charger_device": "Gerät der Ladestation"
+        },
+        "data_description": {
+          "charger_device": "Nur Geräte, die als Ladestation erkannt werden, stehen zur Wahl. Zähler für das ganze Haus sind nicht dabei."
+        }
+      },
+      "charger_suggested": {
+        "title": "Ladegerät - Sensoren",
+        "description": "Die Felder sind aus **{device}** ausgefüllt. Prüfe sie und korrigiere, was nicht stimmt: Nichts wird gespeichert, bevor du die Seite absendest. Ein Feld ohne sicheren Treffer ist leer oder behält den bisherigen Sensor.\n\n- Auf dieser Seite ersetzt: {replaced}\n- Beibehalten, weil auf dem Gerät nichts Sicheres gefunden wurde oder weil der Status ein von dir erstellter Template-Helfer ist: {kept}. Prüfe, ob sie zu dieser Ladestation gehören.\n- In Home Assistant deaktiviert oder ausgeblendet und deshalb nicht ausgefüllt: {disabled}. Aktiviere die benötigten auf der Seite des Geräts und wähle das Gerät dann erneut.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeleistung",
+          "kwh_meter_entity_id": "kWh-Zähler",
+          "lifetime_kwh_meter_entity_id": "Gesamt-kWh-Zähler",
+          "enabled_entity_id": "Ladegerät aktiviert",
+          "cable_connected_entity_id": "Kabel angeschlossen"
+        },
+        "data_description": {
+          "status_entity_id": "Ladezustand (Unterstützte Zustände: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeleistung in Watt",
+          "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
+          "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
+          "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
+          "cable_connected_entity_id": "Verwendet, wenn das Ladegerät keinen Statussensor hat oder sein Status nicht sicher sagt, dass das Kabel abgezogen ist (OCPP, go-e): zeigt, ob das Auto angeschlossen ist."
+        }
+      },
       "charger": {
         "title": "Ladegerät - Sensoren",
         "description": "Die Sensoren, die Cable Juice Planner vom Ladegerät liest. Status, Leistung und die beiden kWh-Zähler sind erforderlich.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Riemann-Summen-Integralsensor verwenden (Methode: linke Riemann-Summe), wenn der kWh-Zähler des Laders träge ist (z. B. Easee); sonst Lebensdauer-kWh-Zähler des Laders nutzen",
           "lifetime_kwh_meter_entity_id": "Alternative zu kwh_meter_entity_id, wenn der Lebensdauer-kWh-Zähler nicht genutzt werden soll",
           "enabled_entity_id": "Optional: Schalter/Sensor, der anzeigt, ob das Ladegerät an ist (on/off). Ist es aus, bittet das Attribut charger_enabled des Aktionssensors um Einschalten.",
-          "cable_connected_entity_id": "Nur verwendet, wenn das Ladegerät keinen Statussensor hat: zeigt, ob das Auto angeschlossen ist."
+          "cable_connected_entity_id": "Verwendet, wenn das Ladegerät keinen Statussensor hat oder sein Status nicht sicher sagt, dass das Kabel abgezogen ist (OCPP, go-e): zeigt, ob das Auto angeschlossen ist."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Lade­historie"
       },
+      "this_charge": {
+        "name": "Dieser Ladevorgang bisher"
+      },
       "emoji_description": {
         "name": "Emoji-Erklärung"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Braucht Aufmerksamkeit"
+      },
       "site_islanded": {
         "name": "Inselbetrieb"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "Die importierte Historie konnte nicht gespeichert werden. Der Import wurde deshalb rückgängig gemacht, und nichts wurde geändert. Das Protokoll von Home Assistant nennt den Grund."
     },
+    "wh_repair_backup_failed": {
+      "message": "Die Sicherung konnte nicht gespeichert werden, daher wurde kein Ladevorgang korrigiert: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "Die Ladevorgänge konnten nicht korrigiert werden, und es wurde nichts geändert: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "Die korrigierten Ladevorgänge konnten nicht gespeichert werden, und die zugehörige Kostenübersicht konnte auf dem Datenträger nicht zurückgesetzt werden. Cable Juice Planner arbeitet mit den bisherigen Ladevorgängen weiter und versucht erneut, sie zu speichern. Startet Home Assistant vorher neu, importiere die Sicherung {file} in den Einstellungen des Autos."
+    },
+    "wh_repair_not_stored": {
+      "message": "Die korrigierten Ladevorgänge konnten nicht gespeichert werden, daher wurde der Verlauf wiederhergestellt. Der Grund steht im Protokoll von Home Assistant."
+    },
     "history_reloading": {
       "message": "{title} wird neu geladen. Es wurde nichts importiert oder exportiert. Versuche es gleich noch einmal."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Energy-Price-Forecast-Sensoren, die Cable Juice Planner nutzt, haben keine veröffentlichten Preise ({prefix})",
       "description": "Cable Juice Planner ({prefix}) nutzt Energy-Price-Forecast-Sensoren, die seit mindestens einer Stunde keine veröffentlichten Preise für heute oder morgen haben, nur eine Prognose:\n{entities}\n\nOhne einen Preis für heute haben die vergangenen Stunden keinen Preis, daher fehlen sie im Ladeverlauf und im Preisverlauf.\n\nWenn Energy Price Forecast für deinen Markt keine Preise veröffentlicht (z. B. Finnland oder Großbritannien), wähle dort einen Nord-Pool- oder ENTSO-e-Sensor als „Eigene Preisquelle“ (für den Kaufpreis wähle dort auch „Eigene Formel“ unter „Endkundenpreis“: die Schätzung nutzt diese Preisquelle nicht). Andernfalls sind die Preise nur verspätet.\n\nDiese Reparatur verschwindet von selbst, wenn die Sensoren wieder veröffentlichte Preise haben."
+    },
+    "history_counted_in_wh": {
+      "title": "Alte Ladevorgänge von {name} sind 1000-mal zu hoch",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Alte Ladevorgänge von {name} korrigieren",
+            "description": "Diese alten Ladevorgänge enthalten mehr Energie, als die Wallbox liefern oder die Batterie aufnehmen kann, und ein Tausendstel davon passt. So sieht es aus, wenn der Energiezähler der Wallbox in Wh zählt und als kWh gelesen wird, wie es frühere Versionen von Cable Juice Planner getan haben.\n\n{preview}\n\nWähle **Absenden**, um sie zu korrigieren. Zuerst wird eine Sicherung von **{name}** gespeichert, ohne sie wird nichts geändert. Der Import dieser Sicherung macht die Korrektur rückgängig. Er nimmt auch Ladevorgänge und Einstellungen zurück, die danach hinzugekommen sind.\n\nIgnoriere diese Reparatur, um die Ladevorgänge so zu lassen, wie sie sind."
+          },
+          "changed": {
+            "title": "Die Ladevorgänge haben sich geändert",
+            "description": "Der Ladeverlauf von **{name}** hat sich geändert, seit die Liste angezeigt wurde, daher wurde nichts korrigiert. Das ist die neue Liste:\n\n{preview}\n\nWähle **Absenden**, um eine Sicherung zu speichern und diese Ladevorgänge zu korrigieren."
+          }
+        },
+        "abort": {
+          "half_stored": "Die Korrektur wurde nicht abgeschlossen: {error}",
+          "repair_failed": "Es wurde nichts geändert: {error}",
+          "nothing_to_repair": "Es gibt keine Ladevorgänge mehr zu korrigieren."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "Die Netzspannung von {name} ist der alte Standardwert {voltage} V",

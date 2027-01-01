@@ -414,7 +414,7 @@ class Economy:
         # Without a price provider it is not known (never taken as 0): nothing is compared then
         refund = None if self.price_provider is None else self.price_provider.refund
         prices = {} if refund is None else {ts: price - refund for ts, price in prices.items()}
-        kw = int(self.config["charger"]["charging_phases"]) * float(self.config["charger"]["charging_max_amp"]) * float(self.config["charger"]["power_voltage"]) / 1000
+        kw = self.economy_charger_kw()
         now = self._economy_ts(self.now())
         sessions = self._economy_sessions()
 
@@ -431,26 +431,11 @@ class Economy:
                 continue
             if any(ts + 3600 > window["start"] and ts < window["end"] for ts in unmeasured):  # also the hour the window starts in
                 continue  # the hours without a measured price would make the window's saving look better than it was
-            lowest = fill_cheapest(prices, window["start"], window["end"], kwh, kw)
-            average = average_price(prices, window["start"], window["end"])
-            if lowest is None or average is None:
+            compared = self.compare_window(window, kwh, prices, kw)
+            if compared is None:
                 continue  # prices not (yet) in the statistics
-            departure = self._next_departure(window["start"], window["end"])
-            daily_first = min(kwh, kw * max(departure - window["start"], 0) / 3600)
-            daily_rest = kwh - daily_first
-
-            def part(start, end, part_kwh):
-                # a part without hourly prices at the window's average (never for free)
-                if part_kwh <= 1e-9:
-                    return 0.0
-                cost = fill_cheapest(prices, start, end, part_kwh, kw)
-                return cost if cost is not None else part_kwh * average
-
-            # the lowest price is a subset of the same hours: daily can never be cheaper
-            daily = max(part(window["start"], departure, daily_first) + part(departure, window["end"], daily_rest), lowest)
             window.update(
-                kwh=round(kwh, 3), achieved=round(sum(s["cost"] for s in inside), 3),
-                average=round(average * kwh, 3), daily=round(daily, 3), lowest=round(lowest, 3),
+                kwh=round(kwh, 3), achieved=round(sum(s["cost"] for s in inside), 3), **compared,
                 local_kwh=round(sum(s["local_energy"] for s in inside), 3),
             )
         # windows older than the charging history kept are of no use
@@ -470,6 +455,32 @@ class Economy:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("The What-if solar statistics could not be stored: %s %s", err, type(err))
         self.publish_what_if_solar()
+
+    def economy_charger_kw(self) -> float:
+        charger = self.config["charger"]
+        return int(charger["charging_phases"]) * float(charger["charging_max_amp"]) * float(charger["power_voltage"]) / 1000
+
+    def compare_window(self, window: dict, kwh: float, prices: dict[float, float], kw: float) -> dict[str, float] | None:
+        """What kwh would have cost in the window at the average price, with daily charging and in the cheapest hours. prices: without the
+        refund. None without prices."""
+        lowest = fill_cheapest(prices, window["start"], window["end"], kwh, kw)
+        average = average_price(prices, window["start"], window["end"])
+        if lowest is None or average is None:
+            return None
+        departure = self._next_departure(window["start"], window["end"])
+        daily_first = min(kwh, kw * max(departure - window["start"], 0) / 3600)
+        daily_rest = kwh - daily_first
+
+        def part(start, end, part_kwh):
+            # a part without hourly prices at the window's average (never for free)
+            if part_kwh <= 1e-9:
+                return 0.0
+            cost = fill_cheapest(prices, start, end, part_kwh, kw)
+            return cost if cost is not None else part_kwh * average
+
+        # the lowest price is a subset of the same hours: daily can never be cheaper
+        daily = max(part(window["start"], departure, daily_first) + part(departure, window["end"], daily_rest), lowest)
+        return {"average": round(average * kwh, 3), "daily": round(daily, 3), "lowest": round(lowest, 3)}
 
     @staticmethod
     def _economy_window_sessions(window: dict, sessions: list[dict]) -> list[dict]:

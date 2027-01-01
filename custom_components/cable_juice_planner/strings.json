@@ -37,6 +37,36 @@
           "dashboard_icon": "Icon of the dashboard in the sidebar, e.g. mdi:ev-station. Leave empty for the default icon."
         }
       },
+      "charger_device": {
+        "title": "Charger - pick the device",
+        "description": "Pick the charger's device, and Cable Juice Planner fills in the sensors it is certain of on the next page. You can change them there, and nothing is saved until you submit that page.\n\nLeave the field empty to choose the sensors yourself, or if your charger is not on the list.",
+        "data": {
+          "charger_device": "The charger's device"
+        },
+        "data_description": {
+          "charger_device": "Only devices recognised as a charger can be picked. Meters for the whole house are not among them."
+        }
+      },
+      "charger_suggested": {
+        "title": "Charger - sensors",
+        "description": "The fields are filled in from **{device}**. Check them and correct what is not right: nothing is saved until you submit the page. A field without a certain match is empty, or keeps the sensor it had.\n\n- Disabled or hidden in Home Assistant, so not filled in: {disabled}. Enable the ones you need on the device's page, then pick the device again.",
+        "data": {
+          "status_entity_id": "Charger status",
+          "charger_power_entity_id": "Charging power",
+          "kwh_meter_entity_id": "kWh meter",
+          "lifetime_kwh_meter_entity_id": "Lifetime kWh meter",
+          "enabled_entity_id": "Charger enabled",
+          "cable_connected_entity_id": "Cable connected"
+        },
+        "data_description": {
+          "status_entity_id": "Charger status (Supported states: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Charging power (watts)",
+          "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
+          "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
+          "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
+          "cable_connected_entity_id": "Used when the charger has no status sensor, or when its status does not say for certain that the cable is out (OCPP, go-e): tells if the car is connected."
+        }
+      },
       "charger": {
         "title": "Charger - sensors",
         "description": "The sensors Cable Juice Planner reads from your charger. Status, power and the two kWh meters are required.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
           "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
           "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
-          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+          "cable_connected_entity_id": "Used when the charger has no status sensor, or when its status does not say for certain that the cable is out (OCPP, go-e): tells if the car is connected."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
           "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
           "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
-          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+          "cable_connected_entity_id": "Used when the charger has no status sensor, or when its status does not say for certain that the cable is out (OCPP, go-e): tells if the car is connected."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Charger",
         "menu_options": {
           "charger_unit": "Charger - sensors",
+          "charger_unit_device": "Charger - fill in from the device",
           "charger_unit_specs": "Charger - specifications",
           "charger_unit_load_balancing": "Load balancing"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
           "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
           "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
-          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+          "cable_connected_entity_id": "Used when the charger has no status sensor, or when its status does not say for certain that the cable is out (OCPP, go-e): tells if the car is connected."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Icon of the dashboard in the sidebar, e.g. mdi:ev-station. Leave empty for the default icon."
         }
       },
+      "charger_device": {
+        "title": "Charger - pick the device",
+        "description": "Pick the charger's device, and Cable Juice Planner fills in the sensors it is certain of on the next page. You can change them there, and nothing is saved until you submit that page.\n\nLeave the field empty to choose the sensors yourself, or if your charger is not on the list.",
+        "data": {
+          "charger_device": "The charger's device"
+        },
+        "data_description": {
+          "charger_device": "Only devices recognised as a charger can be picked. Meters for the whole house are not among them."
+        }
+      },
+      "charger_suggested": {
+        "title": "Charger - sensors",
+        "description": "The fields are filled in from **{device}**. Check them and correct what is not right: nothing is saved until you submit the page. A field without a certain match is empty, or keeps the sensor it had.\n\n- Replaced on this page: {replaced}\n- Kept, because nothing certain was found on the device, or because the status is a template helper you made: {kept}. Check that they belong to this charger.\n- Disabled or hidden in Home Assistant, so not filled in: {disabled}. Enable the ones you need on the device's page, then pick the device again.",
+        "data": {
+          "status_entity_id": "Charger status",
+          "charger_power_entity_id": "Charging power",
+          "kwh_meter_entity_id": "kWh meter",
+          "lifetime_kwh_meter_entity_id": "Lifetime kWh meter",
+          "enabled_entity_id": "Charger enabled",
+          "cable_connected_entity_id": "Cable connected"
+        },
+        "data_description": {
+          "status_entity_id": "Charger status (Supported states: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Charging power (watts)",
+          "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
+          "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
+          "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
+          "cable_connected_entity_id": "Used when the charger has no status sensor, or when its status does not say for certain that the cable is out (OCPP, go-e): tells if the car is connected."
+        }
+      },
       "charger": {
         "title": "Charger - sensors",
         "description": "The sensors Cable Juice Planner reads from your charger. Status, power and the two kWh meters are required.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Use Riemann-sum integration sensor (method: Left Riemann-sum) if the charger’s kWh meter is slow (e.g., Easee); otherwise use the charger’s lifetime kWh meter",
           "lifetime_kwh_meter_entity_id": "Alternative to kwh_meter_entity_id if you don’t want to use the charger’s lifetime kWh meter",
           "enabled_entity_id": "Optional: switch/sensor showing if the charger is on (on/off). When the charger is off, the attribute charger_enabled of the action sensor asks to turn it on.",
-          "cable_connected_entity_id": "Only used when the charger has no status sensor: tells if the car is connected."
+          "cable_connected_entity_id": "Used when the charger has no status sensor, or when its status does not say for certain that the cable is out (OCPP, go-e): tells if the car is connected."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Charging history"
       },
+      "this_charge": {
+        "name": "This charge so far"
+      },
       "emoji_description": {
         "name": "Emoji explanation"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Needs attention"
+      },
       "site_islanded": {
         "name": "Island operation"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "The imported history could not be saved, so the import was undone and nothing was changed. The log of Home Assistant says why."
     },
+    "wh_repair_backup_failed": {
+      "message": "The backup could not be saved, so no charges were corrected: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "The charges could not be corrected, and nothing was changed: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "The corrected charges could not be saved, and the economy that belongs to them could not be put back on the disk. Cable Juice Planner goes on with the charges as they were and tries to save them again. If Home Assistant restarts before that works, import the backup {file} under Configure → Backup (export / import)."
+    },
+    "wh_repair_not_stored": {
+      "message": "The corrected charges could not be saved, so the history was put back as it was. The log of Home Assistant says why."
+    },
     "history_reloading": {
       "message": "{title} is being reloaded. Nothing was imported or exported. Try again in a moment."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Energy Price Forecast sensors that Cable Juice Planner uses have no published prices ({prefix})",
       "description": "Cable Juice Planner ({prefix}) uses Energy Price Forecast sensors that have had no published prices for today or tomorrow for at least an hour, only a forecast:\n{entities}\n\nWithout a price for today the hours that have passed have no price, so they are missing from the charging history and the price history.\n\nIf Energy Price Forecast publishes no prices for your market (for example Finland or Great Britain), set a Nord Pool or ENTSO-e sensor as “Own price source” in Energy Price Forecast (for the buy price, also choose “Own formula” under “Retail price” there: the estimate does not use the own price source). Otherwise the prices are only late.\n\nThis repair disappears by itself when the sensors have published prices again."
+    },
+    "history_counted_in_wh": {
+      "title": "Old charges of {name} are 1000 times too high",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Correct the old charges of {name}",
+            "description": "These old charges hold more energy than the charger can give or the battery can hold, and a thousandth of it fits. It looks like that when the charger's energy meter counts in Wh and is read as kWh, as earlier versions of Cable Juice Planner did.\n\n{preview}\n\nSelect **Submit** to correct them. First a backup of **{name}** is saved, and without it nothing is changed. Importing that backup undoes the correction. It also takes back the charges and settings from after it.\n\nIgnore this repair to keep the charges as they are."
+          },
+          "changed": {
+            "title": "The charges have changed",
+            "description": "The charging history of **{name}** has changed since the list was shown, so nothing was corrected. This is the new list:\n\n{preview}\n\nSelect **Submit** to save a backup and correct these charges."
+          }
+        },
+        "abort": {
+          "half_stored": "The correction was not completed: {error}",
+          "repair_failed": "Nothing was changed: {error}",
+          "nothing_to_repair": "There are no charges to correct any more."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "The grid voltage of {name} is the old default {voltage} V",

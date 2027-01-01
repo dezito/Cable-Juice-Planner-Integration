@@ -37,8 +37,10 @@ are planned on the provider's forecast, and the plan is calculated again when th
 
 ## Days without work
 
-On a day without work (and every day without a work plan) the drive is the **typical daily distance**, spread over the
-day, in every charging method. On a workday the work plan's own distance is used instead, and the drive is counted
+On a day without work (and every day without a work plan) the drive is the **typical daily distance**, in every charging
+method. Smart and [Foresighted AI](foresighted-ai.md) count only what is left of today's: all of it until 06:00, half at
+noon and nothing at midnight. Weekly charging counts the whole of today. The battery graph draws the driving from 06:00 in
+every method. On a workday the work plan's own distance is used instead, and the drive is counted
 only once. A day that is wholly inside a [trip](trip.md) is not driven the typical distance.
 
 **Switch:** *Driving on days off* (`switch.cjp_<prefix>_offday_driving`, on by default). Turned off, the plan counts no

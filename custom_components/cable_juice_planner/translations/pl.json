@@ -37,6 +37,36 @@
           "dashboard_icon": "Ikona panelu na pasku bocznym, np. mdi:ev-station. Zostaw puste, aby użyć ikony domyślnej."
         }
       },
+      "charger_device": {
+        "title": "Ładowarka - wybierz urządzenie",
+        "description": "Wybierz urządzenie ładowarki, a Cable Juice Planner wypełni na następnej stronie czujniki, których jest pewien. Możesz je tam zmienić, a nic nie zostanie zapisane, dopóki nie wyślesz tej strony.\n\nZostaw pole puste, jeśli chcesz sam wybrać czujniki albo jeśli Twojej ładowarki nie ma na liście.",
+        "data": {
+          "charger_device": "Urządzenie ładowarki"
+        },
+        "data_description": {
+          "charger_device": "Można wybrać tylko urządzenia rozpoznane jako ładowarka. Liczników całego domu nie ma na liście."
+        }
+      },
+      "charger_suggested": {
+        "title": "Ładowarka - czujniki",
+        "description": "Pola wypełniono na podstawie **{device}**. Sprawdź je i popraw, co się nie zgadza: nic nie zostanie zapisane, dopóki nie wyślesz strony. Pole bez pewnego dopasowania jest puste albo zachowuje dotychczasowy czujnik.\n\n- Wyłączone lub ukryte w Home Assistant, więc niewypełnione: {disabled}. Włącz potrzebne na stronie urządzenia, a potem wybierz urządzenie ponownie.",
+        "data": {
+          "status_entity_id": "Status ładowarki",
+          "charger_power_entity_id": "Moc ładowania",
+          "kwh_meter_entity_id": "Licznik kWh",
+          "lifetime_kwh_meter_entity_id": "Licznik kWh (całkowity)",
+          "enabled_entity_id": "Ładowarka włączona",
+          "cable_connected_entity_id": "Kabel podłączony"
+        },
+        "data_description": {
+          "status_entity_id": "Status ładowarki (Obsługiwane stany: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Moc ładowania (W)",
+          "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
+          "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
+          "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
+          "cable_connected_entity_id": "Używane, gdy ładowarka nie ma czujnika statusu albo gdy jej status nie mówi na pewno, że kabel jest odłączony (OCPP, go-e): pokazuje, czy auto jest podłączone."
+        }
+      },
       "charger": {
         "title": "Ładowarka - czujniki",
         "description": "Czujniki ładowarki. Status, moc i oba liczniki kWh są wymagane.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
           "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
           "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
-          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+          "cable_connected_entity_id": "Używane, gdy ładowarka nie ma czujnika statusu albo gdy jej status nie mówi na pewno, że kabel jest odłączony (OCPP, go-e): pokazuje, czy auto jest podłączone."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
           "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
           "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
-          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+          "cable_connected_entity_id": "Używane, gdy ładowarka nie ma czujnika statusu albo gdy jej status nie mówi na pewno, że kabel jest odłączony (OCPP, go-e): pokazuje, czy auto jest podłączone."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Ładowarka",
         "menu_options": {
           "charger_unit": "Ładowarka - czujniki",
+          "charger_unit_device": "Ładowarka - wypełnij z urządzenia",
           "charger_unit_specs": "Ładowarka - parametry",
           "charger_unit_load_balancing": "Równoważenie obciążenia"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
           "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
           "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
-          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+          "cable_connected_entity_id": "Używane, gdy ładowarka nie ma czujnika statusu albo gdy jej status nie mówi na pewno, że kabel jest odłączony (OCPP, go-e): pokazuje, czy auto jest podłączone."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Ikona panelu na pasku bocznym, np. mdi:ev-station. Zostaw puste, aby użyć ikony domyślnej."
         }
       },
+      "charger_device": {
+        "title": "Ładowarka - wybierz urządzenie",
+        "description": "Wybierz urządzenie ładowarki, a Cable Juice Planner wypełni na następnej stronie czujniki, których jest pewien. Możesz je tam zmienić, a nic nie zostanie zapisane, dopóki nie wyślesz tej strony.\n\nZostaw pole puste, jeśli chcesz sam wybrać czujniki albo jeśli Twojej ładowarki nie ma na liście.",
+        "data": {
+          "charger_device": "Urządzenie ładowarki"
+        },
+        "data_description": {
+          "charger_device": "Można wybrać tylko urządzenia rozpoznane jako ładowarka. Liczników całego domu nie ma na liście."
+        }
+      },
+      "charger_suggested": {
+        "title": "Ładowarka - czujniki",
+        "description": "Pola wypełniono na podstawie **{device}**. Sprawdź je i popraw, co się nie zgadza: nic nie zostanie zapisane, dopóki nie wyślesz strony. Pole bez pewnego dopasowania jest puste albo zachowuje dotychczasowy czujnik.\n\n- Zastąpione na tej stronie: {replaced}\n- Zachowane, bo na urządzeniu nie znaleziono nic pewnego albo bo status to utworzony przez ciebie pomocnik szablonu: {kept}. Sprawdź, czy należą do tej ładowarki.\n- Wyłączone lub ukryte w Home Assistant, więc niewypełnione: {disabled}. Włącz potrzebne na stronie urządzenia, a potem wybierz urządzenie ponownie.",
+        "data": {
+          "status_entity_id": "Status ładowarki",
+          "charger_power_entity_id": "Moc ładowania",
+          "kwh_meter_entity_id": "Licznik kWh",
+          "lifetime_kwh_meter_entity_id": "Licznik kWh (całkowity)",
+          "enabled_entity_id": "Ładowarka włączona",
+          "cable_connected_entity_id": "Kabel podłączony"
+        },
+        "data_description": {
+          "status_entity_id": "Status ładowarki (Obsługiwane stany: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Moc ładowania (W)",
+          "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
+          "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
+          "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
+          "cable_connected_entity_id": "Używane, gdy ładowarka nie ma czujnika statusu albo gdy jej status nie mówi na pewno, że kabel jest odłączony (OCPP, go-e): pokazuje, czy auto jest podłączone."
+        }
+      },
       "charger": {
         "title": "Ładowarka - czujniki",
         "description": "Czujniki ładowarki. Status, moc i oba liczniki kWh są wymagane.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Użyj sensora całkowania Riemann-sum (metoda: lewa suma Riemanna), jeśli licznik kWh ładowarki działa wolno (np. Easee); w przeciwnym razie użyj licznika całkowitego",
           "lifetime_kwh_meter_entity_id": "Alternatywa dla kwh_meter_entity_id, jeśli nie chcesz używać licznika całkowitego",
           "enabled_entity_id": "Opcjonalnie: przełącznik/czujnik pokazujący, czy ładowarka jest włączona (on/off). Gdy jest wyłączona, atrybut charger_enabled czujnika akcji prosi o włączenie.",
-          "cable_connected_entity_id": "Używane tylko, gdy ładowarka nie ma czujnika statusu: pokazuje, czy auto jest podłączone."
+          "cable_connected_entity_id": "Używane, gdy ładowarka nie ma czujnika statusu albo gdy jej status nie mówi na pewno, że kabel jest odłączony (OCPP, go-e): pokazuje, czy auto jest podłączone."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Historia ładowania"
       },
+      "this_charge": {
+        "name": "To ładowanie do tej pory"
+      },
       "emoji_description": {
         "name": "Opis emoji"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Wymaga uwagi"
+      },
       "site_islanded": {
         "name": "Praca wyspowa"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "Nie udało się zapisać zaimportowanej historii, więc import cofnięto i niczego nie zmieniono. Przyczynę podaje dziennik Home Assistant."
     },
+    "wh_repair_backup_failed": {
+      "message": "Nie udało się zapisać kopii zapasowej, więc nie poprawiono żadnych ładowań: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "Nie udało się poprawić ładowań i nic nie zmieniono: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "Nie udało się zapisać poprawionych ładowań ani przywrócić na dysku należącego do nich zestawienia kosztów. Cable Juice Planner działa dalej z dotychczasowymi ładowaniami i próbuje zapisać je ponownie. Jeśli Home Assistant uruchomi się ponownie, zanim się to uda, zaimportuj kopię zapasową {file} w konfiguracji samochodu."
+    },
+    "wh_repair_not_stored": {
+      "message": "Nie udało się zapisać poprawionych ładowań, więc przywrócono poprzednią historię. Przyczyna jest w dzienniku Home Assistant."
+    },
     "history_reloading": {
       "message": "{title} jest ponownie ładowany. Niczego nie zaimportowano ani nie wyeksportowano. Spróbuj ponownie za chwilę."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Czujniki Energy Price Forecast używane przez Cable Juice Planner nie mają opublikowanych cen ({prefix})",
       "description": "Cable Juice Planner ({prefix}) używa czujników Energy Price Forecast, które od co najmniej godziny nie mają opublikowanych cen na dziś ani na jutro, tylko prognozę:\n{entities}\n\nBez ceny na dziś minione godziny nie mają ceny, więc brakuje ich w historii ładowania i w historii cen.\n\nJeśli Energy Price Forecast nie publikuje cen dla Twojego rynku (np. Finlandia lub Wielka Brytania), ustaw w nim czujnik Nord Pool lub ENTSO-e jako „Own price source” (dla ceny zakupu wybierz tam też „Own formula” w „Retail price”: oszacowanie nie korzysta z tego źródła cen). W przeciwnym razie ceny są tylko opóźnione.\n\nTa naprawa zniknie sama, gdy czujniki znów będą miały opublikowane ceny."
+    },
+    "history_counted_in_wh": {
+      "title": "Stare ładowania {name} są 1000 razy za wysokie",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Popraw stare ładowania {name}",
+            "description": "Te stare ładowania mają więcej energii, niż ładowarka może dostarczyć lub bateria może pomieścić, a jedna tysięczna pasuje. Tak to wygląda, gdy licznik energii ładowarki liczy w Wh, a jest odczytywany jako kWh, jak robiły to wcześniejsze wersje Cable Juice Planner.\n\n{preview}\n\nWybierz **Zatwierdź**, aby je poprawić. Najpierw zostanie zapisana kopia zapasowa **{name}**, a bez niej nic nie zostanie zmienione. Zaimportowanie tej kopii cofa poprawkę. Cofa też ładowania i ustawienia, które pojawiły się później.\n\nZignoruj tę naprawę, aby pozostawić ładowania bez zmian."
+          },
+          "changed": {
+            "title": "Ładowania się zmieniły",
+            "description": "Historia ładowania **{name}** zmieniła się od czasu wyświetlenia listy, więc nic nie poprawiono. Oto nowa lista:\n\n{preview}\n\nWybierz **Zatwierdź**, aby zapisać kopię zapasową i poprawić te ładowania."
+          }
+        },
+        "abort": {
+          "half_stored": "Poprawka nie została dokończona: {error}",
+          "repair_failed": "Nic nie zmieniono: {error}",
+          "nothing_to_repair": "Nie ma już ładowań do poprawienia."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "Napięcie sieci dla {name} to stara wartość domyślna {voltage} V",

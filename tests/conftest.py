@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 from unittest.mock import AsyncMock
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -176,6 +177,14 @@ def no_trial_charge(request, monkeypatch) -> None:
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow custom_components/cable_juice_planner to be loaded in every test."""
     yield
+
+
+@pytest.fixture
+def hass_config_dir(tmp_path: Path) -> str:
+    """An empty config folder of its own for every test. The shared one is used by all tests, also those running at the same time, and
+    a backup left there (removing a car writes one) gives every new setup a restore step it does not expect. Not the plugin's
+    hass_tmp_config_dir: it copies what earlier runs left in tests/testing_config, such as an old blueprint."""
+    return str(tmp_path)
 
 
 @pytest.fixture(autouse=True)

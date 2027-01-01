@@ -10,6 +10,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 ├── llm_state.py                         In-memory state of the AI control tools: codes (5 min, single use), the rate limit (10 per hour per car) and the change log; it does not import the Home Assistant LLM helpers (local time comes from the Home Assistant dt helper)
 ├── coordinator/                         Shared data, refresh, events, and lifecycle
 ├── config_flow.py / flow/               Setup/options flow, pages, and schemas
+│   ├── charger_device.py                The charger's sensors suggested from its device: the table of charger integrations, the rule for unknown ones (a status sensor with a charger's states), and what is left empty (steps `charger_device`, `charger_suggested`; used by the first car, a new charger and a charger's own pages)
 │   └── grid_meter.py                    The suggested phase sensors of the shared grid connection: the table of integrations that read the utility meter itself, and every doubt that gives no suggestion (steps `site_suggested`: filled in on a new site, only named in the options)
 ├── const/                               Configuration, settings, and site constants
 ├── engine/                              Charging plans, calculations, and current actions
@@ -32,13 +33,13 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   │   └── charger_test.py              Test of the user's charger automation: steps, held current, markdown result
 │   │                                    (the runner is `coordinator/charger_test.py`; the seams are in `actions.py`, `schedule.py`, `events.py`)
 │   ├── energy/                          Prices, solar, forecasts, and power inputs (`meter_check.py`: does the house sensor include the charger?; `phase_meter_watch.py`: does the phase current sensor include it, judged from the charger's steps; the site feeds it, `site.py` `_meter_sample`)
-│   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary; `guest_move.py`: a guest's charge that cars handed over is folded into the last car's guest entry; `imported.py`: charges imported from a CSV file, in a store of their own in the analysis database that only the history table, the monthly economy, the export and the import's checks read; from when they can be placed, and the rows of the export)
+│   ├── history/                         Charging sessions, consumption, cost, and efficiency (`unbooked.py`: charging no session booked, booked at its own time and price; `this_charge.py`: the charge going on or the last one (`sensor.cjp_<prefix>_this_charge`), the sum of its entries and the open session, when it starts and ends, and the unplugs it is split at; `deviations.py`: the month's charges that were not the usual ones, for the monthly summary; `guest_move.py`: a guest's charge that cars handed over is folded into the last car's guest entry; `imported.py`: charges imported from a CSV file, in a store of their own in the analysis database that only the history table, the monthly economy, the export and the import's checks read; from when they can be placed, and the rows of the export; `wh_repair.py`: old charges counted from a meter in Wh, which ones are certainly wrong, and the correction of them and of everything stored that was calculated from them)
 │   ├── analysis/                        Economy/forecast analysis and published results (`backtest.py`: the consumption forecast replayed on the stored history, once a day, display only)
 │   ├── economy.py                       Monthly charging economy comparison
 │   ├── pricing.py / state.py            Price helpers (incl. `buy_value()`, `sell_value()`) and engine state
 │   ├── debug.py                         Engine debug information
 │   ├── site.py / battery.py / loss.py   Site, battery, and charging-loss models (charger entries: `charger_unit.py` at the package root, finding the plugged-in car: `car_detection.py`)
-│   ├── charger_meter.py                 The charger kWh meter the history counts from: a changed entity restarts the count (runtime record `charger_meter`). `charger_meter_kwh()` is the one reader of the meter, in kWh whatever its unit (`utils/energy.py`; the unit it was read in: runtime record `charger_meter_unit`)
+│   ├── charger_meter.py                 The charger kWh meter the history counts from: a changed entity restarts the count (runtime record `charger_meter`). `charger_meter_kwh()` is the one reader of the meter, in kWh whatever its unit (`utils/energy.py`; the unit it was read in: runtime record `charger_meter_unit`; until when a meter in Wh was surely counted as kWh: `charger_meter_raw`, the proof `history/wh_repair.py` uses)
 │   ├── soc_power.py                     Charging power by battery level: the learner for a car with its integration, and the virtual EV's own (levels counted back from a done, the done check, the planning average)
 │   ├── workplan.py                      Learned departure and homecoming per weekday, and the times the plan uses
 │   ├── temperature_efficiency.py        km/kWh line against the outdoor temperature, moving the learned drives to the forecast
@@ -59,7 +60,9 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── frontend.py                      The bundled dashboard cards: served from the integration and loaded on every page, one URL for every car (no Lovelace resource)
 │   ├── downloads.py                     The download view and the signed link shared by the debug export and the history as CSV (the same structure as BattMind's; only `admin_only` is CJP's own)
 │   ├── history_transfer.py              The charging history as CSV: export (free file name, the 5 newest kept) and import (check first, all or nothing, a backup first), the hash of the checked file, the currency of the price sensors, one at a time per entry (`docs/history-csv.md`); how an import is stored, or taken back, and the closing at an unload are in `coordinator/history_import.py`
-│   └── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
+│   ├── problems.py                      Pure: the list of problems of the problem sensor (keys, delays, what a restart keeps; the same way as BattMind's); fed by `coordinator/problems.py`, which asks the repairs, what the engine says (`JobResult.conditions`, `fail_safe.py` `report_conditions`), the last calculation, the charger, the sensors and the load balancing
+│   ├── voltage_issue.py                 Fixable repair for a grid voltage still at the old 240 V default (sets 230 V)
+│   └── wh_history.py                    Fixable repair for old charges counted in Wh: the list of them, the backup that is read back, the confirmation of exactly what was shown (`coordinator/wh_repair.py` stores it, or takes it back)
 ├── utils/                               Shared utilities and datetime/time platform implementations
 │   ├── battmind.py                      BattMind's main fuse read from its entry's options by key (no import of BattMind): the values the site uses while it protects the main fuse, else None
 │   ├── consumption_history.py           The rows of a consumption history the forecast reads: the same weekday once there are 4, else every day (the same file in both repositories)
@@ -93,6 +96,7 @@ tests/                                   Pytest suite
 ├── test_site_sensor_lag.py / site_sensor_lag.py  Chargers and phase sensors that report at different times: the held raise, what the cars draw for BattMind, and simulated houses (the real site and engine, simulated time, loads and sensors)
 ├── test_site_entities.py                The site's entities: status, load of the busiest phase, cars behind the fuse, what they are given, island operation, the device linked via BattMind's main fuse, names and icons in every language
 ├── test_battmind_site.py                BattMind's main fuse: when the site uses its values, the reload and repair on its changes, the site's page without its fields
+├── test_charger_device_suggestion.py    The charger's device: the table against the installed Home Assistant, what is suggested, each doubt that gives none, disabled entities, the pages and their texts
 ├── test_grid_meter_suggestion.py        The suggested phase sensors: the table against the installed Home Assistant, each doubt that gives none, saved and cleared sensors, BattMind's main fuse, the pages and their texts
 ├── test_plan_failures.py                A plan that fails is the error mode, never the old or a partial plan
 ├── test_fail_safe.py                    Steps of the fail-safe that fail too: the car still gets its current, never above the load balancing, and the next interval tries again
@@ -104,13 +108,16 @@ tests/                                   Pytest suite
 ├── test_health_checks.py / test_value_checks.py / test_value_checks_recorder.py / test_site_fuse_check.py  Repairs: health checks, scale of values, main fuse
 ├── test_history_csv.py                  The CSV format of the history: every column and value, the hour that comes twice and the one that is skipped, formulas, dates and numbers that can be read two ways, parts that do not fit, what is wrong in a file
 ├── test_history_transfer.py             The history as CSV in Home Assistant: file, link, rights, import and backup, the examples of docs/history-csv.md, the currency, a file that changed, a disk that is full, an unload meanwhile, and that imported charges change only the table and the months
+├── test_problems.py                    The problem sensor: delays, restart, every repair classified, what the engine says, the entity, the texts, the dashboard card
 ├── test_voltage_issue.py                The old-default voltage repair and its fix flow
+├── test_wh_repair.py                    Old charges counted in Wh: which ones are corrected or doubtful, everything calculated from them as if they were counted right, and the repair with its preview, backup, failed saves and undo
 ├── test_charger_meter.py                A charger on its own meter (house consumption) and the repair for a wrong setting
 ├── test_phase_meter_watch.py / test_site_phase_meter.py  The phase current check from the charger's steps (pure), and its repairs at the site
 ├── test_price_missing.py                The repair for no price for the current hour (grace, one per outage, restart, provider's buy_price_missing_at)
 ├── test_workplan_learning.py            Learned departure and homecoming: samples, percentiles, the times the plan uses
 ├── test_temperature_efficiency.py       The plan's km/kWh at the forecast temperature: the line, the forecast, the plan, the callers
 ├── test_charger_test.py                 Charger automation test: judging, voltage, runner parts, charge limit step
+├── test_this_charge.py                 This charge so far: agreement with the history, its start and end (pauses, midnight, DST, unplugs, 12 hours), unknown prices, a lost meter, guests, restarts
 ├── test_unbooked_charging.py            Charging no session booked: a burst, the tail of a slow meter, the highest-price fallback, the meter chain
 ├── test_charger_meter_change.py         A changed charger kWh meter: the count starts again from its reading, restarts and reloads, the missing record
 ├── test_charger_meter_units.py          The charger's kWh meter in Wh, kWh, MWh or no unit: every reader in kWh, a unit that changes, is lost or corrected, the last value of an unavailable meter, history counted without the unit

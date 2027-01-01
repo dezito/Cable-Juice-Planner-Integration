@@ -388,6 +388,7 @@ class HealthWatcher:
         }
         self._ha_started = False
         self._stopped = False
+        self.checked = False  # every check has run since the start: a repair that is not there is a good answer (coordinator/problems.py)
         self._lock = asyncio.Lock()
         self._save_lock = asyncio.Lock()
         self._store = Store(hass, STORE_VERSION, store_key(entry.entry_id), private=True, atomic_writes=True)
@@ -525,6 +526,7 @@ class HealthWatcher:
                 await self._async_check_blueprint()
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Health check of the charger automation of %s failed", self.label)
+            self.checked = True
 
     # ------------------------------------------------------------------ #
     # Triggers (callbacks only: they schedule the checks, they never block)

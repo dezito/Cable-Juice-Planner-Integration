@@ -10,7 +10,7 @@ from typing import Any
 from ..const import CURRENCY_PRICE_SCALE, ENTITY_UNAVAILABLE_STATES, PRICE_ADDER_DAY_BETWEEN_DIVIDER, price_decimals, price_scale
 from ..management.value_checks import is_price_per_mwh, is_price_per_wh, is_price_subunit, price_unit_wrong
 from ..utils.helpers import days_between, float_or_none, reset_time_to_hour, to_local_datetime
-from .verification import check_provider
+from .verification import check_provider, sensor_keys
 from .intervals import common_interval_minutes, interval_slots, price_interval_at, provider_intervals
 
 _LOGGER = logging.getLogger(__name__)
@@ -526,6 +526,12 @@ class CombinedPriceProvider(BasePriceProvider):
     def prices_loaded(self) -> bool:
         """Whether a price snapshot has arrived (before it, no prices is just the start; after it, no online prices is a problem)."""
         return self.shared_data["version"] != 0
+
+    def sell_sensor_chosen(self) -> bool:
+        """Whether the user chose a sell price sensor: without one the sell price is made from the buy price, and has nothing to miss."""
+        if any(getattr(provider, "sells_nothing", False) for provider in self.providers):
+            return False
+        return any(self.entity_ids.get(sensor_keys(provider.source_name, provider.buy_key)[1]) for provider in self.providers)
 
     def _combine_or_empty(self, kind: str) -> tuple[dict, dict, dict, dict]:
         """_combine, but no prices at all (every sensor of the kind is down or in the wrong unit) is an empty result, not an error:

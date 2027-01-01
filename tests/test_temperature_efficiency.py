@@ -330,9 +330,9 @@ def test_optimal_weekly_charging_plans_the_day_at_its_daytime_temperature() -> N
     assert off.charging_plan[1]["offday_battery_level_needed"] == pytest.approx(40 / (line(10) * BATTERY / 100), abs=0.01)
     assert on.charging_plan[1]["offday_battery_level_needed"] == pytest.approx(40 / (line(-5) * BATTERY / 100), abs=0.01)
     assert _used(result, f"{FRIDAY}T06:00:00") == {"start": f"{FRIDAY}T06:00:00", "end": f"{FRIDAY}T22:00:00", "temp": -5.0, "learned": 5.0, "km_per_kwh": 3.5, "reason": None}
-    # the chart spreads the same km over the whole day; only the battery % of them follows the temperature
-    friday = [d for d in result.attributes["current_charging_rule"]["distance_forecast"] if d["time"].startswith(f"{FRIDAY}T00:00")]
-    assert friday == [d for d in off_result.attributes["current_charging_rule"]["distance_forecast"] if d["time"].startswith(f"{FRIDAY}T00:00")]
+    # the chart spreads the same km from 06:00 to the end of the day; only the battery % of them follows the temperature
+    friday = [d for d in result.attributes["current_charging_rule"]["distance_forecast"] if d["time"].startswith(f"{FRIDAY}T06:00")]
+    assert friday == [d for d in off_result.attributes["current_charging_rule"]["distance_forecast"] if d["time"].startswith(f"{FRIDAY}T06:00")]
     assert friday[0]["km"] == 40.0
 
 

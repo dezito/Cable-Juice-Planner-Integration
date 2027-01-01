@@ -93,6 +93,34 @@ class ControlFailSafe:
             if self.own_attr("charger_action", key, None) != value:
                 self.set_attr("charger_action", key, value)
 
+    def report_conditions(self) -> None:
+        """What is wrong by what the engine knows, for the problem sensor (JobResult.conditions). Only read: nothing is decided by it.
+
+        The level of a car that is away or not plugged in is no problem: many cars only tell it at home or while they drive, and nothing
+        is charged by it then."""
+        if self._out is None:
+            return
+        conditions: dict[str, bool | None] = {}
+        provider = self.price_provider
+        if provider is not None and provider.prices_loaded():
+            offline = self.grid_price_cache.get("using_offline_prices") is True
+            conditions["prices_missing"] = offline
+            # (one problem, not two, when none of the prices can be read; without solar panels nothing is sold)
+            conditions["sell_prices_missing"] = (
+                not offline and self.is_solar_configured() and provider.sell_sensor_chosen() and self.sell_price_cache.get("using_offline_prices") is True
+            )
+        if self.is_ev_configured():
+            entity_id = self.config["ev_car"]["entity_ids"]["usable_battery_level_entity_id"]
+            if self._snap is not None and entity_id in self._snap.states:  # (one that is not there at all is a repair of its own)
+                conditions["battery_level_lost"] = self.battery_level(real=True, unknown=None) is None and self.is_ev_home() and not self._seen_unplugged()
+        self._out.conditions = conditions
+
+    def _seen_unplugged(self) -> bool:
+        """Whether it is known that the car is not plugged in. What does not tell is no unplug."""
+        if self.charger_plugged is False or self.charge_left or self._snap.charger_away or self.charger_guest():
+            return True
+        return self.charge_cable_in is False and not self.is_entity_configured(self.config["charger"]["entity_ids"]["status_entity_id"])
+
     def fail_safe_kwh_limit_reached(self) -> bool:
         """Whether the kWh per charge limit is known to be reached. When it cannot be told it is not known: the car is charged."""
         reached = []

@@ -21,6 +21,10 @@ the entered one.
 To charge nothing, choose the charging method *Do not charge*. [Smart](smart.md) and
 [Optimal weekly charging](weekly.md) are rules of their own.
 
+The driving of a day off is counted from 06:00. Until then the whole day's distance is still to come, so the plan made after
+midnight charges for the same as the one of the evening before. From 06:00 it falls evenly to half at noon, and from there
+evenly to nothing at midnight.
+
 When the car's level covers what is left of today's driving, today's charging for the typical distance may wait for the
 cheaper hours of the night (until 06:00, or before an earlier departure tomorrow), also when the level is below the daily
 minimum until then. [Forced charging](manual-forced.md) is the rule that keeps the minimum. Just after midnight, with a level

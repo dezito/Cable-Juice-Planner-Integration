@@ -84,13 +84,37 @@ sensors on the pages below. After that:
   amps, charging loss and its load balancing priority. When the chosen charger has no settings its cars
   agree on, the full pages are shown.
 - **Another charger** is added as an entry of its own: *Add entry* → *Charger*, with its sensors.
-- **A new car** chooses one of the chargers; the sensor page is only there for the very first car.
+- **A new car** chooses one of the chargers; the sensor pages are only there for the very first car.
 
 The charger shows its cars (`sensor.cjp_charger_<number>_cars`), the car its chargers
 (`sensor.cjp_<prefix>_chargers`), and with a grid connection the chargers are connected through it
 (`sensor.cjp_site_chargers`). A charger entry you delete is not made again. With several cars on one
 charger entry CJP must know which of them is plugged in: see
 [Several cars on one charger](charger-control.md#several-cars-on-one-charger).
+
+**Pick the device, and the sensors are filled in.** When Home Assistant has a device that CJP recognises as a charger, the setup
+first asks for *The charger's device*. Pick it, and the next page comes with the sensors CJP is certain of, and with the names
+of those that are disabled in Home Assistant. Change what you like: nothing is saved until you submit that page. Leave the field
+empty to choose every sensor yourself. The same page comes before *Add entry* → *Charger*, and on a charger's gear it is
+*Charger - fill in from the device*, where the page also names the saved sensors it replaces and those it keeps.
+
+| Charger | What is filled in |
+|---|---|
+| Easee | status, power, lifetime kWh meter, charger enabled |
+| Peblar | status, power, both kWh meters |
+| Tesla Wall Connector | status, power, both kWh meters, cable connected |
+| OpenEVSE | status, both kWh meters, cable connected |
+| Wallbox, Ohme | status, power |
+| Zaptec, go-e, OCPP | status, power and lifetime kWh meter (OCPP: what the charger reports) |
+| Another integration | status, power and cable connected, when the status sensor has a list of states that are a charger's and there is only one power sensor |
+
+The kWh meter is also filled in when you have made a *Riemann sum integral* of that power sensor (see the table below). Anything in
+doubt is left empty: two sensors that fit, a meter that may count a single session. The sensors CJP uses for the house (consumption,
+phases, solar, home battery) are never filled in as the charger's. In the very first setup CJP only knows those that the Energy
+dashboard has for solar and battery, so check there that the power sensor is the charger's. On a charger's gear a saved status that is
+a template helper you made is kept. Devices that
+are not recognised as a charger are not on the list, such as the house's meter, an Easee Equalizer, a car, or a KEBA (its entities
+have no device).
 
 | Field | How to set it |
 |---|---|
@@ -100,7 +124,7 @@ charger entry CJP must know which of them is plugged in: see
 | Voltage, phases, max. amps | e.g. 230 V (the default), 3 phases, 16 A: limits how many kWh fit in an hour. The voltage also turns the charger's power into amps for the [load balancing](load-balancing.md), and the [charger test](charger-control.md#test-your-charger-automation) tells you when the power shows another one. An entry still at 240 V, the default of earlier versions, gets a repair that sets 230 V when you submit it; ignore it if your grid really has 240 V |
 | Charging loss | in percent, 0 or negative: −5 means 5 % is lost. CJP can [measure it](charging-loss.md) |
 | Set circuit limit to 0 A when stopped | on the charger's *Charger - specifications* page (the setup of the first car shows the same field). Off by default. Turn it on only when this charger is alone on its circuit: a stop then sets the circuit limit to 0 A too, so a car that starts by itself on plug-in (Easee resets the charger's limit then) does not charge. See [Set circuit limit to 0 A when stopped](charger-control.md#set-the-circuit-limit-to-0-a-when-stopped) |
-| Charger enabled, cable connected, CO₂ | optional. *Charger enabled* is a switch or sensor showing whether the charger is on, and the action sensor asks you to turn it on when it is off. *Cable connected* is only used when the charger has no status sensor. *CO₂* is an optional sensor for the CO₂ figures |
+| Charger enabled, cable connected | optional. *Charger enabled* is a switch or sensor showing whether the charger is on, and the action sensor asks you to turn it on when it is off. *Cable connected* is used when the charger has no status sensor, and to see where one charge ends and the next begins on a charger whose status does not say for certain that the cable is out (OCPP, go-e). Without it the car's cable, charge port or location is used; with none of them, two charges within 12 hours are shown as one in [This charge so far](how-it-works.md#this-charge-so-far) |
 
 ### EV (optional)
 

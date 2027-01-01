@@ -108,6 +108,12 @@ async def test_export_and_import_service(hass: HomeAssistant, config_dir: Path, 
     assert any(name.endswith("_before_import.json") for name in (p.name for p in config_dir.iterdir()))
 
 
+async def test_the_config_folder_of_a_test_is_its_own(hass: HomeAssistant, tmp_path: Path, loaded_entry) -> None:
+    """A backup in a shared folder would show as a restore step in the setup of every other test."""
+    name = await backup.async_export(hass, loaded_entry)
+    assert (tmp_path / BACKUP_DIR / name).is_file()
+
+
 async def test_import_rejects_unknown_file(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(

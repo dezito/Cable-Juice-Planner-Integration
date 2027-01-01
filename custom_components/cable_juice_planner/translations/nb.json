@@ -37,6 +37,36 @@
           "dashboard_icon": "Ikon for dashbordet i sidepanelet, f.eks. mdi:ev-station. La stå tomt for standardikonet."
         }
       },
+      "charger_device": {
+        "title": "Lader - velg enheten",
+        "description": "Velg laderens enhet, så fyller Cable Juice Planner ut sensorene den er sikker på, på neste side. Du kan endre dem der, og ingenting lagres før du sender inn den siden.\n\nLa feltet stå tomt hvis du vil velge sensorene selv, eller hvis laderen din ikke er på listen.",
+        "data": {
+          "charger_device": "Laderens enhet"
+        },
+        "data_description": {
+          "charger_device": "Bare enheter som gjenkjennes som en lader, kan velges. Målere for hele huset er ikke med."
+        }
+      },
+      "charger_suggested": {
+        "title": "Lader - sensorer",
+        "description": "Feltene er fylt ut fra **{device}**. Kontroller dem, og rett det som ikke stemmer: ingenting lagres før du sender inn siden. Et felt uten et sikkert treff er tomt eller beholder sensoren det hadde.\n\n- Deaktivert eller skjult i Home Assistant og derfor ikke fylt ut: {disabled}. Aktiver dem du trenger, på enhetens side, og velg så enheten på nytt.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeeffekt",
+          "kwh_meter_entity_id": "kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Samlet kWh-måler",
+          "enabled_entity_id": "Lader aktivert",
+          "cable_connected_entity_id": "Kabel tilkoblet"
+        },
+        "data_description": {
+          "status_entity_id": "Ladestatus (støttede tilstander: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeeffekt (watt)",
+          "kwh_meter_entity_id": "Bruk integrasjonssensoren for Riemann-sum (metode: Left Riemann-sum) hvis laderens kWh-måler er treg (f.eks. Easee); ellers bruk laderens samlede kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id hvis du ikke vil bruke laderens samlede kWh-måler",
+          "enabled_entity_id": "Valgfri: bryter/sensor som viser om laderen er på (on/off). Når laderen er av, ber attributtet charger_enabled på handlingssensoren om å slå den på.",
+          "cable_connected_entity_id": "Brukes når laderen ikke har en statussensor, eller når statusen ikke sier sikkert at kabelen er tatt ut (OCPP, go-e): viser om bilen er koblet til."
+        }
+      },
       "charger": {
         "title": "Lader - sensorer",
         "description": "Sensorene Cable Juice Planner leser fra laderen din. Status, effekt og de to kWh-målerne er påkrevd.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Bruk integrasjonssensoren for Riemann-sum (metode: Left Riemann-sum) hvis laderens kWh-måler er treg (f.eks. Easee); ellers bruk laderens samlede kWh-måler",
           "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id hvis du ikke vil bruke laderens samlede kWh-måler",
           "enabled_entity_id": "Valgfri: bryter/sensor som viser om laderen er på (on/off). Når laderen er av, ber attributtet charger_enabled på handlingssensoren om å slå den på.",
-          "cable_connected_entity_id": "Brukes bare når laderen ikke har en statussensor: viser om bilen er koblet til."
+          "cable_connected_entity_id": "Brukes når laderen ikke har en statussensor, eller når statusen ikke sier sikkert at kabelen er tatt ut (OCPP, go-e): viser om bilen er koblet til."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Bruk integrasjonssensoren for Riemann-sum (metode: Left Riemann-sum) hvis laderens kWh-måler er treg (f.eks. Easee); ellers bruk laderens samlede kWh-måler",
           "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id hvis du ikke vil bruke laderens samlede kWh-måler",
           "enabled_entity_id": "Valgfri: bryter/sensor som viser om laderen er på (on/off). Når laderen er av, ber attributtet charger_enabled på handlingssensoren om å slå den på.",
-          "cable_connected_entity_id": "Brukes bare når laderen ikke har en statussensor: viser om bilen er koblet til."
+          "cable_connected_entity_id": "Brukes når laderen ikke har en statussensor, eller når statusen ikke sier sikkert at kabelen er tatt ut (OCPP, go-e): viser om bilen er koblet til."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Lader",
         "menu_options": {
           "charger_unit": "Lader - sensorer",
+          "charger_unit_device": "Lader - fyll ut fra enheten",
           "charger_unit_specs": "Lader - spesifikasjoner",
           "charger_unit_load_balancing": "Lastfordeling"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Bruk integrasjonssensoren for Riemann-sum (metode: Left Riemann-sum) hvis laderens kWh-måler er treg (f.eks. Easee); ellers bruk laderens samlede kWh-måler",
           "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id hvis du ikke vil bruke laderens samlede kWh-måler",
           "enabled_entity_id": "Valgfri: bryter/sensor som viser om laderen er på (on/off). Når laderen er av, ber attributtet charger_enabled på handlingssensoren om å slå den på.",
-          "cable_connected_entity_id": "Brukes bare når laderen ikke har en statussensor: viser om bilen er koblet til."
+          "cable_connected_entity_id": "Brukes når laderen ikke har en statussensor, eller når statusen ikke sier sikkert at kabelen er tatt ut (OCPP, go-e): viser om bilen er koblet til."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Ikon for dashbordet i sidepanelet, f.eks. mdi:ev-station. La stå tomt for standardikonet."
         }
       },
+      "charger_device": {
+        "title": "Lader - velg enheten",
+        "description": "Velg laderens enhet, så fyller Cable Juice Planner ut sensorene den er sikker på, på neste side. Du kan endre dem der, og ingenting lagres før du sender inn den siden.\n\nLa feltet stå tomt hvis du vil velge sensorene selv, eller hvis laderen din ikke er på listen.",
+        "data": {
+          "charger_device": "Laderens enhet"
+        },
+        "data_description": {
+          "charger_device": "Bare enheter som gjenkjennes som en lader, kan velges. Målere for hele huset er ikke med."
+        }
+      },
+      "charger_suggested": {
+        "title": "Lader - sensorer",
+        "description": "Feltene er fylt ut fra **{device}**. Kontroller dem, og rett det som ikke stemmer: ingenting lagres før du sender inn siden. Et felt uten et sikkert treff er tomt eller beholder sensoren det hadde.\n\n- Erstattet på denne siden: {replaced}\n- Beholdt, fordi ingenting sikkert ble funnet på enheten, eller fordi statusen er en malhjelper du har laget: {kept}. Kontroller at de hører til denne laderen.\n- Deaktivert eller skjult i Home Assistant og derfor ikke fylt ut: {disabled}. Aktiver dem du trenger, på enhetens side, og velg så enheten på nytt.",
+        "data": {
+          "status_entity_id": "Ladestatus",
+          "charger_power_entity_id": "Ladeeffekt",
+          "kwh_meter_entity_id": "kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Samlet kWh-måler",
+          "enabled_entity_id": "Lader aktivert",
+          "cable_connected_entity_id": "Kabel tilkoblet"
+        },
+        "data_description": {
+          "status_entity_id": "Ladestatus (støttede tilstander: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Ladeeffekt (watt)",
+          "kwh_meter_entity_id": "Bruk integrasjonssensoren for Riemann-sum (metode: Left Riemann-sum) hvis laderens kWh-måler er treg (f.eks. Easee); ellers bruk laderens samlede kWh-måler",
+          "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id hvis du ikke vil bruke laderens samlede kWh-måler",
+          "enabled_entity_id": "Valgfri: bryter/sensor som viser om laderen er på (on/off). Når laderen er av, ber attributtet charger_enabled på handlingssensoren om å slå den på.",
+          "cable_connected_entity_id": "Brukes når laderen ikke har en statussensor, eller når statusen ikke sier sikkert at kabelen er tatt ut (OCPP, go-e): viser om bilen er koblet til."
+        }
+      },
       "charger": {
         "title": "Lader - sensorer",
         "description": "Sensorene Cable Juice Planner leser fra laderen din. Status, effekt og de to kWh-målerne er påkrevd.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Bruk integrasjonssensoren for Riemann-sum (metode: Left Riemann-sum) hvis laderens kWh-måler er treg (f.eks. Easee); ellers bruk laderens samlede kWh-måler",
           "lifetime_kwh_meter_entity_id": "Alternativ til kwh_meter_entity_id hvis du ikke vil bruke laderens samlede kWh-måler",
           "enabled_entity_id": "Valgfri: bryter/sensor som viser om laderen er på (on/off). Når laderen er av, ber attributtet charger_enabled på handlingssensoren om å slå den på.",
-          "cable_connected_entity_id": "Brukes bare når laderen ikke har en statussensor: viser om bilen er koblet til."
+          "cable_connected_entity_id": "Brukes når laderen ikke har en statussensor, eller når statusen ikke sier sikkert at kabelen er tatt ut (OCPP, go-e): viser om bilen er koblet til."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Ladehistorikk"
       },
+      "this_charge": {
+        "name": "Denne ladingen så langt"
+      },
       "emoji_description": {
         "name": "Emoji-forklaring"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Krever oppmerksomhet"
+      },
       "site_islanded": {
         "name": "Øydrift"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "Den importerte historikken kunne ikke lagres, så importen er angret, og ingenting er endret. Loggen i Home Assistant forteller hvorfor."
     },
+    "wh_repair_backup_failed": {
+      "message": "Sikkerhetskopien kunne ikke lagres, så ingen ladinger er rettet: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "Ladingene kunne ikke rettes, og ingenting er endret: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "De rettede ladingene kunne ikke lagres, og økonomien som hører til dem, kunne ikke settes tilbake på disken. Cable Juice Planner fortsetter med ladingene slik de var og prøver å lagre dem igjen. Starter Home Assistant på nytt før det lykkes, importer sikkerhetskopien {file} i innstillingene for bilen."
+    },
+    "wh_repair_not_stored": {
+      "message": "De rettede ladingene kunne ikke lagres, så historikken er satt tilbake slik den var. Årsaken står i loggen til Home Assistant."
+    },
     "history_reloading": {
       "message": "{title} lastes inn på nytt. Ingenting er importert eller eksportert. Prøv igjen om litt."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Energy Price Forecast-sensorene som Cable Juice Planner bruker, har ingen publiserte priser ({prefix})",
       "description": "Cable Juice Planner ({prefix}) bruker Energy Price Forecast-sensorer som ikke har hatt publiserte priser for i dag eller i morgen på minst en time, bare en prognose:\n{entities}\n\nUten en pris for i dag har timene som har gått, ingen pris, så de mangler i ladehistorikken og prishistorikken.\n\nHvis Energy Price Forecast ikke publiserer priser for ditt marked (for eksempel Finland eller Storbritannia), sett en Nord Pool- eller ENTSO-e-sensor som “Own price source” i Energy Price Forecast (for kjøpsprisen, velg også “Own formula” under “Retail price” der: estimatet bruker ikke den egne priskilden). Ellers kommer prisene bare for sent.\n\nDenne reparasjonen forsvinner av seg selv når sensorene har publisert priser igjen."
+    },
+    "history_counted_in_wh": {
+      "title": "Gamle ladinger for {name} er 1000 ganger for høye",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Rett de gamle ladingene for {name}",
+            "description": "Disse gamle ladingene har mer energi enn laderen kan levere eller batteriet kan romme, og en tusendel passer. Slik ser det ut når laderens energimåler teller i Wh og blir lest som kWh, slik tidligere versjoner av Cable Juice Planner gjorde.\n\n{preview}\n\nVelg **Send** for å rette dem. Først lagres en sikkerhetskopi av **{name}**, og uten den endres ingenting. Importerer du den sikkerhetskopien, angres rettelsen. Det fjerner også ladinger og innstillinger som er kommet til etterpå.\n\nIgnorer denne reparasjonen for å beholde ladingene som de er."
+          },
+          "changed": {
+            "title": "Ladingene er endret",
+            "description": "Ladehistorikken for **{name}** er endret siden listen ble vist, så ingenting er rettet. Her er den nye listen:\n\n{preview}\n\nVelg **Send** for å lagre en sikkerhetskopi og rette disse ladingene."
+          }
+        },
+        "abort": {
+          "half_stored": "Rettelsen ble ikke fullført: {error}",
+          "repair_failed": "Ingenting er endret: {error}",
+          "nothing_to_repair": "Det er ikke lenger noen ladinger å rette."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "Nettspenningen for {name} er den gamle standardverdien {voltage} V",

@@ -92,7 +92,10 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         return self.async_show_menu(step_id="user", menu_options=options)
 
     async def async_step_new_charger(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A charger of its own, from its sensors. Cars then choose it."""
+        """A charger of its own, from its sensors, which can be filled in from its device first. Cars then choose it."""
+        if user_input is None and self._charger_page != "new_charger" and self._charger_devices():
+            self._charger_page = "new_charger"
+            return await self.async_step_charger_device()
         keys = FLOW_STEPS["charger"]
         values: dict[str, Any] = {}
         errors: dict[str, str] = {}

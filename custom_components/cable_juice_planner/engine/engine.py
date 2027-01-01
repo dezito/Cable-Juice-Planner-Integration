@@ -348,6 +348,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
     def _save_databases(self, result: JobResult) -> None:
         """Each by itself: one that fails is saved by the next job, and the others now."""
         self._unsaved = self._encode_databases(self._dirty, result.db_saves)
+        self._given |= frozenset(result.db_saves)
 
     def _encode_databases(self, names, encoded: dict[str, Any]) -> frozenset[str]:
         """Put the databases as they are saved in encoded. Returns the ones that failed."""
@@ -361,10 +362,16 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
     def has_unsaved(self) -> bool:
         return bool(self._unsaved)
 
+    _given: frozenset[str] = frozenset()  # the databases the jobs gave to be saved, until the coordinator begins with it
+
+    def saves_taken(self) -> None:
+        """They are being saved (what fails comes back with save_again). A job whose result is thrown away never comes to it."""
+        self._given = frozenset()
+
     def unsaved_databases(self) -> dict[str, Any]:
-        """The databases that could not be saved, for the unload: no job comes after it."""
+        """The databases that could not be saved, and the ones of a job whose result was thrown away, for the unload: no job comes after it."""
         encoded: dict[str, Any] = {}
-        self._unsaved = self._encode_databases(self._unsaved, encoded)
+        self._unsaved, self._given = self._encode_databases(self._unsaved | self._given, encoded), frozenset()
         return encoded
 
     def save_again(self, name: str) -> None:
@@ -407,9 +414,13 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "virtual_charge_anchor": dict(self.virtual_charge_anchor) if self.virtual_charge_anchor else None,
             "charger_meter": self.charger_meter_state(),
             "charger_meter_unit": self.charger_meter_unit_state(),
+            "charger_meter_raw": self.charger_meter_raw_state(),
             "charger_plugged": self.charger_plugged,
             "charger_was_away": self.charger_was_away,
             "connection_kwh": self.connection_kwh_state(),
+            "charge_breaks": self.charge_breaks_state(),
+            "charge_cable_in": self.charge_cable_in,
+            "charge_left": self.charge_left,
             "unbooked_sessions": self.unbooked_sessions_state(),
             "curtailment": self.curtailment_runtime(),
             "hour_choices": self.hour_choices_state(),

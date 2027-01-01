@@ -146,19 +146,25 @@
   - the price forecast against the real prices per day ahead: the error, and how often it found the cheapest hours
   - the error of each forecast type (EMA, trend, average) for the house consumption and the car's km/kWh, against the actual values, and why another type is suggested when it is more accurate; optionally the most accurate type is chosen automatically
   - battery capacity over time, charging loss by power and learned charging power by battery level
-- **CO₂ emissions** and **kWh charged by solar**
+- **kWh charged by solar**
 - **Very detailed charging history**, which can be [exported to a spreadsheet, and older charges imported from another system](history-csv.md)
   - each charge: time, charging reason, percentage, kWh, price and price/kWh
+  - the charge going on: kWh, cost, average price, solar share and expected end [so far](how-it-works.md#this-charge-so-far)
   - per month: km, kWh, share from solar, price and price/kWh
   - split between day and night
   - public charging
+- **One sensor for everything that needs attention:** on while something is wrong (a plan that fails, a charger or a sensor that is gone,
+  missing prices, a repair), with what it is and since when, for the dashboard and your own notification. See
+  [the list](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention)
 - **Overviews:** last drive's efficiency, costs for the current battery level,
   charging overview, departure plan with an estimate of what the other charging method would plan, and solar surplus forecast
 - **Fail-safe:** CJP stores the prices in its own [price database](how-it-works.md#prices) and fills hours
   without a price from it, and the blueprint charges at a fixed current if the integration stops. See
   [When something goes wrong](how-it-works.md#when-something-goes-wrong)
+- **The charger's sensors filled in from its device:** pick the charger in the setup, and the sensors that are [certain](getting-started.md#charger)
+  are suggested (Easee, Peblar, Tesla Wall Connector, OpenEVSE, Wallbox, Ohme and others)
 - **[Ready-made dashboard](dashboard-analysis.md)** in the sidebar, one per car, built from your setup
-  - **Overview:** battery level forecast, prices with solar and the charging plan, status, trip, manual charging and history
+  - **Overview:** battery level forecast, prices with solar and the charging plan, status, this charge so far, trip, manual charging and history
   - **Settings:** grouped as charging rules; car, learning and forecasts; and test, checks and help – one section per topic, each with "Read more"
   - **Analysis:** the analysis above plus the history of battery, charge limit, driving efficiency and solar
 - **Languages:** Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian

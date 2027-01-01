@@ -554,8 +554,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                 if day == 0 and not self.fill_up_charging_enabled():
                     # Foresighted AI charging and Smart count on what is left of today's driving (the car is plugged in in the
                     # evening: its day is done). Weekly charging counts a whole day, as it plans for the next one
-                    day_start = charging_plan[day]['start_of_day']
-                    charging_plan[day]['offday_range_needed'] *= max(min((charging_plan[day]['end_of_day'] - now) / (charging_plan[day]['end_of_day'] - day_start), 1.0), 0.0)
+                    charging_plan[day]['offday_range_needed'] *= self.day_drive_left(charging_plan[day], now)
                 charging_plan[day]['offday_battery_level_needed'] = self.calc_distance_to_battery_level_for(
                     charging_plan[day]['offday_range_needed'], *self.day_drive_window(charging_plan[day], now)
                 )
@@ -730,8 +729,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
         self.publish_temperature_efficiency(now)
         self.set_attr("current_charging_rule", "battery_forecast", self.battery_forecast_flow(charging_plan, chargeHours, now, driving))
         # the planned driving for the chart's bars, overlapping driving is added up there
-        # spread: true marks a day without work or trip driven spread over the day: it starts at now for today and at the
-        # day's midnight otherwise, so a departure check must skip it
+        # spread: true marks a day without work or trip driven spread over the day: it starts at 06:00 (today at now after
+        # that), so a departure check must skip it
         self.set_attr("current_charging_rule", "distance_forecast", [
             {"time": max(planned["start"], now).isoformat(), "end": planned["end"].isoformat(), "km": round(planned["km"], 0),
              **({"spread": True} if planned.get("spread") else {})}

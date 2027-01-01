@@ -84,12 +84,14 @@ SCENARIOS = {
 # kWh between two charge quarters (25 01:30 2.49 -> 2.76, 25 04:30 2.36 -> 2.09), the total is the same. solar_charging,
 # learn_driving_distance and temperature_efficiency need solar or a car and are not in the settings of these scenarios (the engine reads
 # a missing switch as off), so their default is not covered by any scenario.
+# Today's driving on a day off is still to come in full until 06:00 (day_drive_left): at 03:30 (fremsynet_hourly) the default method
+# charges 1.9 kWh more in the first night than when it was taken off from midnight. In the afternoon and evening (20:30) nothing differs.
 EXPECTED: dict[str, dict] = {
     "fremsynet_hourly": {
         "action": "stop", "limit": None,
         "charge": {"23 00:00": (11.04, 0.8), "23 01:00": (11.04, 0.81), "23 02:00": (11.04, 0.82), "23 03:00": (11.04, 0.83),
-                   "23 04:00": (6.43, 0.84), "24 00:00": (11.04, 0.97), "24 01:00": (2.08, 0.98), "25 00:00": (11.04, 1.2),
-                   "25 01:00": (2.09, 1.21)},
+                   "23 04:00": (8.34, 0.84), "24 00:00": (11.04, 0.97), "24 01:00": (2.09, 0.98), "25 00:00": (11.04, 1.2),
+                   "25 01:00": (2.08, 1.21)},
     },
     # the cheap quarters of every hour (:15, :30) are chosen
     "fremsynet_quarters": {

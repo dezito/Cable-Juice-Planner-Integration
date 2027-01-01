@@ -20,11 +20,13 @@ from ..utils.battmind import battmind_export_limited
 from ..utils.chargers import charger_in_house_meter, charger_power_entity, lower_priority_charger_power_entities, site_priority
 from ..utils.solcast import solcast_endings_for_days
 from ..utils.solar_sources import CONFIRMED_SOLAR_SOURCES, NO_SOLAR_SOURCE, SOLAR_SOURCES
+from .charger_device import ChargerSuggestion, charger_device_choices
 from .detection import Detection, async_detect, evidence_placeholders, verdict_values
 from .schema import BOOLEAN, ENERGIDATASERVICE_URL, PRICE_PROVIDER_NAMES, PRICE_PROVIDERS, SELECTORS, REQUIRED_KEYS, SPOT_PRICE_PROVIDERS, UNCONFIRMED_SUFFIX, ProviderSelector, build_schema, forecast_selector, normalize_input, provider_of, validate_step
 
 # the sensors the suggestions are made from; they are only made again when one of them was changed in this session
 DETECTION_SENSORS = ("power_consumption_entity_id", "powerwall_watt_flow_entity_id", "powerwall_battery_level_entity_id")
+CONF_CHARGER_DEVICE = "charger_device"  # a field of the page that picks the charger's device, not an option
 REDETECT = "redetect"  # a switch of the review page, not an option
 
 
@@ -112,7 +114,7 @@ class CJPFlowPages:
             self._car_only = False
             self._took_charger_values = False
             if chosen := chargers.get(choice):
-                self._queue = [step for step in self._queue if step != "charger"]
+                self._queue = [step for step in self._queue if step not in ("charger_device", "charger")]
                 picked = user_input.get(CONF_OTHER_CHARGERS) or []
                 others = [entry_id for entry_id in chargers if entry_id in picked and entry_id != chosen.entry_id]
                 # a car with several chargers is moved between them once it is set up again, with what it charged
@@ -161,6 +163,9 @@ class CJPFlowPages:
             # a restored backup and an import bring their own sensors
             own = getattr(self, "_restore_backup", None) is not None or getattr(self, "_legacy_prefix", None) is not None
             return not own and bool(self._selectable_chargers())
+        if step == "charger_device":
+            own = getattr(self, "_restore_backup", None) is not None or getattr(self, "_legacy_prefix", None) is not None
+            return not own and bool(self._charger_devices())
         if step == "load_balancing":
             return self._site_exists()
         if step == "prices_energidataservice":
@@ -558,6 +563,75 @@ class CJPFlowPages:
 
     async def async_step_general(self, user_input=None) -> ConfigFlowResult:
         return await self._async_page("general", user_input)
+
+    # the page the sensors of the charger's device are filled in on: charger (the car's own), new_charger or charger_unit
+    _charger_page: str = "charger"
+
+    def _charger_devices(self) -> dict[str, ChargerSuggestion]:
+        """The devices to choose from, without those of the other chargers (a car chooses such a charger itself)."""
+        others = [
+            entity_id for entry in charger_entries(self.hass) if entry.entry_id != self._this_entry_id()  # type: ignore[attr-defined]
+            for entity_id in (entry.data.get(CONF_CHARGER_ENTITIES) or {}).values()
+        ]
+        return charger_device_choices(self.hass, charger_devices(self.hass, others), self._options)  # type: ignore[attr-defined]
+
+    def _charger_values(self) -> dict[str, Any]:
+        """The saved charger sensors that the page is filled with before the suggestions."""
+        return self._options
+
+    async def async_step_charger_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Pick the charger's device, and the next page is filled in from it (flow/charger_device.py). Without a choice the next
+        page is as it always was."""
+        devices = self._charger_devices()
+        if user_input is None and devices:
+            return self._show_charger_devices(devices)
+        suggestion = devices.get((user_input or {}).get(CONF_CHARGER_DEVICE) or "")
+        if suggestion is None:
+            # (a device that is gone since the page was shown is no choice either)
+            return await (self._async_next() if self._charger_page == "charger" else getattr(self, f"async_step_{self._charger_page}")())
+        self._queue = [step for step in self._queue if step != "charger"]
+        return self._show_charger_suggestion(suggestion)
+
+    def _show_charger_devices(self, devices: dict[str, ChargerSuggestion]) -> ConfigFlowResult:
+        names = [suggestion.device for suggestion in devices.values()]
+        options = [
+            # two chargers with the same name are told apart by their status sensor
+            selector.SelectOptionDict(value=device, label=name if names.count(name) == 1 else f"{name}: {suggestion.status}")
+            for (device, suggestion), name in zip(devices.items(), names)
+        ]
+        schema = vol.Schema({
+            # no preselection: sent empty, the flow goes on as without the page
+            vol.Optional(CONF_CHARGER_DEVICE): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)
+            )
+        })
+        return self.async_show_form(step_id="charger_device", data_schema=schema)  # type: ignore[attr-defined]
+
+    def _show_charger_suggestion(self, suggestion: ChargerSuggestion) -> ConfigFlowResult:
+        """The charger's page with what was found filled in. Saved sensors that are replaced, and those that stay, are named."""
+        keys = FLOW_STEPS["charger"]
+        saved = {key: self._charger_values().get(key) or "" for key in keys}
+        found = dict(suggestion.found)
+        status = er.async_get(self.hass).async_get(saved["status_entity_id"])  # type: ignore[attr-defined]
+        if status is not None and status.platform == "template":
+            # a helper that translates the charger's states (docs/chargers.md): the sensor of the device would undo it
+            found.pop("status_entity_id", None)
+        replaced = [f"`{saved[key]}` → `{entity_id}`" for key, entity_id in found.items() if saved[key] not in ("", entity_id)]
+        kept = [f"`{saved[key]}`" for key in keys if saved[key] and key not in found]
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="charger_suggested",
+            data_schema=build_schema(keys, {**saved, **found}),
+            description_placeholders={
+                "device": suggestion.device,
+                "replaced": ", ".join(replaced) or NOTHING,
+                "kept": ", ".join(kept) or NOTHING,
+                "disabled": ", ".join(f"`{entity_id}`" for entity_id in suggestion.disabled) or NOTHING,
+            },
+        )
+
+    async def async_step_charger_suggested(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """What the user sends is handled by the page it was filled in for."""
+        return await getattr(self, f"async_step_{self._charger_page}")(user_input)
 
     async def async_step_charger(self, user_input=None) -> ConfigFlowResult:
         return await self._async_page("charger", user_input)

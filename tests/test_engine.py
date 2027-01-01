@@ -763,7 +763,7 @@ def test_battery_forecast_follows_the_plan_hour_by_hour() -> None:
         if plan_day["workday"]:
             expected.append((plan_day["work_goto"].isoformat(), plan_day["work_homecoming"].isoformat()))
         else:
-            expected.append((max(plan_day["start_of_day"], now).isoformat(), plan_day["end_of_day"].isoformat()))
+            expected.append((max(plan_day["start_of_day"].replace(hour=6), now).isoformat(), plan_day["end_of_day"].isoformat()))
     assert [(d["time"], d["end"]) for d in plan["distance_forecast"]] == expected
 
 
@@ -795,8 +795,9 @@ def test_battery_forecast_shows_charging_for_a_trip_tomorrow(trip: dict) -> None
         if day_plan["trip"]:
             expected.append({"time": TRIP_GOTO.isoformat(), "end": TRIP_HOMECOMING.isoformat(), "km": km})
         else:
-            part = (day_plan["end_of_day"] - max(day_plan["start_of_day"], now)) / (day_plan["end_of_day"] - day_plan["start_of_day"])
-            expected.append({"time": max(day_plan["start_of_day"], now).isoformat(), "end": day_plan["end_of_day"].isoformat(), "km": round(50.0 * part, 0), "spread": True})
+            driving = day_plan["start_of_day"].replace(hour=6)
+            part = 1.0 if now < driving else (day_plan["end_of_day"] - now) / (day_plan["end_of_day"] - day_plan["start_of_day"])  # (after noon)
+            expected.append({"time": max(driving, now).isoformat(), "end": day_plan["end_of_day"].isoformat(), "km": round(50.0 * part, 0), "spread": True})
     assert result.attributes["current_charging_rule"]["distance_forecast"] == expected
 
 
@@ -821,7 +822,7 @@ def test_planned_driving_shows_every_active_rule(method: str, trip_day: int) -> 
     for day in range(8):  # Thursday to Thursday, Saturday and Sunday are workdays
         plan_day = engine.charging_plan[day]
         if not plan_day["workday"] and not plan_day["trip"]:  # (a work day and a trip's day are driven by their own distance)
-            expected.append({"time": max(plan_day["start_of_day"], now).isoformat(), "end": plan_day["end_of_day"].isoformat(), "km": round(40.0 * (part if day == 0 else 1.0), 0), "spread": True})
+            expected.append({"time": max(plan_day["start_of_day"].replace(hour=6), now).isoformat(), "end": plan_day["end_of_day"].isoformat(), "km": round(40.0 * (part if day == 0 else 1.0), 0), "spread": True})
         if day in (2, 3):
             expected.append({"time": plan_day["work_goto"].isoformat(), "end": plan_day["work_homecoming"].isoformat(), "km": 100.0 if day == 2 else 60.0})
         if day == trip_day:

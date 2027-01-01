@@ -107,7 +107,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[Public charging](docs/public-charging.md)** detected automatically and added to the history and the economy
 - **Departure notifications:** a push when the car will not be ready for the next departure (also at plug-in and while it charges: the car's own limit too low, the car stops early, or charging too slow), and a reminder to plug in when the charging planned for it starts
 - **[Analysis](docs/dashboard-analysis.md#analysis):** economy, saved against daily charging, driving against temperature, ready at departure, price forecast accuracy and more
-- **Very detailed charging history**, CO₂ emissions and kWh charged by solar
+- **Very detailed charging history**, with what the charge going on has given and cost so far, and kWh charged by solar
 - **Fail-safe:** prices in CJP's own database, and the blueprint charges at a fixed current if the integration stops
 - **[Ready-made dashboard](docs/dashboard-analysis.md)** per car, and the integration is available in Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian
 
@@ -178,7 +178,7 @@ unpack it into `config/custom_components/cable_juice_planner` and restart Home A
 
 ## Setup
 
-Setup is done in the UI, split into pages with help texts. [Getting started](docs/getting-started.md) goes through every page and how to set the values.
+Setup is done in the UI, split into pages with help texts. [Getting started](docs/getting-started.md) goes through every page and how to set the values. Pick your charger's device, and the sensors that are certain are filled in.
 
 1. **Car** (name, prefix, language), **charger** (status, power, kWh, phases, amps) and **load balancing** (only with a [shared grid connection](docs/load-balancing.md))
 2. **EV** (battery level, range, odometer, charge limit, location, climate), skipped without an EV integration
@@ -218,7 +218,7 @@ See [Multiple cars](docs/load-balancing.md).
 
 Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner` (without prefix) or `/cjp-tesla`, with four views:
 
-- **Overview:** battery level forecast, prices with solar and the charging plan, status, forced charging, plan overview, charging history, trip, manual charging, choosing single hours
+- **Overview:** battery level forecast, prices with solar and the charging plan, status, what needs your attention, forced charging, this charge so far, plan overview, charging history, trip, manual charging, choosing single hours
 - **Settings:** charging rules; car, learning and forecasts; and test, checks and help, each section with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
 - **What-if:** simulated comparisons that never change the plan, e.g. against the charging methods Smart and Always charge ([details](docs/dashboard-analysis.md#what-if))
@@ -236,6 +236,7 @@ A backup is one JSON file in `/config/cable_juice_planner_backups/` with the dat
 - **When you delete a car**, a backup is saved automatically (`…_deleted.json`) before the databases are removed.
 - **When you update to a version that migrates a car's stored setup** (for example the one that adds charger entries), each car is backed up first (`…_before_migration.json`). If the backup fails, the migration still goes on and the failure is logged. A repair (Settings → Repairs) then says once what was done and what is new (the cars with their charger and backup, the charger pages, the charger action sensors, how a plugged-in car is found); it is only made for a setup that is upgraded, never for a new car, and it stays, also over a restart, until you ignore it. A notification (the bell) with the same title, the cars and a pointer to the repair is made at the same time; like any notification it is gone after a restart. Restore a car with the import under **Configure → Backup**; the backup holds the car's options, settings and databases. The new charger entries are not removed by that, and 1.x versions older than 1.3.4 can't use them: delete them by hand first if you go back to one of those. 1.3.4 and newer can be installed over them: see *Going back from version 2.0 to version 1.x* in the [troubleshooting](docs/faq-troubleshooting.md) page first.
 - **Export** (administrators) with the *Export data* button on the device, under **Configure → Backup** or with `cable_juice_planner.export_data`.
+- **Correcting old charges** that were counted from a meter in Wh (a repair, only shown when there are some) saves `…_before_wh_repair.json` first. Without that backup nothing is corrected, and importing it undoes the correction. [Read more](docs/faq-troubleshooting.md#old-charges-are-1000-times-too-high).
 - **Import into a new car**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
 - **Import into an existing car** under **Configure → Backup** or with `cable_juice_planner.import_data` (`file: cjp_tesla_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
 - **The charging history alone** can be exported to a CSV file for a spreadsheet, and older charges can be imported from one: see
