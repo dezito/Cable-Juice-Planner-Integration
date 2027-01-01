@@ -83,9 +83,12 @@ def _collect_settings(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
     return settings
 
 
-async def async_export(hass: HomeAssistant, entry: ConfigEntry, reason: str = "export", in_use: dict[str, Any] | None = None) -> str:
+async def async_export(
+    hass: HomeAssistant, entry: ConfigEntry, reason: str = "export", in_use: dict[str, Any] | None = None, current: dict[str, Any] | None = None
+) -> str:
     """Write the backup of entry, returns the file name (in backup_dir). in_use: encoded databases of the engine, written when they are not
-    stored (never saved, or the file became corrupt): a restore leaves a database alone that is not in the backup."""
+    stored (never saved, or the file became corrupt): a restore leaves a database alone that is not in the backup. current: encoded
+    databases that are written instead of the stored ones."""
     if entry.state is ConfigEntryState.LOADED:
         storage = entry.runtime_data.storage
     else:
@@ -106,7 +109,7 @@ async def async_export(hass: HomeAssistant, entry: ConfigEntry, reason: str = "e
         "settings": _collect_settings(hass, entry.entry_id),
         "databases": await storage.async_load_raw(),
     }
-    backup["databases"] = {**(in_use or {}), **backup["databases"]}
+    backup["databases"] = {**(in_use or {}), **backup["databases"], **(current or {})}
     suffix = "" if reason == "export" else f"_{reason}"
     name = f"{object_prefix(prefix)}_{now.strftime('%Y%m%d_%H%M%S')}{suffix}.json"
     folder = backup_dir(hass)

@@ -130,6 +130,23 @@ async def test_a_car_moved_to_its_other_charger_keeps_both_links_when_it_is_set_
     await async_unload_and_join(hass, car)
 
 
+async def test_a_move_that_waits_while_its_car_is_reloaded_ends_without_an_error(hass: HomeAssistant) -> None:
+    """Its job waits for the one that runs, and the unload closes the worker meanwhile. The car's next start places it."""
+    car, mine, other = await _two_chargers(hass)
+    await _give(hass, car, [mine, other])
+    former = car.runtime_data
+    await former._job_lock.acquire()  # a job that runs
+    move = hass.async_create_task(async_move_car(hass, car.entry_id, other))
+    hass.loop.call_later(0.2, former._job_lock.release)
+    assert await hass.config_entries.async_reload(car.entry_id)
+    await move
+    assert not former.leaving_charger and car.runtime_data is not former
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert current_charger_id(car) == mine and car.runtime_data.started
+
+    await async_unload_and_join(hass, car)
+
+
 async def test_a_charger_without_a_car_on_it_says_stop(hass: HomeAssistant) -> None:
     car, mine, other = await _two_chargers(hass)
     await _give(hass, car, [mine, other])

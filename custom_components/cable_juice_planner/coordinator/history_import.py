@@ -40,6 +40,7 @@ class CoordinatorHistoryImport:
         self.history_closed = False  # no export or import of the history is started or saved any more
         self.history_tasks: set[asyncio.Task] = set()  # the exports and imports going on (management/history_transfer.py)
         self._history_saving = asyncio.Lock()  # held while an import writes the databases
+        self._import_before: dict | None = None  # the imported charges from before an import that is not stored yet
 
     async def async_close_history(self) -> None:
         """The unload or the removal of the entry: when this returns no import writes a database, now or later."""
@@ -58,16 +59,25 @@ class CoordinatorHistoryImport:
             self.history_closed = True
             lock.release()
 
+    def _unsaved_databases(self) -> dict[str, Any]:
+        """(In the worker thread, at the unload.) What is still to be saved, without an import or a repair (wh_repair.py) that was not stored:
+        its job also has what could not be saved before it."""
+        if self._import_before is not None:
+            self.engine.store_imported_history(self._import_before)
+        self.engine.drop_wh_repair()
+        return self.engine.unsaved_databases()
+
     async def async_import_history_rows(self, rows: list) -> dict[str, Any]:
         """Add the rows: what import_history_rows() of the engine says about them. Raises when it failed or could not be stored."""
         async with self._job_lock:  # no other job sees charges that may be taken back
             self._refuse_when_closing()
-            before = self.engine.imported_history()
             snapshot = await self._async_snapshot()
+            before = self._import_before = self.engine.imported_history()
             result = await self._async_in_worker(snapshot, self.engine.import_history_rows, rows, False)
             if self.history_closed:
                 raise _error("history_reloading", title=self.title)  # the databases belong to the new start, or are deleted
             if result.error is not None or not result.value["added"] or result.value["problems"]:
+                self._import_before = None
                 await self._async_publish(result, JOB)  # nothing was added; the job can have booked something else (engine.run_job)
                 if result.error is not None:
                     raise result.error
@@ -80,6 +90,7 @@ class CoordinatorHistoryImport:
                     _LOGGER.exception("The imported charges of %s could not be saved", self.object_prefix)
                     stored = False
                 if stored:
+                    self._import_before = None
                     try:
                         await self._async_publish(result, JOB)
                     except Exception:  # noqa: BLE001 - they are added, whatever became of showing them
@@ -93,6 +104,7 @@ class CoordinatorHistoryImport:
         undone = await self._async_in_worker(snapshot, self.engine.restore_imported_history, before)
         if self.history_closed:
             return  # the file from before is back already
+        self._import_before = None
         async with self._history_saving:
             # published in one: what else the job did, with the table, the months and the databases as they are without the charges
             for kept, new in ((result.states, undone.states), (result.attributes, undone.attributes), (result.db_saves, undone.db_saves)):

@@ -1,4 +1,4 @@
-// Cable Juice Planner's plan boxes: a spread day without work or trip (distance_forecast spread: true, from its midnight) is
+// Cable Juice Planner's plan boxes: a spread day without work or trip (distance_forecast spread: true, from 06:00) is
 // not a trip to leave for, and the cheapest hours name the unit of a price sensor on the card: a currency before /kWh only
 // (never a distance such as km/kWh, never a sub-unit such as øre or ct, never the Home Assistant currency).
 const fs = require('fs');
@@ -55,9 +55,9 @@ const cheapestWith = (units) => {
 
 // 1. a spread day in front of the car's trip: the next trip is the car's trip
 const trip = now + 3 * H;
-const spreadOnly = hass({ distance_forecast: [{ time: iso(tomorrow), end: iso(tomorrow + 864e5), km: 40, spread: true }] });
+const spreadOnly = hass({ distance_forecast: [{ time: iso(tomorrow + 6 * H), end: iso(tomorrow + 864e5), km: 40, spread: true }] });
 const withTrip = hass({
-  distance_forecast: [{ time: iso(tomorrow), end: iso(tomorrow + 864e5), km: 40, spread: true }, { time: iso(trip), end: iso(trip + H), km: 95 }],
+  distance_forecast: [{ time: iso(tomorrow + 6 * H), end: iso(tomorrow + 864e5), km: 40, spread: true }, { time: iso(trip), end: iso(trip + H), km: 95 }],
   battery_forecast: [{ time: iso(now), battery_level: 60 }, { time: iso(trip - 9e5), battery_level: 50 }],
 });
 const nextTrip = (ins) => ins.find((x) => x.kind === 'trip');

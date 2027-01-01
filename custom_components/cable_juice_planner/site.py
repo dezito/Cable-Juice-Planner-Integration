@@ -346,6 +346,11 @@ class CJPSite:
         return [self.config.get(f"phase_l{i}_entity_id") or "" for i in (1, 2, 3)]
 
     @property
+    def phase_units_wrong(self) -> tuple[tuple[str, str], ...]:
+        """(entity id, unit) of the phase sensors the repair ISSUE_PHASE_UNITS names."""
+        return self._phase_units_wrong or ()
+
+    @property
     def has_phase_sensors(self) -> bool:
         return all(self.phase_entities)
 

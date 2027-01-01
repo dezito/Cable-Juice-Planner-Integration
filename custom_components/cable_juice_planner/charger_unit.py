@@ -2031,6 +2031,11 @@ async def async_move_car(hass: HomeAssistant, car_id: str, charger_id: str) -> N
             await coordinator.async_run_job("recalculate", include_forecast=True)
             car = hass.config_entries.async_get_entry(car_id)
             moved = car is not None and coordinator.engine.charger_was_away
+        except RuntimeError:
+            if not coordinator.unloaded:
+                raise
+            _LOGGER.debug("The move of %s was cut short by its reload: its next start places it", car_id)
+            return
         finally:
             if not moved:  # also when the job failed after booking: its next run takes the charger back
                 coordinator.leaving_charger = False

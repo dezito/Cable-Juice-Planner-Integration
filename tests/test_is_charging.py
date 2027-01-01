@@ -70,6 +70,8 @@ def notified(waiting_entry, monkeypatch) -> list[dict]:
     calls: list[dict] = []
     engine = waiting_entry.runtime_data.engine
     monkeypatch.setattr(engine, "my_notify", lambda message="", title="", data=None, **kw: calls.append({"message": message, "data": data}))
+    # manual charging is on here (charges_at_max), so its notice would come too when the real clock is in a dear hour of the day
+    monkeypatch.setattr(engine, "_notice_manual_expensive", lambda now: None)
     return calls
 
 
