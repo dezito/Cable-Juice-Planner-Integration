@@ -27,6 +27,7 @@ from ...utils.helpers import (
     reset_time_to_hour,
     round_up,
 )
+from .blocks import PlannerBlocks
 from .charge_plan import ChargePlan
 from .comparison import PlannerComparison
 from .lookup import publish_lookup, publish_lookup_failed, publish_lookup_unavailable
@@ -39,7 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 FUNC_NAME = "cheap_grid_charge_hours"
 
 
-class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, PlannerKwhLimit, PlannerHourRules):
+class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, PlannerKwhLimit, PlannerHourRules, PlannerBlocks):
     """The charging plan, the departure plan and the overview markdown."""
 
     def merge_charge_intervals(self, charge_hours):
@@ -612,6 +613,9 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
             _LOGGER.error(f"Error in future_charging: {e} {type(e)}")
             raise Exception(f"Error in future_charging: {e} {type(e)}")
 
+        # the same charging in fewer blocks, when the user lets it cost something (blocks.py)
+        extra_cost, extra_kwh = self.collect_blocks(charging_plan, chargeHours, grid_prices, work_overview, (trip_date_time, trip_homecoming_date_time))
+        totalCost, totalkWh = totalCost + extra_cost, round(totalkWh + extra_kwh, 2)
         self.finish_kwh_connections(charging_plan, chargeHours)
         chargeHours['total_cost'] = totalCost
         chargeHours['total_kwh'] = totalkWh
@@ -812,6 +816,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
             if self.kwh_per_charge_uncounted():
                 overview.append(f"\n⚠️ {self.t('ui.cheap_grid_charge_hours.kwh_limit_uncounted')}\n")
             overview.extend(self.hour_rules_overview(chargeHours, charging_plan))
+            overview.extend(self.blocks_overview())
 
             if merged_intervals:
                 overview.append(f"|  | {self.t('ui.common.time')} | % | kWh | {self.t('ui.common.valuta_kwh')} | {self.t('ui.common.price')} |")

@@ -6,8 +6,10 @@ import logging
 
 from ...utils.codec import encode
 from ...utils.helpers import days_between, reset_time_to_hour
+from ..history.company_car import RATES_KEY, clean_rates
 from ..history.imported import DB_KEY as IMPORTED_KEY, clean_imported_history
 from .backtest import clean_consumption_backtest
+from .departures import UNKNOWN, WATCH_KEY, clean_watch
 from .helpers import ANALYSIS_DAYS, ANALYSIS_MIN_KM, ANALYSIS_MIN_PERCENT, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, _is_num, evaluate_price_day, hourly_prices
 
 _LOGGER = logging.getLogger(__name__)
@@ -27,6 +29,10 @@ class AnalysisStorage:
         self.analysis_db["consumption_backtest"] = clean_consumption_backtest(self.analysis_db.get("consumption_backtest"))
         if imported := clean_imported_history(self.analysis_db.pop(IMPORTED_KEY, None)):
             self.analysis_db[IMPORTED_KEY] = imported
+        if rates := clean_rates(self.analysis_db.pop(RATES_KEY, None)):
+            self.analysis_db[RATES_KEY] = rates
+        if watch := clean_watch(self.analysis_db.pop(WATCH_KEY, None)):
+            self.analysis_db[WATCH_KEY] = watch
 
     def stored_analysis(self) -> dict:
         """The database as it is stored now, for the backup before an import (management/history_transfer.py)."""
@@ -61,7 +67,13 @@ class AnalysisStorage:
         self.mark_dirty("analysis")
 
     def analysis_check_departure(self) -> None:
-        """Every cron: remember the plan's target before today's departure, save it after."""
+        """Every cron: the departure and its reason, the level at homecoming, and the watch for the next departure (departures.py)."""
+        self._analysis_check_departure()
+        self.run_step("the level at homecoming", self.departure_homecoming)
+        self.run_step("the watch before the departure", self.departure_watch)
+
+    def _analysis_check_departure(self) -> None:
+        """Remember the plan's target before today's departure, save it after."""
         plan = getattr(self, "charging_plan", {}) or {}
         today = plan.get(0) if isinstance(plan, dict) else None
         now = self.now()
@@ -74,21 +86,30 @@ class AnalysisStorage:
                 # the departure changed after it was saved (a learned departure that today's car did not keep): the later one counts
                 self.analysis_db["departures"] = [entry for entry in known if entry.get("date") != now.date().isoformat()]
                 self.mark_dirty("analysis")
-            self.analysis_db["pending_departure"] = {
+            required = round(float(today.get("work_battery_level_needed", 0.0)) + self.get_min_daily_battery_level(), 1)
+            new = {
                 "date": now.date().isoformat(), "departure": self._analysis_ts(departure),
                 "target": round(float(today.get("battery_level_before_work_sum", 0.0)), 1),
-                "required": round(float(today.get("work_battery_level_needed", 0.0)) + self.get_min_daily_battery_level(), 1),
+                "required": required,
+                **self.departure_judged_on(today, required),
             }
+            if not pending or any(pending.get(key) != new[key] for key in ("date", "departure", "method", "aim")):
+                self.mark_dirty("analysis")  # kept also when Home Assistant restarts before the hour ends
+            self.analysis_db["pending_departure"] = new
             return
         if not pending or self._analysis_ts() < pending["departure"]:
             return
         # the level the car left with: saved when unplugged shortly before, else the level now
-        level = self.battery_level(real=True)
+        known_level = self.battery_level(real=True, unknown=None)
+        level = 0.0 if known_level is None else known_level
         start = self.analysis_db.get("drive_start")
         last_level = self.sensor_states.get("drive_efficiency_last_battery_level")
         if start and pending["departure"] - 3 * 3600 <= start <= pending["departure"] + 900 and isinstance(last_level, (int, float)):
-            level = float(last_level)
-        self.analysis_db["departures"].append({**pending, "level": round(level, 1), "met": level >= pending["required"] - 0.5, "target_met": level >= pending["target"] - 1.0})
+            known_level = level = float(last_level)
+        entry = {**pending, "level": round(level, 1), "met": level >= pending["required"] - 0.5, "target_met": level >= pending["target"] - 1.0}
+        if "method" in pending:  # (one remembered by an older version has nothing to be judged by)
+            self.run_step("why the departure was not ready", lambda: entry.update(reason=self.departure_reason(entry, known_level is not None)), lambda: entry.update(reason=UNKNOWN))
+        self.analysis_db["departures"].append(entry)
         self.analysis_db["departures"] = self.analysis_db["departures"][-ANALYSIS_DAYS:]
         self.analysis_db.pop("pending_departure", None)
         self.mark_dirty("analysis")

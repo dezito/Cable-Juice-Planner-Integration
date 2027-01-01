@@ -34,7 +34,7 @@ Good to know:
 
 - The rows are what CJP has stored. Charges older than a week are stored as one row per day (from the first start to the last end), so they are one row
   in the file too. When the last charge of such a day went on past midnight, *End* is the next day. For days stored by a version from before
-  this export CJP can only see that when the energy can't have been charged by then: *End* is empty for those, and in rare cases a day too early. How far back the history goes is set under **Configure → Advanced and databases** (12 months unless you changed it).
+  this export CJP can only see that when the energy can't have been charged by then: *End* is empty for those, and in rare cases a day too early. A company car has [a monthly report of its own](company-car.md). How far back the history goes is set under **Configure → Advanced and databases** (12 months unless you changed it).
 - A charge that is going on is not in the file: it has no end and no final numbers yet.
 - **An empty cell means not known.** It is never written as 0, and a 0 is a real 0.
 - The numbers are the stored ones, also where they are wrong. If your charger's meter once was read in Wh as if it was kWh, those old

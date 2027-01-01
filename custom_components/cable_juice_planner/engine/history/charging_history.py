@@ -7,6 +7,7 @@ serialises them the same way.
 from __future__ import annotations
 
 from .combine import HistoryCombine
+from .company_car import CompanyCar
 from .cost import HistoryCost
 from .deviations import HistoryDeviations
 from .efficiency import HistoryEfficiency
@@ -20,5 +21,5 @@ from .unbooked import HistoryUnbooked
 from .wh_repair import HistoryWhRepair
 
 
-class ChargingHistory(HistoryLoad, HistoryRecalculate, HistoryCombine, HistoryCost, HistoryEfficiency, HistorySession, HistoryUnbooked, HistoryGuestMove, HistoryDeviations, ImportedHistory, HistoryThisCharge, HistoryWhRepair):
+class ChargingHistory(HistoryLoad, HistoryRecalculate, HistoryCombine, HistoryCost, HistoryEfficiency, HistorySession, HistoryUnbooked, HistoryGuestMove, HistoryDeviations, ImportedHistory, HistoryThisCharge, HistoryWhRepair, CompanyCar):
     """Charging sessions, the charging history markdown and drive efficiency."""

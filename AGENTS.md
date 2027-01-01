@@ -755,6 +755,29 @@ place and extend them to new code:
   - CJP's solar prediction is keyed by time, not by position (`solar_prediction_timestamps`).
   - The Solcast repair and the dashboard mapping stay Solcast-only. `DependencyWatcher.watched_entities` covers the
     Solcast sensors only while `solcast_problems` judges the selection.
+- **Company car report** (`engine/history/company_car.py`, `docs/company-car.md`): off by default (`company_car_rate` 0 or empty); then nothing is calculated, stored or shown, and the sensor, button, Configure step and dashboard card do not exist. One exception: the action with an explicit `rate` for a month that is over still writes the report and keeps that rate (the last month after the car is handed back). Without `rate` it writes nothing, also when the month has a stored rate. It is called "company car" and "reimbursement", never "refund", which is the electricity tax refund.
+  - Energy is what the charger delivered at home (charging loss included). Guests, public charging and a charge going on are left out; a day whose public part cannot be told apart is left out and counted.
+  - A charge belongs to the local month it started in; the hourly booking splits it at midnight. `hour_end` runs at minute 59, so a session that begins in that minute and goes on into the next hour counts from the next hour (`booked_start()`): solve this in the report, never by changing how charges are booked. Charges are never joined over the end of a month. Imported charges and energy booked late (`unbooked.py`) are not split.
+  - kWh without a known price are in the energy and the reimbursement, never in the cost or the difference, and an unknown value is an empty cell, never 0.
+  - Amounts are rounded per charge and a total is the sum of the lines, the same in the file, the sensor and the card.
+  - The rate is kept per month (`analysis_db["company_car_rates"]`). The current month follows the option; a month that is over is only changed by a rate the user gives for that month. A month without one has no reimbursement: never guess it.
+  - `home_charges` on a merged day holds the charges it was made of, is only written with a rate, and is only used while it is complete and adds up to the entry. It is made while the history is rebuilt, so a failure there may only cost `home_charges`, never the history.
+- **Ready at departure: reason and homecoming** (`engine/analysis/departures.py`, display only, never an input to a plan).
+  - The reason is judged by the charging method stored with the departure: Foresighted and Weekly on the requirement alone, Smart and Always charge also on the max recommended level (1 % tolerance), Do not charge on nothing.
+  - A cause must explain at least half of the missing energy; the first of this order wins: late, stopped, early, site, slow, plan, unknown. Never guess; rows from before the feature show nothing.
+  - Charging left at an early unplug counts only at the share of the offered power the car took last (nothing after a stop).
+  - "Too few hours" is the plan's own only while the whole connection was measured and nothing was lost: after a gap (HA off, unreadable power or level, a level that stands still while charging) only what the plan said before it counts, else `unknown`.
+  - The level at homecoming is the car's own, reported at home or at most 5 minutes before the first plug-in after the departure, compared with the daily minimum valid then. It stays empty when the car charged away, charging began before a fresh report, or the next departure came first.
+  - Ready but home below the minimum is `used`, not a charging fault; it never replaces a charging reason and is not given with a trip before the homecoming.
+  - `departures_met` counts the requirement only.
+  - Engine mixins share one namespace: prefix new private methods and check that the name is not taken.
+- **Fewer charging blocks** (`ev_car.fewer_starts_max_cost`, `engine/planner/blocks.py`, `docs/rules/fewer-blocks.md`): 0 is off and must leave the plan exactly as the rules made it.
+  - It only moves what the rules booked before the next departure. Never moved: a chosen hour, an opened quiet hour, a full charge, a trip's part above the max level, an hour with forecast sun or without a published price. Nothing is put off into the hours kept free before a departure, and the kWh per charge limit holds.
+  - Work everything out before the plan is changed: a failure keeps the rules' plan and leaves a corrected ledger.
+  - The amount is per charge, in the user's own currency, never scaled. It limits what the moves cost in the plan, not the bill: never promise a cap in texts.
+  - `blocks_ledger` (runtime record) is replaced, never changed in place (shadow plans share it), and a restored backup never brings an old one back.
+  - The rules book some hours only for being cheap, so a moved charge can be booked again. The ledger follows the level they end at (`MAX_DRIFT`), except when `_block_inputs` changed. Never put there what the engine writes while it charges (the battery level) or forecasts that are new every hour: the guard is then off. A new setting the plan reads goes in `PLAN_SETTINGS`. Locking the cheap hours instead was measured and rejected.
+  - A block the moves began (`begun`) is charged to its end while the amount and the sun's room allow it, however often the plan is made again. The price period that is charging is always finished, unless the user keeps the hour free or the car needs no more (**user decision**).
 
 ### Sell price (`calculate_sell_price()` in `prices/base.py`)
 

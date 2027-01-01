@@ -206,6 +206,7 @@ class ControlEvents:
         self.charger_meter_unit_load(runtime.get("charger_meter_unit"))  # and the unit it was read in
         self.charger_meter_raw_load(runtime.get("charger_meter_raw"))  # and the entries counted in Wh before it was read
         self.connection_kwh_load(runtime.get("connection_kwh"))  # the count of the kWh per charge limit (connection_kwh.py)
+        self.blocks_ledger_load(runtime.get("blocks_ledger"))  # what fewer charging blocks have cost so far (planner/blocks.py)
         self.charge_breaks_load(runtime.get("charge_breaks"))  # the unplugs that end a charge (history/this_charge.py)
         cable = runtime.get("charge_cable_in")
         self.charge_cable_in = cable if isinstance(cable, bool) else None
@@ -277,6 +278,7 @@ class ControlEvents:
         self.load_analysis_db(databases.get("analysis"))
         if self.imported_history():  # they are kept with the analysis, which is loaded after the history and the months were made
             self.run_step("at the start: the imported charges", self.show_imported_history)
+        self.run_step("at the start: the company car's months", self.start_company_car)
         self.publish_analysis()
         self.publish_charging_loss_model()
         self.publish_soc_power_model()
@@ -337,6 +339,7 @@ class ControlEvents:
         self.run_step("the price of a kWh before the plan", lambda: self.calc_kwh_price(self.now().minute, update_entities=True))
         # before the cron changes the current or counts the virtual level on: it measures the interval that just ended
         self.run_step("the measured charging power before the plan", self.record_virtual_charge_power)
+        self.run_step("the company car's new month", self.company_car_new_month)
         self.charge_trigger()
 
     def charge_trigger(self, var_name: str | None = None, force: bool = False) -> bool | None:
@@ -594,6 +597,7 @@ class ControlEvents:
             return
         if not self.charger_guest():  # a guest's plug-in is not this car's: no drive is closed, no battery level asked
             self.power_connected_trigger(value)
+        self.run_step("the level at homecoming", self.departure_homecoming)  # before the charging begins
         self.charge_if_needed()
 
     def power_connected_trigger(self, value, from_car: bool = False) -> None:

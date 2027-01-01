@@ -54,6 +54,7 @@ UNRECORDED = ("analysis", "charging_loss_model", "soc_charging_power_model", "ec
 # removed from the registry when no solar panels are configured. The counter kwh_charged_by_solar is kept on purpose
 # (user decision): removing it could lose what it has counted
 REMOVED_WITHOUT_SOLAR = ("solar_over_production_current_hour", "solar_charged_percentage")
+REMOVED_WITHOUT = {"solar": REMOVED_WITHOUT_SOLAR, "company_car": ("company_car_report",)}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
@@ -66,12 +67,11 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         return
     coordinator: CJPCoordinator = entry.runtime_data
     async_add_entities([CJPCarChargersSensor(entry, coordinator)])
-    # no solar panels in the setup: no unavailable entity left behind
-    if not requirement_met(coordinator, "solar"):
+    # no solar panels, or no rate for a company car, in the setup: no unavailable entity left behind
+    for key in (key for requires, keys in REMOVED_WITHOUT.items() if not requirement_met(coordinator, requires) for key in keys):
         ent_reg = er.async_get(hass)
-        for key in REMOVED_WITHOUT_SOLAR:
-            if entity_id := ent_reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}"):
-                ent_reg.async_remove(entity_id)
+        if entity_id := ent_reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}"):
+            ent_reg.async_remove(entity_id)
     async_add_entities([CJPChargerTestSensor(coordinator)])
     async_add_entities(
         _sensor_class(key)(coordinator, key, *definition)

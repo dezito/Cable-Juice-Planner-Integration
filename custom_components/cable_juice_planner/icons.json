@@ -343,6 +343,9 @@
       },
       "export_history": {
         "default": "mdi:file-delimited-outline"
+      },
+      "export_company_car_report": {
+        "default": "mdi:car-clock"
       }
     },
     "sensor": {
@@ -382,6 +385,9 @@
       },
       "overview": {
         "default": "mdi:text-box-outline"
+      },
+      "company_car_report": {
+        "default": "mdi:car-clock"
       },
       "charging_history": {
         "default": "mdi:history"
@@ -555,6 +561,9 @@
     },
     "export_history": {
       "service": "mdi:file-delimited-outline"
+    },
+    "export_company_car_report": {
+      "service": "mdi:car-clock"
     },
     "import_history": {
       "service": "mdi:file-upload-outline"

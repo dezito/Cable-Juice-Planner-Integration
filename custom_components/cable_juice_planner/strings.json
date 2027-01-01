@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Usable battery capacity",
           "last_charging_hour_before_departure_buffer": "Charging done before departure",
-          "max_kwh_per_charge": "Maximum kWh per charge"
+          "max_kwh_per_charge": "Maximum kWh per charge",
+          "fewer_starts_max_cost": "Fewer charging blocks: the most it may cost extra per charge",
+          "company_car_rate": "Company car: reimbursement per kWh"
         },
         "data_description": {
           "battery_size": "Usable battery capacity; verify via OBD2",
           "last_charging_hour_before_departure_buffer": "Hours before departure when charging must be completed. If energy is missing, additional charging will be scheduled.",
-          "max_kwh_per_charge": "The most kWh the charger may deliver from when the car is plugged in until it is unplugged. 0 = no limit. The plan picks the cheapest hours within what is left. When the limit is reached, all charging stops, also manual charging and solar charging. The charging loss is included, and the charger can deliver a little more than the limit before it stops."
+          "max_kwh_per_charge": "The most kWh the charger may deliver from when the car is plugged in until it is unplugged. 0 = no limit. The plan picks the cheapest hours within what is left. When the limit is reached, all charging stops, also manual charging and solar charging. The charging loss is included, and the charger can deliver a little more than the limit before it stops.",
+          "fewer_starts_max_cost": "With quarter-hour prices the plan often charges in several short blocks. With an amount here it collects the charging in fewer, longer blocks, which spares the charger and the car many starts, as long as the plan costs at most this much more until the car is expected to drive next. The bill can end higher when the plan changes on the way and a block that has begun is charged to its end. 0 = off: always the cheapest periods. The car gets what it needs before it drives.",
+          "company_car_rate": "For a company car when you are paid back for the charging at home: the amount per kWh, in your own currency. Empty = off. You get a monthly report with every charge at home, the real cost and the reimbursement, on the dashboard and as a CSV file. A new amount applies to the whole of the current month. Months that are over keep the one they had."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Notifications",
           "menu_advanced": "Advanced and databases",
           "backup": "Backup (export / import)",
-          "history": "Charging history as CSV (export / import)"
+          "history": "Charging history as CSV (export / import)",
+          "company_car": "Company car report (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Usable battery capacity",
           "last_charging_hour_before_departure_buffer": "Charging done before departure",
-          "max_kwh_per_charge": "Maximum kWh per charge"
+          "max_kwh_per_charge": "Maximum kWh per charge",
+          "fewer_starts_max_cost": "Fewer charging blocks: the most it may cost extra per charge",
+          "company_car_rate": "Company car: reimbursement per kWh"
         },
         "data_description": {
           "battery_size": "Usable battery capacity; verify via OBD2",
           "last_charging_hour_before_departure_buffer": "Hours before departure when charging must be completed. If energy is missing, additional charging will be scheduled.",
-          "max_kwh_per_charge": "The most kWh the charger may deliver from when the car is plugged in until it is unplugged. 0 = no limit. The plan picks the cheapest hours within what is left. When the limit is reached, all charging stops, also manual charging and solar charging. The charging loss is included, and the charger can deliver a little more than the limit before it stops."
+          "max_kwh_per_charge": "The most kWh the charger may deliver from when the car is plugged in until it is unplugged. 0 = no limit. The plan picks the cheapest hours within what is left. When the limit is reached, all charging stops, also manual charging and solar charging. The charging loss is included, and the charger can deliver a little more than the limit before it stops.",
+          "fewer_starts_max_cost": "With quarter-hour prices the plan often charges in several short blocks. With an amount here it collects the charging in fewer, longer blocks, which spares the charger and the car many starts, as long as the plan costs at most this much more until the car is expected to drive next. The bill can end higher when the plan changes on the way and a block that has begun is charged to its end. 0 = off: always the cheapest periods. The car gets what it needs before it drives.",
+          "company_car_rate": "For a company car when you are paid back for the charging at home: the amount per kWh, in your own currency. Empty = off. You get a monthly report with every charge at home, the real cost and the reimbursement, on the dashboard and as a CSV file. A new amount applies to the whole of the current month. Months that are over keep the one they had."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Import the charges?",
         "description": "{result}\n\nA backup is saved before the charges are added."
+      },
+      "company_car": {
+        "title": "Company car report",
+        "description": "Writes the charges at home in the chosen month to a file in **{folder}** that opens in a spreadsheet, with energy, cost, reimbursement and difference.",
+        "data": {
+          "month": "Month",
+          "rate": "Reimbursement per kWh"
+        },
+        "data_description": {
+          "month": "A charge belongs to the month it started in.",
+          "rate": "Leave empty to use the amount that is kept for the month. Fill in only for a month that is over and had another amount, or none: it is then kept for that month."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Export history (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Export company car report (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Recalculate charging loss"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Charging history"
+      },
+      "company_car_report": {
+        "name": "Company car reimbursement"
       },
       "this_charge": {
         "name": "This charge so far"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Export company car report",
+      "description": "Saves the monthly report of a company car as a CSV file for a spreadsheet (cable_juice_planner_history) and shows a notification with it. Also works while the setting is empty, for a month that is over and with the amount given.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instance",
+          "description": "The car the report is for."
+        },
+        "month": {
+          "name": "Month",
+          "description": "The month as year-month, e.g. 2026-12 (default: last month)."
+        },
+        "rate": {
+          "name": "Reimbursement per kWh",
+          "description": "Only for a month that is over: the amount per kWh it was reimbursed with. It is kept for that month."
+        }
+      }
+    },
     "import_history": {
       "name": "Import history",
       "description": "Adds older charges from a CSV file in cable_juice_planner_history to the charging history. It only checks the file until the dry run is turned off, and nothing already in the history is changed.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "There are no finished charges in the charging history of {title}, so no file was written"
+    },
+    "company_car_month": {
+      "message": "\"{month}\" is not a month a report can be made for. Write it as year-month, e.g. 2026-12, and not a month in the future"
+    },
+    "company_car_rate": {
+      "message": "The reimbursement per kWh must be above 0, and it can only be given for a month that is over. The current month uses the one in the settings"
+    },
+    "company_car_off": {
+      "message": "{title} has no reimbursement per kWh, so there is no company car report. Enter it in the settings under EV"
+    },
+    "company_car_empty": {
+      "message": "There are no finished charges at home in {month} for {title}, so no file was written"
     },
     "history_write_failed": {
       "message": "The file could not be written to {folder}: {error}"

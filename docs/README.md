@@ -26,6 +26,7 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 | [Optimal weekly charging](rules/weekly.md) | the daily need every day, the rest in the week's cheapest hours (with or without a work plan) |
 | [Trip](rules/trip.md) | charge to a percentage or a number of km before a departure |
 | [Maximum kWh per charge](rules/kwh-per-charge.md) | at most a set number of kWh from plug-in to unplug, whatever the rule |
+| [Fewer charging blocks](rules/fewer-blocks.md) | the charging in fewer, longer blocks; you set how much more the plan may cost per charge |
 | [Quiet hours and chosen hours](rules/quiet-hours.md) | hours without charging from the grid, and single hours you decide about yourself |
 | [Solar surplus charging](rules/solar.md) | charging with the surplus, 1/3 phase switching, the home battery |
 | [Cheap power](rules/cheap-power.md) | charge higher when the power is cheap or very cheap |
@@ -52,6 +53,7 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 |---|---|
 | [Entities and services](reference.md) | the settings entities, the result sensors and every service |
 | [The charging history as CSV](history-csv.md) | export the history to a spreadsheet, and import older charges from another system |
+| [Company car](company-car.md) | the monthly report of charging at home that is reimbursed per kWh |
 | [Emojis](emojis.md) | what every emoji in the plan, the history and the current rule means |
 | [Recipes](cookbook.md) | typical setups: no car integration, solar with a fixed sell price, together with BattMind … |
 | [Switching from the PyScript version](migration.md) | import of configuration and databases |

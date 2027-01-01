@@ -332,6 +332,8 @@ SENSOR_DEFS: dict[str, tuple[str | None, str | None, str | None, str | None]] = 
     # the charge going on or the last one (engine/history/this_charge.py). No state class: it starts again with every charge, and the
     # charger's own meter is the one for the Energy dashboard
     "this_charge": ("kWh", "energy", None, None),
+    # what this month's charging at home is reimbursed with, this month and the one before in the attributes (engine/history/company_car.py)
+    "company_car_report": ("{valuta}", None, None, "company_car"),
     "emoji_description": (None, None, None, None),
     "kwh_cost_price": ("{valuta_kwh}", None, "measurement", None),
     "charge_very_cheap_battery_level": ("%", None, "measurement", None),

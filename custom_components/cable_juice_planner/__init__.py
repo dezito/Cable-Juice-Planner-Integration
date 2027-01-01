@@ -42,6 +42,7 @@ from .const import (
     SERVICE_ENFORCE_PLANNING,
     SERVICE_EXPORT_DEBUG,
     SERVICE_EXPORT_DATA,
+    SERVICE_EXPORT_COMPANY_CAR,
     SERVICE_EXPORT_HISTORY,
     SERVICE_IMPORT_DATA,
     SERVICE_IMPORT_HISTORY,
@@ -63,6 +64,7 @@ from .const import (
     upgrade_options,
 )
 from .management.blueprint_install import async_install_blueprints
+from .management.company_car import async_export_company_car, notify_company_car
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, dashboard_issue_id
 from .management.dependency_checks import remove_issues
 from .management.frontend import async_load_cards, async_unload_cards
@@ -124,6 +126,14 @@ IMPORT_HISTORY_SCHEMA = vol.Schema(
         vol.Optional("dry_run", default=True): cv.boolean,
         # SHA-256; an empty one is refused, never taken as "do not check"
         vol.Optional("file_hash"): vol.All(cv.string, vol.Match(r"[0-9A-Fa-f]{64}\Z", msg="expected the file_hash from the response of the dry run")),
+    }
+)
+COMPANY_CAR_SCHEMA = vol.Schema(
+    {
+        vol.Required("config_entry_id"): cv.string,
+        # a month that does not exist, or has not begun, is refused with a translated message (management/company_car.py)
+        vol.Optional("month"): cv.string,
+        vol.Optional("rate"): vol.Coerce(float),
     }
 )
 # vol.Range rejects nan and inf as well (their comparisons are false), a bare vol.Coerce(float) does not.
@@ -262,6 +272,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         return {"files": files, "rows": rows} if call.return_response else None
 
+    async def _export_company_car(call: ServiceCall) -> ServiceResponse:
+        coordinator = _coordinators(hass, call)[0]
+        try:
+            result = await async_export_company_car(hass, coordinator, call.data.get("month"), call.data.get("rate"))
+        except HomeAssistantError as err:
+            raise _validation_error(err) from err
+        notify_company_car(hass, coordinator, result, link=bool(call.context.user_id))
+        return result if call.return_response else None
+
     async def _import_history(call: ServiceCall) -> ServiceResponse:
         coordinator = _coordinators(hass, call)[0]
         try:
@@ -283,6 +302,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_admin_service(hass, DOMAIN, SERVICE_IMPORT_DATA, _import_data, schema=IMPORT_SCHEMA)
     async_register_admin_service(
         hass, DOMAIN, SERVICE_IMPORT_HISTORY, _import_history, schema=IMPORT_HISTORY_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_EXPORT_COMPANY_CAR, _export_company_car, schema=COMPANY_CAR_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
     install_log_buffer()
     if getattr(hass, "http", None) is not None:

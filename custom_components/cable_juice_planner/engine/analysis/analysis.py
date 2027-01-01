@@ -7,7 +7,8 @@ planned against actually charged.
   size like the rest of CJP.
 - Departures: at every work plan departure the battery level is saved with the plan's
   target before work and the requirement (the day's driving + the daily minimum). Only from
-  now on: the plans of the past are not kept.
+  now on: the plans of the past are not kept. With it why something was missing, and the level
+  the car came home with (departures.py).
 - Planned per day: every evening the kWh planned for the next day; compared with what was
   charged that day per kind of charging (CJP's charging history).
 - Price forecast: every hour the buy price forecast of the price integration per hour and
@@ -22,13 +23,14 @@ planned against actually charged.
 """
 from __future__ import annotations
 
+from .departures import AnalysisDepartures
 from .forecast import AnalysisForecast
 from .helpers import find_drives
 from .publish import AnalysisPublish
 from .storage import AnalysisStorage
 
 
-class Analysis(AnalysisStorage, AnalysisForecast, AnalysisPublish):
+class Analysis(AnalysisStorage, AnalysisDepartures, AnalysisForecast, AnalysisPublish):
     """Database analysis and the analysis sensor."""
 
     def analysis_update(self, data: dict) -> None:

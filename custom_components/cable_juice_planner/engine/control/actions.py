@@ -333,6 +333,7 @@ class ControlActions:
         if phases != self.current_charging_amps:
             _LOGGER.info("Charger amps %s/%s/%s (%sW)", *phases, watt)
         self.current_charging_amps = phases
+        self.run_step("noting the current for the analysis", self.departure_note_current)  # (analysis/departures.py)
         full = (
             sum(1 for amps in phases if amps > 0) == int(self.config["charger"]["charging_phases"])
             and max(phases) >= int(self.config["charger"]["charging_max_amp"])

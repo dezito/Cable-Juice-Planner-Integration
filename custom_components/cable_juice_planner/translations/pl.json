@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Użyteczna pojemność baterii",
           "last_charging_hour_before_departure_buffer": "Ładowanie zakończone przed wyjazdem",
-          "max_kwh_per_charge": "Maksimum kWh na jedno ładowanie"
+          "max_kwh_per_charge": "Maksimum kWh na jedno ładowanie",
+          "fewer_starts_max_cost": "Mniej bloków ładowania: najwyższy dodatkowy koszt jednego ładowania",
+          "company_car_rate": "Samochód służbowy: zwrot za kWh"
         },
         "data_description": {
           "battery_size": "Użyteczna pojemność baterii; zweryfikuj przez OBD2",
           "last_charging_hour_before_departure_buffer": "Liczba godzin przed wyjazdem, kiedy ładowanie musi być zakończone. Jeśli brakuje energii, zostanie zaplanowane dodatkowe ładowanie.",
-          "max_kwh_per_charge": "Tyle kWh ładowarka może najwyżej dostarczyć od podłączenia do odłączenia samochodu. 0 = bez limitu. Plan wybiera najtańsze godziny w ramach tego, co zostało. Po osiągnięciu limitu zatrzymuje się każde ładowanie, także ręczne i solarne. Strata ładowania jest wliczona, a ładowarka może dostarczyć trochę więcej niż limit, zanim się zatrzyma."
+          "max_kwh_per_charge": "Tyle kWh ładowarka może najwyżej dostarczyć od podłączenia do odłączenia samochodu. 0 = bez limitu. Plan wybiera najtańsze godziny w ramach tego, co zostało. Po osiągnięciu limitu zatrzymuje się każde ładowanie, także ręczne i solarne. Strata ładowania jest wliczona, a ładowarka może dostarczyć trochę więcej niż limit, zanim się zatrzyma.",
+          "fewer_starts_max_cost": "Przy cenach kwadransowych plan często ładuje w kilku krótkich blokach. Po podaniu kwoty łączy ładowanie w mniej liczne, dłuższe bloki, co oszczędza ładowarce i samochodowi wielu uruchomień, o ile do następnej przewidywanej jazdy plan kosztuje najwyżej o tyle więcej. Rachunek może być wyższy, gdy plan zmieni się w trakcie, a rozpoczęty blok zostanie doładowany do końca. 0 = wyłączone: zawsze najtańsze okresy. Samochód dostaje przed jazdą tyle, ile potrzebuje.",
+          "company_car_rate": "Dla samochodu służbowego, gdy dostajesz zwrot za ładowanie w domu: kwota za kWh w Twojej walucie. Puste = wyłączone. Dostajesz raport miesięczny z każdym ładowaniem w domu, rzeczywistym kosztem i zwrotem, na pulpicie i jako plik CSV. Nowa kwota obowiązuje dla całego bieżącego miesiąca. Zakończone miesiące zachowują swoją."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Powiadomienia",
           "menu_advanced": "Zaawansowane i bazy danych",
           "backup": "Kopia zapasowa (eksport / import)",
-          "history": "Historia ładowania jako CSV (eksport / import)"
+          "history": "Historia ładowania jako CSV (eksport / import)",
+          "company_car": "Raport samochodu służbowego (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Użyteczna pojemność baterii",
           "last_charging_hour_before_departure_buffer": "Ładowanie zakończone przed wyjazdem",
-          "max_kwh_per_charge": "Maksimum kWh na jedno ładowanie"
+          "max_kwh_per_charge": "Maksimum kWh na jedno ładowanie",
+          "fewer_starts_max_cost": "Mniej bloków ładowania: najwyższy dodatkowy koszt jednego ładowania",
+          "company_car_rate": "Samochód służbowy: zwrot za kWh"
         },
         "data_description": {
           "battery_size": "Użyteczna pojemność baterii; zweryfikuj przez OBD2",
           "last_charging_hour_before_departure_buffer": "Liczba godzin przed wyjazdem, kiedy ładowanie musi być zakończone. Jeśli brakuje energii, zostanie zaplanowane dodatkowe ładowanie.",
-          "max_kwh_per_charge": "Tyle kWh ładowarka może najwyżej dostarczyć od podłączenia do odłączenia samochodu. 0 = bez limitu. Plan wybiera najtańsze godziny w ramach tego, co zostało. Po osiągnięciu limitu zatrzymuje się każde ładowanie, także ręczne i solarne. Strata ładowania jest wliczona, a ładowarka może dostarczyć trochę więcej niż limit, zanim się zatrzyma."
+          "max_kwh_per_charge": "Tyle kWh ładowarka może najwyżej dostarczyć od podłączenia do odłączenia samochodu. 0 = bez limitu. Plan wybiera najtańsze godziny w ramach tego, co zostało. Po osiągnięciu limitu zatrzymuje się każde ładowanie, także ręczne i solarne. Strata ładowania jest wliczona, a ładowarka może dostarczyć trochę więcej niż limit, zanim się zatrzyma.",
+          "fewer_starts_max_cost": "Przy cenach kwadransowych plan często ładuje w kilku krótkich blokach. Po podaniu kwoty łączy ładowanie w mniej liczne, dłuższe bloki, co oszczędza ładowarce i samochodowi wielu uruchomień, o ile do następnej przewidywanej jazdy plan kosztuje najwyżej o tyle więcej. Rachunek może być wyższy, gdy plan zmieni się w trakcie, a rozpoczęty blok zostanie doładowany do końca. 0 = wyłączone: zawsze najtańsze okresy. Samochód dostaje przed jazdą tyle, ile potrzebuje.",
+          "company_car_rate": "Dla samochodu służbowego, gdy dostajesz zwrot za ładowanie w domu: kwota za kWh w Twojej walucie. Puste = wyłączone. Dostajesz raport miesięczny z każdym ładowaniem w domu, rzeczywistym kosztem i zwrotem, na pulpicie i jako plik CSV. Nowa kwota obowiązuje dla całego bieżącego miesiąca. Zakończone miesiące zachowują swoją."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Zaimportować ładowania?",
         "description": "{result}\n\nPrzed dodaniem ładowań zapisywana jest kopia zapasowa."
+      },
+      "company_car": {
+        "title": "Raport samochodu służbowego",
+        "description": "Zapisuje ładowania w domu z wybranego miesiąca do pliku w **{folder}**, który można otworzyć w arkuszu kalkulacyjnym, z energią, kosztem, zwrotem i różnicą.",
+        "data": {
+          "month": "Miesiąc",
+          "rate": "Zwrot za kWh"
+        },
+        "data_description": {
+          "month": "Ładowanie należy do miesiąca, w którym się zaczęło.",
+          "rate": "Zostaw puste, aby użyć kwoty zapisanej dla miesiąca. Wypełnij tylko dla zakończonego miesiąca, który miał inną kwotę lub żadnej: zostanie zapisana dla tego miesiąca."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Eksportuj historię (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Eksportuj raport samochodu służbowego (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Przelicz stratę ładowania"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Historia ładowania"
+      },
+      "company_car_report": {
+        "name": "Zwrot za samochód służbowy"
       },
       "this_charge": {
         "name": "To ładowanie do tej pory"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Eksportuj raport samochodu służbowego",
+      "description": "Zapisuje raport miesięczny samochodu służbowego jako plik CSV do arkusza kalkulacyjnego (cable_juice_planner_history) i pokazuje powiadomienie. Działa też przy pustym ustawieniu, dla zakończonego miesiąca i z podaną kwotą.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instancja",
+          "description": "Samochód, którego dotyczy raport."
+        },
+        "month": {
+          "name": "Miesiąc",
+          "description": "Miesiąc jako rok-miesiąc, np. 2026-12 (domyślnie: poprzedni miesiąc)."
+        },
+        "rate": {
+          "name": "Zwrot za kWh",
+          "description": "Tylko dla zakończonego miesiąca: kwota za kWh, z jaką był zwracany. Zostanie zapisana dla tego miesiąca."
+        }
+      }
+    },
     "import_history": {
       "name": "Importuj historię",
       "description": "Dodaje starsze ładowania z pliku CSV w cable_juice_planner_history do historii ładowania. Plik jest tylko sprawdzany, dopóki próba nie zostanie wyłączona, a to, co już jest w historii, się nie zmienia.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "W historii ładowania {title} nie ma zakończonych ładowań, więc nie zapisano żadnego pliku"
+    },
+    "company_car_month": {
+      "message": "Nie można utworzyć raportu za \"{month}\". Zapisz miesiąc jako rok-miesiąc, np. 2026-12, i nie miesiąc w przyszłości"
+    },
+    "company_car_rate": {
+      "message": "Zwrot za kWh musi być większy od 0 i można go podać tylko dla zakończonego miesiąca. Bieżący miesiąc używa zwrotu z ustawień"
+    },
+    "company_car_off": {
+      "message": "{title} nie ma zwrotu za kWh, więc nie ma raportu samochodu służbowego. Podaj go w ustawieniach samochodu elektrycznego"
+    },
+    "company_car_empty": {
+      "message": "Brak zakończonych ładowań w domu za {month} dla {title}, więc nie zapisano żadnego pliku"
     },
     "history_write_failed": {
       "message": "Nie udało się zapisać pliku w {folder}: {error}"

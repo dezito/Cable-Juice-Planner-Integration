@@ -51,6 +51,7 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 SHOWN_PROBLEMS = 10
 _LOCKS = f"{DOMAIN}_history_locks"
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.csv$", re.ASCII)
+_REPORT_RE = re.compile(r".*_company_car_\d{4}-\d{2}_\d{8}_\d{6}\.csv", re.ASCII)  # (company_car.py) no charges an import can read
 
 
 class HistoryDownloadView(FileDownloadView):
@@ -151,11 +152,12 @@ def price_currency(hass: HomeAssistant, coordinator: CJPCoordinator) -> Currency
 # ---------------------------------------------------------------------- #
 
 
-def _write(folder: str, prefix: str, now: datetime.datetime, content: bytes) -> str:
-    """Write the file whole or not at all, and remove the instance's oldest exports. The file's name (blocking)."""
+def _write(folder: str, prefix: str, now: datetime.datetime, content: bytes, kind: str = "history") -> str:
+    """Write the file whole or not at all, and remove the instance's oldest exports of its kind ("history", or the report of a month:
+    company_car.py). The file's name (blocking)."""
     os.makedirs(folder, exist_ok=True)
     # a second later while there is a file with that time: another export is never written over
-    while os.path.exists(path := os.path.join(folder, name := f"{prefix}_history_{now.strftime('%Y%m%d_%H%M%S')}.csv")):
+    while os.path.exists(path := os.path.join(folder, name := f"{prefix}_{kind}_{now.strftime('%Y%m%d_%H%M%S')}.csv")):
         now += datetime.timedelta(seconds=1)
     try:
         with open(f"{path}.tmp", "wb") as file:
@@ -168,7 +170,7 @@ def _write(folder: str, prefix: str, now: datetime.datetime, content: bytes) -> 
     try:
         # only the names an export gives: never a file the user put here for an import. The one just written is kept whatever its
         # time is (the clock is set back in the autumn)
-        old = sorted(file for file in os.listdir(folder) if file != name and re.fullmatch(rf"{re.escape(prefix)}_history_\d{{8}}_\d{{6}}\.csv", file))
+        old = sorted(file for file in os.listdir(folder) if file != name and re.fullmatch(rf"{re.escape(f'{prefix}_{kind}')}_\d{{8}}_\d{{6}}\.csv", file))
         for file in old[:max(len(old) - KEEP_FILES + 1, 0)]:
             os.remove(os.path.join(folder, file))
     except OSError as err:  # the new file is there: the old ones go at the next export
@@ -190,12 +192,24 @@ async def _async_export(hass: HomeAssistant, coordinator: CJPCoordinator) -> tup
     )
     if not rows:
         raise _error("history_empty", title=coordinator.title)
-    try:
-        name = await hass.async_add_executor_job(_write, history_dir(hass), coordinator.object_prefix, dt_util.now().replace(tzinfo=None), content)
-    except OSError as err:
-        raise _error("history_write_failed", folder=HISTORY_DIR, error=str(err.strerror or err)) from err
+    name = await _async_write(hass, coordinator, content, "history")
     _LOGGER.info("Exported %s charges of %s to %s/%s", rows, coordinator.title, HISTORY_DIR, name)
     return name, rows
+
+
+async def _async_write(hass: HomeAssistant, coordinator: CJPCoordinator, content: bytes, kind: str) -> str:
+    try:
+        return await hass.async_add_executor_job(
+            _write, history_dir(hass), coordinator.object_prefix, dt_util.now().replace(tzinfo=None), content, kind
+        )
+    except OSError as err:
+        raise _error("history_write_failed", folder=HISTORY_DIR, error=str(err.strerror or err)) from err
+
+
+def _download(hass: HomeAssistant, name: str) -> str:
+    """The link to a file as markdown, its name without the http integration."""
+    url = signed_link(hass, VIEW_URL, name)
+    return f'<a href="{url}" target="_blank" download="{name}">⬇️ {name}</a>' if url else f"`{HISTORY_DIR}/{name}`"
 
 
 def notify_export(hass: HomeAssistant, coordinator: CJPCoordinator, name: str, rows: int, link: bool) -> None:
@@ -203,9 +217,7 @@ def notify_export(hass: HomeAssistant, coordinator: CJPCoordinator, name: str, r
     that nobody waits for."""
     file = f"{HISTORY_DIR}/{name}"
     if link:
-        url = signed_link(hass, VIEW_URL, name)
-        download = f'<a href="{url}" target="_blank" download="{name}">⬇️ {name}</a>' if url else f"`{file}`"
-        text = coordinator.t("ui.history_csv.exported", download=download, file=file, rows=rows, hours=int(LINK_VALID.total_seconds() // 3600))
+        text = coordinator.t("ui.history_csv.exported", download=_download(hass, name), file=file, rows=rows, hours=int(LINK_VALID.total_seconds() // 3600))
     else:
         text = coordinator.t("ui.history_csv.exported_file", file=file, rows=rows)
     persistent_notification.async_create(
@@ -226,10 +238,10 @@ def _known_words() -> Words:
 
 
 def list_history_files(folder: str) -> list[str]:
-    """The CSV files an import can read, the newest first (blocking)."""
+    """The CSV files an import can read, the newest first (blocking). Not the reports of a company car, which are in the folder too."""
     if not os.path.isdir(folder):
         return []
-    files = [(os.path.getmtime(path), name) for name in os.listdir(folder) if _NAME_RE.fullmatch(name) and os.path.isfile(path := os.path.join(folder, name))]
+    files = [(os.path.getmtime(path), name) for name in os.listdir(folder) if _NAME_RE.fullmatch(name) and not _REPORT_RE.fullmatch(name) and os.path.isfile(path := os.path.join(folder, name))]
     return [name for _changed, name in sorted(files, reverse=True)]
 
 

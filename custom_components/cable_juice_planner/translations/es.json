@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Capacidad útil de la batería",
           "last_charging_hour_before_departure_buffer": "Carga terminada antes de la salida",
-          "max_kwh_per_charge": "Máximo de kWh por carga"
+          "max_kwh_per_charge": "Máximo de kWh por carga",
+          "fewer_starts_max_cost": "Menos bloques de carga: coste adicional máximo por carga",
+          "company_car_rate": "Coche de empresa: reembolso por kWh"
         },
         "data_description": {
           "battery_size": "Capacidad útil de la batería; compruébala con OBD2",
           "last_charging_hour_before_departure_buffer": "Horas antes de la salida en las que la carga debe estar terminada. Si falta energía, se programará carga adicional.",
-          "max_kwh_per_charge": "Los kWh que el cargador puede entregar como máximo desde que se conecta el coche hasta que se desconecta. 0 = sin límite. El plan elige las horas más baratas dentro de lo que queda. Al alcanzar el límite se detiene toda la carga, también la manual y la solar. La pérdida de carga está incluida, y el cargador puede entregar un poco más del límite antes de parar."
+          "max_kwh_per_charge": "Los kWh que el cargador puede entregar como máximo desde que se conecta el coche hasta que se desconecta. 0 = sin límite. El plan elige las horas más baratas dentro de lo que queda. Al alcanzar el límite se detiene toda la carga, también la manual y la solar. La pérdida de carga está incluida, y el cargador puede entregar un poco más del límite antes de parar.",
+          "fewer_starts_max_cost": "Con precios por cuartos de hora, el plan suele cargar en varios bloques cortos. Con un importe aquí agrupa la carga en menos bloques y más largos, lo que ahorra muchos arranques al cargador y al coche, siempre que el plan cueste como máximo esto de más hasta la próxima vez que se espera usar el coche. La factura puede ser más alta si el plan cambia durante la carga y se termina un bloque ya empezado. 0 = desactivado: siempre los periodos más baratos. El coche recibe lo que necesita antes de salir.",
+          "company_car_rate": "Para un coche de empresa cuando te pagan la carga en casa: el importe por kWh en tu propia moneda. Vacío = desactivado. Obtienes un informe mensual con cada carga en casa, el coste real y el reembolso, en el panel y como archivo CSV. Un importe nuevo se aplica a todo el mes actual. Los meses terminados conservan el que tenían."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Notificaciones",
           "menu_advanced": "Avanzado y bases de datos",
           "backup": "Copia de seguridad (exportar / importar)",
-          "history": "Historial de carga en CSV (exportar / importar)"
+          "history": "Historial de carga en CSV (exportar / importar)",
+          "company_car": "Informe del coche de empresa (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Capacidad útil de la batería",
           "last_charging_hour_before_departure_buffer": "Carga terminada antes de la salida",
-          "max_kwh_per_charge": "Máximo de kWh por carga"
+          "max_kwh_per_charge": "Máximo de kWh por carga",
+          "fewer_starts_max_cost": "Menos bloques de carga: coste adicional máximo por carga",
+          "company_car_rate": "Coche de empresa: reembolso por kWh"
         },
         "data_description": {
           "battery_size": "Capacidad útil de la batería; compruébala con OBD2",
           "last_charging_hour_before_departure_buffer": "Horas antes de la salida en las que la carga debe estar terminada. Si falta energía, se programará carga adicional.",
-          "max_kwh_per_charge": "Los kWh que el cargador puede entregar como máximo desde que se conecta el coche hasta que se desconecta. 0 = sin límite. El plan elige las horas más baratas dentro de lo que queda. Al alcanzar el límite se detiene toda la carga, también la manual y la solar. La pérdida de carga está incluida, y el cargador puede entregar un poco más del límite antes de parar."
+          "max_kwh_per_charge": "Los kWh que el cargador puede entregar como máximo desde que se conecta el coche hasta que se desconecta. 0 = sin límite. El plan elige las horas más baratas dentro de lo que queda. Al alcanzar el límite se detiene toda la carga, también la manual y la solar. La pérdida de carga está incluida, y el cargador puede entregar un poco más del límite antes de parar.",
+          "fewer_starts_max_cost": "Con precios por cuartos de hora, el plan suele cargar en varios bloques cortos. Con un importe aquí agrupa la carga en menos bloques y más largos, lo que ahorra muchos arranques al cargador y al coche, siempre que el plan cueste como máximo esto de más hasta la próxima vez que se espera usar el coche. La factura puede ser más alta si el plan cambia durante la carga y se termina un bloque ya empezado. 0 = desactivado: siempre los periodos más baratos. El coche recibe lo que necesita antes de salir.",
+          "company_car_rate": "Para un coche de empresa cuando te pagan la carga en casa: el importe por kWh en tu propia moneda. Vacío = desactivado. Obtienes un informe mensual con cada carga en casa, el coste real y el reembolso, en el panel y como archivo CSV. Un importe nuevo se aplica a todo el mes actual. Los meses terminados conservan el que tenían."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "¿Importar las cargas?",
         "description": "{result}\n\nAntes de añadir las cargas se guarda una copia de seguridad."
+      },
+      "company_car": {
+        "title": "Informe del coche de empresa",
+        "description": "Escribe las cargas en casa del mes elegido en un archivo de **{folder}** que se abre en una hoja de cálculo, con energía, coste, reembolso y diferencia.",
+        "data": {
+          "month": "Mes",
+          "rate": "Reembolso por kWh"
+        },
+        "data_description": {
+          "month": "Una carga pertenece al mes en que empezó.",
+          "rate": "Déjalo vacío para usar el importe guardado para el mes. Rellénalo solo para un mes terminado que tuvo otro importe, o ninguno: se guarda para ese mes."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Exportar historial (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Exportar informe del coche de empresa (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Recalcular pérdidas de carga"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Historial de carga"
+      },
+      "company_car_report": {
+        "name": "Reembolso del coche de empresa"
       },
       "this_charge": {
         "name": "Esta carga hasta ahora"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Exportar informe del coche de empresa",
+      "description": "Guarda el informe mensual de un coche de empresa como archivo CSV para una hoja de cálculo (cable_juice_planner_history) y muestra una notificación con él. También funciona con el ajuste vacío, para un mes terminado y con el importe indicado.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instancia",
+          "description": "El coche del informe."
+        },
+        "month": {
+          "name": "Mes",
+          "description": "El mes como año-mes, p. ej. 2026-12 (predeterminado: el mes pasado)."
+        },
+        "rate": {
+          "name": "Reembolso por kWh",
+          "description": "Solo para un mes terminado: el importe por kWh con el que se reembolsó. Se guarda para ese mes."
+        }
+      }
+    },
     "import_history": {
       "name": "Importar historial",
       "description": "Añade cargas más antiguas de un archivo CSV de cable_juice_planner_history al historial de carga. El archivo solo se comprueba hasta que se desactiva la prueba, y no se cambia nada de lo que ya está en el historial.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "No hay cargas terminadas en el historial de carga de {title}, así que no se ha escrito ningún archivo"
+    },
+    "company_car_month": {
+      "message": "No se puede hacer un informe de \"{month}\". Escribe el mes como año-mes, p. ej. 2026-12, y que no sea un mes futuro"
+    },
+    "company_car_rate": {
+      "message": "El reembolso por kWh debe ser mayor que 0 y solo se puede indicar para un mes terminado. El mes actual usa el de los ajustes"
+    },
+    "company_car_off": {
+      "message": "{title} no tiene reembolso por kWh, así que no hay informe del coche de empresa. Introdúcelo en los ajustes del coche eléctrico"
+    },
+    "company_car_empty": {
+      "message": "No hay cargas terminadas en casa en {month} para {title}, así que no se ha escrito ningún archivo"
     },
     "history_write_failed": {
       "message": "No se ha podido escribir el archivo en {folder}: {error}"
