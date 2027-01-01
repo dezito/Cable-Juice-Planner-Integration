@@ -37,6 +37,36 @@
           "dashboard_icon": "Koontinäkymän kuvake sivupalkissa, esim. mdi:ev-station. Jätä tyhjäksi oletuskuvake."
         }
       },
+      "charger_device": {
+        "title": "Laturi - valitse laite",
+        "description": "Valitse laturin laite, niin Cable Juice Planner täyttää seuraavalle sivulle anturit, joista se on varma. Voit muuttaa niitä siellä, eikä mitään tallenneta ennen kuin lähetät sen sivun.\n\nJätä kenttä tyhjäksi, jos haluat valita anturit itse tai laturisi ei ole luettelossa.",
+        "data": {
+          "charger_device": "Laturin laite"
+        },
+        "data_description": {
+          "charger_device": "Vain laturiksi tunnistetut laitteet voi valita. Koko talon mittarit eivät ole mukana."
+        }
+      },
+      "charger_suggested": {
+        "title": "Laturi - anturit",
+        "description": "Kentät on täytetty laitteesta **{device}**. Tarkista ne ja korjaa, mikä ei ole oikein: mitään ei tallenneta ennen kuin lähetät sivun. Kenttä, jolle ei löytynyt varmaa vastinetta, on tyhjä tai säilyttää entisen anturinsa.\n\n- Poistettu käytöstä tai piilotettu Home Assistantissa, joten ei täytetty: {disabled}. Ota tarvitsemasi käyttöön laitteen sivulla ja valitse laite sitten uudelleen.",
+        "data": {
+          "status_entity_id": "Laturin tila",
+          "charger_power_entity_id": "Latausteho",
+          "kwh_meter_entity_id": "kWh-mittari",
+          "lifetime_kwh_meter_entity_id": "Kokonais-kWh-mittari",
+          "enabled_entity_id": "Laturi käytössä",
+          "cable_connected_entity_id": "Kaapeli kytketty"
+        },
+        "data_description": {
+          "status_entity_id": "Laturin tila (tuetut tilat: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Latausteho watteina",
+          "kwh_meter_entity_id": "Käytä Riemannin summa -integraatioanturia (menetelmä: Left Riemann-sum), jos laturin kWh-mittari on hidas (esim. Easee). Muuten käytä laturin elinikäistä kWh-mittaria",
+          "lifetime_kwh_meter_entity_id": "Vaihtoehto kohdalle kwh_meter_entity_id, jos et halua käyttää laturin elinikäistä kWh-mittaria",
+          "enabled_entity_id": "Valinnainen: kytkin/anturi, joka näyttää onko laturi päällä (on/off). Kun laturi on pois päältä, toimintoanturin attribuutti charger_enabled pyytää kytkemään sen päälle.",
+          "cable_connected_entity_id": "Käytetään, kun laturissa ei ole tila-anturia tai kun sen tila ei kerro varmasti, että kaapeli on irrotettu (OCPP, go-e): kertoo, onko auto kytketty."
+        }
+      },
       "charger": {
         "title": "Laturi - anturit",
         "description": "Anturit, joita Cable Juice Planner lukee laturistasi. Tila, teho ja kaksi kWh-mittaria ovat pakollisia.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Käytä Riemannin summa -integraatioanturia (menetelmä: Left Riemann-sum), jos laturin kWh-mittari on hidas (esim. Easee). Muuten käytä laturin elinikäistä kWh-mittaria",
           "lifetime_kwh_meter_entity_id": "Vaihtoehto kohdalle kwh_meter_entity_id, jos et halua käyttää laturin elinikäistä kWh-mittaria",
           "enabled_entity_id": "Valinnainen: kytkin/anturi, joka näyttää onko laturi päällä (on/off). Kun laturi on pois päältä, toimintoanturin attribuutti charger_enabled pyytää kytkemään sen päälle.",
-          "cable_connected_entity_id": "Käytetään vain, kun laturissa ei ole tila-anturia: kertoo, onko auto kytketty."
+          "cable_connected_entity_id": "Käytetään, kun laturissa ei ole tila-anturia tai kun sen tila ei kerro varmasti, että kaapeli on irrotettu (OCPP, go-e): kertoo, onko auto kytketty."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Käytä Riemannin summa -integraatioanturia (menetelmä: Left Riemann-sum), jos laturin kWh-mittari on hidas (esim. Easee). Muuten käytä laturin elinikäistä kWh-mittaria",
           "lifetime_kwh_meter_entity_id": "Vaihtoehto kohdalle kwh_meter_entity_id, jos et halua käyttää laturin elinikäistä kWh-mittaria",
           "enabled_entity_id": "Valinnainen: kytkin/anturi, joka näyttää onko laturi päällä (on/off). Kun laturi on pois päältä, toimintoanturin attribuutti charger_enabled pyytää kytkemään sen päälle.",
-          "cable_connected_entity_id": "Käytetään vain, kun laturissa ei ole tila-anturia: kertoo, onko auto kytketty."
+          "cable_connected_entity_id": "Käytetään, kun laturissa ei ole tila-anturia tai kun sen tila ei kerro varmasti, että kaapeli on irrotettu (OCPP, go-e): kertoo, onko auto kytketty."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Laturi",
         "menu_options": {
           "charger_unit": "Laturi - anturit",
+          "charger_unit_device": "Laturi - täytä laitteesta",
           "charger_unit_specs": "Laturi - tekniset tiedot",
           "charger_unit_load_balancing": "Kuormanjako"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Käytä Riemannin summa -integraatioanturia (menetelmä: Left Riemann-sum), jos laturin kWh-mittari on hidas (esim. Easee). Muuten käytä laturin elinikäistä kWh-mittaria",
           "lifetime_kwh_meter_entity_id": "Vaihtoehto kohdalle kwh_meter_entity_id, jos et halua käyttää laturin elinikäistä kWh-mittaria",
           "enabled_entity_id": "Valinnainen: kytkin/anturi, joka näyttää onko laturi päällä (on/off). Kun laturi on pois päältä, toimintoanturin attribuutti charger_enabled pyytää kytkemään sen päälle.",
-          "cable_connected_entity_id": "Käytetään vain, kun laturissa ei ole tila-anturia: kertoo, onko auto kytketty."
+          "cable_connected_entity_id": "Käytetään, kun laturissa ei ole tila-anturia tai kun sen tila ei kerro varmasti, että kaapeli on irrotettu (OCPP, go-e): kertoo, onko auto kytketty."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Koontinäkymän kuvake sivupalkissa, esim. mdi:ev-station. Jätä tyhjäksi oletuskuvake."
         }
       },
+      "charger_device": {
+        "title": "Laturi - valitse laite",
+        "description": "Valitse laturin laite, niin Cable Juice Planner täyttää seuraavalle sivulle anturit, joista se on varma. Voit muuttaa niitä siellä, eikä mitään tallenneta ennen kuin lähetät sen sivun.\n\nJätä kenttä tyhjäksi, jos haluat valita anturit itse tai laturisi ei ole luettelossa.",
+        "data": {
+          "charger_device": "Laturin laite"
+        },
+        "data_description": {
+          "charger_device": "Vain laturiksi tunnistetut laitteet voi valita. Koko talon mittarit eivät ole mukana."
+        }
+      },
+      "charger_suggested": {
+        "title": "Laturi - anturit",
+        "description": "Kentät on täytetty laitteesta **{device}**. Tarkista ne ja korjaa, mikä ei ole oikein: mitään ei tallenneta ennen kuin lähetät sivun. Kenttä, jolle ei löytynyt varmaa vastinetta, on tyhjä tai säilyttää entisen anturinsa.\n\n- Korvattu tällä sivulla: {replaced}\n- Säilytetty, koska laitteesta ei löytynyt mitään varmaa tai koska tila on itse tekemäsi malliapuri: {kept}. Tarkista, että ne kuuluvat tähän laturiin.\n- Poistettu käytöstä tai piilotettu Home Assistantissa, joten ei täytetty: {disabled}. Ota tarvitsemasi käyttöön laitteen sivulla ja valitse laite sitten uudelleen.",
+        "data": {
+          "status_entity_id": "Laturin tila",
+          "charger_power_entity_id": "Latausteho",
+          "kwh_meter_entity_id": "kWh-mittari",
+          "lifetime_kwh_meter_entity_id": "Kokonais-kWh-mittari",
+          "enabled_entity_id": "Laturi käytössä",
+          "cable_connected_entity_id": "Kaapeli kytketty"
+        },
+        "data_description": {
+          "status_entity_id": "Laturin tila (tuetut tilat: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Latausteho watteina",
+          "kwh_meter_entity_id": "Käytä Riemannin summa -integraatioanturia (menetelmä: Left Riemann-sum), jos laturin kWh-mittari on hidas (esim. Easee). Muuten käytä laturin elinikäistä kWh-mittaria",
+          "lifetime_kwh_meter_entity_id": "Vaihtoehto kohdalle kwh_meter_entity_id, jos et halua käyttää laturin elinikäistä kWh-mittaria",
+          "enabled_entity_id": "Valinnainen: kytkin/anturi, joka näyttää onko laturi päällä (on/off). Kun laturi on pois päältä, toimintoanturin attribuutti charger_enabled pyytää kytkemään sen päälle.",
+          "cable_connected_entity_id": "Käytetään, kun laturissa ei ole tila-anturia tai kun sen tila ei kerro varmasti, että kaapeli on irrotettu (OCPP, go-e): kertoo, onko auto kytketty."
+        }
+      },
       "charger": {
         "title": "Laturi - anturit",
         "description": "Anturit, joita Cable Juice Planner lukee laturistasi. Tila, teho ja kaksi kWh-mittaria ovat pakollisia.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Käytä Riemannin summa -integraatioanturia (menetelmä: Left Riemann-sum), jos laturin kWh-mittari on hidas (esim. Easee). Muuten käytä laturin elinikäistä kWh-mittaria",
           "lifetime_kwh_meter_entity_id": "Vaihtoehto kohdalle kwh_meter_entity_id, jos et halua käyttää laturin elinikäistä kWh-mittaria",
           "enabled_entity_id": "Valinnainen: kytkin/anturi, joka näyttää onko laturi päällä (on/off). Kun laturi on pois päältä, toimintoanturin attribuutti charger_enabled pyytää kytkemään sen päälle.",
-          "cable_connected_entity_id": "Käytetään vain, kun laturissa ei ole tila-anturia: kertoo, onko auto kytketty."
+          "cable_connected_entity_id": "Käytetään, kun laturissa ei ole tila-anturia tai kun sen tila ei kerro varmasti, että kaapeli on irrotettu (OCPP, go-e): kertoo, onko auto kytketty."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Latauksen historia"
       },
+      "this_charge": {
+        "name": "Tämä lataus tähän mennessä"
+      },
       "emoji_description": {
         "name": "Emojien selitys"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Vaatii huomiota"
+      },
       "site_islanded": {
         "name": "Saarikäyttö"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "Tuotua historiaa ei voitu tallentaa, joten tuonti peruttiin eikä mitään muutettu. Syy näkyy Home Assistantin lokissa."
     },
+    "wh_repair_backup_failed": {
+      "message": "Varmuuskopiota ei voitu tallentaa, joten latauksia ei korjattu: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "Latauksia ei voitu korjata, eikä mitään muutettu: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "Korjattuja latauksia ei voitu tallentaa, eikä niihin kuuluvia kustannustietoja voitu palauttaa levylle. Cable Juice Planner jatkaa aiemmilla latauksilla ja yrittää tallentaa ne uudelleen. Jos Home Assistant käynnistyy uudelleen ennen kuin se onnistuu, tuo varmuuskopio {file} auton asetuksissa."
+    },
+    "wh_repair_not_stored": {
+      "message": "Korjattuja latauksia ei voitu tallentaa, joten historia palautettiin ennalleen. Syy on Home Assistantin lokissa."
+    },
     "history_reloading": {
       "message": "{title} ladataan uudelleen. Mitään ei tuotu tai viety. Yritä hetken päästä uudelleen."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Cable Juice Planner -käyttämät Energy Price Forecast -anturit eivät ole julkaisseet hintoja ({prefix})",
       "description": "Cable Juice Planner ({prefix}) käyttää Energy Price Forecast -antureita, joissa ei ole julkaistuja hintoja tältä päivältä tai huomiselta vähintään tunnin ajan, vain ennuste:\n{entities}\n\nIlman tämän päivän hintaa menneiltä tunneilta puuttuu hinta, joten ne puuttuvat lataushistoriasta ja hintahistoriasta.\n\nJos Energy Price Forecast ei julkaise hintoja markkinallesi (esim. Suomi tai Iso-Britannia), aseta Nord Pool- tai ENTSO-e-anturi kohtaan “Own price source” Energy Price Forecastissa (ostohinnalle valitse myös “Own formula” kohdassa “Retail price”, sillä arvio ei käytä omaa hintalähdettä). Muuten hinnat ovat vain myöhässä.\n\nTämä korjaus poistuu itsestään, kun anturit julkaisevat hinnat taas."
+    },
+    "history_counted_in_wh": {
+      "title": "Vanhat lataukset ({name}) ovat 1000 kertaa liian suuria",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Korjaa vanhat lataukset ({name})",
+            "description": "Näissä vanhoissa latauksissa on enemmän energiaa kuin laturi voi antaa tai akkuun mahtuu, mutta tuhannesosa siitä sopii. Näin käy, kun laturin energiamittari laskee wattitunteina (Wh) ja se luetaan kilowattitunteina (kWh), kuten Cable Juice Plannerin aiemmat versiot tekivät.\n\n{preview}\n\nKorjaa ne valitsemalla **Lähetä**. Ensin tallennetaan varmuuskopio (**{name}**), eikä ilman sitä muuteta mitään. Varmuuskopion tuominen peruu korjauksen. Se poistaa myös sen jälkeen lisätyt lataukset ja asetukset.\n\nOhita tämä korjaus, jos haluat pitää lataukset ennallaan."
+          },
+          "changed": {
+            "title": "Lataukset ovat muuttuneet",
+            "description": "Lataushistoria (**{name}**) on muuttunut listan näyttämisen jälkeen, joten mitään ei korjattu. Tässä on uusi lista:\n\n{preview}\n\nTallenna varmuuskopio ja korjaa nämä lataukset valitsemalla **Lähetä**."
+          }
+        },
+        "abort": {
+          "half_stored": "Korjausta ei saatu valmiiksi: {error}",
+          "repair_failed": "Mitään ei muutettu: {error}",
+          "nothing_to_repair": "Korjattavia latauksia ei enää ole."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "Verkkojännite kohteessa {name} on vanha oletusarvo {voltage} V",

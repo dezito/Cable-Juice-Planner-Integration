@@ -79,5 +79,11 @@ class JobResult:
     charger_meter: dict[str, Any] | None = None
     # the car was on the charger and it was unplugged: on a shared charger the choice of car no longer holds
     charger_unplugged: bool = False
+    # what is wrong by what the engine knows, for the problem sensor (control/fail_safe.py report_conditions, coordinator/problems.py):
+    # condition -> True, False, or None when this job can't judge it; empty: not asked in this job
+    conditions: dict[str, bool | None] = field(default_factory=dict)
+    # the old charges counted in Wh (engine/history/wh_repair.py note_wh_history), for their repair: how many, the first and the last;
+    # None: not judged in this job
+    wh_history: dict[str, Any] | None = None
     worker_thread: str = ""
     duration: float = 0.0

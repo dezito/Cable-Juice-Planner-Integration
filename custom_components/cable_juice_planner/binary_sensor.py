@@ -1,14 +1,17 @@
-"""Cable Juice Planner binary sensor: a public charging session waits for its cost."""
+"""Cable Juice Planner binary sensors: whether something needs attention, and whether a public charging session waits for its cost."""
 from __future__ import annotations
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.const import MATCH_ALL
+from typing import Any
+
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.const import MATCH_ALL, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoredExtraData, RestoreEntity
 
-from .const import DOMAIN, SIGNAL_SITE_UPDATE, SITE_ISLANDED_KEY
+from .const import DOMAIN, PROBLEM_KEY, SIGNAL_SITE_UPDATE, SITE_ISLANDED_KEY
 from .coordinator import CJPCoordinator
 from .entity import CJPUpdatingEntity, requirement_met
 from .sensor import site_device_info
@@ -23,6 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         async_add_entities([CJPSiteIslanded(entry.runtime_data)])
         return
     coordinator: CJPCoordinator = entry.runtime_data
+    async_add_entities([CJPProblem(coordinator, "binary_sensor", PROBLEM_KEY)])
     key = "public_charging_session_done"
     if requirement_met(coordinator, "public_charging"):
         async_add_entities([CJPPublicChargingSessionDone(coordinator, "binary_sensor", key)])
@@ -67,6 +71,39 @@ class CJPSiteIslanded(BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, float | bool]:
         return {"island_limit": self.site.offgrid_limit, "island_binds": self.site.island_binds()}
+
+
+class CJPProblem(CJPUpdatingEntity, BinarySensorEntity, RestoreEntity):
+    """On while something needs the user's attention (coordinator/problems.py). Unknown until every check has run once."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # the list changes with every problem: only the state belongs in the recorder
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Applied in place (Home Assistant 2026.11+): adding it again would restore the problems of the last restart."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        # before the base listens, so the first state written has the problems from before the restart
+        if (last := await self.async_get_last_extra_data()) is not None:
+            self.coordinator.restore_problems(last.as_dict())
+        await super().async_added_to_hass()
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData:
+        """The problems with their start, so a restart gives neither a new alarm nor a new "since"."""
+        return RestoredExtraData(self.coordinator.problems_kept())
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.problems.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {**self.coordinator.problem_attributes, **self.help_attributes()}
 
 
 class CJPPublicChargingSessionDone(CJPUpdatingEntity, BinarySensorEntity):

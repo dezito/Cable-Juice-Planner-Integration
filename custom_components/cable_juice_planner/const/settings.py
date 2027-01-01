@@ -329,6 +329,9 @@ SENSOR_DEFS: dict[str, tuple[str | None, str | None, str | None, str | None]] = 
     "charging_watts": ("W", "power", "measurement", None),
     "overview": (None, None, None, None),
     "charging_history": (None, None, None, None),
+    # the charge going on or the last one (engine/history/this_charge.py). No state class: it starts again with every charge, and the
+    # charger's own meter is the one for the Energy dashboard
+    "this_charge": ("kWh", "energy", None, None),
     "emoji_description": (None, None, None, None),
     "kwh_cost_price": ("{valuta_kwh}", None, "measurement", None),
     "charge_very_cheap_battery_level": ("%", None, "measurement", None),
@@ -369,6 +372,9 @@ MIGRATED_LAST_FULL_CHARGE = "migrated_last_full_charge"
 MIGRATED_CHARGING_METHOD = "migrated_charging_method"
 FILL_UP_REMOVED_ISSUE = "fill_up_removed"  # the switch was on: the method is weekly now
 FILL_UP_UNUSED_ISSUE = "fill_up_removed_used"  # it was off, but an automation uses it
+
+# the problem sensor (binary_sensor.<prefix>_problem, coordinator/problems.py)
+PROBLEM_KEY = "problem"
 
 PERSISTENT_SENSOR_KEYS = (
     "kwh_charged_by_solar",

@@ -38,7 +38,8 @@ Good to know:
 - A charge that is going on is not in the file: it has no end and no final numbers yet.
 - **An empty cell means not known.** It is never written as 0, and a 0 is a real 0.
 - The numbers are the stored ones, also where they are wrong. If your charger's meter once was read in Wh as if it was kWh, those old
-  charges are 1000 times too high in the file as well.
+  charges are 1000 times too high in the file as well, until you have
+  [corrected them](faq-troubleshooting.md#old-charges-are-1000-times-too-high).
 - The amounts are in the currency of your price sensors, and the header names it. When the sensors don't say one, the header has no currency.
 - The file is not anonymised: it shows when the car charged at home and away. It has no addresses, notes, names or entity names.
 

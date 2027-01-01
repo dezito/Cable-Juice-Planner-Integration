@@ -1,6 +1,9 @@
 # FAQ and troubleshooting
 
-Start with the overview on the dashboard: the plan shows a reason for every charge hour, and
+<!-- {% raw %} -->
+
+Start with the overview on the dashboard. What [needs your attention](#one-sensor-for-everything-that-needs-attention) is listed
+right below the status card. The rest of it says why the car is or isn't charged: the plan shows a reason for every charge hour, and
 `sensor.cjp_<prefix>_current_charging_rule` tells why the charger does what it does right now.
 
 ## Why doesn't it charge now?
@@ -154,6 +157,133 @@ If a database file is empty, isn't valid JSON or can't be read at startup (e.g. 
 moved aside as `….corrupt.<time>` and the newest good copy is restored. The log then has an error naming
 both files. Data saved after that copy was made is lost, at most about a day. Without a good copy the database is treated as missing, as on a new install. You can then import
 a full backup (see [Backup](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/README.md#backup-export-and-import-of-data)).
+
+## Old charges are 1000 times too high
+
+Some chargers count their energy in Wh. Versions of Cable Juice Planner before the one that reads the meter's unit took that number as
+kWh, so a charge of 8 kWh was booked as 8000 kWh, with a cost 1000 times too high. New charges are right. When CJP finds such old
+charges, a repair appears under *Settings → System → Repairs*. Nothing is changed until you confirm it.
+
+1. **The list.** The repair shows how many charges it is about, from when to when, and every one of them with its kWh and cost now and
+   after the correction.
+2. **The backup.** When you select *Submit*, CJP saves a backup (`…_before_wh_repair.json`) and reads it back. If that fails, nothing
+   is corrected.
+3. **The correction.** All the charges in the list are corrected, or none. If the history has changed since you opened the list, you get
+   the new list first.
+
+Only charges that are certainly wrong are corrected: more energy than any home charger can give in that time or than the battery can
+hold, while a thousandth of it fits. One or two such charges are only corrected when CJP knows that they were counted from a meter in
+Wh. Otherwise it takes three in a row, and the meter has to go on from each of them to the next, because a meter that jumped for a
+moment or began again at 0 gives the same picture. Charges that look wrong but are not certain are listed with the reason and left as
+they are:
+
+- a day that holds charging from both before and after the update
+- a day with public charging whose kWh were not written separately, as the first versions did
+- an entry that holds clearly less than the charger's meter counted from its start to its end
+- a charge with solar or home battery energy when it can't be told how much that part was. It has been stored in different ways: 1000 times
+  too high too, right, or, in earlier versions, as a power instead of an energy. CJP compares it with the hourly statistics of the sun,
+  the house and the charger that it keeps, and without them it often can't tell
+
+The list is only shown when there is at least one charge to correct. One thing CJP can't see: on a shared charger a charge whose meter
+reading was missing was booked in real kWh. When that was the last charge of its day, it becomes too low with the others of that day.
+Small ones can also stay: 50 Wh booked as 50 kWh is possible as it is when the car was plugged in for hours. Public charging and
+imported charges have their own kWh and are not touched.
+
+Everything CJP calculates from the charges is corrected with them: the history table and its monthly totals, the distance per kWh and the
+price per distance, the economy and its comparisons, the solar share, the What-if of the solar energy, the price of the energy in the
+battery and the monthly summary. What you should know:
+
+- Saved results of *What-if* that used the old charges are removed. Calculate them again with the button.
+- A connection whose hourly prices are no longer stored can't be compared again. It is left out of the saving, and the message afterwards
+  says how many there are.
+- In the month of the update the charges outside the plan can't be told apart, so the monthly summary leaves out that line for it.
+- Notifications that were already sent are not sent again.
+
+If the charges can't be saved, everything is put back as it was. Should that fail too, the message names the backup to import.
+
+**To undo it**, import the backup under **Configure → Backup (export / import)**. It has all of the car's data and settings, so what was
+recorded or changed after the correction is undone too. The repair then appears again. Ignore it to keep the charges as they are.
+
+**Home Assistant's own long-term statistics are not changed.** The charger's energy sensor is right there, and so is the Energy dashboard,
+because Home Assistant knows the unit. Two sensors can have old values that are wrong:
+
+- A sensor you made yourself from a number of CJP, such as a template sensor or a utility meter. Open *Developer tools → Statistics*, find
+  the sensor, select the icon for adjusting a sum, go to the day of the jump, and enter the right amount.
+- `sensor.cjp_<prefix>_solar_charged_percentage`, when the charger's lifetime meter counts in Wh: its old values are 1000 times too low.
+  It is an average, and Home Assistant has no way to adjust an average by hand, so they stay until you delete the statistics of the sensor.
+
+## One sensor for everything that needs attention
+
+`binary_sensor.cjp_<prefix>_problem` (*Needs attention*) is on while something is wrong that you have to do something about.
+The same list is on the dashboard's overview, right below the status card, only while there is something in it. Every car has
+its own sensor; the chargers and the shared grid connection have none, their problems are on the sensor of the cars that use
+them.
+
+| Attribute | Contents |
+|---|---|
+| `count` | how many problems there are |
+| `keys` | their keys, e.g. `["prices_missing"]` (they stay the same in every language) |
+| `problems` | one item per problem, the oldest first: `key`, `text` (in the car's language) and `since` |
+
+| Key | On when |
+|---|---|
+| `start_failed` | Cable Juice Planner could not start (at once). When it runs on after a start that failed, this is over with the first plan that gets through, and becomes `plan_failed` when none does |
+| `plan_failed` | the last calculation failed, or none has come through for 20 minutes (three intervals when that is longer). Meanwhile a car that is plugged in is charged with the highest current it may get, or by the fail-safe of your automation |
+| `load_balancing_failed` | load balancing can't work with this car, so its current is held back |
+| `fuse_no_measurement` | the phase sensors of the [shared grid connection](load-balancing.md) give no number |
+| `charger_offline` | the charger's status sensor has been unavailable or unknown for more than 30 minutes |
+| `charger_fault` | the charger's status is an error |
+| `battery_level_lost` | the car is plugged in at home and its battery level sensor has given no number for a day. A car that sleeps keeps its last level, so that is no problem. When nothing tells whether the car is plugged in, being at home is enough |
+| `sensors_unavailable` | the house consumption, the home battery's power or the charger's power has been unavailable or unknown for more than 30 minutes, or the charger's kWh meter unavailable. The charger's power only counts as gone while it is unknown when the charger is charging, and neither of the charger's two sensors is counted while the charger itself is gone. With solar panels and no home battery the house sensor has 24 hours: many inverters are off at night. The time goes on over a restart of Home Assistant |
+| `prices_missing` | no price source gives prices, so the plan uses the price history. The last prices are used for 2 hours first, so it is normally shown after about 2½ hours, and after half an hour when there were no prices since the start |
+| `sell_prices_missing` | you have solar panels and a sell price sensor, but there are no sell prices. Shown after the same time. Not counted while the buy prices are missing too |
+| `history_failed` | the charging history or something the car has learned can't be saved |
+| `charger_status_unknown`, `sensors_missing`, `consumption_frozen`, `sensor_units`, `price_sensors`, `solar_sensors`, `plan_not_followed`, `automation_off`, `automation_conflict`, `meter_settings`, `fuse_exceeded` | there is a [repair](#repairs-from-the-health-checks) about it, which says what to do |
+
+- **No false alarms.** A problem has to last 5 minutes before it counts and has to be gone for 5 minutes before it is over (10
+  minutes before it counts for a charger with an error and for the phase sensors, 30 for missing prices).
+- **Unknown after a start** until the checks and the first plan have run, when there was no problem before it. A problem that was
+  on the list before the restart stays there with its time until it has been judged again. One that had not lasted long enough to
+  count starts over.
+- **A repair you ignore** under *Settings → System → Repairs* is not counted, and neither is the same problem when CJP sees it in
+  another way, such as the missing prices: you have decided that it is no problem. A phase sensor that is gone still counts.
+- **Not counted:** a car that is away or not plugged in, a charging method or a limit you chose, a car that will not be ready
+  for its departure (that has its own notification), and repairs that are news or a hint, such as an updated blueprint or old charges to correct.
+
+An automation that sends a message when a problem comes up, with the text of every problem there is now. Add the sensor of every car
+you have to `entity_id`. Each car has a tag of its own, so a new message replaces the old one of the same car:
+
+```yaml
+alias: Cable Juice Planner needs attention
+triggers:
+  - trigger: state
+    entity_id:
+      - binary_sensor.cjp_problem
+conditions:
+  # a problem that was not there a moment ago
+  - condition: template
+    value_template: >-
+      {% set before, now = trigger.from_state, trigger.to_state %}
+      {{ before is not none and now is not none
+         and before.state != 'unavailable' and now.state == 'on'
+         and now.attributes.get('keys', [])
+             | reject('in', before.attributes.get('keys', []))
+             | list | count > 0 }}
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Cable Juice Planner needs attention
+      message: >-
+        {{ trigger.to_state.attributes.problems
+           | map(attribute='text') | join('\n') }}
+      data:
+        tag: "{{ trigger.entity_id }}"
+mode: queued
+```
+
+The condition compares the `keys` before and after the change. So you get a message when a problem comes up, also when it takes the
+place of another one, but not when one is solved. A change from `unavailable` is left out: the sensor is unavailable for a moment while
+Home Assistant restarts or the integration loads itself again, and you have been told about what is on the list then.
 
 ## Repairs from the health checks
 
@@ -362,3 +492,5 @@ Cable Juice Planner never sends anything by itself; the file only leaves your Ho
 - Call `cable_juice_planner.debug_info` under **Developer tools → Actions** (administrators) to see the internal
   state as a notification, which every user of Home Assistant can read. It is **not** anonymised, so don't post it;
   use the debug file from [Report a problem](#report-a-problem) for issues.
+
+<!-- {% endraw %} -->

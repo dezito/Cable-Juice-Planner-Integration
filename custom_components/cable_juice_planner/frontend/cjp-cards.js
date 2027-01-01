@@ -2454,7 +2454,7 @@ const demoStates = (sc) => {
   }
   const plan = sc === 'unplugged' || sc === 'charged' ? [] : [...periods(cs, 2, 3.1, 1.12), ...periods(c2, 2, 7, 0.95)];
   S('current_charging_rule', pick({ charging: 'Lader til billig strøm\n⚡ 7,4 kW', waiting: 'Venter på billig strøm\n⏳ Starter senere', departure: 'Klar til afgang\n🚗 Afgang om 1 t 45 m', unplugged: 'Kablet er ikke i bilen\n🔌 Tilslut for at lade', low: 'Lavt batteri\n🪫 Lader nu uanset pris', charged: 'Fuld og klar\n✅ Klar til næste tur' }),
-    { friendly_name: 'Nuværende laderegel', price_chart, charge_plan: plan, distance_forecast: [{ time: iso(ts), end: iso(te), km: 95 }, { time: iso(d0 + DAY), end: iso(d0 + 2 * DAY), km: 40, spread: true }], battery_forecast: bf });
+    { friendly_name: 'Nuværende laderegel', price_chart, charge_plan: plan, distance_forecast: [{ time: iso(ts), end: iso(te), km: 95 }, { time: iso(d0 + DAY + 6 * H), end: iso(d0 + 2 * DAY), km: 40, spread: true }], battery_forecast: bf });
   S('charger_action', pick({ charging: 'charge', waiting: 'stop', departure: 'stop', unplugged: 'stop', low: 'charge', charged: 'stop' }), { device_class: 'enum', friendly_name: 'Ladehandling' });
   S('car_battery', base, { unit_of_measurement: '%', device_class: 'battery', friendly_name: 'Bilens batteri' });
   S('charging_watts', pick({ charging: 7400, waiting: 0, departure: 0, unplugged: 0, low: 3700, charged: 0 }), { unit_of_measurement: 'W', device_class: 'power', friendly_name: 'Ladeeffekt' });
@@ -2573,7 +2573,7 @@ const SPEC = {
       out.push({ l: I.next_charge, v: at(plan[0].s, true), s: `${dayLow(plan[0].s)} · ${card._num(kwh, 1)} kWh`, c: '#38bdf8', e: cp.e, t: plan[0].s, kind: 'charge' });
     } else out.push({ l: I.next_charge, v: '–', s: I.none, c: '#38bdf8', e: cp.e });
     const df = attr('distance_forecast');
-    // spread: true marks a day without work driven spread over the day (it starts at midnight): not a trip to leave for
+    // spread: true marks a day without work driven spread over the day (it starts at 06:00): not a trip to leave for
     const trip = (Array.isArray(df.v) ? df.v : []).map((d) => ({ s: pt(d.time), km: toNum(d.km), spread: d.spread === true })).filter((d) => isFinite(d.s) && d.s > now && !d.spread).sort((a, b) => a.s - b.s)[0];
     out.push({ l: I.next_trip, v: trip ? at(trip.s, true) : '–', s: trip ? `${dayLow(trip.s)}${trip.km !== null ? ` · ${card._num(trip.km, 0)} km` : ''}` : I.none, c: '#8b5cf6', e: df.e, t: trip ? trip.s : null, kind: 'trip', day: trip ? dayLow(trip.s) : '', km: trip ? trip.km : null });
     if (trip) {

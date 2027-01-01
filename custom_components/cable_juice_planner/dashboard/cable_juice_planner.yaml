@@ -195,6 +195,18 @@ views:
           type: entity
       grid_options: &id001
         columns: full
+    # what needs attention (coordinator/problems.py), only while there is something
+    - type: custom:cjp-markdown-card
+      content: |-
+        **@@section_attention@@**
+        {% for problem in state_attr('binary_sensor.cjp_problem', 'problems') or [] %}
+        - ⚠️ {{ problem.text }} ({{ as_timestamp(problem.since) | timestamp_custom('%d/%m %H:%M') }})
+        {% endfor %}
+      grid_options: *id001
+      visibility:
+      - condition: state
+        entity: binary_sensor.cjp_problem
+        state: 'on'
     # which car is plugged in: the question while a charger waits for the choice, or that the car is being found (the same line
     # as under the chargers in the settings, empty when nothing is asked)
     - type: custom:cjp-markdown-card
@@ -247,6 +259,48 @@ views:
             {{ ns.help }}
 
             </details>{% endif %}
+      grid_options: *id001
+    # the charge going on, or the last one when none is (engine/history/this_charge.py); empty before the first charge
+    - type: custom:cjp-markdown-card
+      content: |-
+        {% set id = 'sensor.cjp_this_charge' %}
+        {% set status = state_attr(id, 'status') %}
+        {% if status %}
+        {% set kwh = states(id) | float(none) %}
+        {% set cost = state_attr(id, 'cost') %}
+        {% set unit = state_attr(id, 'currency') or '' %}
+        {% set start = state_attr(id, 'start') %}
+        {% set end = state_attr(id, 'end') %}
+        {% set expected = state_attr(id, 'expected_end') %}
+        {% set added = state_attr(id, 'battery_added') %}
+        {% set unpriced = state_attr(id, 'kwh_without_price') or 0 %}
+        {% set solar = state_attr(id, 'solar_kwh') %}
+        {% if status == 'charging' %}**⚡ @@this_charge_charging@@**{% elif status == 'waiting' %}**⏸️ @@this_charge_waiting@@**{% else %}**✅ @@this_charge_finished@@**{% endif %}{% if state_attr(id, 'guest') %} · @@this_charge_guest@@{% endif %}
+
+        | | |
+        |:--|--:|
+        | @@this_charge_charged@@ | {% if kwh is none %}–{% else %}{{ kwh | round(2) }} kWh{% if added is not none %} (+{{ added }} %){% endif %}{% endif %} |
+        | @@this_charge_cost@@ | {% if cost is none %}–{% else %}{{ '%.2f' | format(cost) }} {{ unit }} ({{ '%.2f' | format(state_attr(id, 'price_per_kwh')) }} {{ unit }}/kWh){% endif %} |
+        {%- if unpriced > 0 %}
+        | @@this_charge_no_price@@ | {{ unpriced }} kWh |
+        {%- endif %}
+        {%- if solar is not none %}
+        | @@this_charge_solar@@ | {{ solar }} kWh ({{ state_attr(id, 'solar_percentage') | round(0) | int }} %) |
+        {%- endif %}
+        {%- if start %}
+        | @@this_charge_started@@ | {{ as_timestamp(start) | timestamp_custom('%d/%m %H:%M') }} |
+        {%- endif %}
+        {%- if end %}
+        | @@this_charge_ended@@ | {{ as_timestamp(end) | timestamp_custom('%d/%m %H:%M') }} |
+        {%- endif %}
+        {%- if expected %}
+        | @@this_charge_expected_end@@ | {{ as_timestamp(expected) | timestamp_custom('%d/%m %H:%M') }} |
+        {%- endif %}
+        {%- if state_attr(id, 'incomplete') %}
+
+        ⚠️ @@this_charge_incomplete@@
+        {%- endif %}
+        {% endif %}
       grid_options: *id001
     - type: custom:cjp-markdown-card
       content: '{{ state_attr(''sensor.cjp_overview'', ''overview'') }}'

@@ -68,6 +68,7 @@ ENERGIDATASERVICE_URL = "https://github.com/MTrab/energidataservice"  # {eds_url
 EV_REQUIRED = ("usable_battery_level_entity_id", "estimated_battery_range_entity_id", "odometer_entity_id")
 CONFIG_FLOW_STEPS = [
     "choose_charger",  # only shown when a charger exists
+    "charger_device",  # only shown when a device is recognised as a charger
     "charger",
     "charger_specs",
     "load_balancing",

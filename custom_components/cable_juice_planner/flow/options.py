@@ -148,7 +148,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
 
     async def async_step_menu_charger(self, user_input=None) -> ConfigFlowResult:
         """With chargers to choose from, the car picks one instead of its sensors."""
-        self._queue = ["choose_charger", *OPTIONS_MENU["charger"]]
+        self._queue = ["choose_charger", "charger_device", *OPTIONS_MENU["charger"]]
         return await self._async_next()
 
     async def async_step_menu_ev(self, user_input=None) -> ConfigFlowResult:
@@ -251,9 +251,19 @@ class CJPChargerOptionsFlow(CJPFlowPages, OptionsFlow):
     async def async_step_init_charger(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The menu, with a step id of its own for its own texts (init is the car's menu)."""
         pages = ["charger_unit", "charger_unit_specs"]
+        if self._charger_devices():
+            pages.insert(1, "charger_unit_device")
         if self._site_exists():
             pages.append("charger_unit_load_balancing")
         return self.async_show_menu(step_id="init_charger", menu_options=pages)
+
+    def _charger_values(self) -> dict[str, Any]:
+        return self._entities()
+
+    async def async_step_charger_unit_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Fill the charger's sensors in from its device."""
+        self._charger_page = "charger_unit"
+        return await self.async_step_charger_device()
 
     async def async_step_charger_unit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         keys = FLOW_STEPS["charger"]

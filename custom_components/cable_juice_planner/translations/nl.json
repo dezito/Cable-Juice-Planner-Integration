@@ -37,6 +37,36 @@
           "dashboard_icon": "Icoon van het dashboard in de zijbalk, bijvoorbeeld mdi:ev-station. Laat leeg voor het standaardicoon."
         }
       },
+      "charger_device": {
+        "title": "Lader - apparaat kiezen",
+        "description": "Kies het apparaat van de lader, dan vult Cable Juice Planner op de volgende pagina de sensoren in waarvan het zeker is. Je kunt ze daar wijzigen, en er wordt niets opgeslagen voordat je die pagina verzendt.\n\nLaat het veld leeg als je de sensoren zelf wilt kiezen, of als je lader niet in de lijst staat.",
+        "data": {
+          "charger_device": "Apparaat van de lader"
+        },
+        "data_description": {
+          "charger_device": "Alleen apparaten die als lader worden herkend, kunnen worden gekozen. Meters voor het hele huis horen daar niet bij."
+        }
+      },
+      "charger_suggested": {
+        "title": "Lader - sensoren",
+        "description": "De velden zijn ingevuld vanuit **{device}**. Controleer ze en verbeter wat niet klopt: er wordt niets opgeslagen voordat je de pagina verzendt. Een veld zonder zekere overeenkomst is leeg of houdt de sensor die het had.\n\n- Uitgeschakeld of verborgen in Home Assistant en daarom niet ingevuld: {disabled}. Schakel in wat je nodig hebt op de pagina van het apparaat en kies het apparaat daarna opnieuw.",
+        "data": {
+          "status_entity_id": "Laderstatus",
+          "charger_power_entity_id": "Laadvermogen",
+          "kwh_meter_entity_id": "kWh-meter",
+          "lifetime_kwh_meter_entity_id": "Totale kWh-meter",
+          "enabled_entity_id": "Lader ingeschakeld",
+          "cable_connected_entity_id": "Kabel aangesloten"
+        },
+        "data_description": {
+          "status_entity_id": "Laderstatus (ondersteunde statussen: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Laadvermogen (watt)",
+          "kwh_meter_entity_id": "Gebruik de Riemann-somintegratiesensor (methode: Left Riemann-sum) als de kWh-meter van de lader traag is (bijvoorbeeld Easee). Gebruik anders de totale kWh-meter van de lader",
+          "lifetime_kwh_meter_entity_id": "Alternatief voor kwh_meter_entity_id als je de totale kWh-meter van de lader niet wilt gebruiken",
+          "enabled_entity_id": "Optioneel: schakelaar of sensor die aangeeft of de lader aan staat (aan/uit). Als de lader uit is, vraagt het attribuut charger_enabled van de actiesensor om hem aan te zetten.",
+          "cable_connected_entity_id": "Gebruikt als de lader geen statussensor heeft, of als de status niet zeker zegt dat de kabel eruit is (OCPP, go-e): geeft aan of de auto is aangesloten."
+        }
+      },
       "charger": {
         "title": "Lader - sensoren",
         "description": "De sensoren waarmee Cable Juice Planner je lader uitleest. Status, vermogen en de twee kWh-meters zijn verplicht.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Gebruik de Riemann-somintegratiesensor (methode: Left Riemann-sum) als de kWh-meter van de lader traag is (bijvoorbeeld Easee). Gebruik anders de totale kWh-meter van de lader",
           "lifetime_kwh_meter_entity_id": "Alternatief voor kwh_meter_entity_id als je de totale kWh-meter van de lader niet wilt gebruiken",
           "enabled_entity_id": "Optioneel: schakelaar of sensor die aangeeft of de lader aan staat (aan/uit). Als de lader uit is, vraagt het attribuut charger_enabled van de actiesensor om hem aan te zetten.",
-          "cable_connected_entity_id": "Alleen gebruikt als de lader geen statussensor heeft: geeft aan of de auto is aangesloten."
+          "cable_connected_entity_id": "Gebruikt als de lader geen statussensor heeft, of als de status niet zeker zegt dat de kabel eruit is (OCPP, go-e): geeft aan of de auto is aangesloten."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Gebruik de Riemann-somintegratiesensor (methode: Left Riemann-sum) als de kWh-meter van de lader traag is (bijvoorbeeld Easee). Gebruik anders de totale kWh-meter van de lader",
           "lifetime_kwh_meter_entity_id": "Alternatief voor kwh_meter_entity_id als je de totale kWh-meter van de lader niet wilt gebruiken",
           "enabled_entity_id": "Optioneel: schakelaar of sensor die aangeeft of de lader aan staat (aan/uit). Als de lader uit is, vraagt het attribuut charger_enabled van de actiesensor om hem aan te zetten.",
-          "cable_connected_entity_id": "Alleen gebruikt als de lader geen statussensor heeft: geeft aan of de auto is aangesloten."
+          "cable_connected_entity_id": "Gebruikt als de lader geen statussensor heeft, of als de status niet zeker zegt dat de kabel eruit is (OCPP, go-e): geeft aan of de auto is aangesloten."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Lader",
         "menu_options": {
           "charger_unit": "Lader - sensoren",
+          "charger_unit_device": "Lader - invullen vanuit het apparaat",
           "charger_unit_specs": "Lader - specificaties",
           "charger_unit_load_balancing": "Belastingverdeling"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Gebruik de Riemann-somintegratiesensor (methode: Left Riemann-sum) als de kWh-meter van de lader traag is (bijvoorbeeld Easee). Gebruik anders de totale kWh-meter van de lader",
           "lifetime_kwh_meter_entity_id": "Alternatief voor kwh_meter_entity_id als je de totale kWh-meter van de lader niet wilt gebruiken",
           "enabled_entity_id": "Optioneel: schakelaar of sensor die aangeeft of de lader aan staat (aan/uit). Als de lader uit is, vraagt het attribuut charger_enabled van de actiesensor om hem aan te zetten.",
-          "cable_connected_entity_id": "Alleen gebruikt als de lader geen statussensor heeft: geeft aan of de auto is aangesloten."
+          "cable_connected_entity_id": "Gebruikt als de lader geen statussensor heeft, of als de status niet zeker zegt dat de kabel eruit is (OCPP, go-e): geeft aan of de auto is aangesloten."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Icoon van het dashboard in de zijbalk, bijvoorbeeld mdi:ev-station. Laat leeg voor het standaardicoon."
         }
       },
+      "charger_device": {
+        "title": "Lader - apparaat kiezen",
+        "description": "Kies het apparaat van de lader, dan vult Cable Juice Planner op de volgende pagina de sensoren in waarvan het zeker is. Je kunt ze daar wijzigen, en er wordt niets opgeslagen voordat je die pagina verzendt.\n\nLaat het veld leeg als je de sensoren zelf wilt kiezen, of als je lader niet in de lijst staat.",
+        "data": {
+          "charger_device": "Apparaat van de lader"
+        },
+        "data_description": {
+          "charger_device": "Alleen apparaten die als lader worden herkend, kunnen worden gekozen. Meters voor het hele huis horen daar niet bij."
+        }
+      },
+      "charger_suggested": {
+        "title": "Lader - sensoren",
+        "description": "De velden zijn ingevuld vanuit **{device}**. Controleer ze en verbeter wat niet klopt: er wordt niets opgeslagen voordat je de pagina verzendt. Een veld zonder zekere overeenkomst is leeg of houdt de sensor die het had.\n\n- Vervangen op deze pagina: {replaced}\n- Behouden, omdat er niets zekers op het apparaat is gevonden of omdat de status een door jou gemaakte template-helper is: {kept}. Controleer of ze bij deze lader horen.\n- Uitgeschakeld of verborgen in Home Assistant en daarom niet ingevuld: {disabled}. Schakel in wat je nodig hebt op de pagina van het apparaat en kies het apparaat daarna opnieuw.",
+        "data": {
+          "status_entity_id": "Laderstatus",
+          "charger_power_entity_id": "Laadvermogen",
+          "kwh_meter_entity_id": "kWh-meter",
+          "lifetime_kwh_meter_entity_id": "Totale kWh-meter",
+          "enabled_entity_id": "Lader ingeschakeld",
+          "cable_connected_entity_id": "Kabel aangesloten"
+        },
+        "data_description": {
+          "status_entity_id": "Laderstatus (ondersteunde statussen: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Laadvermogen (watt)",
+          "kwh_meter_entity_id": "Gebruik de Riemann-somintegratiesensor (methode: Left Riemann-sum) als de kWh-meter van de lader traag is (bijvoorbeeld Easee). Gebruik anders de totale kWh-meter van de lader",
+          "lifetime_kwh_meter_entity_id": "Alternatief voor kwh_meter_entity_id als je de totale kWh-meter van de lader niet wilt gebruiken",
+          "enabled_entity_id": "Optioneel: schakelaar of sensor die aangeeft of de lader aan staat (aan/uit). Als de lader uit is, vraagt het attribuut charger_enabled van de actiesensor om hem aan te zetten.",
+          "cable_connected_entity_id": "Gebruikt als de lader geen statussensor heeft, of als de status niet zeker zegt dat de kabel eruit is (OCPP, go-e): geeft aan of de auto is aangesloten."
+        }
+      },
       "charger": {
         "title": "Lader - sensoren",
         "description": "De sensoren waarmee Cable Juice Planner je lader uitleest. Status, vermogen en de twee kWh-meters zijn verplicht.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Gebruik de Riemann-somintegratiesensor (methode: Left Riemann-sum) als de kWh-meter van de lader traag is (bijvoorbeeld Easee). Gebruik anders de totale kWh-meter van de lader",
           "lifetime_kwh_meter_entity_id": "Alternatief voor kwh_meter_entity_id als je de totale kWh-meter van de lader niet wilt gebruiken",
           "enabled_entity_id": "Optioneel: schakelaar of sensor die aangeeft of de lader aan staat (aan/uit). Als de lader uit is, vraagt het attribuut charger_enabled van de actiesensor om hem aan te zetten.",
-          "cable_connected_entity_id": "Alleen gebruikt als de lader geen statussensor heeft: geeft aan of de auto is aangesloten."
+          "cable_connected_entity_id": "Gebruikt als de lader geen statussensor heeft, of als de status niet zeker zegt dat de kabel eruit is (OCPP, go-e): geeft aan of de auto is aangesloten."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Laadgeschiedenis"
       },
+      "this_charge": {
+        "name": "Deze laadbeurt tot nu toe"
+      },
       "emoji_description": {
         "name": "Uitleg emoji"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Vraagt aandacht"
+      },
       "site_islanded": {
         "name": "Eilandbedrijf"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "De geïmporteerde geschiedenis kon niet worden opgeslagen, dus de import is ongedaan gemaakt en er is niets gewijzigd. Het logboek van Home Assistant vertelt waarom."
     },
+    "wh_repair_backup_failed": {
+      "message": "De back-up kon niet worden opgeslagen, dus er zijn geen laadbeurten gecorrigeerd: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "De laadbeurten konden niet worden gecorrigeerd en er is niets gewijzigd: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "De gecorrigeerde laadbeurten konden niet worden opgeslagen, en het bijbehorende kostenoverzicht kon op de schijf niet worden teruggezet. Cable Juice Planner gaat verder met de laadbeurten zoals ze waren en probeert ze opnieuw op te slaan. Start Home Assistant opnieuw voordat dat lukt, importeer dan de back-up {file} bij de instellingen van de auto."
+    },
+    "wh_repair_not_stored": {
+      "message": "De gecorrigeerde laadbeurten konden niet worden opgeslagen, dus de geschiedenis is teruggezet zoals die was. De reden staat in het logboek van Home Assistant."
+    },
     "history_reloading": {
       "message": "{title} wordt opnieuw geladen. Er is niets geïmporteerd of geëxporteerd. Probeer het zo meteen opnieuw."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Energy Price Forecast-sensoren die Cable Juice Planner gebruikt, hebben geen gepubliceerde prijzen ({prefix})",
       "description": "Cable Juice Planner ({prefix}) gebruikt Energy Price Forecast-sensoren die al minstens een uur geen gepubliceerde prijzen voor vandaag of morgen hebben, alleen een prognose:\n{entities}\n\nZonder prijs voor vandaag hebben de uren die voorbij zijn geen prijs, dus die ontbreken in de laadgeschiedenis en de prijsgeschiedenis.\n\nAls Energy Price Forecast geen prijzen publiceert voor jouw markt (bijvoorbeeld Finland of Groot-Brittannië), stel dan een Nord Pool- of ENTSO-e-sensor in als “Own price source” in Energy Price Forecast (kies voor de inkoopprijs ook “Own formula” onder “Retail price” daar: de schatting gebruikt de eigen prijsbron niet). Anders komen de prijzen alleen te laat.\n\nDeze reparatie verdwijnt vanzelf zodra de sensoren weer prijzen hebben gepubliceerd."
+    },
+    "history_counted_in_wh": {
+      "title": "Oude laadbeurten van {name} zijn 1000 keer te hoog",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "De oude laadbeurten van {name} corrigeren",
+            "description": "Deze oude laadbeurten bevatten meer energie dan de lader kan leveren of de batterij kan bevatten, en een duizendste ervan past wel. Zo ziet het eruit als de energiemeter van de lader in Wh telt en als kWh wordt gelezen, zoals eerdere versies van Cable Juice Planner deden.\n\n{preview}\n\nKies **Verzenden** om ze te corrigeren. Eerst wordt een back-up van **{name}** opgeslagen, zonder die back-up wordt niets gewijzigd. Als je die back-up importeert, wordt de correctie ongedaan gemaakt. Ook laadbeurten en instellingen van daarna gaan dan verloren.\n\nNegeer deze reparatie om de laadbeurten te laten zoals ze zijn."
+          },
+          "changed": {
+            "title": "De laadbeurten zijn gewijzigd",
+            "description": "De laadgeschiedenis van **{name}** is gewijzigd sinds de lijst werd getoond, dus er is niets gecorrigeerd. Dit is de nieuwe lijst:\n\n{preview}\n\nKies **Verzenden** om een back-up op te slaan en deze laadbeurten te corrigeren."
+          }
+        },
+        "abort": {
+          "half_stored": "De correctie is niet voltooid: {error}",
+          "repair_failed": "Er is niets gewijzigd: {error}",
+          "nothing_to_repair": "Er zijn geen laadbeurten meer om te corrigeren."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "De netspanning van {name} is de oude standaardwaarde van {voltage} V",

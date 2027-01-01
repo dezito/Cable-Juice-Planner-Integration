@@ -129,7 +129,7 @@ priced as one, at the price of the moment of booking. The sensor *kwh_cost_price
 
 **The unit of the kWh meter:** the charger's kWh meter and its lifetime meter are read in the unit Home Assistant gives them (Wh, kWh, MWh or another energy unit) and counted in kWh. Without a unit they are read as kWh, and other ways to write kWh and Wh (kW·h, кВт·ч) are known too; a meter in a unit that is no energy is not read, nothing is booked from it, and a repair names it. When its unit is right again within a day, what it counted meanwhile is booked. After more than a day the count starts again from its reading: when that energy was charged, and at what price, is not known any more. When the meter changes its unit and its value changes with it (10000 Wh becomes 10 kWh), the count goes on, also during a charge. A meter that loses its unit is still read in the unit it had, unless its value shows that it is in kWh now. A repair lists it (as *Wh?*) until it has a unit again, because a meter that starts over in kWh at the same time cannot be told apart and would be counted 1000 times too low. When the unit changes but the number goes on as it was (a unit that was wrong or missing and is corrected), counting starts again from that reading, as for a changed kWh meter: the difference is no charging. If the meter is unavailable or shows 0 when its unit has changed, nothing is booked until it gives another value.
 
-Earlier versions read the meter as kWh whatever its unit, so a meter in Wh was booked 1000 times too high. After the update the count goes on in kWh from the end of the newest closed entry, and a charge that is open goes on. Entries already in the history are not changed: their kWh, cost and monthly totals, and the comparisons made from them, stay as they were booked until they are older than the history kept. When and how much the plan charges, and the measured charging loss, do not depend on them.
+Earlier versions read the meter as kWh whatever its unit, so a meter in Wh was booked 1000 times too high. After the update the count goes on in kWh from the end of the newest closed entry, and a charge that is open goes on. Entries already in the history are not changed by themselves: a repair under *Settings → System → Repairs* shows them and corrects them, with everything calculated from them, when you confirm it. [Read more](faq-troubleshooting.md#old-charges-are-1000-times-too-high). When and how much the plan charges, and the measured charging loss, do not depend on them.
 
 **Charging that no session booked:** a car or charger that starts charging by itself (for example at the plug-in) and is
 stopped within minutes has no session of its own, and the charger's kWh meter can lag behind the last session. What the
@@ -251,6 +251,36 @@ missing:
 
 The hours with prices from the database are listed under *Using offline prices for some hours* in the
 overview. The database is part of the [backup](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/README.md#backup-export-and-import-of-data).
+
+### This charge so far
+
+`sensor.cjp_<prefix>_this_charge` shows the kWh of the charge that is going on, with its cost, average
+price, solar share and battery percent as attributes, and the overview shows it above the plan.
+
+- **It starts** with the first power after the plug-in (the history leaves out 0.1 kWh or less, and so does the sensor). Waiting
+  for a cheap hour with the cable in is not a charge yet.
+- **It goes on** over pauses, midnight and a restart of Home Assistant. `status` is `charging`, or `waiting` in a pause.
+- **It ends** when the cable is taken out, when another car takes a shared charger over, or when nothing was charged for 12 hours
+  with the cable in: what is charged after that is a new charge. A guest's charge and the car's own are never one.
+- **How the unplug is seen:** from the charger's status. Some chargers do not say it for certain (OCPP `Available`, go-e `idle`), so
+  while the status does not show a car plugged in, CJP also uses the cable or charge port sensor, and the car's location when it is
+  not at home. With none of them set up for such a charger, two charges less than 12 hours apart are shown as one, also with a drive
+  between them. The odometer is not used: it is often updated late, in the middle of a charge.
+- **After it** the numbers stay, with the status `finished` and the time it ended, until the next charge starts. The status is
+  `finished` with the cable in too, once the car is done and nothing more is planned within 12 hours.
+
+The numbers are the sum of the charge's entries in the charging history, and of the session going on, counted from the kWh meter
+and priced in the same way as when it is booked. So they agree with the history when the charge ends. Kilowatt-hours without a
+known price are shown by themselves (`kwh_without_price`) and are not in the cost or the average price, never counted as free. When
+the kWh meter cannot be read, the last numbers stay and `incomplete` is on; without any, the sensor is unknown. `expected_end` is
+the last planned hour of this charge; in the hour that runs it follows what is left of the planned kWh. It is empty when the plan
+does not decide (*Always charge* or manual charging), and when the planned kWh are in. The sensor is
+updated with every calculation (*Interval*), and when the charger, the cable or a setting changes. The history merges a day's entries
+after 7 days, so a last charge that is older than that is shown as its whole day. Public charging is not included.
+
+Right after the update to the version with this sensor, two charges within the same clock hour are shown as one, until the next
+charge: the kWh meter at the earlier unplugs is not known. In the hour that is repeated when summer time ends, the start or end of a
+charge can be shown an hour too early, and a charge ended in that hour can be shown together with the next one.
 
 ### Vehicle charging power by battery level
 

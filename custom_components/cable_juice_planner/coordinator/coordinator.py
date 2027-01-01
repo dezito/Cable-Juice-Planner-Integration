@@ -59,10 +59,12 @@ from .data import CoordinatorData
 from .events import CoordinatorEvents
 from .history_import import CoordinatorHistoryImport
 from .lifecycle import CoordinatorLifecycle
+from .problems import CoordinatorProblems
 from .refresh import CoordinatorRefresh
 from .status_states import CoordinatorStatusStates
 from .charger_test import CoordinatorChargerTest
 from .what_if import CoordinatorWhatIf
+from .wh_repair import CoordinatorWhRepair
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,7 +77,7 @@ def _whole_amps(value: Any) -> int:
     return int(amps) if amps is not None and math.isfinite(amps) else 0
 
 
-class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates, CoordinatorHistoryImport):
+class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates, CoordinatorHistoryImport, CoordinatorProblems, CoordinatorWhRepair):
     """Owns the engine, the worker thread and all scheduling for one config entry."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -101,6 +103,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self.started = False
         self._unloaded = False  # async_unload has begun: its worker is shut down, so a job that was waiting can not be run
         self._init_history_import()
+        self._init_problems()
         self.ignore_next_update = False
         # the repairs of the health checks (management/health_checks.py), set up in async_setup (lifecycle)
         self.health_watcher: HealthWatcher | None = None
@@ -346,6 +349,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
 
     async def _async_save_databases(self, result: JobResult) -> None:
         left = set(result.db_saves)
+        self.engine.saves_taken()
         try:
             for name, encoded in result.db_saves.items():
                 try:
@@ -477,6 +481,9 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
             except Exception:  # noqa: BLE001 - a repair must never stop the notifications of the job below
                 _LOGGER.exception("Could not record the charger events of %s", self.object_prefix)
 
+        self.problem_conditions(result.conditions)
+        self.wh_history_noted(result.wh_history)
+
         for message, title, notification_id in result.notifications:
             persistent_notification.async_create(self.hass, message, title=title, notification_id=notification_id)
         for notification in result.mobile_notifications:
@@ -522,6 +529,11 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     # ------------------------------------------------------------------ #
 
     _closing = False
+
+    @property
+    def unloaded(self) -> bool:
+        """async_unload has begun: a job that fails with a RuntimeError was cut short by it."""
+        return self._unloaded
 
     def _refuse_when_closing(self) -> None:
         """A job that waited for the lock while the unload closes the worker ends as on the closed worker (RuntimeError)."""

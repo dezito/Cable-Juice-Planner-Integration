@@ -37,6 +37,36 @@
           "dashboard_icon": "Icône du tableau de bord dans le panneau latéral, par exemple mdi:ev-station. Laissez vide pour l’icône par défaut."
         }
       },
+      "charger_device": {
+        "title": "Borne de recharge - choisir l’appareil",
+        "description": "Choisissez l’appareil de la borne, et Cable Juice Planner remplit sur la page suivante les capteurs dont il est certain. Vous pouvez les modifier, et rien n’est enregistré avant l’envoi de cette page.\n\nLaissez le champ vide pour choisir vous-même les capteurs, ou si votre borne n’est pas dans la liste.",
+        "data": {
+          "charger_device": "Appareil de la borne"
+        },
+        "data_description": {
+          "charger_device": "Seuls les appareils reconnus comme une borne de recharge peuvent être choisis. Les compteurs de toute la maison n’en font pas partie."
+        }
+      },
+      "charger_suggested": {
+        "title": "Borne de recharge - capteurs",
+        "description": "Les champs sont remplis à partir de **{device}**. Vérifiez-les et corrigez ce qui n’est pas juste: rien n’est enregistré avant l’envoi de la page. Un champ sans correspondance certaine est vide ou garde son capteur actuel.\n\n- Désactivés ou masqués dans Home Assistant, donc non remplis: {disabled}. Activez ceux dont vous avez besoin sur la page de l’appareil, puis choisissez-le à nouveau.",
+        "data": {
+          "status_entity_id": "État de la borne de recharge",
+          "charger_power_entity_id": "Puissance de recharge",
+          "kwh_meter_entity_id": "Compteur kWh",
+          "lifetime_kwh_meter_entity_id": "Compteur kWh total",
+          "enabled_entity_id": "Borne de recharge activée",
+          "cable_connected_entity_id": "Câble branché"
+        },
+        "data_description": {
+          "status_entity_id": "État de la borne de recharge (états pris en charge: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Puissance de recharge (watts)",
+          "kwh_meter_entity_id": "Utilisez le capteur d’intégration de somme de Riemann (méthode: somme de Riemann à gauche) si le compteur kWh de la borne est lent, par exemple Easee; sinon utilisez le compteur kWh total de la borne",
+          "lifetime_kwh_meter_entity_id": "Alternative à kwh_meter_entity_id si vous ne voulez pas utiliser le compteur kWh total de la borne",
+          "enabled_entity_id": "Facultatif: interrupteur ou capteur indiquant si la borne est allumée (on/off). Lorsque la borne est éteinte, l’attribut charger_enabled du capteur d’action demande de la rallumer.",
+          "cable_connected_entity_id": "Utilisé lorsque la borne de recharge n’a pas de capteur d’état, ou que son état ne dit pas avec certitude que le câble est débranché (OCPP, go-e): indique si la voiture est branchée."
+        }
+      },
       "charger": {
         "title": "Borne de recharge - capteurs",
         "description": "Les capteurs que Cable Juice Planner lit sur votre borne. L’état, la puissance et les deux compteurs kWh sont obligatoires.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Utilisez le capteur d’intégration de somme de Riemann (méthode: somme de Riemann à gauche) si le compteur kWh de la borne est lent, par exemple Easee; sinon utilisez le compteur kWh total de la borne",
           "lifetime_kwh_meter_entity_id": "Alternative à kwh_meter_entity_id si vous ne voulez pas utiliser le compteur kWh total de la borne",
           "enabled_entity_id": "Facultatif: interrupteur ou capteur indiquant si la borne est allumée (on/off). Lorsque la borne est éteinte, l’attribut charger_enabled du capteur d’action demande de la rallumer.",
-          "cable_connected_entity_id": "Utilisé uniquement lorsque la borne de recharge n’a pas de capteur d’état: indique si la voiture est branchée."
+          "cable_connected_entity_id": "Utilisé lorsque la borne de recharge n’a pas de capteur d’état, ou que son état ne dit pas avec certitude que le câble est débranché (OCPP, go-e): indique si la voiture est branchée."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Utilisez le capteur d’intégration de somme de Riemann (méthode: somme de Riemann à gauche) si le compteur kWh de la borne est lent, par exemple Easee; sinon utilisez le compteur kWh total de la borne",
           "lifetime_kwh_meter_entity_id": "Alternative à kwh_meter_entity_id si vous ne voulez pas utiliser le compteur kWh total de la borne",
           "enabled_entity_id": "Facultatif: interrupteur ou capteur indiquant si la borne est allumée (on/off). Lorsque la borne est éteinte, l’attribut charger_enabled du capteur d’action demande de la rallumer.",
-          "cable_connected_entity_id": "Utilisé uniquement lorsque la borne de recharge n’a pas de capteur d’état: indique si la voiture est branchée."
+          "cable_connected_entity_id": "Utilisé lorsque la borne de recharge n’a pas de capteur d’état, ou que son état ne dit pas avec certitude que le câble est débranché (OCPP, go-e): indique si la voiture est branchée."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Borne de recharge",
         "menu_options": {
           "charger_unit": "Borne de recharge - capteurs",
+          "charger_unit_device": "Borne de recharge - remplir depuis l’appareil",
           "charger_unit_specs": "Borne de recharge - caractéristiques",
           "charger_unit_load_balancing": "Équilibrage de charge"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Utilisez le capteur d’intégration de somme de Riemann (méthode: somme de Riemann à gauche) si le compteur kWh de la borne est lent, par exemple Easee; sinon utilisez le compteur kWh total de la borne",
           "lifetime_kwh_meter_entity_id": "Alternative à kwh_meter_entity_id si vous ne voulez pas utiliser le compteur kWh total de la borne",
           "enabled_entity_id": "Facultatif: interrupteur ou capteur indiquant si la borne est allumée (on/off). Lorsque la borne est éteinte, l’attribut charger_enabled du capteur d’action demande de la rallumer.",
-          "cable_connected_entity_id": "Utilisé uniquement lorsque la borne de recharge n’a pas de capteur d’état: indique si la voiture est branchée."
+          "cable_connected_entity_id": "Utilisé lorsque la borne de recharge n’a pas de capteur d’état, ou que son état ne dit pas avec certitude que le câble est débranché (OCPP, go-e): indique si la voiture est branchée."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Icône du tableau de bord dans le panneau latéral, par exemple mdi:ev-station. Laissez vide pour l’icône par défaut."
         }
       },
+      "charger_device": {
+        "title": "Borne de recharge - choisir l’appareil",
+        "description": "Choisissez l’appareil de la borne, et Cable Juice Planner remplit sur la page suivante les capteurs dont il est certain. Vous pouvez les modifier, et rien n’est enregistré avant l’envoi de cette page.\n\nLaissez le champ vide pour choisir vous-même les capteurs, ou si votre borne n’est pas dans la liste.",
+        "data": {
+          "charger_device": "Appareil de la borne"
+        },
+        "data_description": {
+          "charger_device": "Seuls les appareils reconnus comme une borne de recharge peuvent être choisis. Les compteurs de toute la maison n’en font pas partie."
+        }
+      },
+      "charger_suggested": {
+        "title": "Borne de recharge - capteurs",
+        "description": "Les champs sont remplis à partir de **{device}**. Vérifiez-les et corrigez ce qui n’est pas juste: rien n’est enregistré avant l’envoi de la page. Un champ sans correspondance certaine est vide ou garde son capteur actuel.\n\n- Remplacés sur cette page: {replaced}\n- Conservés, car rien de certain n’a été trouvé sur l’appareil, ou car l’état est un capteur template que vous avez créé: {kept}. Vérifiez qu’ils appartiennent à cette borne.\n- Désactivés ou masqués dans Home Assistant, donc non remplis: {disabled}. Activez ceux dont vous avez besoin sur la page de l’appareil, puis choisissez-le à nouveau.",
+        "data": {
+          "status_entity_id": "État de la borne de recharge",
+          "charger_power_entity_id": "Puissance de recharge",
+          "kwh_meter_entity_id": "Compteur kWh",
+          "lifetime_kwh_meter_entity_id": "Compteur kWh total",
+          "enabled_entity_id": "Borne de recharge activée",
+          "cable_connected_entity_id": "Câble branché"
+        },
+        "data_description": {
+          "status_entity_id": "État de la borne de recharge (états pris en charge: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Puissance de recharge (watts)",
+          "kwh_meter_entity_id": "Utilisez le capteur d’intégration de somme de Riemann (méthode: somme de Riemann à gauche) si le compteur kWh de la borne est lent, par exemple Easee; sinon utilisez le compteur kWh total de la borne",
+          "lifetime_kwh_meter_entity_id": "Alternative à kwh_meter_entity_id si vous ne voulez pas utiliser le compteur kWh total de la borne",
+          "enabled_entity_id": "Facultatif: interrupteur ou capteur indiquant si la borne est allumée (on/off). Lorsque la borne est éteinte, l’attribut charger_enabled du capteur d’action demande de la rallumer.",
+          "cable_connected_entity_id": "Utilisé lorsque la borne de recharge n’a pas de capteur d’état, ou que son état ne dit pas avec certitude que le câble est débranché (OCPP, go-e): indique si la voiture est branchée."
+        }
+      },
       "charger": {
         "title": "Borne de recharge - capteurs",
         "description": "Les capteurs que Cable Juice Planner lit sur votre borne. L’état, la puissance et les deux compteurs kWh sont obligatoires.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Utilisez le capteur d’intégration de somme de Riemann (méthode: somme de Riemann à gauche) si le compteur kWh de la borne est lent, par exemple Easee; sinon utilisez le compteur kWh total de la borne",
           "lifetime_kwh_meter_entity_id": "Alternative à kwh_meter_entity_id si vous ne voulez pas utiliser le compteur kWh total de la borne",
           "enabled_entity_id": "Facultatif: interrupteur ou capteur indiquant si la borne est allumée (on/off). Lorsque la borne est éteinte, l’attribut charger_enabled du capteur d’action demande de la rallumer.",
-          "cable_connected_entity_id": "Utilisé uniquement lorsque la borne de recharge n’a pas de capteur d’état: indique si la voiture est branchée."
+          "cable_connected_entity_id": "Utilisé lorsque la borne de recharge n’a pas de capteur d’état, ou que son état ne dit pas avec certitude que le câble est débranché (OCPP, go-e): indique si la voiture est branchée."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Historique de recharge"
       },
+      "this_charge": {
+        "name": "Cette recharge jusqu’ici"
+      },
       "emoji_description": {
         "name": "Explication des emojis"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Demande votre attention"
+      },
       "site_islanded": {
         "name": "Fonctionnement en îlotage"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "L’historique importé n’a pas pu être enregistré. L’importation a donc été annulée et rien n’a changé. Le journal de Home Assistant en donne la raison."
     },
+    "wh_repair_backup_failed": {
+      "message": "La sauvegarde n’a pas pu être enregistrée, aucune recharge n’a donc été corrigée : {error}"
+    },
+    "wh_repair_failed": {
+      "message": "Les recharges n’ont pas pu être corrigées et rien n’a été modifié : {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "Les recharges corrigées n’ont pas pu être enregistrées, et les données de coût qui leur correspondent n’ont pas pu être remises sur le disque. Cable Juice Planner continue avec les recharges d’avant et essaie de nouveau de les enregistrer. Si Home Assistant redémarre avant que cela réussisse, importez la sauvegarde {file} dans les réglages de la voiture."
+    },
+    "wh_repair_not_stored": {
+      "message": "Les recharges corrigées n’ont pas pu être enregistrées, l’historique a donc été remis comme avant. La raison est dans le journal de Home Assistant."
+    },
     "history_reloading": {
       "message": "{title} est en cours de rechargement. Rien n’a été importé ni exporté. Réessayez dans un instant."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "Des capteurs Energy Price Forecast utilisés par Cable Juice Planner n’ont aucun prix publié ({prefix})",
       "description": "Cable Juice Planner ({prefix}) utilise des capteurs Energy Price Forecast qui, depuis au moins une heure, n’ont aucun prix publié pour aujourd’hui ou demain, seulement une prévision:\n{entities}\n\nSans prix pour aujourd’hui, les heures passées n’ont pas de prix: elles manquent donc dans l’historique de recharge et l’historique des prix.\n\nSi Energy Price Forecast ne publie aucun prix pour votre marché (par exemple la Finlande ou la Grande-Bretagne), réglez un capteur Nord Pool ou ENTSO-E comme « Own price source » dans Energy Price Forecast (pour le prix d’achat, choisissez aussi « Own formula » sous « Retail price » là-bas: l’estimation n’utilise pas la source de prix propre). Sinon, les prix arrivent simplement en retard.\n\nCette réparation disparaît d’elle-même lorsque les capteurs ont à nouveau des prix publiés."
+    },
+    "history_counted_in_wh": {
+      "title": "Les anciennes recharges de {name} sont 1000 fois trop élevées",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Corriger les anciennes recharges de {name}",
+            "description": "Ces anciennes recharges contiennent plus d’énergie que la borne ne peut fournir ou que la batterie ne peut contenir, alors qu’un millième convient. C’est ce qui arrive quand le compteur d’énergie de la borne compte en Wh et qu’il est lu en kWh, comme le faisaient les versions précédentes de Cable Juice Planner.\n\n{preview}\n\nSélectionnez **Envoyer** pour les corriger. Une sauvegarde de **{name}** est d’abord enregistrée ; sans elle, rien n’est modifié. L’importation de cette sauvegarde annule la correction. Elle supprime aussi les recharges et les réglages ajoutés depuis.\n\nIgnorez cette réparation pour garder les recharges telles quelles."
+          },
+          "changed": {
+            "title": "Les recharges ont changé",
+            "description": "L’historique de recharge de **{name}** a changé depuis l’affichage de la liste, donc rien n’a été corrigé. Voici la nouvelle liste :\n\n{preview}\n\nSélectionnez **Envoyer** pour enregistrer une sauvegarde et corriger ces recharges."
+          }
+        },
+        "abort": {
+          "half_stored": "La correction n’a pas été menée à bien : {error}",
+          "repair_failed": "Rien n’a été modifié : {error}",
+          "nothing_to_repair": "Il n’y a plus de recharge à corriger."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "La tension du réseau de {name} est l’ancienne valeur par défaut, {voltage} V",

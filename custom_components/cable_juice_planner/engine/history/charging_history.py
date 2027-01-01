@@ -15,8 +15,10 @@ from .imported import ImportedHistory
 from .load import HistoryLoad
 from .recalculate import HistoryRecalculate
 from .session import HistorySession
+from .this_charge import HistoryThisCharge
 from .unbooked import HistoryUnbooked
+from .wh_repair import HistoryWhRepair
 
 
-class ChargingHistory(HistoryLoad, HistoryRecalculate, HistoryCombine, HistoryCost, HistoryEfficiency, HistorySession, HistoryUnbooked, HistoryGuestMove, HistoryDeviations, ImportedHistory):
+class ChargingHistory(HistoryLoad, HistoryRecalculate, HistoryCombine, HistoryCost, HistoryEfficiency, HistorySession, HistoryUnbooked, HistoryGuestMove, HistoryDeviations, ImportedHistory, HistoryThisCharge, HistoryWhRepair):
     """Charging sessions, the charging history markdown and drive efficiency."""

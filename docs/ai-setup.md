@@ -115,7 +115,8 @@ Ask only when it is unclear:
   of one of the cars only; the other files say so. Ask me to paste a block of it, check it, and help me paste
   one block at a time (without the dashes) as a new automation; the earlier automation stays off while I try
   them.
-- **Everything runs, but the charging is not what I expect** → read faq-troubleshooting.md and ask what I see.
+- **Everything runs, but the charging is not what I expect** → read faq-troubleshooting.md, look at
+  `binary_sensor.cjp_<prefix>_problem` and its attribute `problems`, and ask what I see.
 
 ## Step 1 – What I have
 
@@ -147,6 +148,9 @@ there and why. Watch for the pitfalls in *Getting started*, among them:
   own pages are *Charger - sensors*, *Charger - specifications* (voltage, *Set circuit limit to 0 A when
   stopped*, the charger's own limit of phases and max. amps) and, with a shared grid connection, *Load
   balancing*. A change there applies to all cars on the charger.
+- **The charger's device** may be asked for first: when I pick it, the next page comes with the sensors Cable Juice Planner is
+  certain of. Check them with me, and fill in the empty ones. Without that page, or with the field left empty, I choose every
+  sensor myself.
 - Charger **power** in W, **kWh meter** in kWh (another energy unit such as Wh or MWh is converted). A kWh meter that updates slowly (e.g. Easee) → make a
   *Riemann sum integral* helper (left method) of the power sensor and use that.
 - **Phases** and **max. amps** on the car's pages are what the car's on-board charger takes. The charger's
@@ -289,7 +293,8 @@ use_blueprint:
 2. Turn the automations on, plug in the car (not full) and run **Test my charger automation** under
    *Settings* on the CJP dashboard. With several cars on one charger, the test runs on the car that is chosen
    on the charger. Help me read the result table, and fix the automation from the trace when a step fails.
-3. Look under *Settings → System → Repairs* for messages from CJP.
+3. Look under *Settings → System → Repairs* for messages from CJP, and check that
+   `binary_sensor.cjp_<prefix>_problem` (*Needs attention*) is off. Its attribute `problems` says what is wrong.
 
 ## Step 6 – Share the setup
 

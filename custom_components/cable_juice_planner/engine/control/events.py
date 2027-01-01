@@ -204,7 +204,12 @@ class ControlEvents:
         self.unbooked_sessions_load(runtime.get("unbooked_sessions"))
         self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
         self.charger_meter_unit_load(runtime.get("charger_meter_unit"))  # and the unit it was read in
+        self.charger_meter_raw_load(runtime.get("charger_meter_raw"))  # and the entries counted in Wh before it was read
         self.connection_kwh_load(runtime.get("connection_kwh"))  # the count of the kWh per charge limit (connection_kwh.py)
+        self.charge_breaks_load(runtime.get("charge_breaks"))  # the unplugs that end a charge (history/this_charge.py)
+        cable = runtime.get("charge_cable_in")
+        self.charge_cable_in = cable if isinstance(cable, bool) else None
+        self.charge_left = runtime.get("charge_left") is True
         anchor = runtime.get("virtual_charge_anchor")
         # meter None: unplugged, the next charge counts from the meter then
         valid = isinstance(anchor, dict) and all(
@@ -286,6 +291,7 @@ class ControlEvents:
             ("the price of a kWh", lambda: self.calc_kwh_price(self.now().minute, update_entities=True)),
             ("the table of the solar steps", self._publish_amps_table),
             ("the configuration for the log", lambda: info.update(self._startup_info())),
+            ("old charges counted in Wh", self.note_wh_history),
         ):
             self.run_step(f"at the start: {name}", step)
         _LOGGER.info(
@@ -297,6 +303,7 @@ class ControlEvents:
         # same order as the tasks startup() created
         self.charge_if_needed()
         self.run_step("at the start: the preheating", self.preheat_ev)
+        self.run_step("at the start: the charge going on", self.publish_this_charge)
         try:
             self.drive_efficiency_save_car_stats(bootup=True)
         except Exception as err:  # noqa: BLE001
@@ -356,6 +363,7 @@ class ControlEvents:
             ("the departure in the analysis", lambda: self.analysis_check_departure() if self.is_ev_configured() else None),
             ("the estimated range", self.set_estimated_range),
             ("the simulated battery level", self.publish_simulated_battery_level),
+            ("the charge going on", self.publish_this_charge),
         ):
             self.run_step(f"after the plan: {name}", step)
         return plan_ok
@@ -374,6 +382,7 @@ class ControlEvents:
         # use_measured_charging_loss may have changed what the plan uses
         self.publish_charging_loss_model()
         self.publish_economy()
+        self.run_step("after a changed setting: the charge going on", self.publish_this_charge)
 
     def hour_end(self) -> None:
         """cron_hour_end (minute 59)."""
@@ -385,6 +394,8 @@ class ControlEvents:
         self.power_values_to_db(power_values)
         self.note_charger_meter()
         self.stop_current_charging_session()
+        self.run_step("at the end of the hour: the charge going on", self.publish_this_charge)
+        self.run_step("at the end of the hour: old charges counted in Wh", self.note_wh_history)
         self.kwh_charged_by_solar()
         self.solar_charged_percentage()
         self.record_daily_odometer()
@@ -458,6 +469,12 @@ class ControlEvents:
         self.append_kwh_prices()
 
     def charger_status_changed(self, value, old_value) -> str | None:
+        try:
+            return self._charger_status_changed(value, old_value)
+        finally:
+            self.run_step("after the charger's status: the charge going on", self.publish_this_charge)
+
+    def _charger_status_changed(self, value, old_value) -> str | None:
         """state_trigger_charger_port, first part. Returns 'wait' when the coordinator
         should wait for the car (odometer/battery level) and then call charger_connected."""
         if self.charger_plugged is None:
@@ -548,6 +565,7 @@ class ControlEvents:
             self.count_connection_kwh()  # the count of the kWh per charge limit starts here (connection_kwh.py)
         else:
             self.end_connection_kwh()
+            self.run_step("noting the end of a charge", self.note_charge_break)  # the next energy is another one (history/this_charge.py)
             self._live_set(done=False)  # the next plug-in may start the live notification again, also when it comes between two plans
         self.mark_dirty("runtime")
         return unplugged
@@ -626,6 +644,7 @@ class ControlEvents:
 
     def charger_cable_changed(self, value, old_value) -> None:
         """state_trigger_charger_cable_connected (charger without a status entity)."""
+        self.run_step("after the charger's cable: the charge going on", self.publish_this_charge)
         if not self.is_ev_configured() or old_value in ENTITY_UNAVAILABLE_STATES or value in ENTITY_UNAVAILABLE_STATES:
             return
         _LOGGER.info("Charger cable connected changed from %s to %s", old_value, value)
@@ -636,6 +655,7 @@ class ControlEvents:
 
     def ev_port_changed(self, value, old_value) -> None:
         """state_trigger_ev_charger_port / _cable."""
+        self.run_step("after the car's cable: the charge going on", self.publish_this_charge)
         if old_value in ENTITY_UNAVAILABLE_STATES or value in ENTITY_UNAVAILABLE_STATES:
             return
         _LOGGER.info("Ev charge port/cable changed from %s to %s", old_value, value)

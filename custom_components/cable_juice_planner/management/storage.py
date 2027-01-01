@@ -22,6 +22,7 @@ from typing import Any
 import yaml
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import json_loads
@@ -215,15 +216,19 @@ class CJPStorage:
                 self._snapshot_at[name] = made
         await store.async_save(encoded)
 
-    async def async_save_checked(self, name: str, encoded: dict, key: str) -> bool:
-        """async_save(), and whether key of the database is stored now: Home Assistant's Store only logs a file it could not write.
+    async def async_save_checked(self, name: str, encoded: dict, key: str | None = None) -> bool:
+        """async_save(), and whether key of the database (None: all of it) is stored now: Home Assistant's Store only logs a file it could not write.
         When it is not, what was stored before is put back, as far as the disk lets it."""
         store = self._stores[name]
         previous = await store.async_load()
         try:
             await self.async_save(name, encoded)
             stored = await store.async_load()
-            if isinstance(stored, dict) and stored.get(key) == encoded.get(key):
+            if key is not None:
+                saved = isinstance(stored, dict) and stored.get(key) == encoded.get(key)
+            else:  # (as JSON has it: a number that is none is null there)
+                saved = stored == await self.hass.async_add_executor_job(lambda: json_loads(json_bytes(encoded)))
+            if saved:
                 return True
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Could not save the %s database", name)

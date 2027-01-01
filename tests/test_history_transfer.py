@@ -1208,6 +1208,39 @@ async def test_a_reload_does_not_wait_forever_for_a_job_that_hangs(
     assert (await _import_service(hass, loaded_entry, dry_run=False))["added"] == 2
 
 
+async def test_an_import_cut_short_by_the_unload_takes_nothing_with_it(hass: HomeAssistant, config_dir: Path, loaded_entry, hass_storage) -> None:
+    """The result of its job is thrown away, with the databases that could not be saved before: they are saved by the unload, without the
+    imported charges."""
+    _put(config_dir, _old_rows())
+    coordinator = loaded_entry.runtime_data
+    engine, real, save, written = coordinator.engine, coordinator.engine.import_history_rows, coordinator.storage.async_save, []
+
+    def closed_meanwhile(rows, dry_run=True):
+        result = real(rows, dry_run)
+        if not dry_run:
+            engine.analysis_db["planned_days"] = {"2026-07-05": 3.0}
+            coordinator.history_closed = True
+        return result
+
+    async def full(name: str, encoded) -> None:
+        if not coordinator.history_closed:
+            raise OSError("the disk is full")
+        written.append(name)
+        await save(name, encoded)
+
+    engine.import_history_rows = closed_meanwhile
+    engine.save_again("runtime")
+    with patch.object(coordinator.storage, "async_save", full):
+        with pytest.raises(ServiceValidationError) as error:
+            await _import_service(hass, loaded_entry, dry_run=False)
+        assert error.value.translation_key == "history_reloading" and not written
+        assert await hass.config_entries.async_reload(loaded_entry.entry_id)
+    await _join(hass, coordinator)
+    assert {"runtime", "analysis"} <= set(written)
+    stored = _stored(hass_storage, loaded_entry)
+    assert DB_KEY not in stored and stored["planned_days"] and loaded_entry.runtime_data.engine.imported_history() == {}
+
+
 async def test_an_export_during_a_reload_that_did_not_wait_is_a_clear_error(hass: HomeAssistant, config_dir: Path, loaded_entry, short_limit) -> None:
     _charge(loaded_entry)
     coordinator = loaded_entry.runtime_data

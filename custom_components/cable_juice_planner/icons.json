@@ -386,6 +386,9 @@
       "charging_history": {
         "default": "mdi:history"
       },
+      "this_charge": {
+        "default": "mdi:battery-charging"
+      },
       "emoji_description": {
         "default": "mdi:emoticon-outline"
       },
@@ -509,6 +512,12 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert-circle-outline"
+        }
+      },
       "site_islanded": {
         "default": "mdi:transmission-tower-off"
       },

@@ -101,6 +101,9 @@ class ChargerMeterSource:
     # {"unit" (as Home Assistant gives it, "" without one), "factor" (to kWh), "kwh" (the last reading)} of the recorded meter; None:
     # its unit was never read
     charger_meter_unit: dict | None = None
+    # {"from", "until"} (naive local times, "from" None: from the first): the entries counted from a meter in Wh that was read as kWh,
+    # which the repair of them goes by (history/wh_repair.py). Runtime state
+    charger_meter_raw: dict | None = None
     charger_meter_unread_since: datetime.datetime | None = None  # since when its unit is no energy (naive local time)
     _meter_change_failed: bool = False  # the comparison failed in this job: there is no reading (_meter_change)
     charger_meter_loaded: bool = False  # the record is loaded (startup): only then is the meter compared at the start of a job
@@ -151,6 +154,15 @@ class ChargerMeterSource:
         self.charger_meter_unit = {key: stored[key] for key in ("unit", "factor", "kwh")} if valid else None
         self.charger_meter_unread_since = _time(stored.get("unread_since")) if isinstance(stored, dict) else None
 
+    def charger_meter_raw_state(self) -> dict | None:
+        raw = self.charger_meter_raw
+        return None if raw is None else {key: None if raw[key] is None else raw[key].isoformat() for key in ("from", "until")}
+
+    def charger_meter_raw_load(self, stored) -> None:
+        began, until = (_time(stored.get(key)) for key in ("from", "until")) if isinstance(stored, dict) else (None, None)
+        known = until is not None and (began is not None or stored.get("from") is None)
+        self.charger_meter_raw = {"from": began, "until": until} if known else None
+
     def charger_meter_since(self) -> datetime.datetime | None:
         """When the counting started again (the first reading of the new meter), None when it never did."""
         source = self.charger_meter_source
@@ -193,7 +205,7 @@ class ChargerMeterSource:
         """What a change of the meter or its unit touches, as it was when it fails in between: half of it would subtract the old meter from
         the new one. Then there is no reading for the rest of the job, so nothing is booked, and the next job compares again."""
         self._meter_change_failed = False
-        names = ("charger_meter_source", "charger_meter_unit", "charger_meter_unread_since", "virtual_charge_anchor", "connection_kwh", "battery_simulation",
+        names = ("charger_meter_source", "charger_meter_unit", "charger_meter_raw", "charger_meter_unread_since", "virtual_charge_anchor", "connection_kwh", "battery_simulation",
                  "charging_loss_car_begin_battery_level", "charging_loss_car_begin_kwh", "charging_loss_charger_begin_kwh", "charging_loss_charging_completed")
         before = {name: dict(value) if isinstance(value := getattr(self, name), dict) else value for name in names}
         # (the session is the same object as in its entry, so both are put back in place)
@@ -252,6 +264,7 @@ class ChargerMeterSource:
         if self._snap is None or self._snap.charger_away == self.charger_was_away:
             return
         if self._snap.charger_away:
+            self.run_step("noting the end of a charge", self.note_charge_break)  # (history/this_charge.py)
             self.run_step("closing the charge of a car that left the charger", self._charger_taken_away, self._charger_taken_away_unread)
         else:
             with self._meter_change():  # when it fails the car stays away, so nothing is booked, and the next job tries again
@@ -690,6 +703,8 @@ class ChargerMeterSource:
             closed = max(self._entry_end_time(key, entry) for key, entry in self._closed_entries()) + datetime.timedelta(seconds=1)
             if closed < now - datetime.timedelta(seconds=1):
                 since = max(closed, self.charger_meter_since() or closed)
+        if math.isclose(factor, 0.001):
+            self.charger_meter_raw = {"from": self.charger_meter_since(), "until": since}
         self.charger_meter_source = {**self.charger_meter_source, "since": since, "baseline": baseline}
         for waiting in self.public_charging_sessions:  # its cost is entered later
             if _finite(waiting.get("charger_meter")):

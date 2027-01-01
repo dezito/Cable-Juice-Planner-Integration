@@ -108,7 +108,7 @@ class CJPSensor(CJPUpdatingEntity, SensorEntity):
             self._attr_state_class = SensorStateClass(state_class)
         if key == "charger_action":
             self._attr_options = list(CHARGER_ACTION_STATES)
-        if key == "kwh_charged_by_solar":
+        if key in ("kwh_charged_by_solar", "this_charge"):
             self._attr_suggested_display_precision = 2
 
     def _published_value(self):

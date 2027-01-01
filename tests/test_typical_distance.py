@@ -63,6 +63,92 @@ def test_today_counts_only_what_is_left_of_the_day_except_with_weekly_charging(m
     assert engine.charging_plan[0]["offday_range_needed"] == pytest.approx(50.0)
 
 
+def _left_today(now: datetime.datetime, method: str = "fremsynet", **kwargs) -> float:
+    engine, _ = _plan(now.hour, now.minute, day=now.date(), settings={"charging_method": method, "typical_daily_distance": 50.0}, **kwargs)
+    return engine.charging_plan[0]["offday_range_needed"]
+
+
+@pytest.mark.parametrize("method", ["fremsynet", "smart"])
+def test_the_whole_days_driving_is_still_to_come_until_it_starts(method: str) -> None:
+    """Regression: the day's distance was taken off from midnight (at 03:00 an eighth of it), hours before the car drives."""
+    for hour, minute in ((0, 0), (3, 0), (5, 55), (6, 0)):
+        assert _left_today(_at(DAY, hour, minute), method) == pytest.approx(50.0), (hour, minute)
+    # from then on it falls evenly to half at noon, and from there to nothing at midnight, when the next day's begins
+    for hour, minute, left in ((6, 5, 50.0 * 715 / 720), (9, 0, 37.5), (11, 55, 50.0 * 365 / 720), (12, 0, 25.0), (18, 0, 12.5), (23, 55, 50.0 * 5 / 1440)):
+        assert _left_today(_at(DAY, hour, minute), method) == pytest.approx(left, abs=0.01), (hour, minute)
+
+
+@pytest.mark.parametrize("change", [datetime.date(2026, 10, 25), datetime.date(2027, 3, 28)], ids=["autumn", "spring"])
+def test_a_night_the_clock_changes_in_drives_no_more_and_no_less(change: datetime.date) -> None:
+    assert [_left_today(_at(change, *at)) for at in ((1, 55), (3, 5), (6, 0), (9, 0), (15, 0))] == pytest.approx([50.0, 50.0, 50.0, 37.5, 18.75], abs=0.01)
+
+
+def test_a_car_home_at_noon_waits_for_the_night() -> None:
+    """Regression: 100 km driven in the morning and home at noon with 20 %. Half of the day (16.7 %) is still counted, which the level
+    covers, so the charging waits for the cheap night: with two thirds of it (22.2 %) the dear hours of today were bought."""
+    def prices(snap) -> None:
+        for day in (DAY, DAY + datetime.timedelta(days=1)):
+            _set_prices(snap, day, lambda hour: 0.5 if hour < 6 else 1.2 if 11 <= hour <= 15 else 2.5)
+
+    settings = {"typical_daily_distance": 100.0, "min_daily_battery_level": 20.0}
+    engine, _ = _plan(12, 0, level=20.0, settings=settings, edit=prices)
+    booked = [key for key in engine.charge_hours if isinstance(key, datetime.datetime)]
+    assert booked and min(booked) >= _at(DAY + datetime.timedelta(days=1), 0)
+
+
+def test_the_evening_of_a_day_off_does_not_tell_that_the_work_day_is_short() -> None:
+    """Regression: Sunday 18:00, the day's 100 km driven, 20 % left, and Monday 07:00 needs what the hours until then just give on
+    1 phase at 10 A. What the plan still counts of Sunday (a quarter, not a third) must not make it tell a shortfall."""
+    sunday = DAY + datetime.timedelta(days=3)
+    settings = {**MONDAY, "typical_daily_distance": 100.0, "workday_distance_needed_monday": 90.0, "min_daily_battery_level": 20.0}
+    engine, _ = _plan(18, 0, day=sunday, level=20.0, settings=settings, options={"charging_phases": 1.0, "charging_max_amp": 10.0})
+    assert engine.charging_plan[1]["workday"]
+    shortfall = engine.charging_plan[1]["departure_shortfall"]
+    assert shortfall is None or shortfall["missing"] < const.MIN_SHORTFALL_PERCENT, shortfall
+
+
+def test_the_plan_of_the_night_asks_for_what_the_evening_before_planned() -> None:
+    """Saturday 23:55, and Sunday 00:05, 03:00 and 05:00 at the level the charging has reached: the car is planned to the same level at
+    06:00 every time (the daily minimum is left after Sunday's drive), not to less and less of it."""
+    sunday = DAY + datetime.timedelta(days=3)
+    monday = sunday + datetime.timedelta(days=1)
+    # away from Monday on, so the days after Sunday ask for nothing
+    settings = {
+        "typical_daily_distance": 120.0, "trip_date_time": _at(monday, 7), "trip_homecoming_date_time": _at(monday + datetime.timedelta(days=8), 7),
+        "trip_charge_procent": 10.0,
+    }
+
+    def prices(snap) -> None:  # the night is cheap, 05:00 most of all
+        for day in {snap.now.date(), sunday}:
+            _set_prices(snap, day, lambda hour: 0.2 if hour == 5 else 0.4 if hour < 5 else 2.0)
+
+    def level_at_six(now: datetime.datetime, level: float) -> float:
+        engine, _ = _plan(now.hour, now.minute, day=now.date(), level=level, settings=settings, edit=prices)
+        return level + sum(hour["battery_level"] for key, hour in engine.charge_hours.items() if isinstance(key, datetime.datetime) and key < _at(sunday, 6))
+
+    needed = 120.0 / 300.0 * 100.0 + 30.0  # 75 kWh at 4 km/kWh, and the daily minimum
+    for now, level in ((_at(sunday - datetime.timedelta(days=1), 23, 55), 40.0), (_at(sunday, 0, 5), 40.0), (_at(sunday, 3), 55.0), (_at(sunday, 5), 65.0)):
+        assert level_at_six(now, level) == pytest.approx(needed, abs=0.5), now
+
+
+@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("now", [_at(DAY, 20), _at(DAY + datetime.timedelta(days=1), 3)], ids=["evening", "night"])
+def test_the_battery_graph_drives_nothing_before_the_driving_starts(method: str, now: datetime.datetime) -> None:
+    """The graph has the plan's level when the car leaves: flat from midnight to 06:00 but for the charging, and all of the day's
+    distance from there."""
+    tomorrow = DAY + datetime.timedelta(days=1)
+    # (80 %: weekly charging fills up to it on top of the whole of today's distance, and the graph ends at 100 %)
+    settings = {"charging_method": method, "typical_daily_distance": 50.0, "max_recommended_charge_limit_battery_level": 80.0}
+    engine, result = _plan(now.hour, now.minute, day=now.date(), settings=settings)
+    published = result.attributes["current_charging_rule"]
+    flow = {row["time"]: row["battery_level"] for row in published["battery_forecast"]}
+    first = max(_at(tomorrow, 0), now)
+    charged = sum(hour["battery_level"] for key, hour in engine.charge_hours.items() if isinstance(key, datetime.datetime) and first <= key < _at(tomorrow, 6))
+    assert flow[_at(tomorrow, 6).isoformat()] - flow[first.isoformat()] == pytest.approx(charged, abs=0.3)
+    bar = next(row for row in published["distance_forecast"] if row["time"].startswith(tomorrow.isoformat()))
+    assert bar["time"] == _at(tomorrow, 6).isoformat() and bar["km"] == 50
+
+
 def test_a_day_inside_a_trip_is_not_driven_the_typical_distance_and_the_day_after_it_is() -> None:
     """Away from the departure to the homecoming: the trip's own level is used, not a second drive on every day of it."""
     trip = {

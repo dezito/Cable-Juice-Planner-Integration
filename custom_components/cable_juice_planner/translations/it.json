@@ -37,6 +37,36 @@
           "dashboard_icon": "Icona del dashboard nella barra laterale, ad esempio mdi:ev-station. Lascia vuoto per l’icona predefinita."
         }
       },
+      "charger_device": {
+        "title": "Caricatore - scegli il dispositivo",
+        "description": "Scegli il dispositivo del caricatore e Cable Juice Planner compilerà nella pagina successiva i sensori di cui è sicuro. Lì puoi modificarli, e nulla viene salvato finché non invii quella pagina.\n\nLascia il campo vuoto per scegliere tu i sensori, o se il tuo caricatore non è nell’elenco.",
+        "data": {
+          "charger_device": "Dispositivo del caricatore"
+        },
+        "data_description": {
+          "charger_device": "Si possono scegliere solo i dispositivi riconosciuti come caricatore. I contatori di tutta la casa non sono inclusi."
+        }
+      },
+      "charger_suggested": {
+        "title": "Caricatore - sensori",
+        "description": "I campi sono compilati da **{device}**. Controllali e correggi ciò che non è giusto: nulla viene salvato finché non invii la pagina. Un campo senza una corrispondenza sicura è vuoto o mantiene il sensore che aveva.\n\n- Disattivati o nascosti in Home Assistant, quindi non compilati: {disabled}. Attiva quelli che ti servono nella pagina del dispositivo, poi scegli di nuovo il dispositivo.",
+        "data": {
+          "status_entity_id": "Stato del caricatore",
+          "charger_power_entity_id": "Potenza di ricarica",
+          "kwh_meter_entity_id": "Contatore kWh",
+          "lifetime_kwh_meter_entity_id": "Contatore kWh totale",
+          "enabled_entity_id": "Caricatore attivato",
+          "cable_connected_entity_id": "Cavo collegato"
+        },
+        "data_description": {
+          "status_entity_id": "Stato del caricatore (stati supportati: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Potenza di ricarica in watt",
+          "kwh_meter_entity_id": "Usa il sensore di integrazione con somma di Riemann (metodo: Left Riemann-sum) se il contatore kWh del caricatore è lento (ad esempio Easee); altrimenti usa il contatore kWh totale del caricatore",
+          "lifetime_kwh_meter_entity_id": "Alternativa a kwh_meter_entity_id se non vuoi usare il contatore kWh totale del caricatore",
+          "enabled_entity_id": "Facoltativo: interruttore o sensore che mostra se il caricatore è acceso (on/off). Quando il caricatore è spento, l’attributo charger_enabled del sensore d’azione chiede di accenderlo.",
+          "cable_connected_entity_id": "Usato se il caricatore non ha un sensore di stato o se il suo stato non dice con certezza che il cavo è scollegato (OCPP, go-e): indica se l’auto è collegata."
+        }
+      },
       "charger": {
         "title": "Caricatore - sensori",
         "description": "I sensori che Cable Juice Planner legge dal tuo caricatore. Stato, potenza e i due contatori kWh sono obbligatori.",
@@ -54,7 +84,7 @@
           "kwh_meter_entity_id": "Usa il sensore di integrazione con somma di Riemann (metodo: Left Riemann-sum) se il contatore kWh del caricatore è lento (ad esempio Easee); altrimenti usa il contatore kWh totale del caricatore",
           "lifetime_kwh_meter_entity_id": "Alternativa a kwh_meter_entity_id se non vuoi usare il contatore kWh totale del caricatore",
           "enabled_entity_id": "Facoltativo: interruttore o sensore che mostra se il caricatore è acceso (on/off). Quando il caricatore è spento, l’attributo charger_enabled del sensore d’azione chiede di accenderlo.",
-          "cable_connected_entity_id": "Usato solo se il caricatore non ha un sensore di stato: indica se l’auto è collegata."
+          "cable_connected_entity_id": "Usato se il caricatore non ha un sensore di stato o se il suo stato non dice con certezza che il cavo è scollegato (OCPP, go-e): indica se l’auto è collegata."
         }
       },
       "charger_specs": {
@@ -775,7 +805,7 @@
           "kwh_meter_entity_id": "Usa il sensore di integrazione con somma di Riemann (metodo: Left Riemann-sum) se il contatore kWh del caricatore è lento (ad esempio Easee); altrimenti usa il contatore kWh totale del caricatore",
           "lifetime_kwh_meter_entity_id": "Alternativa a kwh_meter_entity_id se non vuoi usare il contatore kWh totale del caricatore",
           "enabled_entity_id": "Facoltativo: interruttore o sensore che mostra se il caricatore è acceso (on/off). Quando il caricatore è spento, l’attributo charger_enabled del sensore d’azione chiede di accenderlo.",
-          "cable_connected_entity_id": "Usato solo se il caricatore non ha un sensore di stato: indica se l’auto è collegata."
+          "cable_connected_entity_id": "Usato se il caricatore non ha un sensore di stato o se il suo stato non dice con certezza che il cavo è scollegato (OCPP, go-e): indica se l’auto è collegata."
         }
       }
     },
@@ -837,6 +867,7 @@
         "title": "Caricatore",
         "menu_options": {
           "charger_unit": "Caricatore - sensori",
+          "charger_unit_device": "Caricatore - compila dal dispositivo",
           "charger_unit_specs": "Caricatore - specifiche",
           "charger_unit_load_balancing": "Bilanciamento del carico"
         }
@@ -858,7 +889,7 @@
           "kwh_meter_entity_id": "Usa il sensore di integrazione con somma di Riemann (metodo: Left Riemann-sum) se il contatore kWh del caricatore è lento (ad esempio Easee); altrimenti usa il contatore kWh totale del caricatore",
           "lifetime_kwh_meter_entity_id": "Alternativa a kwh_meter_entity_id se non vuoi usare il contatore kWh totale del caricatore",
           "enabled_entity_id": "Facoltativo: interruttore o sensore che mostra se il caricatore è acceso (on/off). Quando il caricatore è spento, l’attributo charger_enabled del sensore d’azione chiede di accenderlo.",
-          "cable_connected_entity_id": "Usato solo se il caricatore non ha un sensore di stato: indica se l’auto è collegata."
+          "cable_connected_entity_id": "Usato se il caricatore non ha un sensore di stato o se il suo stato non dice con certezza che il cavo è scollegato (OCPP, go-e): indica se l’auto è collegata."
         }
       },
       "charger_unit_specs": {
@@ -935,6 +966,36 @@
           "dashboard_icon": "Icona del dashboard nella barra laterale, ad esempio mdi:ev-station. Lascia vuoto per l’icona predefinita."
         }
       },
+      "charger_device": {
+        "title": "Caricatore - scegli il dispositivo",
+        "description": "Scegli il dispositivo del caricatore e Cable Juice Planner compilerà nella pagina successiva i sensori di cui è sicuro. Lì puoi modificarli, e nulla viene salvato finché non invii quella pagina.\n\nLascia il campo vuoto per scegliere tu i sensori, o se il tuo caricatore non è nell’elenco.",
+        "data": {
+          "charger_device": "Dispositivo del caricatore"
+        },
+        "data_description": {
+          "charger_device": "Si possono scegliere solo i dispositivi riconosciuti come caricatore. I contatori di tutta la casa non sono inclusi."
+        }
+      },
+      "charger_suggested": {
+        "title": "Caricatore - sensori",
+        "description": "I campi sono compilati da **{device}**. Controllali e correggi ciò che non è giusto: nulla viene salvato finché non invii la pagina. Un campo senza una corrispondenza sicura è vuoto o mantiene il sensore che aveva.\n\n- Sostituiti in questa pagina: {replaced}\n- Mantenuti, perché sul dispositivo non è stato trovato nulla di sicuro o perché lo stato è un sensore template creato da te: {kept}. Controlla che appartengano a questo caricatore.\n- Disattivati o nascosti in Home Assistant, quindi non compilati: {disabled}. Attiva quelli che ti servono nella pagina del dispositivo, poi scegli di nuovo il dispositivo.",
+        "data": {
+          "status_entity_id": "Stato del caricatore",
+          "charger_power_entity_id": "Potenza di ricarica",
+          "kwh_meter_entity_id": "Contatore kWh",
+          "lifetime_kwh_meter_entity_id": "Contatore kWh totale",
+          "enabled_entity_id": "Caricatore attivato",
+          "cable_connected_entity_id": "Cavo collegato"
+        },
+        "data_description": {
+          "status_entity_id": "Stato del caricatore (stati supportati: on, connect, connected, ready, ready_to_charge, awaiting_authorization, awaiting_start, off, disconnect, disconnected, charging, completed, finished)",
+          "charger_power_entity_id": "Potenza di ricarica in watt",
+          "kwh_meter_entity_id": "Usa il sensore di integrazione con somma di Riemann (metodo: Left Riemann-sum) se il contatore kWh del caricatore è lento (ad esempio Easee); altrimenti usa il contatore kWh totale del caricatore",
+          "lifetime_kwh_meter_entity_id": "Alternativa a kwh_meter_entity_id se non vuoi usare il contatore kWh totale del caricatore",
+          "enabled_entity_id": "Facoltativo: interruttore o sensore che mostra se il caricatore è acceso (on/off). Quando il caricatore è spento, l’attributo charger_enabled del sensore d’azione chiede di accenderlo.",
+          "cable_connected_entity_id": "Usato se il caricatore non ha un sensore di stato o se il suo stato non dice con certezza che il cavo è scollegato (OCPP, go-e): indica se l’auto è collegata."
+        }
+      },
       "charger": {
         "title": "Caricatore - sensori",
         "description": "I sensori che Cable Juice Planner legge dal tuo caricatore. Stato, potenza e i due contatori kWh sono obbligatori.",
@@ -952,7 +1013,7 @@
           "kwh_meter_entity_id": "Usa il sensore di integrazione con somma di Riemann (metodo: Left Riemann-sum) se il contatore kWh del caricatore è lento (ad esempio Easee); altrimenti usa il contatore kWh totale del caricatore",
           "lifetime_kwh_meter_entity_id": "Alternativa a kwh_meter_entity_id se non vuoi usare il contatore kWh totale del caricatore",
           "enabled_entity_id": "Facoltativo: interruttore o sensore che mostra se il caricatore è acceso (on/off). Quando il caricatore è spento, l’attributo charger_enabled del sensore d’azione chiede di accenderlo.",
-          "cable_connected_entity_id": "Usato solo se il caricatore non ha un sensore di stato: indica se l’auto è collegata."
+          "cable_connected_entity_id": "Usato se il caricatore non ha un sensore di stato o se il suo stato non dice con certezza che il cavo è scollegato (OCPP, go-e): indica se l’auto è collegata."
         }
       },
       "charger_specs": {
@@ -2162,6 +2223,9 @@
       "charging_history": {
         "name": "Cronologia di ricarica"
       },
+      "this_charge": {
+        "name": "Questa ricarica finora"
+      },
       "emoji_description": {
         "name": "Spiegazione emoji"
       },
@@ -2292,6 +2356,9 @@
       }
     },
     "binary_sensor": {
+      "problem": {
+        "name": "Richiede attenzione"
+      },
       "site_islanded": {
         "name": "Funzionamento in isola"
       },
@@ -2528,6 +2595,18 @@
     "history_not_stored": {
       "message": "Non è stato possibile salvare la cronologia importata, quindi l’importazione è stata annullata e nulla è cambiato. Il registro di Home Assistant indica il motivo."
     },
+    "wh_repair_backup_failed": {
+      "message": "Non è stato possibile salvare il backup, quindi non è stata corretta nessuna ricarica: {error}"
+    },
+    "wh_repair_failed": {
+      "message": "Non è stato possibile correggere le ricariche e non è cambiato nulla: {error}"
+    },
+    "wh_repair_half_stored": {
+      "message": "Non è stato possibile salvare le ricariche corrette, né ripristinare sul disco i dati dei costi che le riguardano. Cable Juice Planner continua con le ricariche com’erano e prova di nuovo a salvarle. Se Home Assistant si riavvia prima che ci riesca, importa il backup {file} nelle impostazioni dell’auto."
+    },
+    "wh_repair_not_stored": {
+      "message": "Non è stato possibile salvare le ricariche corrette, quindi la cronologia è stata rimessa com’era. Il motivo è nel registro di Home Assistant."
+    },
     "history_reloading": {
       "message": "{title} viene ricaricato. Non è stato importato né esportato nulla. Riprova tra un momento."
     },
@@ -2612,6 +2691,26 @@
     "energypriceforecast_forecast_only": {
       "title": "I sensori di Energy Price Forecast usati da Cable Juice Planner non hanno prezzi pubblicati ({prefix})",
       "description": "Cable Juice Planner ({prefix}) usa sensori di Energy Price Forecast che da almeno un’ora non hanno prezzi pubblicati per oggi o domani, solo una previsione:\n{entities}\n\nSenza un prezzo per oggi, le ore passate non hanno prezzo, quindi mancano dalla cronologia delle ricariche e dei prezzi.\n\nSe Energy Price Forecast non pubblica prezzi per il tuo mercato (ad esempio Finlandia o Gran Bretagna), imposta un sensore Nord Pool o ENTSO-e come “Own price source” in Energy Price Forecast (per il prezzo d’acquisto scegli anche “Own formula” sotto “Retail price” lì: la stima non usa la fonte prezzi propria). Altrimenti i prezzi arrivano solo in ritardo.\n\nQuesta riparazione sparisce da sola quando i sensori hanno di nuovo prezzi pubblicati."
+    },
+    "history_counted_in_wh": {
+      "title": "Le vecchie ricariche di {name} sono 1000 volte troppo alte",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Correggi le vecchie ricariche di {name}",
+            "description": "Queste vecchie ricariche hanno più energia di quanta il caricatore possa dare o la batteria possa contenere, mentre un millesimo è plausibile. Succede quando il contatore di energia del caricatore conta in Wh e viene letto come kWh, come facevano le versioni precedenti di Cable Juice Planner.\n\n{preview}\n\nSeleziona **Invia** per correggerle. Prima viene salvato un backup di **{name}** e senza quello non cambia nulla. Importare quel backup annulla la correzione. Annulla anche le ricariche e le impostazioni successive.\n\nIgnora questa riparazione per lasciare le ricariche come sono."
+          },
+          "changed": {
+            "title": "Le ricariche sono cambiate",
+            "description": "La cronologia di ricarica di **{name}** è cambiata da quando è stato mostrato l’elenco, quindi non è stato corretto nulla. Questo è il nuovo elenco:\n\n{preview}\n\nSeleziona **Invia** per salvare un backup e correggere queste ricariche."
+          }
+        },
+        "abort": {
+          "half_stored": "La correzione non è stata completata: {error}",
+          "repair_failed": "Non è stato cambiato nulla: {error}",
+          "nothing_to_repair": "Non ci sono più ricariche da correggere."
+        }
+      }
     },
     "voltage_old_default": {
       "title": "La tensione di rete di {name} è il vecchio valore predefinito {voltage} V",

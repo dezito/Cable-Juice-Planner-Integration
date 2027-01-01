@@ -540,8 +540,21 @@ class ChargePlan:
     def day_drive_window(plan_day, now) -> tuple:
         """(start, end) of a day's spread driving (the typical daily distance) for its km/kWh at the forecast
         temperature: the daytime driving hours, today only what is left of them; the same window in the plan and in the
-        planned driving (which still spreads the km over the whole day)."""
+        planned driving (which spreads the km from its start to the end of the day)."""
         return temperature_efficiency.day_drive_window(plan_day["start_of_day"], now)
+
+    def day_drive_left(self, plan_day, now) -> float:
+        """The part (1..0) of a day's spread driving still to come at now. All of it until the driving starts (06:00): at night
+        nothing is driven yet, so the plan made after midnight asks for the same as the one of the evening before. Half of it at
+        noon and then evenly to nothing at the end of the day, as if spread over all 24 hours: a car home again has mostly driven
+        already, and what the plan still counts of it is bought in the day's dear hours and taken from tomorrow's departure. No
+        jump anywhere. By the clock, as the driving hours are: a night the clock changes in makes no difference."""
+        midnight, end = plan_day["start_of_day"], plan_day["end_of_day"]
+        start, noon = self.day_drive_window(plan_day, None)[0], midnight.replace(hour=12)
+        if now >= noon:
+            return max((end - now) / (end - midnight), 0.0)
+        at_noon = (end - noon) / (end - midnight)
+        return min(1.0 - (1.0 - at_noon) * ((now - start) / (noon - start)), 1.0)
 
     @staticmethod
     def trip_drive_window(plan_day) -> tuple:
@@ -571,7 +584,7 @@ class ChargePlan:
     def planned_driving(self, charging_plan, now):
         """The driving of every active rule for the dashboard chart, for the bars and the battery
         level alike, added up when more are active the same day: the typical daily
-        distance of the days without work spread over the day (today only the part that is left), the work plan and the
+        distance of the days without work spread from 06:00 to the end of the day (today only the part that is left), the work plan and the
         trip from departure to homecoming (a trip set as a battery level is shown as the
         distance of that level)."""
         trip_range = self.get_trip_range()
@@ -581,12 +594,12 @@ class ChargePlan:
             driving.append({"start": yesterdays[0], "end": yesterdays[1], "km": distance, "battery_level": level, "away": True, "spread": False})
         for day in sorted(key for key in charging_plan if isinstance(key, int)):
             plan_day = charging_plan[day]
-            start, end = max(plan_day["start_of_day"], now), plan_day["end_of_day"]
+            start, end = max(self.day_drive_window(plan_day, None)[0], now), plan_day["end_of_day"]
             # (the days the plan drives it on: not a work day, which is driven by its own distance, and not a trip's)
             typical_distance = self.get_entity_daily_distance(day_text=plan_day["day_text"], day_off=True) if plan_day["offday"] else 0.0
             if typical_distance > 0.0 and end > start:
-                part = (end - start) / (end - plan_day["start_of_day"])
-                # the km/kWh of the driving hours (the same window as the plan's), spread over the whole day as before
+                part = self.day_drive_left(plan_day, now)  # what the plan counts on, so the graph has the plan's level at 06:00
+                # the km/kWh of the driving hours (the same window as the plan's)
                 level = self.calc_distance_to_battery_level_for(typical_distance, *self.day_drive_window(plan_day, now))
                 driving.append({"start": start, "end": end, "km": typical_distance * part,
                                 "battery_level": level * part, "away": False, "spread": True})
