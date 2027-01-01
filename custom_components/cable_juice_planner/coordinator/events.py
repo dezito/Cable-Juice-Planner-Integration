@@ -370,6 +370,8 @@ class CoordinatorEvents:
         kWh meter; a slow meter that never updates is read once CHARGING_LOSS_METER_TIMEOUT
         later."""
         result = await self.async_run_job("calculate_charging_loss", source, value, old_value)
+        if self._unloaded:
+            return  # the unload has stopped the timers already
         if result.value == "wait_for_meter":
             self._cancel_charging_loss_timeout()
             self._charging_loss_timeout = async_call_later(self.hass, CHARGING_LOSS_METER_TIMEOUT, self._charging_loss_timed_out)

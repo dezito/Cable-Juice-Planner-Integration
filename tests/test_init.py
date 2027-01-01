@@ -1,7 +1,9 @@
 """Setup, entities, triggers, services and unload of a Cable Juice Planner entry."""
 from __future__ import annotations
 
+import asyncio
 import datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -116,6 +118,80 @@ async def test_unload_before_startup_cancels_the_work(hass: HomeAssistant, mock_
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done()
     action.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("held", "unload_step"),
+    [
+        ("_async_validate_entities", "async_close_history"),  # before the history listener
+        ("_async_odometer_history", "async_close_history"),  # before the startup job
+        ("async_run_job", "async_close_history"),  # before the triggers
+        ("async_run_job", "_async_save_unsaved"),  # the worker is closing: the startup job is refused
+    ],
+)
+async def test_an_unload_during_the_startup_leaves_nothing_running(
+    hass: HomeAssistant, mock_entry, monkeypatch: pytest.MonkeyPatch, held: str, unload_step: str
+) -> None:
+    """Home Assistant cancels the startup only after async_unload, which waits for what is being saved: a startup that goes on
+    meanwhile must not start the timers and listeners the unload has just stopped, nor report a failed start."""
+    reached, go_on, ended = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    real_held, real_step, real_startup = (getattr(CJPCoordinator, name) for name in (held, unload_step, "_async_startup"))
+    real_job, jobs = CJPEngine.startup, []
+
+    def startup_job(self, *args, **kwargs):
+        jobs.append("startup")
+        return real_job(self, *args, **kwargs)
+
+    async def hold(self, *args, **kwargs):
+        reached.set()
+        await go_on.wait()
+        return await real_held(self, *args, **kwargs)
+
+    async def startup(self) -> None:
+        try:
+            await real_startup(self)
+        finally:
+            ended.set()
+
+    async def step(self) -> None:
+        go_on.set()
+        await ended.wait()  # the startup runs to its end in the middle of the unload
+        await real_step(self)
+
+    monkeypatch.setattr(CJPEngine, "startup", startup_job)
+    monkeypatch.setattr(CJPCoordinator, held, hold)
+    monkeypatch.setattr(CJPCoordinator, "_async_startup", startup)
+    monkeypatch.setattr(CJPCoordinator, unload_step, step)
+    set_source_states(hass)
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    async with asyncio.timeout(20):
+        await reached.wait()
+        coordinator = mock_entry.runtime_data
+        with patch.object(lifecycle.persistent_notification, "async_create") as notified:
+            await async_unload_and_join(hass, mock_entry)
+
+    left = list(coordinator._unsubs)
+    for unsub in left:
+        unsub()
+    assert left == [] and not coordinator.started
+    notified.assert_not_called()
+    # only a job that was already asked for still runs
+    assert jobs == (["startup"] if (held, unload_step) == ("async_run_job", "async_close_history") else [])
+
+
+async def test_a_charging_loss_job_that_ends_during_the_unload_starts_no_timer(
+    hass: HomeAssistant, loaded_entry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    coordinator = loaded_entry.runtime_data
+    with monkeypatch.context() as patched:
+        patched.setattr(coordinator, "async_run_job", AsyncMock(return_value=SimpleNamespace(value="wait_for_meter")))
+        await coordinator._async_charging_loss("status")
+        assert coordinator._charging_loss_timeout is not None
+        coordinator._cancel_charging_loss_timeout()
+        patched.setattr(coordinator, "_unloaded", True)
+        await coordinator._async_charging_loss("status")
+    assert coordinator._charging_loss_timeout is None
 
 
 async def test_setup_creates_entities(hass: HomeAssistant, loaded_entry) -> None:
