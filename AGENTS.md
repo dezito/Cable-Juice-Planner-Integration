@@ -771,6 +771,13 @@ place and extend them to new code:
   - Ready but home below the minimum is `used`, not a charging fault; it never replaces a charging reason and is not given with a trip before the homecoming.
   - `departures_met` counts the requirement only.
   - Engine mixins share one namespace: prefix new private methods and check that the name is not taken.
+- **Fewer charging blocks** (`ev_car.fewer_starts_max_cost`, `engine/planner/blocks.py`, `docs/rules/fewer-blocks.md`): 0 is off and must leave the plan exactly as the rules made it.
+  - It only moves what the rules booked before the next departure. Never moved: a chosen hour, an opened quiet hour, a full charge, a trip's part above the max level, an hour with forecast sun or without a published price. Nothing is put off into the hours kept free before a departure, and the kWh per charge limit holds.
+  - Work everything out before the plan is changed: a failure keeps the rules' plan and leaves a corrected ledger.
+  - The amount is per charge, in the user's own currency, never scaled. It limits what the moves cost in the plan, not the bill: never promise a cap in texts.
+  - `blocks_ledger` (runtime record) is replaced, never changed in place (shadow plans share it), and a restored backup never brings an old one back.
+  - The rules book some hours only for being cheap, so a moved charge can be booked again. The ledger follows the level they end at (`MAX_DRIFT`), except when `_block_inputs` changed. Never put there what the engine writes while it charges (the battery level) or forecasts that are new every hour: the guard is then off. A new setting the plan reads goes in `PLAN_SETTINGS`. Locking the cheap hours instead was measured and rejected.
+  - A block the moves began (`begun`) is charged to its end while the amount and the sun's room allow it, however often the plan is made again. The price period that is charging is always finished, unless the user keeps the hour free or the car needs no more (**user decision**).
 
 ### Sell price (`calculate_sell_price()` in `prices/base.py`)
 
