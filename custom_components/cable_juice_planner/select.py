@@ -32,6 +32,7 @@ from .const import (
     SIGNAL_CHARGER_QUESTION,
 )
 from .coordinator import CJPCoordinator
+from .engine.planner.hour_rules import HOUR_CHOICES
 from .entity import CJPUpdatingEntity
 
 # the entities read the coordinator's data and change only the integration's own settings
@@ -48,6 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     # entity is kept (not removed with its registry entry) so that a name or an area the user gave it is not lost when a
     # charger is added or taken away
     async_add_entities([CJPCarChargerSelect(entry, coordinator)])
+    async_add_entities([CJPChosenHourSelect(coordinator, "select", "chosen_hour"), CJPChosenHourActionSelect(coordinator, "select", "chosen_hour_action")])
 
 
 # after z, in the order of the Danish alphabet ("{" is the character after "z")
@@ -238,6 +240,59 @@ class CJPActiveCarSelect(SelectEntity):
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key="guest_not_possible")
             return
         async_set_active_car(self.hass, self.entry, self._cars().get(option))
+
+
+class CJPChosenHourSelect(CJPUpdatingEntity, SelectEntity):
+    """The hour the button apply_chosen_hour is about: the hours of the plan for the next two days. A form field, kept in memory only:
+    nothing is planned from it. Its attribute ``choices`` has the hours that are chosen."""
+
+    _unrecorded_attributes = frozenset({"choices", "description", "help"})
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    @callback
+    def _handle_update(self, key: Any) -> None:
+        if key == "current_charging_rule":  # after every plan: the hours have moved on
+            self.async_write_ha_state()
+        else:
+            super()._handle_update(key)
+
+    @property
+    def options(self) -> list[str]:
+        return list(self.coordinator.hour_options())
+
+    @property
+    def current_option(self) -> str | None:
+        hour = self.coordinator.chosen_hour()
+        return next((label for label, option in self.coordinator.hour_options().items() if option == hour), None)
+
+    async def async_select_option(self, option: str) -> None:
+        self.coordinator.chosen_hour_start = self.coordinator.hour_options().get(option)
+        self.async_write_ha_state()
+
+
+class CJPChosenHourActionSelect(CJPUpdatingEntity, SelectEntity):
+    """What the button apply_chosen_hour does with the hour (a form field like the hour)."""
+
+    _attr_options = list(HOUR_CHOICES)
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.chosen_hour_action
+
+    async def async_select_option(self, option: str) -> None:
+        self.coordinator.chosen_hour_action = option
+        self.async_write_ha_state()
 
 
 class CJPSelect(CJPUpdatingEntity, SelectEntity, RestoreEntity):

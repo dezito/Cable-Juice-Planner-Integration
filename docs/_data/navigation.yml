@@ -35,6 +35,8 @@
       url: "/rules/trip.html"
     - title: "Maximum kWh per charge"
       url: "/rules/kwh-per-charge.html"
+    - title: "Quiet hours and chosen hours"
+      url: "/rules/quiet-hours.html"
     - title: "Solar surplus charging"
       url: "/rules/solar.html"
     - title: "Cheap power"

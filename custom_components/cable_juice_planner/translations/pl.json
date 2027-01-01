@@ -1739,6 +1739,13 @@
         "on": "Wł.",
         "off": "Wył."
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Ładuj",
+        "no_charge": "Nie ładuj z sieci",
+        "automatic": "Automatycznie"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Ucz się dystansu jazdy"
+      },
+      "quiet_hours": {
+        "name": "Ciche godziny"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ładuj mimo to w razie potrzeby"
       },
       "learn_departure_time": {
         "name": "Ucz się odjazdów i powrotów"
@@ -1983,6 +1996,17 @@
           "off": "Nie ładuj"
         }
       },
+      "chosen_hour": {
+        "name": "Wybrana godzina"
+      },
+      "chosen_hour_action": {
+        "name": "Wybór dla godziny",
+        "state": {
+          "charge": "Ładuj",
+          "no_charge": "Nie ładuj z sieci",
+          "automatic": "Automatycznie"
+        }
+      },
       "forecast_type": {
         "name": "Wybierz typ prognozy"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Niedziela powrót"
+      },
+      "quiet_hours_start": {
+        "name": "Ciche godziny od"
+      },
+      "quiet_hours_end": {
+        "name": "Ciche godziny do"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Wymuś planowanie"
+      },
+      "apply_chosen_hour": {
+        "name": "Zastosuj wybór dla godziny"
+      },
+      "clear_chosen_hours": {
+        "name": "Usuń wszystkie wybrane godziny"
       },
       "trip_reset": {
         "name": "Resetuj ładowanie podróży"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Wybierz godziny ładowania",
+      "description": "Ładuje z sieci w godzinach planu albo pozostawia je wolne od ładowania, bez względu na cenę. Plan jest obliczany na nowo z wyborem, który kończy się wraz z godziną. Odpowiada wybranymi godzinami.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instancja",
+          "description": "Potrzebne tylko przy więcej niż jednym samochodzie."
+        },
+        "start": {
+          "name": "Początek",
+          "description": "Pierwsza godzina czasu lokalnego (minuty są pomijane). Pomiń przy wyborze Automatycznie, aby usunąć wszystkie wybory."
+        },
+        "hours": {
+          "name": "Godziny",
+          "description": "Liczba kolejnych godzin."
+        },
+        "choice": {
+          "name": "Wybór",
+          "description": "Ładuj, nie ładuj z sieci albo automatycznie (usuwa wybór)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Dodaj publiczną sesję ładowania",
       "description": "Ręcznie dodaje publiczną sesję ładowania do historii ładowania. Nie można cofnąć. Użyj co najmniej poziomu baterii na początku i końcu, dodanego poziomu baterii lub dodanych kWh. Najpierw spróbuj bez Dodaj do historii.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Wybierz instancję Cable Juice Planner (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Nie udało się wybrać godzin. Podaj początek, od 1 do 24 godzin i wybór"
+    },
+    "hours_not_in_plan": {
+      "message": "Można wybrać tylko godziny, które się nie skończyły i dla których plan ma cenę"
+    },
+    "hours_charging_off": {
+      "message": "Metoda ładowania to Nie ładuj. Najpierw wybierz inną metodę ładowania"
+    },
+    "hours_not_picked": {
+      "message": "Najpierw wybierz godzinę"
+    },
+    "hours_plan_failed": {
+      "message": "Wybór został zapisany, ale nie udało się obliczyć planu. Przyczyna jest w dzienniku Home Assistant"
     },
     "guest_not_possible": {
       "message": "Auta gościa nie można teraz tu ładować: potrzebne jest auto wybrane wcześniej na tej ładowarce, które się uruchomiło i nie jest podłączone do innej ładowarki, a coś musi być podłączone"

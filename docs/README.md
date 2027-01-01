@@ -26,6 +26,7 @@ The [README](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main
 | [Optimal weekly charging](rules/weekly.md) | the daily need every day, the rest in the week's cheapest hours (with or without a work plan) |
 | [Trip](rules/trip.md) | charge to a percentage or a number of km before a departure |
 | [Maximum kWh per charge](rules/kwh-per-charge.md) | at most a set number of kWh from plug-in to unplug, whatever the rule |
+| [Quiet hours and chosen hours](rules/quiet-hours.md) | hours without charging from the grid, and single hours you decide about yourself |
 | [Solar surplus charging](rules/solar.md) | charging with the surplus, 1/3 phase switching, the home battery |
 | [Cheap power](rules/cheap-power.md) | charge higher when the power is cheap or very cheap |
 | [Full charge](rules/full-charge.md) | a full charge every X days for the battery's sake |

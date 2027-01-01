@@ -185,7 +185,21 @@
       "last_scheduled": "Dernière planification",
       "no_data": "Aucune donnée",
       "kwh_limit": "Limite de kWh par recharge : la voiture peut recevoir au plus {left} kWh avant de repartir. C’est {cut} kWh de moins que ce que le plan chargerait sinon. Les heures les moins chères sont choisies.",
-      "kwh_limit_uncounted": "La limite de kWh par recharge ne peut pas être respectée pour le moment : la recharge ne peut pas être comptée, car le compteur de kWh de la borne est illisible ou la borne n’indique pas que la voiture est branchée. La voiture est rechargée comme sans limite."
+      "kwh_limit_uncounted": "La limite de kWh par recharge ne peut pas être respectée pour le moment : la recharge ne peut pas être comptée, car le compteur de kWh de la borne est illisible ou la borne n’indique pas que la voiture est branchée. La voiture est rechargée comme sans limite.",
+      "quiet_hours": "Heures calmes {start}-{end} : aucune recharge depuis le réseau",
+      "quiet_hours_used": "Heures calmes utilisées, car sinon la voiture ne serait pas prête pour le départ : {hours}",
+      "hours_short": "Départ {departure} : il manquera {missing} %, à cause des heures sans recharge depuis le réseau",
+      "chosen_hours": {
+        "planned": "recharge depuis le réseau (votre choix)",
+        "kept_free": "aucune recharge depuis le réseau (votre choix)",
+        "full": "votre choix de recharger n’est pas appliqué : la limite de charge est atteinte",
+        "away": "votre choix de recharger n’est pas appliqué : la voiture n’est pas à la maison",
+        "unplugged": "votre choix de recharger n’est pas appliqué : la voiture n’est pas branchée",
+        "kwh_limit": "votre choix de recharger n’est pas appliqué : la limite de kWh par recharge est atteinte",
+        "no_capacity": "votre choix de recharger n’est pas appliqué : il ne reste pas de puissance pour la voiture pendant cette heure",
+        "charging_off": "votre choix de recharger n’est pas appliqué : le mode de recharge est Ne pas recharger",
+        "guest": "votre choix de recharger n’est pas appliqué : un invité utilise la borne"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Batterie domestique {powerwall_battery_level} % sans recharge, alors que le niveau est < {powerwall_reserved_battery_level} %",
@@ -239,6 +253,10 @@
       "manual_charging": "Recharge manuelle autorisée {watt}W",
       "manual_charging_solar": "Recharge manuelle autorisée, solaire seul {watt}W",
       "planned_charging": "Recharge jusqu’à {emoji}",
+      "chosen_hour": "Recharge pendant une heure que vous avez choisie {watt}W",
+      "chosen_hour_full": "L’heure que vous avez choisie : la voiture est pleine",
+      "quiet_hours": "Heures calmes : aucune recharge depuis le réseau",
+      "skipped_hour": "Aucune recharge depuis le réseau pendant cette heure : votre choix",
       "low_battery_but_expensive": "Pas de recharge: électricité trop chère",
       "low_battery": "Recharge car la batterie est < {percentage}%",
       "solar_production_but_expensive": "Vente du surplus solaire à une heure chère (prix de vente {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Départ {departure}: il manque environ {missing} %.",
       "beyond_full": "Départ {departure}: même une batterie pleine ne suffit pas.",
       "reason_hours": "Il ne reste pas assez d’heures de recharge avant le départ.",
+      "reason_quiet_hours": "La raison est les heures calmes, pendant lesquelles rien n’est rechargé depuis le réseau.",
+      "reason_skipped_hours": "La raison est les heures que vous avez choisi de garder sans recharge depuis le réseau.",
       "reason_limit": "Le besoin est {over} % au-dessus de la limite de charge de {limit} %.",
       "action_plan": "Afficher le plan de recharge",
       "action_limit": "Modifier la limite de charge",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Toujours recharger (le mode de recharge)"
     },
+    "chosen_hour": {
+      "description": "Une heure que vous avez choisie"
+    },
     "low_battery": {
       "description": "Recharge forcée sous le niveau quotidien de batterie"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Demandes à la voiture: wake_up, preheat_start et preheat_stop. Exécutez-les avec votre automatisation.",
     "cheap_grid_charging": "Recharge jusqu’aux niveaux de batterie pour l’électricité très bon marché / ultra bon marché pendant les heures bon marché, aussi lorsqu’aucun autre mode de recharge n’est activé",
     "learn_driving_distance": "Laisse le plan utiliser la distance de trajet apprise lorsqu’elle est supérieure à celle saisie.",
+    "quiet_hours": "Aucune recharge depuis le réseau pendant les heures calmes",
+    "quiet_hours_start": "Début des heures calmes (heures entières)",
+    "quiet_hours_end": "Fin des heures calmes (heures entières)",
+    "quiet_hours_charge_when_needed": "Utiliser le moins d’heures calmes possible quand la voiture ne serait sinon pas prête pour un départ",
+    "chosen_hour": "L’heure du plan dont vous voulez décider",
+    "chosen_hour_action": "Ce qui doit se passer pendant l’heure choisie",
+    "apply_chosen_hour": "Donner ce choix à l’heure choisie et planifier à nouveau",
+    "clear_chosen_hours": "Laisser à nouveau le plan décider de toutes les heures",
     "learn_departure_time": "Laisse le plan utiliser le départ (plus tôt) et le retour (plus tard) appris lorsqu’ils diffèrent des heures saisies.",
     "temperature_efficiency": "Laisse le plan utiliser le {distance_kwh} à la température extérieure prévue de chaque trajet lorsqu’elle est inférieure à celle apprise.",
     "charging_loss_model": "La perte de recharge à la puissance de recharge maximale, mesurée en continu à partir du compteur kWh de la borne et du niveau de batterie de la voiture. Le modèle et les mesures sont dans les attributs",
@@ -805,6 +836,8 @@
     "public_charging": "Lorsqu’une session de recharge publique se termine (prise de charge ou câble utilisé loin de la maison), Session de recharge publique terminée s’active et vous recevez une notification.\n• Saisissez le montant total dans Coût de la session de recharge publique.\n• La session est ajoutée à l’historique de recharge environ 1 min après la saisie.\n• Saisissez -1 pour ignorer la session.",
     "forced_charging": "La recharge forcée peut être activée manuellement lorsque le niveau de batterie est sous le minimum quotidien.\n• Recharge: recharge jusqu’au minimum quotidien ({min_daily_battery_level} %).\n• Contrôle des coûts: pas de recharge aux heures les plus chères (voir l’attribut expensive_hours).",
     "manual_charging": "La recharge manuelle démarre tout de suite, sans attendre le plan.\n• Autoriser la recharge manuelle maintenant: recharge au courant maximal depuis le réseau et le solaire.\n• Solaire uniquement: recharge seulement avec le surplus solaire.\nLes deux sont désactivées automatiquement lorsque le câble de recharge est débranché.",
+    "quiet_hours": "Pendant les heures calmes, rien n’est rechargé depuis le réseau. Le plan utilise les autres heures, et une recharge en cours s’arrête au début des heures calmes.\n• De et à : les heures calmes peuvent passer minuit. Le plan compte en heures entières : une heure que les horaires ne font que toucher est donc calme en entier. Deux fois le même horaire signifie aucune heure calme. De 17:00 à 21:00 n’est qu’un point de départ, en général les heures chères du soir : réglez vous-même les heures que vous voulez.\n• Recharger quand même si nécessaire (activé par défaut) : quand la voiture ne serait pas prête pour un départ du plan de travail ou un voyage, le moins d’heures calmes possible est utilisé, les moins chères d’abord. Si l’option est désactivée, les heures calmes sont respectées, et vous êtes prévenu une seule fois que la voiture ne sera pas prête.\n• Toujours recharger n’a pas de plan et attend donc toujours la fin des heures calmes. C’est aussi le cas de la recharge d’une batterie sous le niveau quotidien.\n• Le surplus solaire est toujours utilisé, mais seulement la puissance que le soleil couvre seul, sans le réseau ni la batterie domestique.\n• La recharge manuelle et une heure que vous avez choisie pour recharger passent avant les heures calmes.",
+    "chosen_hours": "Choisissez une heure du plan et ce qui doit s’y passer, puis appuyez sur Appliquer le choix à l’heure. Le plan est recalculé avec ce choix.\n• Recharger : la voiture se recharge depuis le réseau quel que soit le prix. L’équilibrage de charge, les limites de charge et la limite de kWh par recharge s’appliquent toujours. Le plan compte sur les heures choisies : si la borne ne fournit rien pendant ces heures, la voiture peut avoir moins que prévu.\n• Ne pas recharger depuis le réseau : aucune électricité n’est achetée pour la voiture pendant cette heure, même si un départ en a besoin. Vous êtes alors prévenu une seule fois que la voiture ne sera pas prête. Le surplus solaire est toujours utilisé.\n• Automatique : retire le choix, et le plan décide.\nUn choix se termine avec son heure. Seules les heures dont le prix est connu peuvent être choisies. Supprimer toutes les heures choisies les retire toutes d’un coup. L’action choose_hours peut choisir jusqu’à 24 heures à la fois. La recharge manuelle passe avant un choix, et un choix n’est pas appliqué tant qu’un invité utilise la borne.",
     "cheap_targets": "Objectifs de recharge à prix bas:\n• Objectif très bon marché ({charge_very_cheap_battery_level} %): lorsque le prix est au plus égal à la moyenne des plus bas prix connus de la semaine à venir.\n• Objectif ultra bon marché ({charge_ultra_cheap_battery_level} %): lorsque le prix est encore 25 % plus bas.\nLes objectifs suivent le surplus solaire attendu de la semaine à venir.",
     "trip": "La recharge pour un trajet est planifiée automatiquement lorsque:\n• Le pourcentage de recharge pour le trajet est supérieur à 0 %, ou l’Autonomie nécessaire pour le trajet est supérieure à 0 {distance}.\n• Le Départ du trajet et le Retour du trajet sont réglés dans le futur.\nElle recharge ce que le trajet demande (à partir du pourcentage ou de la distance). La recharge entre {max_recommended_charge_limit_battery_level} et 100 % a lieu dans les dernières heures avant le départ, en se terminant un peu avant, pour protéger la batterie. Si l’objectif ne peut pas être atteint, elle recharge ce qui est possible avant le départ.\nRéinitialiser le trajet efface le trajet; il est aussi réinitialisé automatiquement 2 heures après le départ. Après la réinitialisation, le plan considère toujours la voiture comme absente jusqu’au retour et n’y prévoit aucune recharge. Lorsque la voiture est vue à la maison, elle est planifiée comme d’habitude: la position de la voiture décide, et sans position ou sans intégration de voiture, une voiture branchée sur la borne compte aussi. Réinitialiser la recharge du trajet oublie aussi le trajet, et un nouveau départ avant le retour aussi, sauf si la position montre que la voiture est encore absente.",
     "solar_charging": "Activé lorsqu’il y a un surplus solaire.\n• Recharge: utilise le surplus; passe de 1 à 3 phases selon celui-ci.\n• Limiter les changements entre 1 et 3 phases: chaque passage entre 1 et 3 phases peut user la voiture et la borne, il est donc préférable de laisser cette option activée (par défaut). Elle commute alors moins souvent, mais une part un peu plus faible de la puissance solaire peut être utilisée, et certains passages peuvent encore avoir lieu. Désactivée, les phases sont choisies d’après le surplus à chaque calcul, et la borne peut commuter plusieurs fois par heure.\n• Limiter les démarrages et arrêts solaires: démarrer et arrêter souvent peut user la voiture et la borne, il est donc préférable de laisser cette option activée (par défaut). Lorsque le surplus solaire descend sous le premier palier, la recharge continue au palier le plus bas un moment avant de s’arrêter. La puissance manquante vient du réseau ou de la batterie domestique. Après un arrêt, le surplus doit durer aussi longtemps avant que la recharge reparte. Une courte éclaircie ne redonne pas un nouveau délai d’attente. Aucune puissance n’est jamais achetée pour attendre pendant les heures les plus chères de la journée, et la recharge manuelle solaire uniquement s’arrête immédiatement. Si l’automatisation de la borne (blueprint) n’a aucune étape qui règle le courant de recharge, CJP attend seulement avant un démarrage, et non avant un arrêt. Avec votre propre automatisation pour une borne qui ne peut que démarrer et arrêter, désactivez l’interrupteur: sinon elle se recharge à pleine puissance en attendant. Désactivée, la recharge s’arrête et démarre à chaque calcul selon le surplus.\n• Rechercher la puissance solaire que l’onduleur retient (option de l’installation, désactivée par défaut): seulement pour une installation qui limite son injection (injection nulle ou limite d’injection). Elle réduit le soleil à ce que la maison consomme lorsque la batterie domestique est pleine, si bien que le surplus affiche 0 alors que le soleil a de la marge. Avec la batterie domestique pleine, une prévision qui montre de la marge et une production égale à la consommation de la maison, la voiture se recharge au palier le plus bas pendant quelques minutes. Si la production suit (rien n’est acheté), la voiture reste branchée et tente un palier de plus après 10 minutes, un à la fois; un palier qui achète de la puissance est abandonné et n’est pas réessayé pendant 15 minutes. Si le premier test échoue, la voiture s’arrête et le prochain test attend 10, 20, 40, puis 60 minutes. Les tests ratés peuvent acheter au plus 0,5 kWh par jour (estimation), et rien n’est testé pendant les heures les plus chères de la journée ni sans prix connus. Il faut la prévision solaire, le capteur de puissance de la borne et une automatisation de borne (blueprint) qui règle le courant de recharge. Lorsque BattMind est installé, c’est lui le maître: son option L’installation limite l’export décide (désactivée: rien n’est testé; activée: le test a lieu), et l’option n’apparaît alors pas dans l’installation de cette intégration.\n• Besoin: suit le surplus par rapport à la consommation de la maison. Recharge maximale {max_recommended_charge_limit_battery_level} %.\n• Puissance solaire disponible: affiche la puissance disponible en watts pendant l’heure en cours.\n• Plan: le surplus attendu de la semaine est utilisé par Recharge prévoyante par AI, Smart et Recharge hebdomadaire optimale, pour que la voiture recharge autant de solaire que possible. Smart achète donc aussi moins sur le réseau les jours ensoleillés, car le soleil devrait fournir le reste jusqu’au maximum.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Ajoutée automatiquement à l’historique environ 1 min après la saisie.",
     "pc_ignore": "Saisissez -1 pour ignorer cette session",
     "section_manual_charging": "Recharge manuelle",
+    "section_chosen_hours": "Choisir une heure",
+    "chosen_hours_none": "Aucune heure n’est choisie",
+    "section_quiet_hours": "Heures calmes",
     "manual_charging_intro": "Pour les invités, ou lorsque vous voulez simplement recharger tout de suite, sans attendre le plan.",
     "section_forced_charging": "Recharge forcée",
     "forced_charging_off": "*Désactivez-la à nouveau lorsque la batterie est au-dessus du minimum – elle est aussi désactivée automatiquement la prochaine fois que la voiture est branchée.*",

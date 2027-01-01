@@ -185,7 +185,21 @@
       "last_scheduled": "Zuletzt geplant",
       "no_data": "Keine Daten",
       "kwh_limit": "Limit für kWh pro Ladevorgang: Das Auto kann höchstens {left} kWh bekommen, bevor es das nächste Mal fährt. Das sind {cut} kWh weniger, als der Plan sonst laden würde. Die günstigsten Stunden sind ausgewählt.",
-      "kwh_limit_uncounted": "Das Limit für kWh pro Ladevorgang kann gerade nicht eingehalten werden: Die Ladung kann nicht gezählt werden, weil der kWh-Zähler der Ladestation nicht lesbar ist oder die Ladestation nicht anzeigt, dass das Auto angesteckt ist. Das Auto wird wie ohne Limit geladen."
+      "kwh_limit_uncounted": "Das Limit für kWh pro Ladevorgang kann gerade nicht eingehalten werden: Die Ladung kann nicht gezählt werden, weil der kWh-Zähler der Ladestation nicht lesbar ist oder die Ladestation nicht anzeigt, dass das Auto angesteckt ist. Das Auto wird wie ohne Limit geladen.",
+      "quiet_hours": "Ruhezeiten {start}-{end}: Es wird nicht aus dem Netz geladen",
+      "quiet_hours_used": "Genutzte Ruhestunden, weil das Auto sonst nicht zur Abfahrt bereit wäre: {hours}",
+      "hours_short": "Abfahrt {departure}: Es werden {missing} % fehlen, wegen der Stunden ohne Laden aus dem Netz",
+      "chosen_hours": {
+        "planned": "lädt aus dem Netz (deine Wahl)",
+        "kept_free": "kein Laden aus dem Netz (deine Wahl)",
+        "full": "deine Wahl zu laden wird nicht genutzt: das Ladelimit ist erreicht",
+        "away": "deine Wahl zu laden wird nicht genutzt: das Auto ist nicht zu Hause",
+        "unplugged": "deine Wahl zu laden wird nicht genutzt: das Auto ist nicht angeschlossen",
+        "kwh_limit": "deine Wahl zu laden wird nicht genutzt: das Limit der kWh pro Ladevorgang ist erreicht",
+        "no_capacity": "deine Wahl zu laden wird nicht genutzt: in der Stunde ist keine Leistung für das Auto übrig",
+        "charging_off": "deine Wahl zu laden wird nicht genutzt: die Lademethode ist Nicht laden",
+        "guest": "deine Wahl zu laden wird nicht genutzt: ein Gast nutzt das Ladegerät"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Hausbatterie {powerwall_battery_level}% lädt nicht, obwohl < {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Manuelles Laden erlaubt {watt}W",
       "manual_charging_solar": "Manuelles Laden (nur Solar) {watt}W",
       "planned_charging": "Laden bis {emoji}",
+      "chosen_hour": "Lädt in einer von dir gewählten Stunde {watt}W",
+      "chosen_hour_full": "Die von dir gewählte Stunde: Das Auto ist voll",
+      "quiet_hours": "Ruhezeiten: Es wird nicht aus dem Netz geladen",
+      "skipped_hour": "In dieser Stunde wird nicht aus dem Netz geladen: deine Wahl",
       "low_battery_but_expensive": "Kein Laden - Strom zu teuer",
       "low_battery": "Laden, Akku < {percentage}%",
       "solar_production_but_expensive": "Solarüberschuss wird in einer teuren Stunde verkauft (Verkaufspreis {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Abfahrt {departure}: es fehlen ca. {missing} %.",
       "beyond_full": "Abfahrt {departure}: Auch ein voller Akku reicht nicht.",
       "reason_hours": "Vor der Abfahrt sind nicht mehr genug Ladestunden übrig.",
+      "reason_quiet_hours": "Der Grund sind die Ruhezeiten, in denen nicht aus dem Netz geladen wird.",
+      "reason_skipped_hours": "Der Grund sind die Stunden, die du vom Laden aus dem Netz freigehalten hast.",
       "reason_limit": "Der Bedarf liegt {over} % über dem Ladelimit von {limit} %.",
       "action_plan": "Ladeplan anzeigen",
       "action_limit": "Ladelimit ändern",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Immer laden (die Lademethode)"
     },
+    "chosen_hour": {
+      "description": "Eine von dir gewählte Stunde"
+    },
     "low_battery": {
       "description": "Erzwinges Laden unter täglichem Akkuziel"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Anfragen an das Auto: wake_up, preheat_start und preheat_stop. Führe sie mit deiner Automation aus.",
     "cheap_grid_charging": "Lädt in den günstigen Stunden bis zu den Akkuständen für günstigen / sehr günstigen Strom, auch ohne andere Lademodi",
     "learn_driving_distance": "Die gelernte Fahrstrecke im Plan nutzen, wenn sie höher ist als die eingegebene.",
+    "quiet_hours": "Kein Laden aus dem Netz in den Ruhezeiten",
+    "quiet_hours_start": "Hier beginnen die Ruhezeiten (ganze Stunden)",
+    "quiet_hours_end": "Hier enden die Ruhezeiten (ganze Stunden)",
+    "quiet_hours_charge_when_needed": "So wenige Ruhestunden wie möglich nutzen, wenn das Auto sonst nicht zu einer Abfahrt bereit wäre",
+    "chosen_hour": "Die Stunde des Plans, über die du bestimmen willst",
+    "chosen_hour_action": "Was in der gewählten Stunde geschehen soll",
+    "apply_chosen_hour": "Der gewählten Stunde die Wahl geben und neu planen",
+    "clear_chosen_hours": "Den Plan wieder über alle Stunden bestimmen lassen",
     "learn_departure_time": "Die gelernte Abfahrt (früher) und Rückkehr (später) im Plan nutzen, wenn sie von den eingegebenen Zeiten abweichen.",
     "temperature_efficiency": "Im Plan die {distance_kwh} bei der vorhergesagten Außentemperatur jeder Fahrt nutzen, wenn sie niedriger ist als die gelernte.",
     "charging_loss_model": "Der Ladeverlust bei maximaler Ladeleistung, laufend gemessen aus dem kWh-Zähler des Laders und dem Akkustand des Autos. Modell und Messungen stehen in den Attributen",
@@ -805,6 +836,8 @@
     "public_charging": "Endet eine öffentliche Ladesitzung (Ladeanschluss/Kabel außerhalb von zu Hause genutzt), schaltet sich Öffentliche Ladesitzung beendet ein, und du bekommst eine Benachrichtigung.\n• Gib den Gesamtbetrag bei Kosten der öffentlichen Ladesitzung ein.\n• Die Sitzung wird etwa 1 Min. nach der Eingabe zum Ladeverlauf hinzugefügt.\n• Gib -1 ein, um die Sitzung zu ignorieren.",
     "forced_charging": "Zwangsladung kann manuell eingeschaltet werden, wenn der Akkustand unter dem täglichen Minimum liegt.\n• Laden: lädt bis zum täglichen Minimum ({min_daily_battery_level} %).\n• Kostenkontrolle: kein Laden in den teuersten Stunden (siehe Attribut expensive_hours).",
     "manual_charging": "Manuelles Laden startet sofort, ohne auf den Plan zu warten.\n• Manuelles Laden jetzt erlauben: lädt mit maximalem Strom aus Netz und Solar.\n• Nur Solar: lädt nur mit dem Solarüberschuss.\nBeide werden automatisch ausgeschaltet, wenn das Ladekabel abgesteckt wird.",
+    "quiet_hours": "In den Ruhezeiten wird nicht aus dem Netz geladen. Der Plan nutzt die anderen Stunden, und eine laufende Ladung stoppt, wenn die Ruhezeiten beginnen.\n• Von und bis: Die Ruhezeiten können über Mitternacht gehen. Der Plan rechnet in ganzen Stunden, deshalb ist eine Stunde, die die Uhrzeiten nur berühren, ganz ruhig. Dieselbe Uhrzeit in beiden Feldern bedeutet keine Ruhezeiten. 17:00 bis 21:00 Uhr ist nur ein Ausgangspunkt, typischerweise die teuren Stunden am Abend: Stelle die Stunden ein, die du möchtest.\n• Bei Bedarf trotzdem laden (standardmäßig an): Wenn das Auto sonst nicht zu einer Abfahrt im Arbeitsplan oder einer Reise bereit wäre, werden so wenige Ruhestunden wie möglich genutzt, die günstigsten zuerst. Ist es aus, werden die Ruhezeiten eingehalten, und du bekommst eine einzige Nachricht, dass das Auto nicht bereit sein wird.\n• Immer laden hat keinen Plan und wartet deshalb immer, bis die Ruhezeiten vorbei sind. Das gilt auch für das Laden eines Akkus unter dem täglichen Akkustand.\n• Solarüberschuss wird weiterhin genutzt, aber nur die Leistung, die die Sonne allein deckt, ohne das Netz und die Hausbatterie.\n• Manuelles Laden und eine Stunde, in der du laden willst, gehen den Ruhezeiten vor.",
+    "chosen_hours": "Wähle eine Stunde des Plans und was in ihr geschehen soll, und drücke Wahl für die Stunde anwenden. Der Plan wird mit der Wahl neu berechnet.\n• Laden: Das Auto lädt aus dem Netz, egal zu welchem Preis. Die Lastverteilung, die Ladelimits und das Limit der kWh pro Ladevorgang gelten weiterhin. Der Plan rechnet mit den gewählten Stunden: Liefert das Ladegerät in ihnen nichts, kann das Auto weniger haben als geplant.\n• Nicht aus dem Netz laden: In der Stunde wird kein Strom für das Auto gekauft, auch wenn eine Abfahrt ihn braucht. Du bekommst dann eine einzige Nachricht, dass das Auto nicht bereit sein wird. Solarüberschuss wird weiterhin genutzt.\n• Automatisch: nimmt die Wahl zurück, sodass der Plan bestimmt.\nEine Wahl endet mit ihrer Stunde. Nur Stunden mit bekanntem Preis können gewählt werden. Alle gewählten Stunden entfernen nimmt alle auf einmal zurück. Die Aktion choose_hours kann bis zu 24 Stunden auf einmal wählen. Manuelles Laden geht einer Wahl vor, und eine Wahl wird nicht genutzt, solange ein Gast das Ladegerät nutzt.",
     "cheap_targets": "Ladeziele bei günstigen Preisen:\n• Ziel bei sehr günstigem Strom ({charge_very_cheap_battery_level} %): wenn der Preis höchstens dem Durchschnitt der günstigsten bekannten Preise der kommenden Woche entspricht.\n• Ziel bei extrem günstigem Strom ({charge_ultra_cheap_battery_level} %): wenn der Preis noch 25 % niedriger ist.\nDie Ziele folgen dem erwarteten Solarüberschuss der kommenden Woche.",
     "trip": "Laden für eine Fahrt wird automatisch geplant, wenn:\n• Ladeprozent der Fahrt über 0 % oder Benötigte Reichweite über 0 {distance} liegt.\n• Abfahrt und Heimkehr der Fahrt in der Zukunft liegen.\nEs wird geladen, was die Fahrt braucht (aus Prozent oder Strecke). Laden zwischen {max_recommended_charge_limit_battery_level} und 100 % passiert in den letzten Stunden vor der Abfahrt und endet etwas vor der Abfahrt, um den Akku zu schonen. Wird das Ziel nicht erreicht, wird geladen, was vor der Abfahrt möglich ist.\nFahrt zurücksetzen löscht die Fahrt; sie wird auch 2 Stunden nach der Abfahrt automatisch zurückgesetzt. Nach dem Zurücksetzen gilt das Auto im Plan bis zur Rückkehr weiter als unterwegs, und in dieser Zeit wird nicht geladen. Ist das Auto zu Hause zu sehen, wird wie gewohnt geplant: Das entscheidet der Standort des Autos, ohne Standort oder ohne Auto-Integration auch ein an der Wallbox angestecktes Auto. Auch die Taste zum Zurücksetzen vergisst die Fahrt, ebenso eine neue Abfahrt vor der Rückkehr, außer der Standort zeigt das Auto noch unterwegs.",
     "solar_charging": "Aktiv, wenn es Solarüberschuss gibt.\n• Laden: nutzt den Überschuss; wechselt je nach Überschuss zwischen 1 und 3 Phasen.\n• Umschalten zwischen 1 und 3 Phasen begrenzen: jedes Umschalten zwischen 1 und 3 Phasen kann Auto und Ladegerät belasten, lass den Schalter daher am besten eingeschaltet (Standard). Dann wird seltener umgeschaltet, es kann aber etwas weniger Solarstrom genutzt werden, und einzelne Umschaltungen kommen weiterhin vor. Ist der Schalter ausgeschaltet, werden die Phasen bei jeder Berechnung nach dem Überschuss gewählt, und das Ladegerät kann viele Male pro Stunde umschalten.\n• Start und Stopp bei Solar begrenzen: häufiges Starten und Stoppen kann Auto und Ladegerät belasten, lass den Schalter daher am besten eingeschaltet (Standard). Fällt der Solarüberschuss unter die niedrigste Stufe, wird noch eine Weile auf der niedrigsten Stufe geladen, bevor gestoppt wird. Der fehlende Strom kommt aus dem Netz oder aus der Hausbatterie. Nach einem Stopp muss der Überschuss ebenso lange anhalten, bevor wieder gestartet wird. Ein kurzer Sonnenblick beginnt die Wartezeit nicht neu. In den teuersten Stunden des Tages wird zum Warten nie Strom gekauft, und das manuelle Laden nur mit Solar stoppt sofort. Hat die Ladeautomation (Blueprint) keine Schritte, die den Ladestrom einstellen, wird nur vor einem Start gewartet, nicht vor einem Stopp. Nutzt du eine eigene Automation für eine Wallbox, die nur starten und stoppen kann, schalte den Schalter aus: sonst wird während des Wartens mit voller Leistung geladen. Ist der Schalter ausgeschaltet, wird bei jeder Berechnung nach dem Überschuss gestoppt und gestartet.\n• Solarstrom suchen, den der Wechselrichter zurückhält (Einrichtungsoption, standardmäßig aus): nur für eine Anlage, die die Einspeisung begrenzt (Nulleinspeisung oder Einspeisegrenze). Sie drosselt die Sonne auf das, was das Haus verbraucht, wenn der Hausspeicher voll ist, sodass der Überschuss 0 anzeigt, obwohl die Sonne Platz hat. Bei vollem Hausspeicher, einer Prognose mit Spielraum und einer Erzeugung, die dem Hausverbrauch entspricht, lädt das Auto einige Minuten auf der niedrigsten Stufe. Folgt die Erzeugung (es wird nichts zugekauft), bleibt das Auto an und probiert nach jeweils 10 Minuten eine Stufe höher; eine Stufe, die Strom zukauft, wird verworfen und 15 Minuten nicht erneut versucht. Schlägt der erste Test fehl, stoppt das Auto, und der nächste Test wartet 10, 20, 40 und dann 60 Minuten. Die fehlgeschlagenen Tests dürfen höchstens 0,5 kWh pro Tag zukaufen (eine Schätzung), und in den teuersten Stunden des Tages oder ohne bekannte Preise wird nicht getestet. Nötig sind die Solarprognose, der Ladeleistungssensor und eine Ladeautomatisierung (Blueprint), die den Ladestrom setzt. Ist BattMind installiert, ist es der Master: Seine Option Die Anlage begrenzt die Einspeisung entscheidet (aus: es wird nicht getestet, an: der Test läuft), und die Option wird dann in der Einrichtung dieser Integration nicht angezeigt.\n• Bedarf: folgt dem Überschuss gegenüber dem Hausverbrauch. Maximal {max_recommended_charge_limit_battery_level} %.\n• Verfügbare Solarleistung: zeigt die in der aktuellen Stunde verfügbare Leistung in Watt.\n• Plan: der erwartete Überschuss der Woche wird von den Lademethoden Vorausschauendes AI-Laden, Smart und Optimales Wochenladen genutzt, damit das Auto so viel Solar wie möglich lädt. Auch Smart kauft deshalb an sonnigen Tagen weniger aus dem Netz, weil die Sonne den Rest bis zum Maximum liefern soll.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Wird ~1 Min. nach der Eingabe automatisch zum Verlauf hinzugefügt.",
     "pc_ignore": "Gib -1 ein, um diese Sitzung zu ignorieren",
     "section_manual_charging": "Manuelles Laden",
+    "section_chosen_hours": "Eine Stunde wählen",
+    "chosen_hours_none": "Keine Stunden gewählt",
+    "section_quiet_hours": "Ruhezeiten",
     "manual_charging_intro": "Für Gäste, oder wenn du einfach sofort laden willst – ohne auf den Plan zu warten.",
     "section_forced_charging": "Zwangsladung",
     "forced_charging_off": "*Schalte es wieder aus, wenn der Akku über dem Minimum ist – beim nächsten Anstecken wird es auch automatisch ausgeschaltet.*",

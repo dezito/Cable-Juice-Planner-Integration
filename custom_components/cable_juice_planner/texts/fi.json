@@ -185,7 +185,21 @@
       "last_scheduled": "Viimeksi ajastettu",
       "no_data": "Ei tietoja",
       "kwh_limit": "Latauskerran kWh-raja: auto voi saada enintään {left} kWh ennen seuraavaa ajoa. Se on {cut} kWh vähemmän kuin suunnitelma muuten lataisi. Halvimmat tunnit on valittu.",
-      "kwh_limit_uncounted": "Latauskerran kWh-rajaa ei voida juuri nyt noudattaa: latausta ei voida laskea, koska laturin kWh-mittaria ei voi lukea tai laturi ei näytä, että auto on kytketty. Autoa ladataan kuin rajaa ei olisi."
+      "kwh_limit_uncounted": "Latauskerran kWh-rajaa ei voida juuri nyt noudattaa: latausta ei voida laskea, koska laturin kWh-mittaria ei voi lukea tai laturi ei näytä, että auto on kytketty. Autoa ladataan kuin rajaa ei olisi.",
+      "quiet_hours": "Hiljaiset tunnit {start}-{end}: verkosta ei ladata",
+      "quiet_hours_used": "Käytettävät hiljaiset tunnit, koska auto ei muuten olisi valmis lähtöön: {hours}",
+      "hours_short": "Lähtö {departure}: puuttumaan jää {missing} % niiden tuntien takia, joilla ei ladata verkosta",
+      "chosen_hours": {
+        "planned": "lataa verkosta (oma valintasi)",
+        "kept_free": "ei latausta verkosta (oma valintasi)",
+        "full": "latausvalintaasi ei käytetä: latausraja on saavutettu",
+        "away": "latausvalintaasi ei käytetä: auto ei ole kotona",
+        "unplugged": "latausvalintaasi ei käytetä: autoa ei ole kytketty",
+        "kwh_limit": "latausvalintaasi ei käytetä: latauskerran kWh-raja on saavutettu",
+        "no_capacity": "latausvalintaasi ei käytetä: tunnilla ei ole autolle tehoa jäljellä",
+        "charging_off": "latausvalintaasi ei käytetä: latausmuoto on Älä lataa",
+        "guest": "latausvalintaasi ei käytetä: vieras käyttää laturia"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Kotiakku {powerwall_battery_level} %, ei lataudu, vaikka taso on < {powerwall_reserved_battery_level} %",
@@ -239,6 +253,10 @@
       "manual_charging": "Manuaalinen lataus sallittu {watt}W",
       "manual_charging_solar": "Manuaalinen lataus sallittu, vain aurinko {watt}W",
       "planned_charging": "Ladataan {emoji} asti",
+      "chosen_hour": "Lataa valitsemallasi tunnilla {watt}W",
+      "chosen_hour_full": "Valitsemasi tunti: auto on täynnä",
+      "quiet_hours": "Hiljaiset tunnit: verkosta ei ladata",
+      "skipped_hour": "Tällä tunnilla ei ladata verkosta: oma valintasi",
       "low_battery_but_expensive": "Ei lataa – sähkö on liian kallista",
       "low_battery": "Lataa, koska akku on alle {percentage}%",
       "solar_production_but_expensive": "Myydään aurinkosähkön ylijäämää kalliina tuntina (myyntihinta {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Lähtö {departure}: puuttuu noin {missing} %.",
       "beyond_full": "Lähtö {departure}: edes täysi akku ei riitä.",
       "reason_hours": "Ennen lähtöä ei ole jäljellä tarpeeksi latausaikaa.",
+      "reason_quiet_hours": "Syynä ovat hiljaiset tunnit, joiden aikana verkosta ei ladata.",
+      "reason_skipped_hours": "Syynä ovat tunnit, jotka olet valinnut pidettäväksi ilman latausta verkosta.",
       "reason_limit": "Tarve on {over} % yli latausrajan, joka on {limit} %.",
       "action_plan": "Näytä lataussuunnitelma",
       "action_limit": "Muuta latausrajaa",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Lataa aina (latausmuoto)"
     },
+    "chosen_hour": {
+      "description": "Valitsemasi tunti"
+    },
     "low_battery": {
       "description": "Pakotettu lataus päivittäisen akkutavoitteen alle"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Pyynnöt autolle: wake_up, preheat_start ja preheat_stop. Suorita ne automaatiollasi.",
     "cheap_grid_charging": "Lataa halvan ja erittäin halvan sähkön akun varaustasoihin halvoilla tunneilla, myös kun muuta latausmuotoa ei ole päällä",
     "learn_driving_distance": "Anna suunnitelman käyttää opittua ajomatkaa, kun se on suurempi kuin syötetty.",
+    "quiet_hours": "Ei latausta verkosta hiljaisten tuntien aikana",
+    "quiet_hours_start": "Hiljaiset tunnit alkavat tästä (kokonaiset tunnit)",
+    "quiet_hours_end": "Hiljaiset tunnit päättyvät tähän (kokonaiset tunnit)",
+    "quiet_hours_charge_when_needed": "Käytä mahdollisimman vähän hiljaisia tunteja, kun auto ei muuten olisi valmis lähtöön",
+    "chosen_hour": "Suunnitelman tunti, josta haluat päättää",
+    "chosen_hour_action": "Mitä valitulla tunnilla tapahtuu",
+    "apply_chosen_hour": "Anna valitulle tunnille valinta ja suunnittele uudelleen",
+    "clear_chosen_hours": "Anna suunnitelman päättää taas kaikista tunneista",
     "learn_departure_time": "Anna suunnitelman käyttää opittua lähtöaikaa (aiemmin) ja kotiintuloaikaa (myöhemmin), kun ne eroavat syötetyistä ajoista.",
     "temperature_efficiency": "Anna suunnitelman käyttää {distance_kwh} kunkin ajon ennustetussa ulkolämpötilassa, kun se on alempi kuin opittu.",
     "charging_loss_model": "Latauksen häviö suurimmalla latausteholla, mitattu jatkuvasti laturin kWh-mittarista ja auton akun varaustasosta. Malli ja mittaukset ovat attribuuteissa",
@@ -805,6 +836,8 @@
     "public_charging": "Kun julkinen lataus päättyy (laturin liitintä tai kaapelia käytetään kotoa poissa), Julkinen latausistunto valmis kytkeytyy päälle ja saat ilmoituksen.\n• Syötä kokonaissumma kohtaan Julkisen latausistunnon hinta.\n• Istunto lisätään latushistoriaan noin 1 min syöttämisen jälkeen.\n• Syötä -1 jättääksesi istunnon huomiotta.",
     "forced_charging": "Pakotettu lataus voidaan ottaa käyttöön manuaalisesti, kun akun varaustaso on päivittäisen vähimmäismäärän alapuolella.\n• Lataus: lataa päivittäiseen vähimmäismäärään ({min_daily_battery_level} %).\n• Kustannusten hallinta: ei latausta kalleimpina tunteina (katso attribuutti expensive_hours).",
     "manual_charging": "Manuaalinen lataus aloittaa latauksen heti odottamatta suunnitelmaa.\n• Salli manuaalinen lataus nyt: lataa enimmäisvirralla verkosta ja auringosta.\n• Vain aurinko: lataa vain aurinkoylijäämällä.\nMolemmat kytketään automaattisesti pois, kun latauskaapeli irrotetaan.",
+    "quiet_hours": "Hiljaisten tuntien aikana verkosta ei ladata. Suunnitelma käyttää muita tunteja, ja käynnissä oleva lataus pysähtyy, kun hiljaiset tunnit alkavat.\n• Alku ja loppu: hiljaiset tunnit voivat jatkua yli keskiyön. Suunnitelma laskee kokonaisina tunteina, joten tunti, jota kellonajat vain sivuavat, on kokonaan hiljainen. Sama aika molemmissa tarkoittaa, ettei hiljaisia tunteja ole. 17:00–21:00 on vain lähtökohta, tavallisesti illan kalliit tunnit: aseta itse haluamasi tunnit.\n• Lataa silti tarvittaessa (oletuksena päällä): kun auto ei muuten olisi valmis työsuunnitelman lähtöön tai matkaan, käytetään mahdollisimman vähän hiljaisia tunteja, halvimmat ensin. Kun se on pois päältä, hiljaiset tunnit pidetään, ja saat yhden ilmoituksen siitä, ettei auto ole valmis.\n• Lataa aina ei käytä suunnitelmaa, joten se odottaa aina hiljaisten tuntien loppuun. Samoin tekee päivittäisen akkutason alittavan akun lataus.\n• Aurinkoylijäämä käytetään edelleen, mutta vain se teho, jonka aurinko kattaa yksin ilman verkkoa ja kotiakkua.\n• Manuaalinen lataus ja tunti, jolla olet valinnut lataamisen, menevät hiljaisten tuntien edelle.",
+    "chosen_hours": "Valitse suunnitelman tunti ja mitä sen aikana tapahtuu, ja paina Käytä valintaa tunnille. Suunnitelma lasketaan uudelleen valinnan mukaan.\n• Lataa: auto lataa verkosta hinnasta riippumatta. Kuormanjako, latausrajat ja latauskerran kWh-raja ovat edelleen voimassa. Suunnitelma luottaa valittuihin tunteihin, joten jos laturi ei anna niiden aikana mitään, autossa voi olla suunniteltua vähemmän.\n• Älä lataa verkosta: autolle ei osteta sähköä tunnin aikana, ei myöskään silloin, kun lähtö sitä tarvitsee. Silloin saat yhden ilmoituksen siitä, ettei auto ole valmis. Aurinkoylijäämä käytetään edelleen.\n• Automaattinen: poistaa valinnan, jolloin suunnitelma päättää.\nValinta päättyy tuntinsa mukana. Vain tunteja, joiden hinta tiedetään, voi valita. Poista kaikki valitut tunnit poistaa kaikki kerralla. Toiminto choose_hours voi valita enintään 24 tuntia kerralla. Manuaalinen lataus menee valinnan edelle, eikä valintaa käytetä, kun vieras käyttää laturia.",
     "cheap_targets": "Latauksen tavoitteet halvoilla hinnoilla:\n• Erittäin halpa tavoite ({charge_very_cheap_battery_level} %): kun hinta on enintään tulevan viikon tunnettujen halpojen hintojen keskiarvo.\n• Äärimmäisen halpa tavoite ({charge_ultra_cheap_battery_level} %): kun hinta on vielä 25 % alempi.\nTavoitteet seuraavat odotettua aurinkoylijäämää tulevalla viikolla.",
     "trip": "Matkalataus suunnitellaan automaattisesti, kun:\n• Matkalatauksen prosentti on yli 0 %, tai Tarvittava matkan toimintamatka on yli 0 {distance}.\n• Matkan lähtö ja Matkan kotiintulo on asetettu tulevaisuuteen.\nSe lataa sen, mitä matka tarvitsee (prosentista tai matkasta). Lataus {max_recommended_charge_limit_battery_level}–100 %:iin tapahtuu viimeisinä tunteina ennen lähtöä, päättyen hieman ennen sitä akun suojaamiseksi. Jos tavoitetta ei voida saavuttaa, lataus tekee sen, mitä voi, ennen lähtöä.\nMatkan nollaus tyhjentää matkan; se nollataan myös automaattisesti 2 tuntia lähdön jälkeen. Nollauksen jälkeen suunnitelma pitää autoa yhä poissa kotoa kotiintuloon asti eikä varaa silloin latausta. Kun auto nähdään kotona, se suunnitellaan tavalliseen tapaan: auton sijainti ratkaisee, ja ilman sijaintia tai ilman autointegraatiota laturiin kytketty auto lasketaan myös. Nollaa matkalataus unohtaa myös matkan, samoin uusi lähtö ennen kotiintuloa, ellei sijainti näytä, että auto on yhä poissa.",
     "solar_charging": "Käytössä, kun aurinkoylijäämää on.\n• Lataus: käyttää ylijäämän; vaihtaa 1 ja 3 vaiheen välillä sen mukaan.\n• Rajoita vaihtelu 1 ja 3 vaiheen välillä: jokainen vaihto 1 ja 3 vaiheen välillä voi kuormittaa autoa ja laturia, joten on parasta pitää tämä päällä (oletus). Silloin vaihdetaan harvemmin, mutta aurinkotehoa voidaan käyttää hieman vähemmän, ja joitakin vaihtoja voi silti tapahtua. Kun se on pois päältä, vaiheet valitaan ylijäämästä jokaisessa laskennassa, ja laturi voi vaihtaa monta kertaa tunnissa.\n• Rajoita aurinkolatauksen käynnistyksiä ja pysäytyksiä: käynnistys ja pysäytys usein voi kuormittaa autoa ja laturia, joten on parasta pitää tämä päällä (oletus). Kun aurinkoylijäämä laskee alimman portaan alapuolelle, lataus jatkuu alimmalla portaalla jonkin aikaa ennen pysäytystä. Puuttuva teho tulee verkosta tai kotiakusta. Pysäytyksen jälkeen ylijäämän on kestettävä yhtä kauan, ennen kuin lataus alkaa uudelleen. Lyhyt auringonpilkahdus ei anna uutta odotusta. Odottamiseen ei koskaan osteta tehoa päivän kalleimpina tunteina, ja manuaalinen pelkkä aurinkolataus pysähtyy heti. Jos laturin automaatiossa (blueprint) ei ole vaiheita latausvirran asettamiseen, CJP odottaa vain ennen käynnistystä, ei ennen pysäytystä. Omalla automaatiolla laturille, joka osaa vain käynnistää ja pysäyttää, kytke kytkin pois: muuten se lataa täydellä teholla odottaessaan. Kun se on pois päältä, lataus pysähtyy ja käynnistyy jokaisessa laskennassa ylijäämän mukaan.\n• Etsi invertterin pidättämää aurinkotehoa (asetusvaihtoehto, oletuksena pois päältä): vain järjestelmälle, joka rajoittaa vientiään (nollaviennti tai viennin raja). Se leikkaa auringon talon kulutukseen, kun kotiakku on täynnä, joten ylijäämä näyttää 0, vaikka auringossa olisi tilaa. Kun kotiakku on täynnä, ennuste näyttää tilaa ja tuotanto vastaa talon kulutusta, auto latautuu alimmalla portaalla muutaman minuutin ajan. Jos tuotanto seuraa (mitään ei ostu), auto pysyy päällä ja kokeilee yhtä porrasta ylempää 10 minuutin välein; porras, joka ostaa tehoa, pudotetaan eikä kokeilla uudelleen 15 minuuttiin. Jos ensimmäinen testi epäonnistuu, auto pysähtyy ja seuraava testi odottaa 10, 20, 40 ja sitten 60 minuuttia. Epäonnistuneet testit voivat ostaa enintään 0,5 kWh päivässä (arvio), eikä mitään testata päivän kalleimpina tunteina tai ilman tunnettuja hintoja. Se tarvitsee aurinkoennusteen, laturin tehoanturin ja laturin automaation (blueprint), joka asettaa latausvirran. Kun BattMind on asennettu, se on pääohjaaja: sen asetus Järjestelmä rajoittaa syöttöä verkkoon päättää (pois: mitään ei testata, päällä: testi ajetaan), eikä asetusta näytetä tämän integraation asennuksessa.\n• Tarve: seuraa ylijäämää verrattuna talon kulutukseen. Enimmäislataus {max_recommended_charge_limit_battery_level} %.\n• Käytettävissä oleva aurinkoteho: näyttää käytettävissä olevan tehon watteina nykyisen tunnin aikana.\n• Suunnitelma: viikon odotettua ylijäämää käyttävät Ennakoiva AI-lataus, Smart ja Optimaalinen viikkolataus, joten auto lataa mahdollisimman paljon aurinkoa. Myös Smart ostaa siksi vähemmän verkosta aurinkoisina päivinä, koska auringon odotetaan antavan loput enimmäistasoon asti.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Lisätään historiaan automaattisesti ~1 min. syöttämisen jälkeen.",
     "pc_ignore": "Syötä -1 jättääksesi tämän latauskerran huomiotta",
     "section_manual_charging": "Manuaalinen lataus",
+    "section_chosen_hours": "Valitse tunti",
+    "chosen_hours_none": "Tunteja ei ole valittu",
+    "section_quiet_hours": "Hiljaiset tunnit",
     "manual_charging_intro": "Vierasautoille tai silloin, kun haluat ladata heti – ilman suunnitelman odottamista.",
     "section_forced_charging": "Pakotettu lataus",
     "forced_charging_off": "*Kytke se uudelleen pois, kun akku on vähimmäismäärän yläpuolella – se kytkeytyy myös automaattisesti pois, kun auto kytketään seuraavan kerran.*",

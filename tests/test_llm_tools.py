@@ -25,7 +25,7 @@ from custom_components.cable_juice_planner import const, llm_tools
 from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.coordinator import CJPCoordinator
 from custom_components.cable_juice_planner.engine import CJPEngine
-from custom_components.cable_juice_planner.engine.control.readiness import REASON_HOURS, REASON_LIMIT, TRIP, WORK
+from custom_components.cable_juice_planner.engine.control.readiness import REASON_CHOICE, REASON_HOURS, REASON_LIMIT, REASON_QUIET, TRIP, WORK
 from custom_components.cable_juice_planner.engine.planner import lookup as lookup_module
 from custom_components.cable_juice_planner.engine.planner.lookup import FAILED, _Prices
 
@@ -1136,6 +1136,13 @@ async def test_a_shortfall_for_hours_is_too_few_hours(hass: HomeAssistant, time_
     answer = _depart(day)
     assert answer["reason"] == "too_few_hours"
     assert answer["over_percent"] is None
+
+
+@pytest.mark.parametrize(("reason", "told"), [(REASON_QUIET, "quiet_hours"), (REASON_CHOICE, "skipped_hours")])
+async def test_a_shortfall_of_the_hours_the_user_keeps_free_gives_that_reason(hass: HomeAssistant, time_zone, reason: str, told: str) -> None:
+    day = {"departure_shortfall": {"set_departure": DEPARTURE, "kind": WORK, "missing": 5.0, "reason": reason, "limit": 80, "over": 0}}
+    answer = _depart(day)
+    assert (answer["status"], answer["reason"], answer["over_percent"]) == ("not_expected_ready", told, None)
 
 
 async def test_a_need_above_a_full_battery_is_told_as_such(hass: HomeAssistant, time_zone) -> None:

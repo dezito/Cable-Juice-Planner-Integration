@@ -662,7 +662,7 @@ class HistoryCombine:
                     "emoji": session["emoji"],
                     "percentage": round(charging_data.get("battery_level", 0.0), 1),
                     "kWh": round(charging_data.get("kWh", 0.0), 3),
-                    "cost": round(charging_data.get("Cost", 0.0), 3),
+                    "cost": round(charging_data.get("Cost") or 0.0, 3),  # (None: a chosen hour without a price, unpriced below)
                     "unit": 0.0 if charging_data.get("Price") is None else round(charging_data["Price"], 3),
                     **({"kWh_unpriced": round(charging_data.get("kWh", 0.0), 3)} if charging_data.get("Price") is None else {}),
                     "charging_session": session,

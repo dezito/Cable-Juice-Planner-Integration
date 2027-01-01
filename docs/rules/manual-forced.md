@@ -29,13 +29,15 @@ your own car is home or not. Turn the switch on before or after the guest plugs 
 again when the guest unplugs. While your own car is away, charging starts at the next calculation (every few
 minutes), not at the moment of the plug-in.
 
+To decide about a single hour later on instead of now, see [chosen hours](quiet-hours.md#chosen-hours).
+
 ## 🪫 Forced charging below the daily battery level
 
 **Switch:** *Forced charging below daily target*
 
 When the battery is below the **daily arrival battery level** and no charge is planned right now, the car
 charges up to that level at once – except in the **4 most expensive hours** of the day (see the attribute
-`expensive_hours`). Then it waits for the next hour.
+`expensive_hours`). Then it waits for the next hour. It also waits while the [quiet hours](quiet-hours.md) last.
 
 Use it as a safety net: whatever the plan says, the car never stays below the daily minimum for long.
 

@@ -52,6 +52,9 @@ def _amps(hass: HomeAssistant, prefix: str) -> list[int]:
     return [int(hass.states.get(f"sensor.cjp_{prefix}_charger_phase_{i}_amps").state) for i in (1, 2, 3)]
 
 
+SETTLED = 20  # s: _settle() can pass a mark of the clock ahead of time, and the next interval is counted from there
+
+
 async def _settle(hass: HomeAssistant) -> None:
     """Let the site recalculate the cars behind a changed plan (15 s delay) until nothing changes."""
     for _ in range(4):
@@ -125,7 +128,7 @@ async def test_fuse_budget_respected_after_cron(hass: HomeAssistant) -> None:
     site, car_a, car_b = await _setup_two_cars(hass, b_level=10)
     for cron in range(1, 4):
         # the cron trigger is rescheduled from the fired time, so each run fires 5 min later
-        await async_advance(hass, cron * 5 * 60)
+        await async_advance(hass, cron * 5 * 60 + SETTLED)
         await _settle(hass)
         total = [a + b for a, b in zip(_amps(hass, "a"), _amps(hass, "b"))]
         assert max(total) <= 24, (cron, total)

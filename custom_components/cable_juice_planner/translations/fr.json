@@ -1739,6 +1739,13 @@
         "on": "Activé",
         "off": "Désactivé"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Recharger",
+        "no_charge": "Ne pas recharger depuis le réseau",
+        "automatic": "Automatique"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Apprendre la distance de trajet"
+      },
+      "quiet_hours": {
+        "name": "Heures calmes"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Recharger quand même si nécessaire"
       },
       "learn_departure_time": {
         "name": "Apprendre les départs et les retours"
@@ -1983,6 +1996,17 @@
           "off": "Ne pas recharger"
         }
       },
+      "chosen_hour": {
+        "name": "Heure choisie"
+      },
+      "chosen_hour_action": {
+        "name": "Choix pour l’heure",
+        "state": {
+          "charge": "Recharger",
+          "no_charge": "Ne pas recharger depuis le réseau",
+          "automatic": "Automatique"
+        }
+      },
       "forecast_type": {
         "name": "Type de prévision"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Retour le dimanche"
+      },
+      "quiet_hours_start": {
+        "name": "Heures calmes de"
+      },
+      "quiet_hours_end": {
+        "name": "Heures calmes à"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Forcer la planification"
+      },
+      "apply_chosen_hour": {
+        "name": "Appliquer le choix à l’heure"
+      },
+      "clear_chosen_hours": {
+        "name": "Supprimer toutes les heures choisies"
       },
       "trip_reset": {
         "name": "Réinitialiser la recharge du trajet"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Choisir les heures de recharge",
+      "description": "Recharge depuis le réseau pendant des heures du plan, ou les en garde libres, quel que soit le prix. Le plan est recalculé avec ce choix, qui se termine avec son heure. Répond avec les heures choisies.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instance",
+          "description": "Nécessaire seulement avec plusieurs voitures."
+        },
+        "start": {
+          "name": "Début",
+          "description": "La première heure en heure locale (les minutes sont ignorées). À omettre avec Automatique pour retirer tous les choix."
+        },
+        "hours": {
+          "name": "Heures",
+          "description": "Le nombre d’heures consécutives."
+        },
+        "choice": {
+          "name": "Choix",
+          "description": "Recharger, ne pas recharger depuis le réseau, ou automatique (retire le choix)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Ajouter une recharge publique",
       "description": "Ajoute manuellement une session de recharge publique à l’historique de recharge. Irréversible. Renseignez au moins le niveau de batterie de début et de fin, le niveau ajouté ou les kWh ajoutés. Essayez d’abord sans Ajouter à l’historique.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Choisissez l’instance de Cable Juice Planner (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Les heures n’ont pas pu être choisies. Indiquez un début, 1 à 24 heures et un choix"
+    },
+    "hours_not_in_plan": {
+      "message": "Seules les heures qui ne sont pas terminées et dont le plan connaît le prix peuvent être choisies"
+    },
+    "hours_charging_off": {
+      "message": "Le mode de recharge est Ne pas recharger. Choisissez d’abord un autre mode de recharge"
+    },
+    "hours_not_picked": {
+      "message": "Choisissez d’abord une heure"
+    },
+    "hours_plan_failed": {
+      "message": "Le choix est enregistré, mais le plan n’a pas pu être calculé. Le journal de Home Assistant en donne la raison"
     },
     "guest_not_possible": {
       "message": "La voiture d’un invité ne peut pas être rechargée ici maintenant: il faut une voiture choisie plus tôt sur cette borne, qui a démarré et n’est pas branchée sur une autre borne, et quelque chose doit être branché"

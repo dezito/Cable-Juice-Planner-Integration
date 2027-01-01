@@ -185,7 +185,21 @@
       "last_scheduled": "Última programada",
       "no_data": "Sin datos",
       "kwh_limit": "Límite de kWh por carga: el coche puede recibir como máximo {left} kWh antes de volver a circular. Son {cut} kWh menos de lo que el plan cargaría sin él. Se han elegido las horas más baratas.",
-      "kwh_limit_uncounted": "Ahora mismo no se puede respetar el límite de kWh por carga: la carga no se puede contar porque no se puede leer el contador de kWh del cargador o el cargador no indica que el coche esté conectado. El coche se carga como si no hubiera límite."
+      "kwh_limit_uncounted": "Ahora mismo no se puede respetar el límite de kWh por carga: la carga no se puede contar porque no se puede leer el contador de kWh del cargador o el cargador no indica que el coche esté conectado. El coche se carga como si no hubiera límite.",
+      "quiet_hours": "Horas de silencio {start}-{end}: no se carga de la red",
+      "quiet_hours_used": "Horas de silencio usadas, porque si no el coche no estaría listo para la salida: {hours}",
+      "hours_short": "Salida {departure}: faltará un {missing} %, por las horas sin carga de la red",
+      "chosen_hours": {
+        "planned": "carga de la red (tu elección)",
+        "kept_free": "sin carga de la red (tu elección)",
+        "full": "tu elección de cargar no se aplica: se ha alcanzado el límite de carga",
+        "away": "tu elección de cargar no se aplica: el coche no está en casa",
+        "unplugged": "tu elección de cargar no se aplica: el coche no está enchufado",
+        "kwh_limit": "tu elección de cargar no se aplica: se ha alcanzado el límite de kWh por carga",
+        "no_capacity": "tu elección de cargar no se aplica: no queda potencia para el coche en esa hora",
+        "charging_off": "tu elección de cargar no se aplica: el método de carga es No cargar",
+        "guest": "tu elección de cargar no se aplica: un invitado usa el cargador"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Batería doméstica {powerwall_battery_level}% sin cargar, aunque el nivel es < {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Carga manual permitida {watt}W",
       "manual_charging_solar": "Carga manual permitida, solo solar {watt}W",
       "planned_charging": "Cargando hasta {emoji}",
+      "chosen_hour": "Cargando en una hora que has elegido {watt}W",
+      "chosen_hour_full": "La hora que has elegido: el coche está lleno",
+      "quiet_hours": "Horas de silencio: no se carga de la red",
+      "skipped_hour": "En esta hora no se carga de la red: tu elección",
       "low_battery_but_expensive": "Sin carga: la electricidad es demasiado cara",
       "low_battery": "Cargando porque la batería está por debajo del {percentage}%",
       "solar_production_but_expensive": "Vendiendo el excedente solar en una hora cara (precio de venta {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Salida {departure}: faltan unos {missing} %.",
       "beyond_full": "Salida {departure}: ni siquiera una batería llena es suficiente.",
       "reason_hours": "No quedan suficientes horas de carga antes de la salida.",
+      "reason_quiet_hours": "El motivo son las horas de silencio, en las que no se carga de la red.",
+      "reason_skipped_hours": "El motivo son las horas que has elegido dejar sin carga de la red.",
       "reason_limit": "La necesidad está un {over} % por encima del límite de carga de {limit} %.",
       "action_plan": "Ver plan de carga",
       "action_limit": "Cambiar el límite de carga",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Cargar siempre (el método de carga)"
     },
+    "chosen_hour": {
+      "description": "Una hora que has elegido"
+    },
     "low_battery": {
       "description": "Carga forzada por debajo del objetivo diario de batería"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Peticiones al coche: wake_up, preheat_start y preheat_stop. Ejecútalas con tu automatización.",
     "cheap_grid_charging": "Carga hasta los niveles de batería para energía muy barata / ultrabarata en las horas baratas, también cuando no hay ningún otro modo de carga activado",
     "learn_driving_distance": "Deja que el plan use la distancia de conducción aprendida cuando sea mayor que la introducida.",
+    "quiet_hours": "Sin carga de la red en las horas de silencio",
+    "quiet_hours_start": "Aquí empiezan las horas de silencio (horas enteras)",
+    "quiet_hours_end": "Aquí terminan las horas de silencio (horas enteras)",
+    "quiet_hours_charge_when_needed": "Usar las menos horas de silencio posibles cuando el coche no estaría listo para una salida",
+    "chosen_hour": "La hora del plan sobre la que quieres decidir",
+    "chosen_hour_action": "Lo que debe pasar en la hora elegida",
+    "apply_chosen_hour": "Dar la elección a la hora elegida y volver a planificar",
+    "clear_chosen_hours": "Dejar que el plan decida de nuevo sobre todas las horas",
     "learn_departure_time": "Deja que el plan use la salida (anterior) y la llegada (posterior) aprendidas cuando sean distintas de las horas introducidas.",
     "temperature_efficiency": "Deja que el plan use el {distance_kwh} a la temperatura exterior prevista de cada trayecto cuando sea menor que el aprendido.",
     "charging_loss_model": "La pérdida de carga a la potencia de carga máxima, medida de forma continua con el contador de kWh del cargador y el nivel de batería del coche. El modelo y las mediciones están en los atributos",
@@ -805,6 +836,8 @@
     "public_charging": "Cuando termina una sesión de carga pública (se usó el puerto o el cable de carga fuera de casa), Sesión de carga pública terminada se activa y recibes una notificación.\n• Introduce el importe total en Coste de la sesión de carga pública.\n• La sesión se añade al historial de carga unos 1 minuto después de introducirla.\n• Introduce -1 para ignorar la sesión.",
     "forced_charging": "La carga forzada se puede activar manualmente cuando el nivel de batería está por debajo del mínimo diario.\n• Carga: carga hasta el mínimo diario ({min_daily_battery_level} %).\n• Control de coste: no carga en las horas más caras (véase el atributo expensive_hours).",
     "manual_charging": "La carga manual empieza de inmediato, sin esperar al plan.\n• Permitir la carga manual ahora: carga con la corriente máxima de la red y la solar.\n• Solo solar: carga solo con el excedente solar.\nAmbas se desactivan solas al desenchufar el cable de carga.",
+    "quiet_hours": "En las horas de silencio no se carga de la red. El plan usa las demás horas, y una carga en curso se detiene cuando empiezan las horas de silencio.\n• Desde y hasta: las horas de silencio pueden pasar de medianoche. El plan cuenta en horas enteras, así que una hora que los horarios solo tocan es de silencio completa. El mismo horario en ambos significa que no hay horas de silencio. De 17:00 a 21:00 es solo un punto de partida, normalmente las horas caras de la tarde: ajusta tú las horas que quieras.\n• Cargar igualmente si hace falta (activado de forma predeterminada): cuando el coche no estaría listo para una salida del plan de trabajo o un viaje, se usan las menos horas de silencio posibles, primero las más baratas. Si está desactivado, las horas de silencio se respetan y se te avisa una sola vez de que el coche no estará listo.\n• Cargar siempre no tiene plan, así que siempre espera a que terminen las horas de silencio. Lo mismo hace la carga de una batería por debajo del nivel diario.\n• El excedente solar se sigue usando, pero solo la potencia que cubre el sol por sí solo, sin la red ni la batería doméstica.\n• La carga manual y una hora que has elegido para cargar van antes que las horas de silencio.",
+    "chosen_hours": "Elige una hora del plan y lo que debe pasar en ella, y pulsa Aplicar la elección a la hora. El plan se vuelve a calcular con la elección.\n• Cargar: el coche carga de la red sea cual sea el precio. El equilibrado de carga, los límites de carga y el límite de kWh por carga se siguen aplicando. El plan cuenta con las horas elegidas, así que si el cargador no da nada en ellas, el coche puede tener menos de lo previsto.\n• No cargar de la red: en esa hora no se compra electricidad para el coche, tampoco cuando una salida la necesita. Entonces se te avisa una sola vez de que el coche no estará listo. El excedente solar se sigue usando.\n• Automático: quita la elección, y el plan decide.\nUna elección termina con su hora. Solo se pueden elegir horas con un precio conocido. Quitar todas las horas elegidas las quita todas de una vez. La acción choose_hours puede elegir hasta 24 horas de una vez. La carga manual va antes que una elección, y una elección no se aplica mientras un invitado usa el cargador.",
     "cheap_targets": "Objetivos de carga con precios baratos:\n• Objetivo muy barato ({charge_very_cheap_battery_level} %): cuando el precio es como máximo la media de los precios más bajos conocidos de la semana siguiente.\n• Objetivo ultrabarato ({charge_ultra_cheap_battery_level} %): cuando el precio es otro 25 % más bajo.\nLos objetivos siguen el excedente solar previsto para la semana siguiente.",
     "trip": "La carga para un viaje se planifica automáticamente cuando:\n• Carga para el viaje (%) es superior a 0 %, o Autonomía necesaria para el viaje es superior a 0 {distance}.\n• Salida del viaje y Vuelta del viaje están fijadas en el futuro.\nCarga lo que necesita el viaje (a partir del porcentaje o de la distancia). La carga entre {max_recommended_charge_limit_battery_level} y 100 % se hace en las últimas horas antes de la salida, terminando un poco antes, para proteger la batería. Si no se puede llegar al objetivo, carga lo que pueda antes de la salida.\nReiniciar viaje borra el viaje; además se reinicia solo 2 horas después de la salida. Tras reiniciarlo, el plan sigue considerando el coche fuera hasta la vuelta y no planifica carga en ese tiempo. Cuando se ve el coche en casa, se planifica como de costumbre: decide la ubicación del coche, y sin ubicación o sin integración del coche también cuenta un coche enchufado al cargador. Restablecer carga del viaje también olvida el viaje, y lo mismo hace una nueva salida antes de la vuelta, salvo que la ubicación muestre que el coche sigue fuera.",
     "solar_charging": "Se activa cuando hay excedente solar.\n• Carga: usa el excedente; cambia entre 1 y 3 fases según el excedente.\n• Limitar el cambio entre 1 y 3 fases: cada cambio entre 1 y 3 fases puede forzar el coche y el cargador, así que lo mejor es dejarlo activado (predeterminado). Así cambia con menos frecuencia, pero puede usar un poco menos de energía solar, y aún pueden producirse algunos cambios. Cuando está desactivado, las fases se eligen según el excedente en cada cálculo, y el cargador puede cambiar muchas veces por hora.\n• Limitar arranques y paradas solares: arrancar y parar a menudo puede forzar el coche y el cargador, así que lo mejor es dejarlo activado (predeterminado). Cuando el excedente solar baja del paso más bajo, la carga sigue durante un rato al paso más bajo antes de parar. La potencia que falta viene de la red o de la batería doméstica. Tras una parada, el excedente debe durar el mismo tiempo antes de que la carga vuelva a empezar. Un breve momento de sol no inicia una nueva espera. Nunca se compra energía para esperar en las horas más caras del día, y la carga manual solo solar se para de inmediato. Si la automatización del cargador (plantilla) no tiene pasos que fijen la corriente de carga, CJP solo espera antes de arrancar, no antes de parar. Con tu propia automatización para un cargador que solo puede arrancar y parar, desactiva el interruptor: si no, carga a plena potencia mientras espera. Cuando está desactivado, la carga para y arranca en cada cálculo según el excedente.\n• Buscar energía solar que retiene el inversor (opción de configuración, desactivada por defecto): solo para un sistema que limita su exportación (exportación cero o un límite de exportación). Recorta el sol a lo que consume la casa cuando la batería doméstica está llena, así que el excedente marca 0 aunque el sol tenga margen. Con la batería doméstica llena, una previsión que muestra margen y una producción igual al consumo de la casa, el coche carga al paso más bajo durante unos minutos. Si la producción sigue (no se compra nada), el coche se queda activo e intenta un paso más alto cada 10 minutos; un paso que compra energía se descarta y no se vuelve a probar durante 15 minutos. Si la primera prueba falla, el coche para y la siguiente prueba espera 10, 20, 40 y luego 60 minutos. Las pruebas fallidas pueden comprar como máximo 0,5 kWh al día (una estimación), y no se prueba nada en las horas más caras del día ni sin precios conocidos. Necesita la previsión solar, el sensor de potencia del cargador y una automatización del cargador (plantilla) que fije la corriente de carga. Cuando BattMind está instalado, es el maestro: su opción El sistema limita la exportación decide (desactivada: no se prueba nada; activada: se ejecuta la prueba), y la opción entonces no aparece en la configuración de esta integración.\n• Necesidad: sigue el excedente comparado con el consumo de la casa. Carga máxima {max_recommended_charge_limit_battery_level} %.\n• Potencia solar disponible: muestra la potencia disponible en vatios durante la hora actual.\n• Plan: el excedente previsto de la semana lo usan la Carga previsora con AI, Smart y la Carga semanal óptima, para que el coche cargue la mayor cantidad de energía solar posible. Por eso Smart también compra menos de la red los días soleados, porque se espera que el sol cubra el resto hasta el máximo.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Se añade al historial automáticamente un minuto después de introducirla.",
     "pc_ignore": "Introduce -1 para ignorar esta sesión",
     "section_manual_charging": "Carga manual",
+    "section_chosen_hours": "Elegir una hora",
+    "chosen_hours_none": "No hay horas elegidas",
+    "section_quiet_hours": "Horas de silencio",
     "manual_charging_intro": "Para invitados, o cuando quieras cargar ya mismo, sin esperar al plan.",
     "section_forced_charging": "Carga forzada",
     "forced_charging_off": "*Desactívalo de nuevo cuando la batería esté por encima del mínimo: también se desactiva solo la próxima vez que se enchufe el coche.*",

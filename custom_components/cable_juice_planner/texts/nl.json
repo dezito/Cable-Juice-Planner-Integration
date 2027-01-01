@@ -185,7 +185,21 @@
       "last_scheduled": "Laatst gepland",
       "no_data": "Geen gegevens",
       "kwh_limit": "Limiet voor kWh per laadbeurt: de auto kan hoogstens {left} kWh krijgen voordat hij weer rijdt. Dat is {cut} kWh minder dan het plan anders zou laden. De goedkoopste uren zijn gekozen.",
-      "kwh_limit_uncounted": "De limiet voor kWh per laadbeurt kan nu niet worden aangehouden: het laden kan niet worden geteld, omdat de kWh-meter van de lader niet kan worden gelezen of de lader niet laat zien dat de auto is aangesloten. De auto wordt geladen alsof er geen limiet is."
+      "kwh_limit_uncounted": "De limiet voor kWh per laadbeurt kan nu niet worden aangehouden: het laden kan niet worden geteld, omdat de kWh-meter van de lader niet kan worden gelezen of de lader niet laat zien dat de auto is aangesloten. De auto wordt geladen alsof er geen limiet is.",
+      "quiet_hours": "Stille uren {start}-{end}: er wordt niet van het net geladen",
+      "quiet_hours_used": "Stille uren die worden gebruikt omdat de auto anders niet klaar is voor vertrek: {hours}",
+      "hours_short": "Vertrek {departure}: er zal {missing} % ontbreken door de uren zonder laden van het net",
+      "chosen_hours": {
+        "planned": "laadt van het net (jouw keuze)",
+        "kept_free": "geen laden van het net (jouw keuze)",
+        "full": "jouw keuze om te laden wordt niet gebruikt: de laadlimiet is bereikt",
+        "away": "jouw keuze om te laden wordt niet gebruikt: de auto is niet thuis",
+        "unplugged": "jouw keuze om te laden wordt niet gebruikt: de auto is niet aangesloten",
+        "kwh_limit": "jouw keuze om te laden wordt niet gebruikt: de limiet van kWh per laadbeurt is bereikt",
+        "no_capacity": "jouw keuze om te laden wordt niet gebruikt: er is in dat uur geen vermogen over voor de auto",
+        "charging_off": "jouw keuze om te laden wordt niet gebruikt: de laadmethode is Niet laden",
+        "guest": "jouw keuze om te laden wordt niet gebruikt: een gast gebruikt de lader"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Thuisbatterij {powerwall_battery_level}% laadt niet, terwijl het niveau lager is dan {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Handmatig laden toegestaan {watt}W",
       "manual_charging_solar": "Handmatig laden toegestaan, alleen zon {watt}W",
       "planned_charging": "Laden tot {emoji}",
+      "chosen_hour": "Laadt in een uur dat je hebt gekozen {watt}W",
+      "chosen_hour_full": "Het uur dat je hebt gekozen: de auto is vol",
+      "quiet_hours": "Stille uren: er wordt niet van het net geladen",
+      "skipped_hour": "In dit uur wordt niet van het net geladen: jouw keuze",
       "low_battery_but_expensive": "Niet laden - stroom is te duur",
       "low_battery": "Laden omdat de accu lager is dan {percentage}%",
       "solar_production_but_expensive": "Zonne-overschot verkopen in een duur uur (verkoopprijs {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Vertrek {departure}: ongeveer {missing} % te kort.",
       "beyond_full": "Vertrek {departure}: zelfs een volle accu is niet genoeg.",
       "reason_hours": "Er zijn niet genoeg laaduren over vóór het vertrek.",
+      "reason_quiet_hours": "De reden is de stille uren, waarin niet van het net wordt geladen.",
+      "reason_skipped_hours": "De reden is de uren die je vrij hebt gehouden van laden van het net.",
       "reason_limit": "De behoefte is {over} % hoger dan de laadlimiet van {limit} %.",
       "action_plan": "Laadplan tonen",
       "action_limit": "De laadlimiet wijzigen",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Altijd laden (de laadmethode)"
     },
+    "chosen_hour": {
+      "description": "Een uur dat je hebt gekozen"
+    },
     "low_battery": {
       "description": "Geforceerd laden onder het dagelijkse accudoel"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Verzoeken voor de auto: wake_up, preheat_start en preheat_stop. Voer ze uit met je automatisering.",
     "cheap_grid_charging": "Laadt tot de accuniveaus voor zeer goedkope of ultragoedkope stroom in de goedkope uren, ook wanneer geen andere laadmodus aan staat",
     "learn_driving_distance": "Laat het plan de geleerde rijafstand gebruiken als die hoger is dan de ingevoerde.",
+    "quiet_hours": "Niet laden van het net in de stille uren",
+    "quiet_hours_start": "Hier beginnen de stille uren (hele uren)",
+    "quiet_hours_end": "Hier eindigen de stille uren (hele uren)",
+    "quiet_hours_charge_when_needed": "Gebruik zo weinig mogelijk stille uren als de auto anders niet klaar is voor een vertrek",
+    "chosen_hour": "Het uur van het plan waarover je wilt beslissen",
+    "chosen_hour_action": "Wat er in het gekozen uur moet gebeuren",
+    "apply_chosen_hour": "Geef het gekozen uur de keuze en plan opnieuw",
+    "clear_chosen_hours": "Laat het plan weer over alle uren beslissen",
     "learn_departure_time": "Laat het plan het geleerde vertrek (eerder) en de geleerde thuiskomst (later) gebruiken wanneer die verschillen van de ingevoerde tijden.",
     "temperature_efficiency": "Laat het plan de {distance_kwh} gebruiken bij de voorspelde buitentemperatuur van elke rit wanneer die lager is dan de geleerde.",
     "charging_loss_model": "Het laadverlies bij het maximale laadvermogen, continu gemeten vanaf de kWh-meter van de lader en het accuniveau van de auto. Het model en de metingen staan in de attributen",
@@ -805,6 +836,8 @@
     "public_charging": "Wanneer een openbare laadsessie eindigt (laadpoort of kabel gebruikt buiten huis), gaat Openbare laadsessie klaar aan en krijg je een melding.\n• Vul het totale bedrag in bij Kosten openbare laadsessie.\n• De sessie wordt ongeveer 1 min na het invoeren aan de laadgeschiedenis toegevoegd.\n• Vul -1 in om de sessie te negeren.",
     "forced_charging": "Geforceerd laden kan handmatig worden ingeschakeld wanneer de accustand onder het dagelijkse minimum ligt.\n• Laden: laadt tot het dagelijkse minimum ({min_daily_battery_level} %).\n• Kostenbeheersing: niet laden in de duurste uren (zie het attribuut expensive_hours).",
     "manual_charging": "Handmatig laden start meteen met laden, zonder op het plan te wachten.\n• Handmatig laden nu toestaan: laadt met de maximale stroom van het net en de zon.\n• Handmatig alleen-zon-laden toestaan: laadt alleen met het zonne-overschot.\nBeide worden automatisch uitgezet wanneer de laadkabel wordt losgekoppeld.",
+    "quiet_hours": "In de stille uren wordt niet van het net geladen. Het plan gebruikt de andere uren, en een lopende laadbeurt stopt als de stille uren beginnen.\n• Van en tot: de stille uren kunnen over middernacht heen gaan. Het plan rekent in hele uren, dus een uur dat de tijden alleen raken is helemaal stil. Twee keer dezelfde tijd betekent geen stille uren. 17:00 tot 21:00 uur is alleen een uitgangspunt, meestal de dure uren van de avond: stel zelf de uren in die je wilt.\n• Toch laden als het nodig is (standaard aan): als de auto anders niet klaar is voor een vertrek in het werkplan of een rit, worden zo weinig mogelijk stille uren gebruikt, de goedkoopste eerst. Staat het uit, dan blijven de stille uren gelden en krijg je één melding dat de auto niet klaar zal zijn.\n• Altijd laden heeft geen plan en wacht daarom altijd tot de stille uren voorbij zijn. Dat geldt ook voor het laden van een accu onder de dagelijkse accustand.\n• Zonne-overschot wordt nog steeds gebruikt, maar alleen het vermogen dat de zon zelf dekt, zonder het net en de thuisbatterij.\n• Handmatig laden en een uur waarin je wilt laden gaan voor de stille uren.",
+    "chosen_hours": "Kies een uur van het plan en wat er dan moet gebeuren, en druk op Keuze voor het uur gebruiken. Het plan wordt opnieuw berekend met de keuze.\n• Laden: de auto laadt van het net, wat de prijs ook is. De belastingverdeling, de laadlimieten en de limiet van kWh per laadbeurt blijven gelden. Het plan rekent op de gekozen uren, dus als de lader dan niets geeft, kan de auto minder hebben dan gepland.\n• Niet laden van het net: er wordt in het uur geen stroom voor de auto gekocht, ook niet als een vertrek die nodig heeft. Je krijgt dan één melding dat de auto niet klaar zal zijn. Zonne-overschot wordt nog steeds gebruikt.\n• Automatisch: haalt de keuze weg, zodat het plan beslist.\nEen keuze eindigt met het uur. Alleen uren met een bekende prijs kunnen worden gekozen. Alle gekozen uren verwijderen haalt ze allemaal tegelijk weg. De actie choose_hours kan tot 24 uren in één keer kiezen. Handmatig laden gaat voor een keuze, en een keuze wordt niet gebruikt zolang een gast de lader gebruikt.",
     "cheap_targets": "Laaddoelen bij goedkope prijzen:\n• Zeer goedkoop doel ({charge_very_cheap_battery_level} %): wanneer de prijs maximaal het gemiddelde van de goedkoopste bekende prijzen van de komende week is.\n• Ultragoedkoop doel ({charge_ultra_cheap_battery_level} %): wanneer de prijs nog eens 25 % lager is.\nDe doelen volgen het verwachte zonne-overschot van de komende week.",
     "trip": "Laden voor een rit wordt automatisch gepland wanneer:\n• Het percentage voor laden voor de rit boven 0 % ligt, of de benodigde actieradius voor de rit boven 0 {distance} ligt.\n• Vertrek en thuiskomst van de rit in de toekomst liggen.\nHet laadt wat de rit nodig heeft (van het percentage of de afstand). Laden tussen {max_recommended_charge_limit_battery_level}-100 % gebeurt in de laatste uren vóór het vertrek, en stopt iets eerder, om de accu te beschermen. Als het doel niet kan worden bereikt, laadt het wat er vóór het vertrek mogelijk is.\nRit resetten wist de rit; ze wordt ook automatisch 2 uur na vertrek gereset. Na de reset telt het plan de auto nog steeds als weg tot de thuiskomst en plant er dan geen laden. Wanneer de auto thuis wordt gezien, wordt hij zoals gewoonlijk gepland: de locatie van de auto bepaalt dat, en zonder locatie of zonder autointegratie telt een auto die op de lader is aangesloten ook mee. Ritladen resetten vergeet de rit ook, en dat geldt ook voor een nieuw vertrek vóór de thuiskomst, tenzij de locatie laat zien dat de auto nog weg is.",
     "solar_charging": "Ingeschakeld wanneer er zonne-overschot is.\n• Laden: gebruikt het overschot; wisselt tussen 1 en 3 fasen afhankelijk daarvan.\n• Wisselen tussen 1 en 3 fasen beperken: elke omschakeling tussen 1 en 3 fasen kan de auto en de lader belasten, dus het is het beste dit aan te laten (standaard). Dan wordt minder vaak omgeschakeld, maar mogelijk wordt iets minder zonne-energie gebruikt, en sommige omschakelingen kunnen nog steeds voorkomen. Staat het uit, dan worden de fasen bij elke berekening uit het overschot gekozen, en kan de lader vaak per uur omschakelen.\n• Starten en stoppen van zonneladen beperken: vaak starten en stoppen kan de auto en de lader belasten, dus het is het beste dit aan te laten (standaard). Als het zonne-overschot onder de laagste stap zakt, gaat het laden een tijdje door op de laagste stap voordat het stopt. Het ontbrekende vermogen komt van het net of de thuisbatterij. Na een stop moet het overschot net zo lang aanhouden voordat het laden weer begint. Een korte zonnestoot geeft geen nieuwe wachttijd. Er wordt nooit stroom gekocht om te wachten in de duurste uren van de dag, en handmatig alleen-zon-laden stopt meteen. Heeft de laderautomatisering (blueprint) geen stappen die de laadstroom instellen, dan wacht CJP alleen voor een start, niet voor een stop. Met je eigen automatisering voor een lader die alleen kan starten en stoppen, zet je de schakelaar uit: anders laadt hij op volle kracht terwijl hij wacht. Staat hij uit, dan start en stopt het laden bij elke berekening volgens het overschot.\n• Zoek naar zonne-energie die de omvormer tegenhoudt (instelling bij de installatie, standaard uit): alleen voor een systeem dat de export beperkt (nulexport of een exportlimiet). Dan wordt de zon teruggebracht tot wat het huis gebruikt wanneer de thuisbatterij vol is, zodat het overschot 0 aangeeft terwijl de zon nog ruimte heeft. Met een volle thuisbatterij, een prognose die ruimte toont en een productie die gelijk is aan het huisverbruik, laadt de auto een paar minuten op de laagste stap. Volgt de productie (er wordt niets gekocht), dan blijft de auto aan en probeert hij na 10 minuten telkens één stap hoger; een stap die stroom koopt, wordt losgelaten en 15 minuten niet opnieuw geprobeerd. Als de eerste test mislukt, stopt de auto en wacht de volgende test 10, 20, 40 en daarna 60 minuten. De mislukte tests kunnen hoogstens 0,5 kWh per dag kopen (een schatting), en er wordt niet getest in de duurste uren van de dag of zonder bekende prijzen. Het heeft de zonneprognose, de vermogenssensor van de lader en een laderautomatisering (blueprint) nodig die de laadstroom instelt. Wanneer BattMind is geïnstalleerd, is het de hoofdregelaar: de optie “Het systeem beperkt de teruglevering” daarvan beslist (uit: er wordt niets getest, aan: de test loopt), en de optie wordt dan niet in de installatie van deze integratie getoond.\n• Nodig: volgt het overschot vergeleken met het huisverbruik. Maximaal laden {max_recommended_charge_limit_battery_level} %.\n• Beschikbaar zonnevermogen: toont het vermogen dat in het huidige uur beschikbaar is, in watt.\n• Plan: het verwachte overschot van de week wordt gebruikt door Vooruitziend AI-laden, Smart en Optimaal wekelijks laden, zodat de auto zoveel mogelijk zon laadt. Ook Smart koopt daardoor minder van het net op zonnige dagen, omdat de zon naar verwachting de rest tot het maximum levert.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Na het invoeren wordt hij na ongeveer 1 min automatisch aan de geschiedenis toegevoegd.",
     "pc_ignore": "Voer -1 in om deze sessie te negeren",
     "section_manual_charging": "Handmatig laden",
+    "section_chosen_hours": "Kies een uur",
+    "chosen_hours_none": "Er zijn geen uren gekozen",
+    "section_quiet_hours": "Stille uren",
     "manual_charging_intro": "Voor gasten, of als je meteen wilt laden – zonder op het plan te wachten.",
     "section_forced_charging": "Geforceerd laden",
     "forced_charging_off": "*Zet hem weer uit wanneer de accustand boven het minimum ligt – hij wordt ook automatisch uitgezet de volgende keer dat de auto wordt aangesloten.*",

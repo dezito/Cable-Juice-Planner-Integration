@@ -5,6 +5,34 @@ debug_info:
         config_entry:
           integration: cable_juice_planner
 
+choose_hours:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: cable_juice_planner
+    start:
+      example: "2026-10-24 18:00:00"
+      selector:
+        datetime:
+    hours:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 24
+          mode: box
+    choice:
+      required: true
+      default: charge
+      selector:
+        select:
+          options:
+            - charge
+            - no_charge
+            - automatic
+          translation_key: hour_choice
+
 enforce_planning:
   fields:
     config_entry_id:

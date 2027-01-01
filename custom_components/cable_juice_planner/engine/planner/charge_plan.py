@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 import logging
 
-from ...const import WEEKDAYS
+from ...const import MIN_SHORTFALL_PERCENT, WEEKDAYS
 from ...utils.helpers import average, days_between, end_of_day, in_between, reset_time_to_hour, ultra_cheap_limit
 from ...prices.intervals import hourly_price_averages, naive_timestamp, price_interval_at
 from .. import temperature_efficiency
@@ -239,6 +239,14 @@ class ChargePlan:
         # (every period added would otherwise walk all the others again: seconds with hundreds of them)
         at_most = soc_start
         for candidate in candidates:
+            if chosen and self.grid_blocked(candidate) and target - at_most < MIN_SHORTFALL_PERCENT:
+                # a quiet hour: not for a rest that is not told as a shortfall (quiet_hour_not_worth_it), and never in the place of
+                # one that is chosen already
+                at_most = soc_start
+                for timestamp in sorted(chosen):
+                    at_most += gain(timestamp, at_most)[1]
+                if round(min(soc_end, 100.0) - at_most, 1) < MIN_SHORTFALL_PERCENT:
+                    break
             ends[candidate] = self.price_period_end(candidate)
             offered, added = gain(candidate, soc_start)
             if offered <= 0.0:
@@ -328,10 +336,15 @@ class ChargePlan:
 
         return self.percentage_to_kwh(battery_level_to_added, include_charging_loss = True)
 
-    def add_to_charge_hours(self, chargeHours, charging_plan, kwhNeeded, totalCost, totalkWh, hour, price, very_cheap_price, ultra_cheap_price, kwh_available, battery_level = None, check_max_charging_plan = None, max_recommended_battery_level = None, rules = None, until = None):
+    def add_to_charge_hours(self, chargeHours, charging_plan, kwhNeeded, totalCost, totalkWh, hour, price, very_cheap_price, ultra_cheap_price, kwh_available, battery_level = None, check_max_charging_plan = None, max_recommended_battery_level = None, rules = None, until = None, departure_needs_it = False):
+        """price: None is a price that is not known (only an hour the user chose is booked without one): its cost is None too, and
+        it is not in the totals. departure_needs_it: a departure is short of charging without the quiet hours."""
         sub_func_name = "add_to_charge_hours"
 
         if self.plan_disabled():  # Always charge and Do not charge: nothing is planned, whatever rule asks
+            return [kwhNeeded, totalCost, totalkWh, 0.0, 0.0]
+
+        if self.grid_blocked(hour, departure_needs_it):  # a quiet hour, or one the user left out (hour_rules.py)
             return [kwhNeeded, totalCost, totalkWh, 0.0, 0.0]
 
         # a copy: the price rules of this hour must not stick to the caller's list
@@ -361,7 +374,7 @@ class ChargePlan:
                 min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2)
             kwh_ratio = (1 + self.charging_loss_factor(hour_kw)) / (1 + self.charging_loss_factor())
 
-            price = float(price)
+            price = None if price is None else float(price)
             kwhNeeded = float(kwhNeeded)
 
             if battery_level:
@@ -393,15 +406,22 @@ class ChargePlan:
                     kwh = room
                     enough = kwh > 0.0
 
+            if hour not in chargeHours and round(min(kwh, kwhNeeded * kwh_ratio), 2) <= 0.0:
+                # less than a hundredth of a kWh (the learned power has no other minimum) is no planned hour: the live control
+                # charges at full power in every one. Another hour may take it
+                enough = False
+
             if enough:
                 if hour not in chargeHours:
                     chargeHours[hour] = {
-                        "Cost": 0.0,
+                        "Cost": None if price is None else 0.0,
                         "kWh": 0.0,
                         "battery_level": 0.0,
-                        "Price": round(price, 2),
+                        "Price": None if price is None else round(price, 2),
                         "ChargingAmps": self.hour_charging_amps(hour)
                     }
+                    if departure_needs_it and self.grid_blocked(hour):
+                        chargeHours[hour]["quiet_needed"] = True  # the live control charges in it (hour_choices.py)
 
                 if (kwhNeeded * kwh_ratio - kwh) < 0.0:
                     kwh = kwhNeeded * kwh_ratio
@@ -409,11 +429,12 @@ class ChargePlan:
                 else:
                     kwhNeeded = round(kwhNeeded - kwh / kwh_ratio, 2)
 
-                cost = kwh * price
+                cost = 0.0 if price is None else kwh * price
                 totalCost = totalCost + cost
                 battery_level_added = self.kwh_to_percentage(kwh, include_charging_loss = True, kw = hour_kw)
 
-                chargeHours[hour]['Cost'] = round(chargeHours[hour]['Cost'] + cost, 2)
+                if chargeHours[hour]['Cost'] is not None:
+                    chargeHours[hour]['Cost'] = round(chargeHours[hour]['Cost'] + cost, 2)
                 chargeHours[hour]['kWh'] = round(chargeHours[hour]['kWh'] + kwh, 2)
                 chargeHours[hour]['battery_level'] = round(chargeHours[hour]['battery_level'] + battery_level_added, 2)
                 totalkWh = round(totalkWh + kwh, 2)
@@ -445,7 +466,7 @@ class ChargePlan:
     def fill_up_price_limit(self, fill_up_price_limits, grid_prices):
         """Fill up above the floor only in the cheapest FILL_UP_PRICE_FRACTION of the known hours."""
         if not fill_up_price_limits:
-            prices = sorted(hourly_price_averages(grid_prices).values())
+            prices = sorted(self.open_hours(hourly_price_averages(grid_prices)).values())
             fill_up_price_limits.append(prices[max(int(len(prices) * FILL_UP_PRICE_FRACTION) - 1, 0)] if prices else 0.0)
         return fill_up_price_limits[0]
 
@@ -456,7 +477,7 @@ class ChargePlan:
             return False
         hour = reset_time_to_hour(timestamp)
         horizon = end_of_day(hour) + datetime.timedelta(days=1)
-        ahead = [p for t, p in hourly_price_averages(grid_prices).items() if hour < t <= horizon]
+        ahead = [p for t, p in self.open_hours(hourly_price_averages(grid_prices)).items() if hour < t <= horizon]
         if not ahead:
             return True
         cheapest = min(ahead)

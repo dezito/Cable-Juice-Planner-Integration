@@ -35,6 +35,9 @@ always means the same rule.
 | 💵 | Very cheap power – charged to *charge level for very cheap electricity* | [Cheap power](rules/cheap-power.md) |
 | 💶 | Ultra cheap power – charged to *charge level for ultra cheap electricity* | [Cheap power](rules/cheap-power.md) |
 | 💯 | Recommended full charge (battery health) | [Full charge](rules/full-charge.md) |
+| 👆 | An hour you have chosen to charge in | [Chosen hours](rules/quiet-hours.md#chosen-hours) |
+| 🚫 | An hour you have chosen to keep free of charging from the grid | [Chosen hours](rules/quiet-hours.md#chosen-hours) |
+| 🔕 | Quiet hours: nothing is charged from the grid | [Quiet hours](rules/quiet-hours.md) |
 | 🔌 | Manual charging | [Manual charging](rules/manual-forced.md#-manual-charging) |
 | 🔛 | Charging with the method Always charge | [Always charge](rules/foresighted-ai.md#always-charge-and-do-not-charge) |
 | ⛽ | Forced charging below the daily battery target | [Forced charging](rules/manual-forced.md#-forced-charging-below-the-daily-battery-level) |

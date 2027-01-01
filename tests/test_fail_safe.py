@@ -22,7 +22,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 
 from .conftest import CHARGER_STATUS, async_advance
 from .test_engine import ALL_FREE, DAY, OPTIONS, PLUGGED_IN, TEXTS, _charger_amps, _circuit_amps, snapshot
-from .test_site import CHARGER_B_STATUS, _amps, _settle, _setup_two_cars, _unload, register_charger
+from .test_site import CHARGER_B_STATUS, SETTLED, _amps, _settle, _setup_two_cars, _unload, register_charger
 
 NOW = datetime.datetime.combine(DAY, datetime.time(11, 0))
 MAX = [16, 16, 16]
@@ -606,12 +606,12 @@ async def test_a_share_that_cannot_be_made_stops_the_car_and_not_its_jobs(hass: 
         patch.setattr(manager, "snapshot_for", lambda car, now: _fail() if car is car_b.runtime_data else usual(car, now))
         caplog.clear()
         for cron in (1, 2):
-            await async_advance(hass, cron * 5 * 60)
+            await async_advance(hass, cron * 5 * 60 + SETTLED)
             await _settle(hass)
             assert (_amps(hass, "a"), _amps(hass, "b")) == (MAX, NOTHING)
         assert hass.states.get("sensor.cjp_b_charger_action").state == "stop"
         assert sum("share of the load balancing" in record.getMessage() and record.levelno >= logging.ERROR for record in caplog.records) == 1
-    await async_advance(hass, 15 * 60)
+    await async_advance(hass, 15 * 60 + SETTLED)
     await _settle(hass)
     assert (_amps(hass, "a"), _amps(hass, "b")) == (MAX, [8, 8, 8])
     await _unload(hass, car_a, car_b, site)
@@ -627,7 +627,7 @@ async def test_two_cars_stay_within_the_fuse_when_one_of_them_fails(hass: HomeAs
         for name in ("cheap_grid_charge_hours", "set_charger_phase_limits", "publish_charging_limit"):
             patch.setattr(engine, name, _fail)
         for cron in (1, 2):
-            await async_advance(hass, cron * 5 * 60)
+            await async_advance(hass, cron * 5 * 60 + SETTLED)
             await _settle(hass)
             assert (_amps(hass, "a"), _amps(hass, "b")) == (MAX, [8, 8, 8])
             state = hass.states.get(f"sensor.cjp_{failing}_charger_action")
@@ -881,7 +881,7 @@ async def test_a_job_the_unload_cancels_saves_what_it_had_and_no_new_job_gets_in
 
 # --- the repair that names why a car gets no current -------------------------------------------------------------------------
 
-async def test_a_share_that_stays_unknown_raises_a_repair_until_it_is_known(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_share_that_stays_unknown_raises_a_repair_until_it_is_known(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     site, car_a, car_b = await _setup_two_cars(hass)
     coordinator = car_b.runtime_data
     manager = hass.data[const.DOMAIN]["site"]
@@ -913,6 +913,7 @@ async def test_a_share_that_stays_unknown_raises_a_repair_until_it_is_known(hass
         for _ in range(2):
             await coordinator.async_run_job("site_limit")
         assert repair() is not None
+    hass.config.config_dir = str(tmp_path)  # removing a car exports a backup: keep it out of the shared test config
     await hass.config_entries.async_remove(car_b.entry_id)
     await hass.async_block_till_done()
     assert repair() is None

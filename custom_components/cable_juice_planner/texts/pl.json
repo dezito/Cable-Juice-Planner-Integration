@@ -185,7 +185,21 @@
       "last_scheduled": "Ostatnio zaplanowano",
       "no_data": "Brak danych",
       "kwh_limit": "Limit kWh na jedno ładowanie: samochód może dostać najwyżej {left} kWh przed następną jazdą. To o {cut} kWh mniej, niż plan naładowałby bez limitu. Wybrano najtańsze godziny.",
-      "kwh_limit_uncounted": "Limitu kWh na jedno ładowanie nie można teraz dotrzymać: ładowania nie da się policzyć, ponieważ nie można odczytać licznika kWh ładowarki albo ładowarka nie pokazuje, że samochód jest podłączony. Samochód jest ładowany jak bez limitu."
+      "kwh_limit_uncounted": "Limitu kWh na jedno ładowanie nie można teraz dotrzymać: ładowania nie da się policzyć, ponieważ nie można odczytać licznika kWh ładowarki albo ładowarka nie pokazuje, że samochód jest podłączony. Samochód jest ładowany jak bez limitu.",
+      "quiet_hours": "Ciche godziny {start}-{end}: bez ładowania z sieci",
+      "quiet_hours_used": "Użyte ciche godziny, bo inaczej samochód nie byłby gotowy do wyjazdu: {hours}",
+      "hours_short": "Wyjazd {departure}: zabraknie {missing} % z powodu godzin bez ładowania z sieci",
+      "chosen_hours": {
+        "planned": "ładowanie z sieci (Twój wybór)",
+        "kept_free": "bez ładowania z sieci (Twój wybór)",
+        "full": "Twój wybór ładowania nie jest stosowany: limit ładowania jest osiągnięty",
+        "away": "Twój wybór ładowania nie jest stosowany: samochodu nie ma w domu",
+        "unplugged": "Twój wybór ładowania nie jest stosowany: samochód nie jest podłączony",
+        "kwh_limit": "Twój wybór ładowania nie jest stosowany: limit kWh na jedno ładowanie jest osiągnięty",
+        "no_capacity": "Twój wybór ładowania nie jest stosowany: w tej godzinie nie ma już mocy dla samochodu",
+        "charging_off": "Twój wybór ładowania nie jest stosowany: metoda ładowania to Nie ładuj",
+        "guest": "Twój wybór ładowania nie jest stosowany: z ładowarki korzysta gość"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Bateria domowa {powerwall_battery_level}% nie ładuje, choć < {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Ręczne ładowanie dozwolone {watt}W",
       "manual_charging_solar": "Ręczne ładowanie dozwolone, tylko solar {watt}W",
       "planned_charging": "Ładowanie do {emoji}",
+      "chosen_hour": "Ładowanie w wybranej przez Ciebie godzinie {watt}W",
+      "chosen_hour_full": "Wybrana przez Ciebie godzina: samochód jest pełny",
+      "quiet_hours": "Ciche godziny: bez ładowania z sieci",
+      "skipped_hour": "W tej godzinie bez ładowania z sieci: Twój wybór",
       "low_battery_but_expensive": "Brak ładowania - prąd zbyt drogi",
       "low_battery": "Ładowanie, bo poziom baterii < {percentage}%",
       "solar_production_but_expensive": "Sprzedaż nadwyżki z paneli w drogiej godzinie (cena sprzedaży {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Wyjazd {departure}: brakuje ok. {missing} %.",
       "beyond_full": "Wyjazd {departure}: nawet pełna bateria nie wystarczy.",
       "reason_hours": "Przed wyjazdem zostało za mało godzin ładowania.",
+      "reason_quiet_hours": "Powodem są ciche godziny, w których nie ładuje się z sieci.",
+      "reason_skipped_hours": "Powodem są godziny, które wybrano jako wolne od ładowania z sieci.",
       "reason_limit": "Zapotrzebowanie przekracza limit ładowania {limit} % o {over} %.",
       "action_plan": "Pokaż plan ładowania",
       "action_limit": "Zmień limit ładowania",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Zawsze ładuj (metoda ładowania)"
     },
+    "chosen_hour": {
+      "description": "Wybrana przez Ciebie godzina"
+    },
     "low_battery": {
       "description": "Wymuszone ładowanie poniżej dziennego poziomu baterii"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Żądania do auta: wake_up, preheat_start i preheat_stop. Wykonaj je swoją automatyzacją.",
     "cheap_grid_charging": "Ładuje do poziomów baterii dla taniego / bardzo taniego prądu w tanich godzinach, także gdy inne tryby są wyłączone",
     "learn_driving_distance": "Pozwól planowi używać wyuczonego dystansu jazdy, gdy jest wyższy niż wpisany.",
+    "quiet_hours": "Bez ładowania z sieci w cichych godzinach",
+    "quiet_hours_start": "Tu zaczynają się ciche godziny (pełne godziny)",
+    "quiet_hours_end": "Tu kończą się ciche godziny (pełne godziny)",
+    "quiet_hours_charge_when_needed": "Użyj jak najmniej cichych godzin, gdy inaczej samochód nie byłby gotowy do wyjazdu",
+    "chosen_hour": "Godzina planu, o której chcesz zdecydować",
+    "chosen_hour_action": "Co ma się dziać w wybranej godzinie",
+    "apply_chosen_hour": "Nadaj wybranej godzinie ten wybór i zaplanuj ponownie",
+    "clear_chosen_hours": "Pozwól planowi znów decydować o wszystkich godzinach",
     "learn_departure_time": "Pozwól planowi używać wyuczonego odjazdu (wcześniejszego) i powrotu (późniejszego), gdy różnią się od wpisanych godzin.",
     "temperature_efficiency": "Pozwól planowi używać {distance_kwh} przy prognozowanej temperaturze zewnętrznej każdej jazdy, gdy jest niższa niż wyuczona.",
     "charging_loss_model": "Strata ładowania przy maksymalnej mocy, mierzona na bieżąco z licznika kWh ładowarki i poziomu baterii auta. Model i pomiary są w atrybutach",
@@ -805,6 +836,8 @@
     "public_charging": "Gdy kończy się publiczna sesja ładowania (gniazdo/kabel użyte poza domem), włącza się Publiczna sesja ładowania zakończona i dostajesz powiadomienie.\n• Wpisz łączną kwotę w Koszt publicznej sesji ładowania.\n• Sesja jest dodawana do historii ładowania ok. 1 min po wpisaniu.\n• Wpisz -1, aby zignorować sesję.",
     "forced_charging": "Wymuszone ładowanie można włączyć ręcznie, gdy poziom baterii jest poniżej dziennego minimum.\n• Ładowanie: ładuje do dziennego minimum ({min_daily_battery_level} %).\n• Kontrola kosztów: bez ładowania w najdroższych godzinach (patrz atrybut expensive_hours).",
     "manual_charging": "Ładowanie ręczne rozpoczyna ładowanie od razu, bez czekania na plan.\n• Zezwól teraz na ładowanie ręczne: ładuje maksymalnym prądem z sieci i słońca.\n• Tylko słońce: ładuje tylko nadwyżką słoneczną.\nOba wyłączają się automatycznie po odłączeniu kabla ładowania.",
+    "quiet_hours": "W cichych godzinach nie ładuje się z sieci. Plan używa pozostałych godzin, a trwające ładowanie zatrzymuje się, gdy ciche godziny się zaczynają.\n• Od i do: ciche godziny mogą przechodzić przez północ. Plan liczy w pełnych godzinach, więc godzina, o którą podane czasy tylko zahaczają, jest cicha w całości. Ten sam czas w obu polach oznacza brak cichych godzin. 17:00–21:00 to tylko punkt wyjścia, zwykle drogie godziny wieczorne: ustaw godziny według własnych potrzeb.\n• Ładuj mimo to w razie potrzeby (domyślnie włączone): gdy samochód nie byłby gotowy do wyjazdu z planu pracy lub na podróż, używa się jak najmniej cichych godzin, najtańszych najpierw. Gdy jest wyłączone, ciche godziny są zachowane, a Ty dostajesz jedno powiadomienie, że samochód nie będzie gotowy.\n• Zawsze ładuj nie ma planu, więc zawsze czeka do końca cichych godzin. Tak samo ładowanie baterii poniżej dziennego poziomu.\n• Nadwyżka słoneczna jest nadal używana, ale tylko moc, którą słońce pokrywa samo, bez sieci i baterii domowej.\n• Ładowanie ręczne i godzina, w której wybrano ładowanie, mają pierwszeństwo przed cichymi godzinami.",
+    "chosen_hours": "Wybierz godzinę planu i to, co ma się w niej dziać, a potem naciśnij Zastosuj wybór dla godziny. Plan jest obliczany na nowo z tym wyborem.\n• Ładuj: samochód ładuje się z sieci bez względu na cenę. Rozdział mocy, limity ładowania i limit kWh na jedno ładowanie nadal obowiązują. Plan liczy na wybrane godziny, więc jeśli ładowarka nic w nich nie da, samochód może mieć mniej, niż zaplanowano.\n• Nie ładuj z sieci: w tej godzinie nie kupuje się prądu dla samochodu, także gdy potrzebuje go wyjazd. Dostajesz wtedy jedno powiadomienie, że samochód nie będzie gotowy. Nadwyżka słoneczna jest nadal używana.\n• Automatycznie: usuwa wybór, więc decyduje plan.\nWybór kończy się wraz z godziną. Można wybrać tylko godziny o znanej cenie. Usuń wszystkie wybrane godziny usuwa wszystkie naraz. Akcja choose_hours może wybrać do 24 godzin naraz. Ładowanie ręczne ma pierwszeństwo przed wyborem, a wybór nie jest stosowany, gdy z ładowarki korzysta gość.",
     "cheap_targets": "Cele ładowania przy tanich cenach:\n• Cel przy bardzo taniej energii ({charge_very_cheap_battery_level} %): gdy cena jest najwyżej równa średniej najtańszych znanych cen nadchodzącego tygodnia.\n• Cel przy ekstremalnie taniej energii ({charge_ultra_cheap_battery_level} %): gdy cena jest jeszcze o 25 % niższa.\nCele uwzględniają oczekiwaną nadwyżkę słoneczną w nadchodzącym tygodniu.",
     "trip": "Ładowanie na podróż jest planowane automatycznie, gdy:\n• Procent ładowania na podróż jest powyżej 0 % albo Wymagany zasięg podróży jest powyżej 0 {distance}.\n• Wyjazd i powrót z podróży są ustawione w przyszłości.\nŁaduje to, czego potrzebuje podróż (z procentu lub dystansu). Ładowanie między {max_recommended_charge_limit_battery_level} a 100 % odbywa się w ostatnich godzinach przed wyjazdem i kończy się chwilę przed wyjazdem, aby chronić baterię. Jeśli celu nie da się osiągnąć, ładuje to, co zdąży przed wyjazdem.\nReset podróży czyści podróż; jest ona też resetowana automatycznie 2 godziny po wyjeździe. Po zresetowaniu plan nadal uznaje auto za nieobecne aż do powrotu i nie planuje wtedy ładowania. Gdy auto jest widoczne w domu, planowanie wraca do normy: decyduje lokalizacja auta, a bez lokalizacji lub bez integracji z autem liczy się też auto podłączone do ładowarki. Przycisk resetu również usuwa zapamiętany wyjazd, tak jak nowy wyjazd przed powrotem, chyba że lokalizacja pokazuje, że auto nadal jest poza domem.",
     "solar_charging": "Aktywne, gdy jest nadwyżka słoneczna.\n• Ładowanie: używa nadwyżki; przełącza między 1 a 3 fazami zależnie od niej.\n• Ogranicz przełączanie między 1 a 3 fazami: każde przełączenie między 1 a 3 fazami może obciążać samochód i ładowarkę, dlatego najlepiej zostawić przełącznik włączony (domyślnie). Wtedy przełączeń jest mniej, ale może zostać wykorzystane trochę mniej energii słonecznej, a niektóre przełączenia nadal mogą występować. Gdy przełącznik jest wyłączony, fazy są wybierane przy każdym obliczeniu według nadwyżki i ładowarka może przełączać fazy wiele razy na godzinę.\n• Ogranicz starty i zatrzymania na słońcu: częste uruchamianie i zatrzymywanie może obciążać samochód i ładowarkę, dlatego najlepiej zostawić przełącznik włączony (domyślnie). Gdy nadwyżka słoneczna spadnie poniżej najniższego stopnia, ładowanie trwa jeszcze przez pewien czas na najniższym stopniu, zanim się zatrzyma. Brakująca energia pochodzi z sieci lub z domowego akumulatora. Po zatrzymaniu nadwyżka musi utrzymać się równie długo, zanim ładowanie ruszy ponownie. Krótki przebłysk słońca nie daje nowego czekania. W najdroższych godzinach dnia nigdy nie kupuje się energii na czekanie, a ręczne ładowanie tylko ze słońca zatrzymuje się od razu. Jeśli automatyzacja ładowania (blueprint) nie ma kroków ustawiających prąd ładowania, czekanie jest tylko przed startem, a nie przed zatrzymaniem. Jeśli używasz własnej automatyzacji dla ładowarki, która potrafi tylko uruchamiać i zatrzymywać ładowanie, wyłącz przełącznik: inaczej podczas czekania ładuje z pełną mocą. Gdy przełącznik jest wyłączony, ładowanie zatrzymuje się i rusza przy każdym obliczeniu zależnie od nadwyżki.\n• Szukaj energii słonecznej wstrzymywanej przez falownik (opcja konfiguracji, domyślnie wyłączona): tylko dla instalacji, która ogranicza eksport (zerowy eksport lub limit eksportu). Ogranicza ona słońce do tego, co zużywa dom, gdy bateria domowa jest pełna, więc nadwyżka pokazuje 0, choć słońce ma zapas. Gdy bateria domowa jest pełna, prognoza pokazuje zapas, a produkcja równa się zużyciu domu, samochód ładuje się przez kilka minut na najniższym stopniu. Jeśli produkcja podąża za obciążeniem (nic nie jest dokupowane), samochód zostaje włączony i co 10 minut próbuje o jeden stopień wyżej; stopień, który dokupuje energię, jest porzucany i nie jest próbowany ponownie przez 15 minut. Jeśli pierwszy test się nie powiedzie, samochód zatrzymuje się, a następny test czeka 10, 20, 40, a potem 60 minut. Nieudane testy mogą dokupić najwyżej 0,5 kWh dziennie (szacunek), a w najdroższych godzinach doby lub bez znanych cen nic się nie testuje. Wymaga prognozy słonecznej, czujnika mocy ładowarki i automatyzacji ładowarki (blueprint), która ustawia prąd ładowania. Jeśli BattMind jest zainstalowany, to on jest nadrzędny: decyduje jego opcja Instalacja ogranicza eksport (wyłączona: nic nie jest testowane, włączona: test działa), a opcja nie jest wtedy wyświetlana w konfiguracji tej integracji.\n• Potrzeba: podąża za nadwyżką względem zużycia domu. Maksymalnie {max_recommended_charge_limit_battery_level} %.\n• Dostępna moc słoneczna: pokazuje moc w watach dostępną w bieżącej godzinie.\n• Plan: oczekiwana nadwyżka tygodnia jest używana przez Przewidujące ładowanie AI, Smart i Optymalne ładowanie tygodniowe, aby auto ładowało jak najwięcej ze słońca. Dlatego także Smart kupuje mniej z sieci w słoneczne dni, bo resztę do maksimum ma dać słońce.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Dodawane do historii automatycznie ~1 min po wpisaniu.",
     "pc_ignore": "Wpisz -1, aby zignorować tę sesję",
     "section_manual_charging": "Ładowanie ręczne",
+    "section_chosen_hours": "Wybierz godzinę",
+    "chosen_hours_none": "Nie wybrano żadnych godzin",
+    "section_quiet_hours": "Ciche godziny",
     "manual_charging_intro": "Dla gości albo gdy po prostu chcesz od razu ładować – bez czekania na plan.",
     "section_forced_charging": "Wymuszone ładowanie",
     "forced_charging_off": "*Wyłącz je ponownie, gdy bateria jest powyżej minimum – wyłącza się też automatycznie przy następnym podłączeniu auta.*",

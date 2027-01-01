@@ -185,7 +185,21 @@
       "last_scheduled": "Sidst planlagt",
       "no_data": "Ingen data",
       "kwh_limit": "Grænsen for kWh pr. opladning: bilen kan højst få {left} kWh, før den kører næste gang. Det er {cut} kWh mindre, end planen ellers ville lade. De billigste timer er valgt.",
-      "kwh_limit_uncounted": "Grænsen for kWh pr. opladning kan ikke holdes lige nu: ladningen kan ikke tælles, fordi laderens kWh-måler ikke kan aflæses, eller laderen ikke viser, at bilen er sat til. Bilen lades som uden en grænse."
+      "kwh_limit_uncounted": "Grænsen for kWh pr. opladning kan ikke holdes lige nu: ladningen kan ikke tælles, fordi laderens kWh-måler ikke kan aflæses, eller laderen ikke viser, at bilen er sat til. Bilen lades som uden en grænse.",
+      "quiet_hours": "Stille timer {start}-{end}: der lades ikke fra nettet",
+      "quiet_hours_used": "Stille timer, der bruges, fordi bilen ellers ikke bliver klar til afgang: {hours}",
+      "hours_short": "Afgang {departure}: der kommer til at mangle {missing} % på grund af timerne uden ladning fra nettet",
+      "chosen_hours": {
+        "planned": "lader fra nettet (dit valg)",
+        "kept_free": "ingen ladning fra nettet (dit valg)",
+        "full": "dit valg om at lade bruges ikke: ladegrænsen er nået",
+        "away": "dit valg om at lade bruges ikke: bilen er ikke hjemme",
+        "unplugged": "dit valg om at lade bruges ikke: bilen er ikke sat til",
+        "kwh_limit": "dit valg om at lade bruges ikke: grænsen for kWh pr. opladning er nået",
+        "no_capacity": "dit valg om at lade bruges ikke: der er ingen effekt tilbage til bilen i timen",
+        "charging_off": "dit valg om at lade bruges ikke: ladeformen er Lad ikke",
+        "guest": "dit valg om at lade bruges ikke: en gæst bruger laderen"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Husbatteri {powerwall_battery_level}% lader ikke, selvom batteriniveauet er <{powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Manuel ladning tilladt {watt}W",
       "manual_charging_solar": "Manuel ladning tilladt, kun sol {watt}W",
       "planned_charging": "Lader op til {emoji}",
+      "chosen_hour": "Lader i en time, du har valgt {watt}W",
+      "chosen_hour_full": "Timen, du har valgt: bilen er fuld",
+      "quiet_hours": "Stille timer: der lades ikke fra nettet",
+      "skipped_hour": "Der lades ikke fra nettet i denne time: dit valg",
       "low_battery_but_expensive": "Lader ikke, pga. for dyr strøm",
       "low_battery": "Lader pga. batteriniveauet <{percentage}%",
       "solar_production_but_expensive": "Sælger solcelleoverskud i en dyr time (salgspris {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Afgang {departure}: mangler ca. {missing} %.",
       "beyond_full": "Afgang {departure}: selv et fuldt batteri er ikke nok.",
       "reason_hours": "Der er ikke ladetimer nok tilbage før afgang.",
+      "reason_quiet_hours": "Årsagen er de stille timer, hvor der ikke lades fra nettet.",
+      "reason_skipped_hours": "Årsagen er de timer, du har valgt at holde fri for ladning fra nettet.",
       "reason_limit": "Behovet er {over} % over ladegrænsen på {limit} %.",
       "action_plan": "Vis ladeplanen",
       "action_limit": "Ret ladegrænsen",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Lad altid (ladeformen)"
     },
+    "chosen_hour": {
+      "description": "En time, du har valgt"
+    },
     "low_battery": {
       "description": "Tvangsladning under dagligt batteriniveau"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Forespørgsler til bilen: wake_up, preheat_start og preheat_stop. Udfør dem med din automation.",
     "cheap_grid_charging": "Lader op til batteriniveauerne for billig / ultra billig strøm i de billige timer, også når ingen andre laderegler er slået til",
     "learn_driving_distance": "Lad planen bruge den lærte kørselsafstand, når den er højere end den indtastede.",
+    "quiet_hours": "Ingen ladning fra nettet i de stille timer",
+    "quiet_hours_start": "Her begynder de stille timer (hele timer)",
+    "quiet_hours_end": "Her slutter de stille timer (hele timer)",
+    "quiet_hours_charge_when_needed": "Brug så få stille timer som muligt, når bilen ellers ikke bliver klar til en afgang",
+    "chosen_hour": "Timen i planen, du vil bestemme over",
+    "chosen_hour_action": "Hvad der skal ske i den valgte time",
+    "apply_chosen_hour": "Giv den valgte time valget, og planlæg igen",
+    "clear_chosen_hours": "Lad planen bestemme over alle timer igen",
     "learn_departure_time": "Lad planen bruge den lærte afgang (tidligere) og hjemkomst (senere), når de afviger fra de indtastede tider.",
     "temperature_efficiency": "Lad planen bruge {distance_kwh} ved den forventede udetemperatur for hver tur, når den er lavere end den lærte.",
     "charging_loss_model": "Ladetabet ved maks. ladeeffekt, målt løbende ud fra laderens kWh-måler og bilens batteriniveau. Modellen og målingerne står i attributterne",
@@ -805,6 +836,8 @@
     "public_charging": "Når en offentlig ladning er afsluttet (ladelågen/kablet blev brugt væk fra hjemmet), slås Offentlig opladning afsluttet til, og du får en notifikation.\n• Indtast det samlede beløb i Omkostning ved offentlig ladning.\n• Ladningen tilføjes automatisk til ladehistorikken ca. 1 min efter indtastning.\n• Indtast -1 for at ignorere ladningen.",
     "forced_charging": "Tvangsladning kan aktiveres manuelt, hvis batteriniveauet falder under det daglige minimumsniveau.\n• Opladning: lader op til det daglige minimumsniveau ({min_daily_battery_level} %).\n• Omkostningskontrol: der lades ikke i de dyreste timer (se attributten expensive_hours).",
     "manual_charging": "Manuel ladning starter ladningen med det samme uden at vente på planen.\n• Tillad manuel ladning nu: lader med maks. strøm fra nettet og solcellerne.\n• Kun på sol: lader kun med solcelleoverskuddet.\nBegge slås automatisk fra, når ladekablet frakobles.",
+    "quiet_hours": "I de stille timer lades der ikke fra nettet. Planen bruger de andre timer, og en ladning, der er i gang, stopper, når de stille timer begynder.\n• Fra og til: de stille timer kan gå hen over midnat. Planen regner i hele timer, så en time, som tidspunkterne kun rører ved, er stille hele timen. Det samme tidspunkt begge steder betyder ingen stille timer. 17:00 til 21:00 er kun et udgangspunkt, typisk aftenens dyre timer: sæt selv de timer, du ønsker.\n• Lad alligevel ved behov (slået til fra start): når bilen ellers ikke bliver klar til en afgang i arbejdsplanen eller en tur, bruges så få stille timer som muligt, de billigste først. Er den slået fra, holdes de stille timer, og du får én besked om, at bilen ikke bliver klar.\n• Lad altid har ingen plan og venter derfor altid, til de stille timer er slut. Det gør ladningen af et batteri under det daglige batteriniveau også.\n• Soloverskud bruges stadig, men kun den effekt, solen dækker alene, uden nettet og husbatteriet.\n• Manuel ladning og en time, du har valgt at lade i, går forud for de stille timer.",
+    "chosen_hours": "Vælg en time i planen og hvad der skal ske i den, og tryk på Brug valget for timen. Planen regnes om med valget.\n• Lad: bilen lader fra nettet uanset prisen. Lastfordelingen, ladegrænserne og grænsen for kWh pr. opladning gælder stadig. Planen regner med de valgte timer, så giver laderen ikke noget i dem, kan bilen have mindre end planlagt.\n• Lad ikke fra nettet: der købes ikke strøm til bilen i timen, heller ikke når en afgang har brug for den. Du får så én besked om, at bilen ikke bliver klar. Soloverskud bruges stadig.\n• Automatisk: fjerner valget, så planen bestemmer.\nEt valg slutter med timen. Kun timer med en kendt pris kan vælges. Fjern alle valgte timer fjerner dem alle på én gang. Handlingen choose_hours kan vælge op til 24 timer på én gang. Manuel ladning går forud for et valg, og et valg bruges ikke, mens en gæst bruger laderen.",
     "cheap_targets": "Opladningsgrænser ved billige strømpriser:\n• Mål ved meget billig strøm ({charge_very_cheap_battery_level} %): når prisen højst er gennemsnittet af den kommende uges billigste kendte priser.\n• Mål ved ekstremt billig strøm ({charge_ultra_cheap_battery_level} %): når prisen er yderligere 25 % lavere.\nGrænserne reguleres efter den forventede solcelleoverproduktion en uge frem.",
     "trip": "Tur-opladningen planlægges automatisk, når betingelserne er opfyldt:\n• Turladning til er over 0 %, eller Tur {distance} forbrug er over 0 {distance}.\n• Elbil Tur afgang og Elbil Tur hjemkomst er sat til et fremtidigt tidspunkt.\nDer lades op til det, turen kræver (ud fra ladeprocenten eller distancen). Opladning mellem {max_recommended_charge_limit_battery_level}-100 % sker i de sidste timer inden afgang og afsluttes lidt før afgang for at skåne batteriet. Når målet ikke kan nås, lades det, der kan nås inden afgang.\nNulstil turladning sletter turen igen; den nulstilles også automatisk 2 timer efter afgang. Efter nulstillingen regner planen stadig bilen som væk indtil hjemkomsten og lader ikke i den tid. Ses bilen hjemme, planlægges der som normalt: det afgøres af bilens lokation, og uden lokation eller uden bilintegration også af, at en bil er sat til laderen. Nulstil turladning glemmer også turen, og det gør en ny afgang før hjemkomsten også, medmindre lokationen viser, at bilen stadig er væk.",
     "solar_charging": "Aktiveres når der er overproduktion fra solcellerne.\n• Opladning: udnytter overskydende solenergi; der skiftes mellem 1 og 3 faser efter overskuddet.\n• Begræns skift mellem 1 og 3 faser: hvert skift mellem 1 og 3 faser kan belaste bilen og laderen, så lad helst kontakten være slået til (standard). Så skiftes der sjældnere, men der kan blive brugt lidt mindre solstrøm, og nogle skift kan stadig forekomme. Når den er slået fra, vælges faserne ved hver beregning ud fra overskuddet, og laderen kan skifte mange gange i timen.\n• Begræns start og stop på sol: mange start og stop kan belaste bilen og laderen, så lad helst kontakten være slået til (standard). Falder soloverskuddet under det laveste trin, lades der videre på det laveste trin en tid, før der stoppes. Strømmen, der mangler, kommer fra nettet eller husbatteriet. Efter et stop skal overskuddet holde lige så længe, før der startes igen. Et kort glimt af sol giver ikke en ny ventetid. Der købes aldrig strøm for at vente i dagens dyreste timer, og manuel opladning kun på sol stopper straks. Har ladeautomationen (blueprintet) ingen trin, der sætter ladestrømmen, ventes der kun før en start, ikke før et stop. Bruger du din egen automation til en ladeboks, der kun kan starte og stoppe, så slå kontakten fra: ellers lades der med fuld effekt, mens der ventes. Slået fra stoppes og startes der ved hver beregning efter overskuddet.\n• Find solstrøm, som inverteren holder tilbage (opsætningsvalg, fra som standard): kun til et anlæg, der begrænser eksporten (nuleksport eller et eksportloft). Det skærer solen ned til det, huset bruger, når hjemmebatteriet er fuldt, så overskuddet viser 0, selv om solen har plads. Med fuldt hjemmebatteri, en prognose der viser plads og en produktion, der svarer til husets forbrug, lader bilen et par minutter på det laveste trin. Følger produktionen med (intet købes), bliver bilen på og prøver ét trin højere efter 10 minutter ad gangen; et trin, der køber strøm, droppes og prøves ikke igen i 15 minutter. Mislykkes den første test, stopper bilen, og næste test venter 10, 20, 40 og derefter 60 minutter. De mislykkede tests må højst købe 0,5 kWh om dagen (et skøn), og der testes ikke i dagens dyreste timer eller uden kendte priser. Det kræver solprognosen, ladeeffekt-sensoren og en ladeautomation (blueprint), der sætter ladestrømmen. Er BattMind installeret, er den master: dens valg Anlægget begrænser eksporten afgør det (slået fra: der testes ikke, slået til: testen kører), og valget vises så ikke i denne integrations opsætning.\n• Behov: tilpasses solcelleoverproduktionen i forhold til husets forbrug. Maks. opladning {max_recommended_charge_limit_battery_level} %.\n• Solcelleproduktion til rådighed: viser den effekt i watt, der er til rådighed i den aktuelle time.\n• Plan: den forventede overproduktion i løbet af ugen bruges af Fremsynet AI-opladning, Smart og Optimal ugeopladning, så bilen lades mest muligt med solenergi. Også Smart køber derfor mindre fra nettet på solrige dage, fordi solen ventes at give resten op til max.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Tilføjes automatisk til historikken ~1 min. efter indtastning.",
     "pc_ignore": "Indtast -1 for at ignorere denne opladning",
     "section_manual_charging": "Manuel ladning",
+    "section_chosen_hours": "Vælg en time",
+    "chosen_hours_none": "Ingen timer er valgt",
+    "section_quiet_hours": "Stille timer",
     "manual_charging_intro": "Til gæster, eller når du bare hurtigt vil have strøm på bilen – uden at vente på planen.",
     "section_forced_charging": "Tvangsladning",
     "forced_charging_off": "*Slå den fra igen, når batteriet er over minimum – den slås også automatisk fra, næste gang bilen tilsluttes.*",

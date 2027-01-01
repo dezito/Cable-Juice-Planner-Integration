@@ -1743,6 +1743,7 @@ def test_expensive_hours_and_cheap_average_remain_hour_based() -> None:
         get_grid_prices=lambda: prices,
         config={"database": {"kwh_avg_prices_db_data_to_save": 15}},
         buy_value=lambda price: price,
+        open_hours=lambda hours: hours,  # no quiet or chosen hours
     )
 
     expensive = Pricing.get_expensive_hours(engine)

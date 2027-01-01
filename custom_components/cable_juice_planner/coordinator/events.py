@@ -9,12 +9,14 @@ from functools import partial
 from typing import Any, Callable
 
 from homeassistant.core import Event, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
     async_track_time_change,
 )
+from homeassistant.util import dt as dt_util
 
 from ..charger_unit import charger_away, charger_guest, current_charger_id
 from ..const import (
@@ -22,12 +24,14 @@ from ..const import (
     CHARGING_METHODS,
     CONF_DEFAULT_CHARGER,
     DEFAULT_CHARGING_METHOD,
+    DOMAIN,
     NUMBER_SETTINGS,
     SIGNAL_CHARGER_LINKS,
     SIGNAL_HELP_VALUES_CHANGED,
     WHAT_IF_SETTING_KEYS,
     normalize_state,
 )
+from ..engine.planner.hour_rules import BLOCKED, CHARGE, HOUR, rules_from
 from ..utils.formatting import format_charging_rule
 from ..utils.helpers import float_or_none
 from .constants import (
@@ -44,6 +48,9 @@ from .constants import (
 
 _LOGGER = logging.getLogger(__name__)
 
+
+# the hours the dashboard offers to choose between
+CHOOSE_HOURS_AHEAD = datetime.timedelta(hours=48)
 
 # a tariff sensor that gave no number when the prices were read (starting up, or just updating) drops the sell prices that need it:
 # they are read again at the next cron runs, this many times before the next full read at minute 2
@@ -414,6 +421,52 @@ class CoordinatorEvents:
         trips = await self.async_run_job("trips_set_together", reset, before)
         plan = await self.async_run_job("recalculate", include_forecast=True)
         return trips.error is None and plan.error is None
+
+    async def async_choose_hours(self, start: datetime.datetime | None, hours: int, choice: str) -> dict[str, Any]:
+        """Charge in, or leave out, hours the user chose (the action choose_hours and the dashboard's buttons; engine/control/
+        hour_choices.py), and plan again at once. Returns the hours that are chosen now, with what the plan makes of them."""
+        if not self.started or self._unloaded:  # the stored choices are not read yet
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="history_not_ready", translation_placeholders={"title": self.title})
+        answer = await self.async_run_job("choose_hours", start, hours, choice)
+        if answer.error is not None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="action_failed", translation_placeholders={"error": str(answer.error)})
+        if answer.value is not None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key=answer.value)
+        asked = dt_util.utcnow()
+        plan = await self.async_run_job("recalculate", include_forecast=True)
+        built = getattr(self.engine, "plan_built_at", None)  # (None until the first plan)
+        if self.engine._charger_hold is not None:
+            failed = False  # a test of the charger's automation: the plan is made when it ends
+        elif plan.error is not None and (built is None or built < asked):
+            failed = True  # (a step that failed after the plan is in the log)
+        else:
+            failed = (self.attributes.get("charger_action") or {}).get("plan_failed") is True
+        if failed:
+            # the choice is kept; until a plan works the fail-safe charges, also in an hour left out
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="hours_plan_failed")
+        return {"choices": list((self.attributes.get("chosen_hour") or {}).get("choices") or [])}
+
+    def grid_charging_blocked(self, moment: datetime.datetime) -> bool:
+        """Whether the user's hours keep this aware moment free of charging from the grid: for what charges without the engine (the
+        trial charge of charger_unit.py), by the same rules as the plan."""
+        return rules_from(self.settings.get, dt_util.get_default_time_zone(), moment, self.engine.hour_choices).at(moment) in BLOCKED
+
+    # what the dashboard's select entities say the button apply_chosen_hour is about (kept in memory only)
+    chosen_hour_start: datetime.datetime | None = None
+    chosen_hour_action = CHARGE
+
+    def hour_options(self) -> dict[str, datetime.datetime]:
+        """{label in local time: hour in UTC} of the hours of the plan that can be chosen, two days ahead. The second of the repeated
+        hours in the autumn has its own label."""
+        now, options = dt_util.utcnow(), {}
+        for hour in sorted(hour for hour in self.engine.known_hours if now < hour + HOUR and hour < now + CHOOSE_HOURS_AHEAD):
+            label = dt_util.as_local(hour).strftime("%d/%m %H:%M")
+            options[f"{label} (2)" if label in options else label] = hour
+        return options
+
+    def chosen_hour(self) -> datetime.datetime | None:
+        """The hour picked in the select chosen_hour; None when none is, or when it is over (never another hour instead)."""
+        return self.chosen_hour_start if self.chosen_hour_start in self.hour_options().values() else None
 
     @callback
     def async_set_setting(self, key: str, value: Any, source: str = "user") -> None:

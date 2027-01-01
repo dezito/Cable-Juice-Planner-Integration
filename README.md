@@ -65,6 +65,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[📅 Optimal weekly charging](docs/rules/weekly.md):** the daily need in the day's cheapest hours, the rest in the week's cheapest
 - **[🧳 Trip](docs/rules/trip.md):** charge to a percentage or a number of km before a departure
 - **[⚡ Maximum kWh per charge](docs/rules/kwh-per-charge.md):** an optional limit on the kWh the charger delivers from plug-in to unplug; the plan takes only what is left and every rule stops when it is reached
+- **[🔕 Quiet hours](docs/rules/quiet-hours.md)** without charging from the grid every day, and **[👆 chosen hours](docs/rules/quiet-hours.md#chosen-hours):** make the car charge in a single hour of the plan, or keep the hour free, and the plan is worked out around it
 - **[🔌 Manual charging](docs/rules/manual-forced.md)** and **[🪫 forced charging below the daily battery level](docs/rules/manual-forced.md#-forced-charging-below-the-daily-battery-level)**
 - **[💸 Cheap and very cheap power](docs/rules/cheap-power.md):** charge higher when the power is cheap
 - **[💯 Full charge every X days](docs/rules/full-charge.md):** for LFP batteries that need a periodic 100 % charge
@@ -217,7 +218,7 @@ See [Multiple cars](docs/load-balancing.md).
 
 Each car gets its own dashboard in the sidebar (default on), e.g. `/cjp-planner` (without prefix) or `/cjp-tesla`, with four views:
 
-- **Overview:** battery level forecast, prices with solar and the charging plan, status, forced charging, plan overview, charging history, trip, manual charging
+- **Overview:** battery level forecast, prices with solar and the charging plan, status, forced charging, plan overview, charging history, trip, manual charging, choosing single hours
 - **Settings:** charging rules; car, learning and forecasts; and test, checks and help, each section with "Read more"
 - **Analysis:** economy, driving and temperature, ready at departure, planned against charged, price forecast, battery capacity and charging loss
 - **What-if:** simulated comparisons that never change the plan, e.g. against the charging methods Smart and Always charge ([details](docs/dashboard-analysis.md#what-if))

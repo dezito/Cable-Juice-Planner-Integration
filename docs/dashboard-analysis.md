@@ -22,6 +22,7 @@ copy with cards of an earlier version gets a repair, see [the dashboard shows er
 | **Battery level** | the forecast battery level with the planned charging hours |
 | **Electricity prices** | the prices with the solar forecast and the charging plan |
 | **Manual / forced charging** | the switches – forced charging only while it is relevant |
+| **Choose an hour** | charge in a single hour of the plan, or keep it free of charging from the grid, and the hours that are chosen ([details](rules/quiet-hours.md#chosen-hours)) |
 | **Status** | the battery level as a gauge: the car's, the [simulated one](cookbook.md#car-integration-that-updates-slowly) while the simulation is on, or without a car integration the virtual one. Under it the charger's action and the charging rule, and the charger's power as a chip. With a car integration, the tiles show the other battery level (the one the plan uses, or the car's own while the gauge shows the simulated one) and the charge limit, and also the charger's status, the kWh cost price, the estimated range, the next departure with the level expected at it and the share of departures that were ready in time. The plan boxes (next charge, next trip, the level at departure and the cheapest three hours of the real prices, none when only forecast prices lie ahead) are under the battery chart |
 | **Trip** | departure, arrival, target and preheating |
 | **Public charging** | only while a charge waits for its price |
@@ -54,6 +55,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |---|---|---|
 | Charging rules | Work plan | [the work plan switch and, per weekday](rules/workplan.md): workday, departure, homecoming, distance and preheating |
 |  | Charging method | the [charging method](how-it-works.md), driving on days off and the typical daily distance |
+|  | Quiet hours | hours of the day [without charging from the grid](rules/quiet-hours.md), and whether a departure may use them |
 |  | Preheating | [how many minutes before departure the preheating starts](rules/workplan.md#preheating) |
 |  | Cheap power | [charge on cheap power, the levels for very and ultra cheap power and the targets in use](rules/cheap-power.md) |
 |  | Solar | [solar surplus charging, the limits on phase changes and on start and stop, the surplus now](rules/solar.md) |

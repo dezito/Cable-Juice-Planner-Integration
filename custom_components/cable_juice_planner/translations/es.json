@@ -1739,6 +1739,13 @@
         "on": "Encendido",
         "off": "Apagado"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Cargar",
+        "no_charge": "No cargar de la red",
+        "automatic": "Automático"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Aprender la distancia de conducción"
+      },
+      "quiet_hours": {
+        "name": "Horas de silencio"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Cargar igualmente si hace falta"
       },
       "learn_departure_time": {
         "name": "Aprender salida y regreso a casa"
@@ -1983,6 +1996,17 @@
           "off": "No cargar"
         }
       },
+      "chosen_hour": {
+        "name": "Hora elegida"
+      },
+      "chosen_hour_action": {
+        "name": "Elección para la hora",
+        "state": {
+          "charge": "Cargar",
+          "no_charge": "No cargar de la red",
+          "automatic": "Automático"
+        }
+      },
       "forecast_type": {
         "name": "Seleccionar tipo de previsión"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Llegada del domingo"
+      },
+      "quiet_hours_start": {
+        "name": "Horas de silencio desde"
+      },
+      "quiet_hours_end": {
+        "name": "Horas de silencio hasta"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Forzar planificación"
+      },
+      "apply_chosen_hour": {
+        "name": "Aplicar la elección a la hora"
+      },
+      "clear_chosen_hours": {
+        "name": "Quitar todas las horas elegidas"
       },
       "trip_reset": {
         "name": "Restablecer carga del viaje"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Elegir horas de carga",
+      "description": "Carga de la red en horas del plan, o las deja libres de ella, sea cual sea el precio. El plan se vuelve a calcular con la elección, que termina con su hora. Responde con las horas elegidas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instancia",
+          "description": "Solo hace falta con más de un coche."
+        },
+        "start": {
+          "name": "Inicio",
+          "description": "La primera hora en hora local (los minutos se ignoran). Omítela con Automático para quitar todas las elecciones."
+        },
+        "hours": {
+          "name": "Horas",
+          "description": "El número de horas seguidas."
+        },
+        "choice": {
+          "name": "Elección",
+          "description": "Cargar, no cargar de la red o automático (quita la elección)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Añadir sesión de carga pública",
       "description": "Añade manualmente una sesión de carga pública al historial de carga. No se puede deshacer. Usa al menos el nivel de batería de inicio y de fin, el nivel de batería añadido o los kWh añadidos. Prueba primero sin Añadir al historial.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Elige la instancia de Cable Juice Planner (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "No se han podido elegir las horas. Indica un inicio, de 1 a 24 horas y una elección"
+    },
+    "hours_not_in_plan": {
+      "message": "Solo se pueden elegir horas que no han terminado y para las que el plan tiene un precio"
+    },
+    "hours_charging_off": {
+      "message": "El método de carga es No cargar. Elige antes otro método de carga"
+    },
+    "hours_not_picked": {
+      "message": "Elige antes una hora"
+    },
+    "hours_plan_failed": {
+      "message": "La elección se ha guardado, pero no se pudo calcular el plan. El registro de Home Assistant indica el motivo"
     },
     "guest_not_possible": {
       "message": "El coche de un invitado no se puede cargar aquí ahora: necesita un coche que se eligió antes en este cargador, que ha empezado y no está enchufado en otro cargador, y tiene que haber algo enchufado"
