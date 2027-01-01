@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Bruikbare accucapaciteit",
           "last_charging_hour_before_departure_buffer": "Laden klaar voor vertrek",
-          "max_kwh_per_charge": "Maximaal aantal kWh per laadbeurt"
+          "max_kwh_per_charge": "Maximaal aantal kWh per laadbeurt",
+          "fewer_starts_max_cost": "Minder laadblokken: hoogstens zoveel extra kosten per laadbeurt",
+          "company_car_rate": "Zakelijke auto: terugbetaling per kWh"
         },
         "data_description": {
           "battery_size": "Bruikbare accucapaciteit; controleer via OBD2",
           "last_charging_hour_before_departure_buffer": "Uren voor vertrek waarbinnen het laden klaar moet zijn. Als er energie ontbreekt, wordt extra laden gepland.",
-          "max_kwh_per_charge": "Zoveel kWh mag de lader hoogstens leveren, van het aansluiten tot het loskoppelen van de auto. 0 = geen limiet. Het plan kiest de goedkoopste uren binnen wat er nog over is. Als de limiet is bereikt, stopt al het laden, ook handmatig laden en laden op zonne-energie. Het laadverlies telt mee, en de lader kan iets meer dan de limiet leveren voordat hij stopt."
+          "max_kwh_per_charge": "Zoveel kWh mag de lader hoogstens leveren, van het aansluiten tot het loskoppelen van de auto. 0 = geen limiet. Het plan kiest de goedkoopste uren binnen wat er nog over is. Als de limiet is bereikt, stopt al het laden, ook handmatig laden en laden op zonne-energie. Het laadverlies telt mee, en de lader kan iets meer dan de limiet leveren voordat hij stopt.",
+          "fewer_starts_max_cost": "Met kwartierprijzen laadt het plan vaak in meerdere korte blokken. Met een bedrag hier bundelt het het laden in minder, langere blokken, wat de lader en de auto veel starts bespaart, zolang het plan hoogstens zoveel meer kost tot de auto naar verwachting weer rijdt. De rekening kan hoger uitvallen als het plan tussentijds verandert en een begonnen blok wordt afgemaakt. 0 = uit: altijd de goedkoopste perioden. De auto krijgt wat hij nodig heeft voordat hij rijdt.",
+          "company_car_rate": "Voor een zakelijke auto waarvan je het thuisladen terugbetaald krijgt: het bedrag per kWh in je eigen valuta. Leeg = uit. Je krijgt een maandrapport met elke laadbeurt thuis, de werkelijke kosten en de terugbetaling, op het dashboard en als CSV-bestand. Een nieuw bedrag geldt voor de hele huidige maand. Maanden die voorbij zijn, houden hun eigen bedrag."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Meldingen",
           "menu_advanced": "Geavanceerd en databases",
           "backup": "Back-up (exporteren / importeren)",
-          "history": "Laadgeschiedenis als CSV (export / import)"
+          "history": "Laadgeschiedenis als CSV (export / import)",
+          "company_car": "Rapport zakelijke auto (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Bruikbare accucapaciteit",
           "last_charging_hour_before_departure_buffer": "Laden klaar voor vertrek",
-          "max_kwh_per_charge": "Maximaal aantal kWh per laadbeurt"
+          "max_kwh_per_charge": "Maximaal aantal kWh per laadbeurt",
+          "fewer_starts_max_cost": "Minder laadblokken: hoogstens zoveel extra kosten per laadbeurt",
+          "company_car_rate": "Zakelijke auto: terugbetaling per kWh"
         },
         "data_description": {
           "battery_size": "Bruikbare accucapaciteit; controleer via OBD2",
           "last_charging_hour_before_departure_buffer": "Uren voor vertrek waarbinnen het laden klaar moet zijn. Als er energie ontbreekt, wordt extra laden gepland.",
-          "max_kwh_per_charge": "Zoveel kWh mag de lader hoogstens leveren, van het aansluiten tot het loskoppelen van de auto. 0 = geen limiet. Het plan kiest de goedkoopste uren binnen wat er nog over is. Als de limiet is bereikt, stopt al het laden, ook handmatig laden en laden op zonne-energie. Het laadverlies telt mee, en de lader kan iets meer dan de limiet leveren voordat hij stopt."
+          "max_kwh_per_charge": "Zoveel kWh mag de lader hoogstens leveren, van het aansluiten tot het loskoppelen van de auto. 0 = geen limiet. Het plan kiest de goedkoopste uren binnen wat er nog over is. Als de limiet is bereikt, stopt al het laden, ook handmatig laden en laden op zonne-energie. Het laadverlies telt mee, en de lader kan iets meer dan de limiet leveren voordat hij stopt.",
+          "fewer_starts_max_cost": "Met kwartierprijzen laadt het plan vaak in meerdere korte blokken. Met een bedrag hier bundelt het het laden in minder, langere blokken, wat de lader en de auto veel starts bespaart, zolang het plan hoogstens zoveel meer kost tot de auto naar verwachting weer rijdt. De rekening kan hoger uitvallen als het plan tussentijds verandert en een begonnen blok wordt afgemaakt. 0 = uit: altijd de goedkoopste perioden. De auto krijgt wat hij nodig heeft voordat hij rijdt.",
+          "company_car_rate": "Voor een zakelijke auto waarvan je het thuisladen terugbetaald krijgt: het bedrag per kWh in je eigen valuta. Leeg = uit. Je krijgt een maandrapport met elke laadbeurt thuis, de werkelijke kosten en de terugbetaling, op het dashboard en als CSV-bestand. Een nieuw bedrag geldt voor de hele huidige maand. Maanden die voorbij zijn, houden hun eigen bedrag."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "De laadbeurten importeren?",
         "description": "{result}\n\nVoordat de laadbeurten worden toegevoegd, wordt een back-up opgeslagen."
+      },
+      "company_car": {
+        "title": "Rapport zakelijke auto",
+        "description": "Schrijft de laadbeurten thuis in de gekozen maand naar een bestand in **{folder}** dat je in een spreadsheet kunt openen, met energie, kosten, terugbetaling en verschil.",
+        "data": {
+          "month": "Maand",
+          "rate": "Terugbetaling per kWh"
+        },
+        "data_description": {
+          "month": "Een laadbeurt hoort bij de maand waarin die begon.",
+          "rate": "Laat leeg om het bedrag te gebruiken dat voor de maand is bewaard. Vul het alleen in voor een maand die voorbij is en een ander of geen bedrag had: het wordt dan voor die maand bewaard."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Geschiedenis exporteren (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Rapport zakelijke auto exporteren (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Laadverlies herberekenen"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Laadgeschiedenis"
+      },
+      "company_car_report": {
+        "name": "Terugbetaling zakelijke auto"
       },
       "this_charge": {
         "name": "Deze laadbeurt tot nu toe"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Rapport zakelijke auto exporteren",
+      "description": "Slaat het maandrapport van een zakelijke auto op als CSV-bestand voor een spreadsheet (cable_juice_planner_history) en toont er een melding over. Werkt ook als de instelling leeg is, voor een maand die voorbij is en met het bedrag opgegeven.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Exemplaar",
+          "description": "De auto waarvoor het rapport is."
+        },
+        "month": {
+          "name": "Maand",
+          "description": "De maand als jaar-maand, bijv. 2026-12 (standaard: vorige maand)."
+        },
+        "rate": {
+          "name": "Terugbetaling per kWh",
+          "description": "Alleen voor een maand die voorbij is: het bedrag per kWh waarmee die is terugbetaald. Het wordt voor die maand bewaard."
+        }
+      }
+    },
     "import_history": {
       "name": "Geschiedenis importeren",
       "description": "Voegt oudere laadbeurten uit een CSV-bestand in cable_juice_planner_history toe aan de laadgeschiedenis. Het bestand wordt alleen gecontroleerd totdat proefdraaien wordt uitgezet, en niets wat al in de geschiedenis staat, wordt gewijzigd.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "Er zijn geen afgeronde laadbeurten in de laadgeschiedenis van {title}, dus er is geen bestand geschreven"
+    },
+    "company_car_month": {
+      "message": "Voor \"{month}\" kan geen rapport worden gemaakt. Schrijf de maand als jaar-maand, bijv. 2026-12, en geen maand in de toekomst"
+    },
+    "company_car_rate": {
+      "message": "De terugbetaling per kWh moet hoger zijn dan 0 en kan alleen worden opgegeven voor een maand die voorbij is. De huidige maand gebruikt die uit de instellingen"
+    },
+    "company_car_off": {
+      "message": "{title} heeft geen terugbetaling per kWh, dus er is geen rapport van de zakelijke auto. Vul die in bij de instellingen van de elektrische auto"
+    },
+    "company_car_empty": {
+      "message": "Er zijn geen afgeronde laadbeurten thuis in {month} voor {title}, dus er is geen bestand geschreven"
     },
     "history_write_failed": {
       "message": "Het bestand kon niet naar {folder} worden geschreven: {error}"

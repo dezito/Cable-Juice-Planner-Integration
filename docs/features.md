@@ -38,6 +38,8 @@
     recommended charging limit** (e.g. 90 %) is only charged in the week's cheapest hours (the cheapest 30 %), and
     only if the next 24 hours aren't clearly cheaper.
 - **[🧳 Trip](rules/trip.md):** charge to a percentage or to a number of km before a departure, optionally with preheating
+- **[🔗 Fewer charging blocks](rules/fewer-blocks.md)** (off by default): collects the charging in fewer, longer blocks;
+  you set how much more the plan may cost per charge
 - **[🔕 Quiet hours](rules/quiet-hours.md)** (off by default): nothing is charged from the grid between two times of day. A departure
   that would be missed may use as few of them as it takes, the cheapest first (a switch, on by default)
 - **[👆 Chosen hours](rules/quiet-hours.md#chosen-hours):** charge in a single hour of the plan whatever the price, or keep it free of
@@ -149,6 +151,7 @@
 - **kWh charged by solar**
 - **Very detailed charging history**, which can be [exported to a spreadsheet, and older charges imported from another system](history-csv.md)
   - each charge: time, charging reason, percentage, kWh, price and price/kWh
+  - for a company car, [a monthly report](company-car.md) of the charges at home with the reimbursement per kWh
   - the charge going on: kWh, cost, average price, solar share and expected end [so far](how-it-works.md#this-charge-so-far)
   - per month: km, kWh, share from solar, price and price/kWh
   - split between day and night

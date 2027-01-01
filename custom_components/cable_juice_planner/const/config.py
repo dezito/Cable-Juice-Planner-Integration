@@ -86,6 +86,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "last_charging_hour_before_departure_buffer": 2,
         # at most this many kWh from the charger's kWh meter from plug-in to unplug; 0 = no limit (engine/control/connection_kwh.py)
         "max_kwh_per_charge": 0.0,
+        # the most fewer, longer charging blocks may cost extra per charge, in the user's own currency (never scaled; 0 = off,
+        # engine/planner/blocks.py)
+        "fewer_starts_max_cost": 0.0,
+        # a company car whose charging at home is reimbursed, per kWh in the user's own currency (never scaled); 0: off (engine/history/company_car.py)
+        "company_car_rate": 0.0,
     },
     "forecast": {
         "entity_ids": {
@@ -246,6 +251,8 @@ OPTION_PATHS: dict[str, str] = {
     "battery_size": "ev_car.battery_size",
     "last_charging_hour_before_departure_buffer": "ev_car.last_charging_hour_before_departure_buffer",
     "max_kwh_per_charge": "ev_car.max_kwh_per_charge",
+    "fewer_starts_max_cost": "ev_car.fewer_starts_max_cost",
+    "company_car_rate": "ev_car.company_car_rate",
     # home
     "power_consumption_entity_id": "home.entity_ids.power_consumption_entity_id",
     "power_consumption_entity_id_include_powerwall_charging": "home.power_consumption_entity_id_include_powerwall_charging",
@@ -367,7 +374,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "reread_at_plugin",
         "climate_entity_id",
     ],
-    "ev_specs": ["battery_size", "last_charging_hour_before_departure_buffer", "max_kwh_per_charge"],
+    "ev_specs": ["battery_size", "last_charging_hour_before_departure_buffer", "max_kwh_per_charge", "fewer_starts_max_cost", "company_car_rate"],
     "home": [
         "power_consumption_entity_id",
         "ignore_consumption_from_entity_ids",
@@ -462,6 +469,8 @@ OPTIONS_MENU: dict[str, list[str]] = {
     "advanced": ["advanced", "database"],
 }
 
+# Option keys holding a number that can be left empty: empty is off (0)
+EMPTY_IS_OFF_KEYS = {"company_car_rate"}
 # Option keys holding a list of entity ids / services
 LIST_OPTION_KEYS = {"ignore_consumption_from_entity_ids", "notify_list"}
 # Option keys holding a single entity id ("" when not configured)
@@ -564,6 +573,12 @@ def is_ev_configured(config: dict) -> bool:
 def is_public_charging_configured(config: dict) -> bool:
     """Public charging is only detected with the car's location (the charger can't tell home from away)."""
     return is_ev_configured(config) and bool(config["ev_car"]["entity_ids"]["location_entity_id"].strip())
+
+
+def is_company_car(config: dict) -> bool:
+    """A rate per kWh is set for the charging at home (engine/history/company_car.py)."""
+    rate = config["ev_car"].get("company_car_rate")
+    return isinstance(rate, (int, float)) and rate > 0
 
 
 def hidden_settings(config: dict) -> tuple[str, ...]:

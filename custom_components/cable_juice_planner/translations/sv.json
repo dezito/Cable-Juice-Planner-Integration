@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Användbar batterikapacitet",
           "last_charging_hour_before_departure_buffer": "Laddning klar före avresa",
-          "max_kwh_per_charge": "Högsta antal kWh per laddning"
+          "max_kwh_per_charge": "Högsta antal kWh per laddning",
+          "fewer_starts_max_cost": "Färre laddblock: högsta extra kostnad per laddning",
+          "company_car_rate": "Tjänstebil: ersättning per kWh"
         },
         "data_description": {
           "battery_size": "Faktisk användbar batterikapacitet; verifiera via OBD2 för precision",
           "last_charging_hour_before_departure_buffer": "Timmar före avresa när laddningen måste vara klar. Om energi saknas schemaläggs ytterligare laddning.",
-          "max_kwh_per_charge": "Så många kWh får laddaren leverera som mest, från det att bilen ansluts tills den kopplas från. 0 = ingen gräns. Planen väljer de billigaste timmarna inom det som är kvar. När gränsen är nådd stoppas all laddning, även manuell laddning och solladdning. Laddningsförlusten räknas med, och laddaren kan hinna leverera lite mer än gränsen innan den stoppar."
+          "max_kwh_per_charge": "Så många kWh får laddaren leverera som mest, från det att bilen ansluts tills den kopplas från. 0 = ingen gräns. Planen väljer de billigaste timmarna inom det som är kvar. När gränsen är nådd stoppas all laddning, även manuell laddning och solladdning. Laddningsförlusten räknas med, och laddaren kan hinna leverera lite mer än gränsen innan den stoppar.",
+          "fewer_starts_max_cost": "Med kvartspriser laddar planen ofta i flera korta block. Med ett belopp här samlar den laddningen i färre, längre block, vilket sparar laddaren och bilen många starter, så länge planen kostar högst så mycket mer tills bilen väntas köra nästa gång. Räkningen kan bli högre när planen ändras under tiden och ett påbörjat block laddas klart. 0 = av: alltid de billigaste perioderna. Bilen får det den behöver innan den kör.",
+          "company_car_rate": "För en tjänstebil när du får betalt för laddningen hemma: beloppet per kWh i din egen valuta. Tomt = av. Du får en månadsrapport med varje laddning hemma, den verkliga kostnaden och ersättningen, på instrumentpanelen och som CSV-fil. Ett nytt belopp gäller för hela den pågående månaden. Månader som är slut behåller det de hade."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Notifieringar",
           "menu_advanced": "Avancerat och databaser",
           "backup": "Säkerhetskopia (exportera / importera)",
-          "history": "Laddningshistorik som CSV (export / import)"
+          "history": "Laddningshistorik som CSV (export / import)",
+          "company_car": "Tjänstebilsrapport (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Användbar batterikapacitet",
           "last_charging_hour_before_departure_buffer": "Laddning klar före avresa",
-          "max_kwh_per_charge": "Högsta antal kWh per laddning"
+          "max_kwh_per_charge": "Högsta antal kWh per laddning",
+          "fewer_starts_max_cost": "Färre laddblock: högsta extra kostnad per laddning",
+          "company_car_rate": "Tjänstebil: ersättning per kWh"
         },
         "data_description": {
           "battery_size": "Faktisk användbar batterikapacitet; verifiera via OBD2 för precision",
           "last_charging_hour_before_departure_buffer": "Timmar före avresa när laddningen måste vara klar. Om energi saknas schemaläggs ytterligare laddning.",
-          "max_kwh_per_charge": "Så många kWh får laddaren leverera som mest, från det att bilen ansluts tills den kopplas från. 0 = ingen gräns. Planen väljer de billigaste timmarna inom det som är kvar. När gränsen är nådd stoppas all laddning, även manuell laddning och solladdning. Laddningsförlusten räknas med, och laddaren kan hinna leverera lite mer än gränsen innan den stoppar."
+          "max_kwh_per_charge": "Så många kWh får laddaren leverera som mest, från det att bilen ansluts tills den kopplas från. 0 = ingen gräns. Planen väljer de billigaste timmarna inom det som är kvar. När gränsen är nådd stoppas all laddning, även manuell laddning och solladdning. Laddningsförlusten räknas med, och laddaren kan hinna leverera lite mer än gränsen innan den stoppar.",
+          "fewer_starts_max_cost": "Med kvartspriser laddar planen ofta i flera korta block. Med ett belopp här samlar den laddningen i färre, längre block, vilket sparar laddaren och bilen många starter, så länge planen kostar högst så mycket mer tills bilen väntas köra nästa gång. Räkningen kan bli högre när planen ändras under tiden och ett påbörjat block laddas klart. 0 = av: alltid de billigaste perioderna. Bilen får det den behöver innan den kör.",
+          "company_car_rate": "För en tjänstebil när du får betalt för laddningen hemma: beloppet per kWh i din egen valuta. Tomt = av. Du får en månadsrapport med varje laddning hemma, den verkliga kostnaden och ersättningen, på instrumentpanelen och som CSV-fil. Ett nytt belopp gäller för hela den pågående månaden. Månader som är slut behåller det de hade."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Importera laddningarna?",
         "description": "{result}\n\nEn säkerhetskopia sparas innan laddningarna läggs till."
+      },
+      "company_car": {
+        "title": "Tjänstebilsrapport",
+        "description": "Skriver laddningarna hemma i den valda månaden till en fil i **{folder}** som kan öppnas i ett kalkylprogram, med energi, kostnad, ersättning och skillnad.",
+        "data": {
+          "month": "Månad",
+          "rate": "Ersättning per kWh"
+        },
+        "data_description": {
+          "month": "En laddning hör till den månad den startade i.",
+          "rate": "Lämna tomt för att använda beloppet som är sparat för månaden. Fyll bara i för en månad som är slut och som hade ett annat belopp eller inget: då sparas det för den månaden."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Exportera historik (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Exportera tjänstebilsrapport (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Räkna om laddningsförlust"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Laddningshistorik"
+      },
+      "company_car_report": {
+        "name": "Ersättning för tjänstebil"
       },
       "this_charge": {
         "name": "Den här laddningen hittills"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Exportera tjänstebilsrapport",
+      "description": "Sparar månadsrapporten för en tjänstebil som en CSV-fil för ett kalkylprogram (cable_juice_planner_history) och visar en avisering med den. Fungerar också när inställningen är tom, för en månad som är slut och med beloppet angivet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instans",
+          "description": "Bilen som rapporten gäller."
+        },
+        "month": {
+          "name": "Månad",
+          "description": "Månaden som år-månad, t.ex. 2026-12 (standard: förra månaden)."
+        },
+        "rate": {
+          "name": "Ersättning per kWh",
+          "description": "Bara för en månad som är slut: beloppet per kWh som den ersattes med. Det sparas för den månaden."
+        }
+      }
+    },
     "import_history": {
       "name": "Importera historik",
       "description": "Lägger till äldre laddningar från en CSV-fil i cable_juice_planner_history i laddningshistoriken. Filen kontrolleras bara tills provkörningen stängs av, och inget som redan finns i historiken ändras.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "Det finns inga avslutade laddningar i laddningshistoriken för {title}, så ingen fil skrevs"
+    },
+    "company_car_month": {
+      "message": "Det går inte att göra en rapport för \"{month}\". Skriv månaden som år-månad, t.ex. 2026-12, och inte en månad i framtiden"
+    },
+    "company_car_rate": {
+      "message": "Ersättningen per kWh måste vara över 0, och den kan bara anges för en månad som är slut. Den pågående månaden använder den i inställningarna"
+    },
+    "company_car_off": {
+      "message": "{title} har ingen ersättning per kWh, så det finns ingen tjänstebilsrapport. Ange den i inställningarna för elbilen"
+    },
+    "company_car_empty": {
+      "message": "Det finns inga avslutade laddningar hemma i {month} för {title}, så ingen fil skrevs"
     },
     "history_write_failed": {
       "message": "Filen kunde inte skrivas till {folder}: {error}"

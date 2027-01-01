@@ -22,6 +22,7 @@ affect the plan).
 
 The results include `sensor.cjp_current_charging_rule`, `_overview`, `_charging_history`,
 `_this_charge` (the charge [so far](how-it-works.md#this-charge-so-far)),
+`_company_car_report` (only with a [reimbursement per kWh](company-car.md)),
 `_emoji_description`, `_kwh_cost_price`, `_drive_efficiency`, `_km_per_kwh`, `_estimated_range`,
 `_kwh_charged_by_solar`, `_last_full_charge` (set by the integration when the battery was
 full), `_charging_loss_model`, `_economy`, `_what_if`, `_what_if_settings`, `_what_if_no_solar` and `_what_if_solar` (the What-if results) and `_analysis`. Large attributes (markdown, plans, measurements)
@@ -40,10 +41,11 @@ are not stored in the recorder database.
 | `cable_juice_planner.import_data` | Replace data and settings with a backup |
 | `cable_juice_planner.export_history` | Save the charging history as a CSV file for a spreadsheet (see [The charging history as CSV](history-csv.md)) |
 | `cable_juice_planner.import_history` | Add older charges to the history from a CSV file. It only checks the file until `dry_run` is turned off, and its `file_hash` makes the import stop if the file was changed after the check |
+| `cable_juice_planner.export_company_car_report` | Save the monthly report of a [company car](company-car.md) as a CSV file, by default for last month |
 
-All services optionally take `config_entry_id` so they only affect one car (`import_data` and `import_history` require it).
+All services optionally take `config_entry_id` so they only affect one car (`import_data`, `import_history` and `export_company_car_report` require it).
 
-`debug_info`, `export_debug`, `export_data`, `import_data`, `export_history` and `import_history` require an administrator, and so do the
-buttons for export data, export debug info, export history and reset dashboard. Automations can run them. The download link in the notification
+`debug_info`, `export_debug`, `export_data`, `import_data`, `export_history`, `import_history` and `export_company_car_report` require an administrator, and so do the
+buttons for export data, export debug info, export history, export company car report and reset dashboard. Automations can run them. The download link in the notification
 of a debug file works for any logged in user who opens it (the file is anonymised). A history file is not anonymised: only an administrator
 can download it, or whoever has the link of the notification, which works for 24 hours.

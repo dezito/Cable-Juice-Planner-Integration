@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Nutzbare Akkukapazität",
           "last_charging_hour_before_departure_buffer": "Laden fertig vor Abfahrt",
-          "max_kwh_per_charge": "Maximale kWh pro Ladevorgang"
+          "max_kwh_per_charge": "Maximale kWh pro Ladevorgang",
+          "fewer_starts_max_cost": "Weniger Ladeblöcke: höchstens so viel Mehrkosten pro Ladevorgang",
+          "company_car_rate": "Dienstwagen: Erstattung pro kWh"
         },
         "data_description": {
           "battery_size": "Nutzbare Akkukapazität; per OBD2 verifizieren",
           "last_charging_hour_before_departure_buffer": "Stunden vor der Abfahrt, zu denen das Laden abgeschlossen sein muss. Fehlt Energie, wird zusätzliche Ladung geplant.",
-          "max_kwh_per_charge": "So viele kWh darf die Ladestation höchstens abgeben, vom Anstecken bis zum Abstecken des Autos. 0 = kein Limit. Der Plan wählt die günstigsten Stunden innerhalb dessen, was noch übrig ist. Ist das Limit erreicht, stoppt jedes Laden, auch manuelles Laden und Solarladen. Der Ladeverlust zählt mit, und die Ladestation kann etwas mehr als das Limit abgeben, bevor sie stoppt."
+          "max_kwh_per_charge": "So viele kWh darf die Ladestation höchstens abgeben, vom Anstecken bis zum Abstecken des Autos. 0 = kein Limit. Der Plan wählt die günstigsten Stunden innerhalb dessen, was noch übrig ist. Ist das Limit erreicht, stoppt jedes Laden, auch manuelles Laden und Solarladen. Der Ladeverlust zählt mit, und die Ladestation kann etwas mehr als das Limit abgeben, bevor sie stoppt.",
+          "fewer_starts_max_cost": "Bei Viertelstundenpreisen lädt der Plan oft in mehreren kurzen Blöcken. Mit einem Betrag hier fasst er das Laden in weniger, längere Blöcke zusammen und erspart der Ladestation und dem Auto viele Starts, solange der Plan bis zur nächsten erwarteten Fahrt höchstens so viel mehr kostet. Die Rechnung kann höher ausfallen, wenn sich der Plan zwischendurch ändert und ein begonnener Block zu Ende geladen wird. 0 = aus: immer die günstigsten Zeiträume. Das Auto bekommt vor der Fahrt, was es braucht.",
+          "company_car_rate": "Für einen Dienstwagen, wenn dir das Laden zu Hause erstattet wird: der Betrag pro kWh in deiner eigenen Währung. Leer = aus. Du bekommst einen Monatsbericht mit jedem Ladevorgang zu Hause, den tatsächlichen Kosten und der Erstattung, auf dem Dashboard und als CSV-Datei. Ein neuer Betrag gilt für den ganzen laufenden Monat. Abgeschlossene Monate behalten ihren Betrag."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Benachrichtigungen",
           "menu_advanced": "Erweitert und Datenbanken",
           "backup": "Backup (Export / Import)",
-          "history": "Ladehistorie als CSV (Export / Import)"
+          "history": "Ladehistorie als CSV (Export / Import)",
+          "company_car": "Dienstwagenbericht (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Nutzbare Akkukapazität",
           "last_charging_hour_before_departure_buffer": "Laden fertig vor Abfahrt",
-          "max_kwh_per_charge": "Maximale kWh pro Ladevorgang"
+          "max_kwh_per_charge": "Maximale kWh pro Ladevorgang",
+          "fewer_starts_max_cost": "Weniger Ladeblöcke: höchstens so viel Mehrkosten pro Ladevorgang",
+          "company_car_rate": "Dienstwagen: Erstattung pro kWh"
         },
         "data_description": {
           "battery_size": "Nutzbare Akkukapazität; per OBD2 verifizieren",
           "last_charging_hour_before_departure_buffer": "Stunden vor der Abfahrt, zu denen das Laden abgeschlossen sein muss. Fehlt Energie, wird zusätzliche Ladung geplant.",
-          "max_kwh_per_charge": "So viele kWh darf die Ladestation höchstens abgeben, vom Anstecken bis zum Abstecken des Autos. 0 = kein Limit. Der Plan wählt die günstigsten Stunden innerhalb dessen, was noch übrig ist. Ist das Limit erreicht, stoppt jedes Laden, auch manuelles Laden und Solarladen. Der Ladeverlust zählt mit, und die Ladestation kann etwas mehr als das Limit abgeben, bevor sie stoppt."
+          "max_kwh_per_charge": "So viele kWh darf die Ladestation höchstens abgeben, vom Anstecken bis zum Abstecken des Autos. 0 = kein Limit. Der Plan wählt die günstigsten Stunden innerhalb dessen, was noch übrig ist. Ist das Limit erreicht, stoppt jedes Laden, auch manuelles Laden und Solarladen. Der Ladeverlust zählt mit, und die Ladestation kann etwas mehr als das Limit abgeben, bevor sie stoppt.",
+          "fewer_starts_max_cost": "Bei Viertelstundenpreisen lädt der Plan oft in mehreren kurzen Blöcken. Mit einem Betrag hier fasst er das Laden in weniger, längere Blöcke zusammen und erspart der Ladestation und dem Auto viele Starts, solange der Plan bis zur nächsten erwarteten Fahrt höchstens so viel mehr kostet. Die Rechnung kann höher ausfallen, wenn sich der Plan zwischendurch ändert und ein begonnener Block zu Ende geladen wird. 0 = aus: immer die günstigsten Zeiträume. Das Auto bekommt vor der Fahrt, was es braucht.",
+          "company_car_rate": "Für einen Dienstwagen, wenn dir das Laden zu Hause erstattet wird: der Betrag pro kWh in deiner eigenen Währung. Leer = aus. Du bekommst einen Monatsbericht mit jedem Ladevorgang zu Hause, den tatsächlichen Kosten und der Erstattung, auf dem Dashboard und als CSV-Datei. Ein neuer Betrag gilt für den ganzen laufenden Monat. Abgeschlossene Monate behalten ihren Betrag."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Ladevorgänge importieren?",
         "description": "{result}\n\nBevor die Ladevorgänge hinzugefügt werden, wird ein Backup gespeichert."
+      },
+      "company_car": {
+        "title": "Dienstwagenbericht",
+        "description": "Schreibt die Ladevorgänge zu Hause im gewählten Monat in eine Datei in **{folder}**, die sich in einer Tabellenkalkulation öffnen lässt, mit Energie, Kosten, Erstattung und Differenz.",
+        "data": {
+          "month": "Monat",
+          "rate": "Erstattung pro kWh"
+        },
+        "data_description": {
+          "month": "Ein Ladevorgang gehört zu dem Monat, in dem er begonnen hat.",
+          "rate": "Leer lassen, um den für den Monat gespeicherten Betrag zu verwenden. Nur für einen abgeschlossenen Monat ausfüllen, der einen anderen oder keinen Betrag hatte: Er wird dann für diesen Monat gespeichert."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Historie exportieren (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Dienstwagenbericht exportieren (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Ladeverlust neu berechnen"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Lade­historie"
+      },
+      "company_car_report": {
+        "name": "Erstattung für Dienstwagen"
       },
       "this_charge": {
         "name": "Dieser Ladevorgang bisher"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Dienstwagenbericht exportieren",
+      "description": "Speichert den Monatsbericht eines Dienstwagens als CSV-Datei für eine Tabellenkalkulation (cable_juice_planner_history) und zeigt eine Benachrichtigung dazu. Funktioniert auch bei leerer Einstellung, für einen abgeschlossenen Monat und mit angegebenem Betrag.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanz",
+          "description": "Das Auto, für das der Bericht ist."
+        },
+        "month": {
+          "name": "Monat",
+          "description": "Der Monat als Jahr-Monat, z. B. 2026-12 (Standard: letzter Monat)."
+        },
+        "rate": {
+          "name": "Erstattung pro kWh",
+          "description": "Nur für einen abgeschlossenen Monat: der Betrag pro kWh, mit dem er erstattet wurde. Er wird für diesen Monat gespeichert."
+        }
+      }
+    },
     "import_history": {
       "name": "Historie importieren",
       "description": "Fügt ältere Ladevorgänge aus einer CSV-Datei in cable_juice_planner_history zur Ladehistorie hinzu. Die Datei wird nur geprüft, bis der Probelauf ausgeschaltet wird, und nichts, was schon in der Historie steht, wird geändert.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "In der Ladehistorie von {title} gibt es keine abgeschlossenen Ladevorgänge, deshalb wurde keine Datei geschrieben"
+    },
+    "company_car_month": {
+      "message": "Für \"{month}\" kann kein Bericht erstellt werden. Schreibe den Monat als Jahr-Monat, z. B. 2026-12, und keinen Monat in der Zukunft"
+    },
+    "company_car_rate": {
+      "message": "Die Erstattung pro kWh muss über 0 liegen und kann nur für einen abgeschlossenen Monat angegeben werden. Der laufende Monat verwendet die aus den Einstellungen"
+    },
+    "company_car_off": {
+      "message": "{title} hat keine Erstattung pro kWh, deshalb gibt es keinen Dienstwagenbericht. Gib sie in den Einstellungen zum E-Auto ein"
+    },
+    "company_car_empty": {
+      "message": "Für {title} gibt es in {month} keine abgeschlossenen Ladevorgänge zu Hause, deshalb wurde keine Datei geschrieben"
     },
     "history_write_failed": {
       "message": "Die Datei konnte nicht in {folder} geschrieben werden: {error}"

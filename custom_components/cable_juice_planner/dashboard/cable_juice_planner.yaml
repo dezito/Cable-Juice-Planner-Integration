@@ -310,6 +310,33 @@ views:
     - type: custom:cjp-markdown-card
       content: '{{ state_attr(''sensor.cjp_charging_history'', ''history'') }}'
       grid_options: *id001
+    # only with a rate per kWh for a company car (engine/history/company_car.py): without it there is no such sensor
+    - type: custom:cjp-markdown-card
+      content: |-
+        {% set id = 'sensor.cjp_company_car_report' %}
+        {% set months = [state_attr(id, 'this_month'), state_attr(id, 'last_month')] | select('mapping') | list %}
+        {% if months %}
+        {% macro money(value) %}{{ '–' if value is none else '%.2f' | format(value) ~ ' @@valuta@@' }}{% endmacro %}
+        **🚘 @@company_car_title@@**
+
+        | |{% for m in months %} {{ m.month }} |{% endfor %}
+        |:--|{% for m in months %}--:|{% endfor %}
+        | @@company_car_energy@@ |{% for m in months %} {{ '%.1f' | format(m.kwh) }} kWh |{% endfor %}
+        | @@company_car_cost@@ |{% for m in months %} {{ money(m.cost) }} |{% endfor %}
+        {%- if months | sum(attribute='kwh_without_price') > 0 %}
+        | @@company_car_no_price@@ |{% for m in months %} {{ '%.1f' | format(m.kwh_without_price) }} kWh |{% endfor %}
+        {%- endif %}
+        | @@company_car_rate@@ |{% for m in months %} {{ '–' if m.rate is none else m.rate }} |{% endfor %}
+        | **@@company_car_reimbursement@@** |{% for m in months %} **{{ money(m.reimbursement) }}** |{% endfor %}
+        | @@company_car_difference@@ |{% for m in months %} {{ money(m.difference) }} |{% endfor %}
+
+        @@company_car_note@@
+        {%- if months | selectattr('left_out') | list %}
+
+        ⚠️ @@company_car_left_out@@
+        {%- endif %}
+        {% endif %}
+      grid_options: *id001
     - type: custom:cjp-heading-card
       heading: '@@section_trip@@'
       heading_style: subtitle
@@ -1207,6 +1234,9 @@ views:
       - entity: button.cjp_export_history
         name:
           type: entity
+      - entity: button.cjp_export_company_car_report
+        name:
+          type: entity
       grid_options: *id001
 - type: sections
   path: analysis
@@ -1438,10 +1468,11 @@ views:
         {% if a.departures -%}
         @@departures_met_1@@ **{{ (a.departures_met * 100) | round(0) }} %** @@departures_met_2@@ {{ a.departures_count }} @@departures_met_3@@
 
-        | @@departures_day@@ | @@departures_level@@ | @@departures_target@@ | @@departures_required@@ | |
-        |:---|---:|---:|---:|:---:|
+        {% set reasons = {'late': '@@departures_reason_late@@', 'early': '@@departures_reason_early@@', 'stopped': '@@departures_reason_stopped@@', 'site': '@@departures_reason_site@@', 'slow': '@@departures_reason_slow@@', 'plan': '@@departures_reason_plan@@', 'used': '@@departures_reason_used@@', 'unknown': '@@departures_reason_unknown@@'} -%}
+        | @@departures_day@@ | @@departures_level@@ | @@departures_target@@ | @@departures_required@@ | @@departures_home@@ | @@departures_reason@@ |
+        |:---|---:|---:|---:|---:|:---|
         {% for d in a.departures | reverse -%}
-        | {{ d.date[8:10] }}/{{ d.date[5:7] }} {{ d.time }} | {{ d.level | round(0) }} % | {{ d.target | round(0) }} % | {{ d.required | round(0) }} % | {{ '✅' if d.met else '❌' }} |
+        | {{ d.date[8:10] }}/{{ d.date[5:7] }} {{ d.time }} | {{ d.level | round(0) }} % | {{ d.target | round(0) }} % | {{ d.required | round(0) }} % {{ '✅' if d.met else '❌' }} | {% if d.get('home') is not none and d.get('home_min') is not none %}{{ d.home | round(0) }} % {{ '✅' if d.home >= d.home_min - 0.5 else '❌' }}{% endif %} | {{ reasons.get(d.get('reason'), '') }} |
         {% endfor %}
         {%- else -%}
         <ha-alert alert-type="info">@@departures_no_data@@</ha-alert>

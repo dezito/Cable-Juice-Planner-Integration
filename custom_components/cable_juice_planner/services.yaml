@@ -61,6 +61,25 @@ export_history:
         config_entry:
           integration: cable_juice_planner
 
+export_company_car_report:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: cable_juice_planner
+    month:
+      example: "2026-12"
+      selector:
+        text:
+    rate:
+      selector:
+        number:
+          min: 0.001
+          max: 100000
+          step: 0.001
+          mode: box
+
 import_history:
   fields:
     config_entry_id:

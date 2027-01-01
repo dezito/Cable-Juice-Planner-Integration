@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Capacité utile de la batterie",
           "last_charging_hour_before_departure_buffer": "Recharge terminée avant le départ",
-          "max_kwh_per_charge": "Maximum de kWh par recharge"
+          "max_kwh_per_charge": "Maximum de kWh par recharge",
+          "fewer_starts_max_cost": "Moins de blocs de recharge : surcoût maximal par recharge",
+          "company_car_rate": "Voiture de société : indemnité par kWh"
         },
         "data_description": {
           "battery_size": "Capacité utile réelle; vérifiez-la via OBD2",
           "last_charging_hour_before_departure_buffer": "Heures avant le départ où la recharge doit être terminée. Si de l’énergie manque, une recharge supplémentaire sera planifiée.",
-          "max_kwh_per_charge": "Le nombre maximal de kWh que la borne peut fournir entre le branchement et le débranchement de la voiture. 0 = pas de limite. Le plan choisit les heures les moins chères dans ce qui reste. Une fois la limite atteinte, toute recharge s’arrête, y compris la recharge manuelle et la recharge solaire. Les pertes de charge sont comprises, et la borne peut fournir un peu plus que la limite avant de s’arrêter."
+          "max_kwh_per_charge": "Le nombre maximal de kWh que la borne peut fournir entre le branchement et le débranchement de la voiture. 0 = pas de limite. Le plan choisit les heures les moins chères dans ce qui reste. Une fois la limite atteinte, toute recharge s’arrête, y compris la recharge manuelle et la recharge solaire. Les pertes de charge sont comprises, et la borne peut fournir un peu plus que la limite avant de s’arrêter.",
+          "fewer_starts_max_cost": "Avec des prix au quart d’heure, le plan recharge souvent en plusieurs blocs courts. Avec un montant ici, il regroupe la recharge en blocs moins nombreux et plus longs, ce qui épargne de nombreux démarrages à la borne et à la voiture, tant que le surcoût du plan ne dépasse pas ce montant jusqu’au prochain trajet prévu. La facture peut être plus élevée si le plan change en cours de recharge et qu’un bloc commencé est mené à son terme. 0 = désactivé : toujours les périodes les moins chères. La voiture reçoit ce dont elle a besoin avant de partir.",
+          "company_car_rate": "Pour une voiture de société dont la recharge à domicile vous est remboursée : le montant par kWh, dans votre monnaie. Vide = désactivé. Vous obtenez un rapport mensuel avec chaque recharge à domicile, le coût réel et l’indemnité, sur le tableau de bord et en fichier CSV. Un nouveau montant s’applique à tout le mois en cours. Les mois terminés gardent le leur."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Notifications",
           "menu_advanced": "Avancé et bases de données",
           "backup": "Sauvegarde (exporter / importer)",
-          "history": "Historique de recharge en CSV (exporter / importer)"
+          "history": "Historique de recharge en CSV (exporter / importer)",
+          "company_car": "Rapport de la voiture de société (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Capacité utile de la batterie",
           "last_charging_hour_before_departure_buffer": "Recharge terminée avant le départ",
-          "max_kwh_per_charge": "Maximum de kWh par recharge"
+          "max_kwh_per_charge": "Maximum de kWh par recharge",
+          "fewer_starts_max_cost": "Moins de blocs de recharge : surcoût maximal par recharge",
+          "company_car_rate": "Voiture de société : indemnité par kWh"
         },
         "data_description": {
           "battery_size": "Capacité utile réelle; vérifiez-la via OBD2",
           "last_charging_hour_before_departure_buffer": "Heures avant le départ où la recharge doit être terminée. Si de l’énergie manque, une recharge supplémentaire sera planifiée.",
-          "max_kwh_per_charge": "Le nombre maximal de kWh que la borne peut fournir entre le branchement et le débranchement de la voiture. 0 = pas de limite. Le plan choisit les heures les moins chères dans ce qui reste. Une fois la limite atteinte, toute recharge s’arrête, y compris la recharge manuelle et la recharge solaire. Les pertes de charge sont comprises, et la borne peut fournir un peu plus que la limite avant de s’arrêter."
+          "max_kwh_per_charge": "Le nombre maximal de kWh que la borne peut fournir entre le branchement et le débranchement de la voiture. 0 = pas de limite. Le plan choisit les heures les moins chères dans ce qui reste. Une fois la limite atteinte, toute recharge s’arrête, y compris la recharge manuelle et la recharge solaire. Les pertes de charge sont comprises, et la borne peut fournir un peu plus que la limite avant de s’arrêter.",
+          "fewer_starts_max_cost": "Avec des prix au quart d’heure, le plan recharge souvent en plusieurs blocs courts. Avec un montant ici, il regroupe la recharge en blocs moins nombreux et plus longs, ce qui épargne de nombreux démarrages à la borne et à la voiture, tant que le surcoût du plan ne dépasse pas ce montant jusqu’au prochain trajet prévu. La facture peut être plus élevée si le plan change en cours de recharge et qu’un bloc commencé est mené à son terme. 0 = désactivé : toujours les périodes les moins chères. La voiture reçoit ce dont elle a besoin avant de partir.",
+          "company_car_rate": "Pour une voiture de société dont la recharge à domicile vous est remboursée : le montant par kWh, dans votre monnaie. Vide = désactivé. Vous obtenez un rapport mensuel avec chaque recharge à domicile, le coût réel et l’indemnité, sur le tableau de bord et en fichier CSV. Un nouveau montant s’applique à tout le mois en cours. Les mois terminés gardent le leur."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Importer les recharges ?",
         "description": "{result}\n\nUne sauvegarde est enregistrée avant l’ajout des recharges."
+      },
+      "company_car": {
+        "title": "Rapport de la voiture de société",
+        "description": "Écrit les recharges à domicile du mois choisi dans un fichier de **{folder}** qui s’ouvre dans un tableur, avec l’énergie, le coût, l’indemnité et la différence.",
+        "data": {
+          "month": "Mois",
+          "rate": "Indemnité par kWh"
+        },
+        "data_description": {
+          "month": "Une recharge appartient au mois où elle a commencé.",
+          "rate": "Laissez vide pour utiliser le montant enregistré pour le mois. À remplir seulement pour un mois terminé qui avait un autre montant, ou aucun : il est alors enregistré pour ce mois."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Exporter l’historique (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Exporter le rapport de la voiture de société (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Recalculer les pertes de recharge"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Historique de recharge"
+      },
+      "company_car_report": {
+        "name": "Indemnité de la voiture de société"
       },
       "this_charge": {
         "name": "Cette recharge jusqu’ici"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Exporter le rapport de la voiture de société",
+      "description": "Enregistre le rapport mensuel d’une voiture de société en fichier CSV pour un tableur (cable_juice_planner_history) et affiche une notification. Fonctionne aussi quand le paramètre est vide, pour un mois terminé et avec le montant indiqué.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instance",
+          "description": "La voiture du rapport."
+        },
+        "month": {
+          "name": "Mois",
+          "description": "Le mois sous la forme année-mois, par ex. 2026-12 (par défaut : le mois dernier)."
+        },
+        "rate": {
+          "name": "Indemnité par kWh",
+          "description": "Seulement pour un mois terminé : le montant par kWh avec lequel il a été indemnisé. Il est enregistré pour ce mois."
+        }
+      }
+    },
     "import_history": {
       "name": "Importer l’historique",
       "description": "Ajoute des recharges plus anciennes d’un fichier CSV de cable_juice_planner_history à l’historique de recharge. Le fichier est seulement vérifié tant que l’essai n’est pas désactivé, et rien de ce qui est déjà dans l’historique n’est modifié.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "L’historique de recharge de {title} ne contient aucune recharge terminée, donc aucun fichier n’a été écrit"
+    },
+    "company_car_month": {
+      "message": "Aucun rapport n’est possible pour \"{month}\". Écrivez le mois sous la forme année-mois, par ex. 2026-12, et pas un mois futur"
+    },
+    "company_car_rate": {
+      "message": "L’indemnité par kWh doit être supérieure à 0 et ne peut être donnée que pour un mois terminé. Le mois en cours utilise celle des paramètres"
+    },
+    "company_car_off": {
+      "message": "{title} n’a pas d’indemnité par kWh, il n’y a donc pas de rapport de la voiture de société. Saisissez-la dans les paramètres de la voiture électrique"
+    },
+    "company_car_empty": {
+      "message": "Aucune recharge à domicile terminée en {month} pour {title}, donc aucun fichier n’a été écrit"
     },
     "history_write_failed": {
       "message": "Impossible d’écrire le fichier dans {folder} : {error}"

@@ -22,6 +22,7 @@ from ...utils.helpers import (
     minutes_between,
     month_first_day,
 )
+from .company_car import CHARGES_KEY
 from .imported import is_public_only
 
 _LOGGER = logging.getLogger(__name__)
@@ -225,6 +226,8 @@ class HistoryCombine:
                     end, shown_end = end_time(when, data), end_time(started, {"ended": ended})
                     if end is not None and shown_end is not None and end.date() > shown_end.date():
                         combined_db[started]["ended_next_day"] = True  # the last charge of a merged day went on past midnight (the export, imported.py)
+                    if not imported and (charges := self.charges_of_merged(parts)):
+                        combined_db[started][CHARGES_KEY] = charges  # (company_car.py) only with a rate: the charges the merged ones were
                     if imported:
                         del combined_db[started]  # shown below, and never in what is stored: it has its own store
 
@@ -350,6 +353,7 @@ class HistoryCombine:
             self.set_attr("charging_history", "history", "\n".join(history) if history else f"**{self.t('ui.charging_history_combine_and_set.no_history')}**")
             self.charging_history_db = combined_db
             self.save_charging_history()
+            self.run_step("the company car's months after a change of the history", self.publish_company_car)
 
     def _history_totals(self, history: list, total: dict, solar_in_months: bool) -> None:
         """The monthly totals table and the day/night allocation below the history."""

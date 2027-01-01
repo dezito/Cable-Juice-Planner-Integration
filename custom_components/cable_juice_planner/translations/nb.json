@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Brukbar batterikapasitet",
           "last_charging_hour_before_departure_buffer": "Lading ferdig før avreise",
-          "max_kwh_per_charge": "Maks. kWh per lading"
+          "max_kwh_per_charge": "Maks. kWh per lading",
+          "fewer_starts_max_cost": "Færre ladeblokker: høyeste ekstrakostnad per lading",
+          "company_car_rate": "Firmabil: godtgjørelse per kWh"
         },
         "data_description": {
           "battery_size": "Brukbar batterikapasitet; verifiser via OBD2",
           "last_charging_hour_before_departure_buffer": "Timer før avreise når lading må være ferdig. Hvis energi mangler, planlegges ekstra lading.",
-          "max_kwh_per_charge": "Så mange kWh får laderen høyst levere, fra bilen kobles til og til den kobles fra igjen. 0 = ingen grense. Planen velger de billigste timene innenfor det som er igjen. Når grensen er nådd, stopper all lading, også manuell lading og solcellelading. Ladetapet regnes med, og laderen kan rekke å levere litt mer enn grensen før den stopper."
+          "max_kwh_per_charge": "Så mange kWh får laderen høyst levere, fra bilen kobles til og til den kobles fra igjen. 0 = ingen grense. Planen velger de billigste timene innenfor det som er igjen. Når grensen er nådd, stopper all lading, også manuell lading og solcellelading. Ladetapet regnes med, og laderen kan rekke å levere litt mer enn grensen før den stopper.",
+          "fewer_starts_max_cost": "Med kvarterspriser lader planen ofte i flere korte blokker. Med et beløp her samler den ladingen i færre, lengre blokker, så laderen og bilen spares for mange starter, så lenge planen koster høyst så mye mer til bilen ventes å kjøre neste gang. Regningen kan bli høyere når planen endrer seg underveis og en påbegynt blokk lades ferdig. 0 = av: alltid de billigste periodene. Bilen får det den trenger før den kjører.",
+          "company_car_rate": "Til en firmabil når du får igjen for ladingen hjemme: beløpet per kWh i din egen valuta. Tom = av. Du får en månedsrapport med hver lading hjemme, den virkelige kostnaden og godtgjørelsen, på dashbordet og som CSV-fil. Et nytt beløp gjelder for hele inneværende måned. Måneder som er over, beholder det de hadde."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Varsler",
           "menu_advanced": "Avansert og databaser",
           "backup": "Backup (eksporter / importer)",
-          "history": "Ladehistorikk som CSV (eksport / import)"
+          "history": "Ladehistorikk som CSV (eksport / import)",
+          "company_car": "Firmabilrapport (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Brukbar batterikapasitet",
           "last_charging_hour_before_departure_buffer": "Lading ferdig før avreise",
-          "max_kwh_per_charge": "Maks. kWh per lading"
+          "max_kwh_per_charge": "Maks. kWh per lading",
+          "fewer_starts_max_cost": "Færre ladeblokker: høyeste ekstrakostnad per lading",
+          "company_car_rate": "Firmabil: godtgjørelse per kWh"
         },
         "data_description": {
           "battery_size": "Brukbar batterikapasitet; verifiser via OBD2",
           "last_charging_hour_before_departure_buffer": "Timer før avreise når lading må være ferdig. Hvis energi mangler, planlegges ekstra lading.",
-          "max_kwh_per_charge": "Så mange kWh får laderen høyst levere, fra bilen kobles til og til den kobles fra igjen. 0 = ingen grense. Planen velger de billigste timene innenfor det som er igjen. Når grensen er nådd, stopper all lading, også manuell lading og solcellelading. Ladetapet regnes med, og laderen kan rekke å levere litt mer enn grensen før den stopper."
+          "max_kwh_per_charge": "Så mange kWh får laderen høyst levere, fra bilen kobles til og til den kobles fra igjen. 0 = ingen grense. Planen velger de billigste timene innenfor det som er igjen. Når grensen er nådd, stopper all lading, også manuell lading og solcellelading. Ladetapet regnes med, og laderen kan rekke å levere litt mer enn grensen før den stopper.",
+          "fewer_starts_max_cost": "Med kvarterspriser lader planen ofte i flere korte blokker. Med et beløp her samler den ladingen i færre, lengre blokker, så laderen og bilen spares for mange starter, så lenge planen koster høyst så mye mer til bilen ventes å kjøre neste gang. Regningen kan bli høyere når planen endrer seg underveis og en påbegynt blokk lades ferdig. 0 = av: alltid de billigste periodene. Bilen får det den trenger før den kjører.",
+          "company_car_rate": "Til en firmabil når du får igjen for ladingen hjemme: beløpet per kWh i din egen valuta. Tom = av. Du får en månedsrapport med hver lading hjemme, den virkelige kostnaden og godtgjørelsen, på dashbordet og som CSV-fil. Et nytt beløp gjelder for hele inneværende måned. Måneder som er over, beholder det de hadde."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Importere ladingene?",
         "description": "{result}\n\nEn backup lagres før ladingene legges til."
+      },
+      "company_car": {
+        "title": "Firmabilrapport",
+        "description": "Skriver ladingene hjemme i den valgte måneden til en fil i **{folder}** som kan åpnes i et regneark, med energi, kostnad, godtgjørelse og differanse.",
+        "data": {
+          "month": "Måned",
+          "rate": "Godtgjørelse per kWh"
+        },
+        "data_description": {
+          "month": "En lading hører til måneden den startet i.",
+          "rate": "La stå tomt for å bruke beløpet som er lagret for måneden. Fyll bare ut for en måned som er over, og som hadde et annet beløp eller ingen: da lagres det for den måneden."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Eksporter historikk (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Eksporter firmabilrapport (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Beregn ladetap på nytt"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Ladehistorikk"
+      },
+      "company_car_report": {
+        "name": "Godtgjørelse for firmabil"
       },
       "this_charge": {
         "name": "Denne ladingen så langt"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Eksporter firmabilrapport",
+      "description": "Lagrer månedsrapporten for en firmabil som en CSV-fil til et regneark (cable_juice_planner_history) og viser et varsel med den. Virker også når innstillingen er tom, for en måned som er over og med beløpet angitt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Forekomst",
+          "description": "Bilen rapporten er for."
+        },
+        "month": {
+          "name": "Måned",
+          "description": "Måneden som år-måned, f.eks. 2026-12 (standard: forrige måned)."
+        },
+        "rate": {
+          "name": "Godtgjørelse per kWh",
+          "description": "Bare for en måned som er over: beløpet per kWh den ble godtgjort med. Det lagres for den måneden."
+        }
+      }
+    },
     "import_history": {
       "name": "Importer historikk",
       "description": "Legger til eldre ladinger fra en CSV-fil i cable_juice_planner_history i ladehistorikken. Filen blir bare kontrollert til prøvekjøringen slås av, og ingenting som allerede er i historikken, endres.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "Det er ingen avsluttede ladinger i ladehistorikken for {title}, så ingen fil ble skrevet"
+    },
+    "company_car_month": {
+      "message": "Det kan ikke lages en rapport for \"{month}\". Skriv måneden som år-måned, f.eks. 2026-12, og ikke en måned i fremtiden"
+    },
+    "company_car_rate": {
+      "message": "Godtgjørelsen per kWh må være over 0, og den kan bare angis for en måned som er over. Inneværende måned bruker den i innstillingene"
+    },
+    "company_car_off": {
+      "message": "{title} har ingen godtgjørelse per kWh, så det er ingen firmabilrapport. Angi den i innstillingene for elbilen"
+    },
+    "company_car_empty": {
+      "message": "Det er ingen avsluttede ladinger hjemme i {month} for {title}, så ingen fil ble skrevet"
     },
     "history_write_failed": {
       "message": "Filen kunne ikke skrives til {folder}: {error}"

@@ -418,6 +418,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "charger_plugged": self.charger_plugged,
             "charger_was_away": self.charger_was_away,
             "connection_kwh": self.connection_kwh_state(),
+            "blocks_ledger": dict(self.blocks_ledger) if self.blocks_ledger else None,
             "charge_breaks": self.charge_breaks_state(),
             "charge_cable_in": self.charge_cable_in,
             "charge_left": self.charge_left,

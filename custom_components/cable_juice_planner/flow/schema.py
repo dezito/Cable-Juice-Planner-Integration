@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant import data_entry_flow
 from homeassistant.helpers import selector
 
-from ..const import DASHBOARD_ICON_RE, DEFAULT_DASHBOARD_ICON, PHASE_ORDERS, SITE_BATTMIND_FIELDS, SITE_DEFAULTS, SITE_FIELDS, CONFIG_KEYS_RENAMING, ENTITY_OPTION_KEYS, LANGUAGES, LIST_OPTION_KEYS, NUMBER_SETTINGS, OPTION_PATHS, currency_symbol, dashboard_icon, default_options, normalize_language, upgrade_history_days
+from ..const import DASHBOARD_ICON_RE, DEFAULT_DASHBOARD_ICON, PHASE_ORDERS, SITE_BATTMIND_FIELDS, SITE_DEFAULTS, SITE_FIELDS, CONFIG_KEYS_RENAMING, EMPTY_IS_OFF_KEYS, ENTITY_OPTION_KEYS, LANGUAGES, LIST_OPTION_KEYS, NUMBER_SETTINGS, OPTION_PATHS, currency_symbol, dashboard_icon, default_options, normalize_language, upgrade_history_days
 from ..utils.helpers import delete_dict_key_with_path, get_dict_value_with_path, set_dict_value_with_path
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..utils.solcast import SOLCAST_PLATFORM
@@ -179,6 +179,9 @@ SELECTORS: dict[str, Any] = {
     "last_charging_hour_before_departure_buffer": _number(0, 12, 1, "h"),
     # 0 = no limit; the count and the stop are in engine/control/connection_kwh.py
     "max_kwh_per_charge": _number(0, 1000, 0.1, "kWh"),
+    # an amount in the user's own currency (never scaled); 0 = off (engine/planner/blocks.py)
+    "fewer_starts_max_cost": _number(0, 1_000_000, 0.01, "{valuta}"),
+    "company_car_rate": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
     # home / home battery
     "power_consumption_entity_id": _entity("sensor", device_class="power"),
     "power_consumption_entity_id_include_powerwall_charging": BOOLEAN,
@@ -285,6 +288,7 @@ REQUIRED_KEYS = {
     "battery_size",
     "last_charging_hour_before_departure_buffer",
     "max_kwh_per_charge",
+    "fewer_starts_max_cost",
     "powerwall_battery_size",
     "powerwall_charging_power_limit",
     "powerwall_discharging_power",
@@ -356,10 +360,11 @@ def _form_value(key: str, value: Any) -> Any:
 
 
 def _selector(key: str, currency: str | None) -> Any:
-    """SELECTORS[key] with {valuta_kwh} in the unit replaced by the currency of Home Assistant."""
+    """SELECTORS[key] with {valuta} and {valuta_kwh} in the unit replaced by the currency of Home Assistant."""
     field = SELECTORS[key]
-    if isinstance(field, selector.NumberSelector) and "{valuta_kwh}" in str(field.config.get("unit_of_measurement")):
-        unit = field.config["unit_of_measurement"].replace("{valuta_kwh}", f"{currency_symbol(currency) or 'kr'}/kWh")
+    if isinstance(field, selector.NumberSelector) and "{valuta" in str(field.config.get("unit_of_measurement")):
+        symbol = currency_symbol(currency) or "kr"
+        unit = field.config["unit_of_measurement"].replace("{valuta_kwh}", f"{symbol}/kWh").replace("{valuta}", symbol)
         return selector.NumberSelector(selector.NumberSelectorConfig(**{**field.config, "unit_of_measurement": unit}))
     return field
 
@@ -380,6 +385,8 @@ def build_schema(
             schema[marker(key, description={"suggested_value": value or None})] = _selector(key, currency)
         elif key in LIST_OPTION_KEYS:
             schema[vol.Optional(key, description={"suggested_value": value})] = _selector(key, currency)
+        elif key in EMPTY_IS_OFF_KEYS:
+            schema[vol.Optional(key, description={"suggested_value": value or None})] = _selector(key, currency)
         elif key in REQUIRED_KEYS:
             # no value yet (the VAT and the surcharge of the wholesale prices have none to suggest): a required field without a default
             schema[vol.Required(key) if value is None else vol.Required(key, default=value)] = _selector(key, currency)
@@ -436,6 +443,8 @@ def normalize_input(keys: list[str], user_input: dict[str, Any]) -> dict[str, An
             result[key] = round(min(float(value or 0.0), 0.0) / 100, 4)
         elif key in INT_KEYS:
             result[key] = int(float(value))
+        elif key in EMPTY_IS_OFF_KEYS:
+            result[key] = float(value or 0.0)
         elif key == "dashboard_icon":
             # a cleared field means the default icon; an invalid name is kept so validate_step can reject it
             result[key] = str(value or "").strip() or dashboard_icon(None)

@@ -21,6 +21,7 @@ from .const import (
     device_name,
     hidden_settings,
     is_battery_simulation_enabled,
+    is_company_car,
     is_ev_configured,
     is_powerwall_configured,
     is_public_charging_configured,
@@ -52,6 +53,8 @@ def requirement_met(coordinator: CJPCoordinator, requires: str | None) -> bool:
         return not is_ev_configured(config) or is_battery_simulation_enabled(config)
     if requires == "solar":
         return is_solar_configured(config)
+    if requires == "company_car":
+        return is_company_car(config)
     if requires == "powerwall_level":
         return is_powerwall_configured(config) or bool(config["home"]["entity_ids"]["powerwall_battery_level_entity_id"])
     return True

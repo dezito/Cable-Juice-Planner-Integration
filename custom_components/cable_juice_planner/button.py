@@ -13,16 +13,18 @@ from .management.backup import BACKUP_DIR, async_export
 from .const import BUTTON_KEYS, DOMAIN, EV_BUTTON_KEYS, VIRTUAL_BUTTON_KEYS, is_ev_configured
 from .coordinator import CJPCoordinator
 from .engine.planner.hour_rules import AUTOMATIC
+from .management.company_car import async_export_company_car, notify_company_car
 from .management.dashboard_build import async_reset_dashboard
 from .management.debug_export import async_export_debug, async_notify_debug
 from .management.history_transfer import async_export_history, notify_export
-from .entity import CJPEntity
+from .entity import CJPEntity, requirement_met
 
 # the entities read the coordinator's data and change only the integration's own settings
 PARALLEL_UPDATES = 0
 
 # buttons that no longer exist: removed from the registry at start so no unavailable entity is left behind
 RETIRED_BUTTONS = ("stop_what_if",)
+COMPANY_CAR_BUTTON = "export_company_car_report"  # only with a rate per kWh
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
@@ -30,12 +32,16 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     ent_reg = er.async_get(hass)
     keys = [*BUTTON_KEYS, *(EV_BUTTON_KEYS if is_ev_configured(coordinator.config) else VIRTUAL_BUTTON_KEYS)]
     # also the virtual EV's button, left behind when a car integration is added
-    for key in (*RETIRED_BUTTONS, *(key for key in VIRTUAL_BUTTON_KEYS if key not in keys)):
+    company_car = requirement_met(coordinator, "company_car")
+    gone = () if company_car else (COMPANY_CAR_BUTTON,)
+    for key in (*RETIRED_BUTTONS, *gone, *(key for key in VIRTUAL_BUTTON_KEYS if key not in keys)):
         if entity_id := ent_reg.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_{key}"):
             ent_reg.async_remove(entity_id)
     entities = [*(CJPButton(coordinator, "button", key) for key in keys), CJPExportButton(coordinator, "button", "export_data")]
     entities.append(CJPExportDebugButton(coordinator, "button", "export_debug"))
     entities.append(CJPExportHistoryButton(coordinator, "button", "export_history"))
+    if company_car:
+        entities.append(CJPExportCompanyCarButton(coordinator, "button", COMPANY_CAR_BUTTON))
     entities += [CJPChosenHourButton(coordinator, "button", key) for key in ("apply_chosen_hour", "clear_chosen_hours")]
     if coordinator.config.get("dashboard"):
         entities.append(CJPResetDashboardButton(coordinator, "button", "reset_dashboard"))
@@ -116,6 +122,18 @@ class CJPExportHistoryButton(_AdminButton):
         name, rows = await async_export_history(self.hass, self.coordinator)
         pressed = self._context is not None and bool(self._context.user_id)
         notify_export(self.hass, self.coordinator, name, rows, link=pressed)
+
+
+class CJPExportCompanyCarButton(_AdminButton):
+    """Write the company car report of last month as a CSV file to cable_juice_planner_history."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    async def async_press(self) -> None:
+        await self._async_require_admin()
+        result = await async_export_company_car(self.hass, self.coordinator)
+        pressed = self._context is not None and bool(self._context.user_id)
+        notify_company_car(self.hass, self.coordinator, result, link=pressed)
 
 
 class CJPResetDashboardButton(_AdminButton):

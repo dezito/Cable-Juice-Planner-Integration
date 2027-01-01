@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Akun käytettävissä oleva kapasiteetti",
           "last_charging_hour_before_departure_buffer": "Lataus valmis ennen lähtöä",
-          "max_kwh_per_charge": "Enimmäis-kWh latauskertaa kohden"
+          "max_kwh_per_charge": "Enimmäis-kWh latauskertaa kohden",
+          "fewer_starts_max_cost": "Vähemmän latausjaksoja: suurin lisähinta latauskertaa kohden",
+          "company_car_rate": "Työsuhdeauto: korvaus/kWh"
         },
         "data_description": {
           "battery_size": "Akun todellinen käytettävissä oleva kapasiteetti; varmista OBD2:n kautta",
           "last_charging_hour_before_departure_buffer": "Tuntia ennen lähtöä, jolloin latauksen on oltava valmis. Jos energiaa puuttuu, lisälataus ajoitetaan.",
-          "max_kwh_per_charge": "Näin monta kWh laturi saa enintään antaa auton kytkemisestä sen irrottamiseen. 0 = ei rajaa. Suunnitelma valitsee halvimmat tunnit jäljellä olevan määrän puitteissa. Kun raja saavutetaan, kaikki lataus pysähtyy, myös manuaalinen lataus ja aurinkolataus. Lataushäviö lasketaan mukaan, ja laturi voi ehtiä antaa hieman rajaa enemmän ennen pysähtymistä."
+          "max_kwh_per_charge": "Näin monta kWh laturi saa enintään antaa auton kytkemisestä sen irrottamiseen. 0 = ei rajaa. Suunnitelma valitsee halvimmat tunnit jäljellä olevan määrän puitteissa. Kun raja saavutetaan, kaikki lataus pysähtyy, myös manuaalinen lataus ja aurinkolataus. Lataushäviö lasketaan mukaan, ja laturi voi ehtiä antaa hieman rajaa enemmän ennen pysähtymistä.",
+          "fewer_starts_max_cost": "Varttihinnoilla suunnitelma lataa usein monessa lyhyessä jaksossa. Kun tähän annetaan summa, lataus kootaan harvempiin ja pidempiin jaksoihin, mikä säästää laturia ja autoa monelta käynnistykseltä, kunhan suunnitelma maksaa enintään tämän verran enemmän siihen asti, kun autolla odotetaan ajettavan seuraavan kerran. Lasku voi olla suurempi, jos suunnitelma muuttuu matkan varrella ja alkanut jakso ladataan loppuun. 0 = pois käytöstä: aina halvimmat jaksot. Auto saa tarvitsemansa ennen ajoa.",
+          "company_car_rate": "Työsuhdeautolle, kun kotilataus korvataan sinulle: summa kilowattitunnilta omassa valuutassasi. Tyhjä = pois käytöstä. Saat kuukausiraportin, jossa on jokainen kotilataus, todellinen kustannus ja korvaus, kojelaudalla ja CSV-tiedostona. Uusi summa koskee koko kuluvaa kuukautta. Päättyneet kuukaudet pitävät oman summansa."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Ilmoitukset",
           "menu_advanced": "Lisäasetukset ja tietokannat",
           "backup": "Varmuuskopio (vienti / tuonti)",
-          "history": "Lataushistoria CSV-tiedostona (vienti / tuonti)"
+          "history": "Lataushistoria CSV-tiedostona (vienti / tuonti)",
+          "company_car": "Työsuhdeauton raportti (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Akun käytettävissä oleva kapasiteetti",
           "last_charging_hour_before_departure_buffer": "Lataus valmis ennen lähtöä",
-          "max_kwh_per_charge": "Enimmäis-kWh latauskertaa kohden"
+          "max_kwh_per_charge": "Enimmäis-kWh latauskertaa kohden",
+          "fewer_starts_max_cost": "Vähemmän latausjaksoja: suurin lisähinta latauskertaa kohden",
+          "company_car_rate": "Työsuhdeauto: korvaus/kWh"
         },
         "data_description": {
           "battery_size": "Akun todellinen käytettävissä oleva kapasiteetti; varmista OBD2:n kautta",
           "last_charging_hour_before_departure_buffer": "Tuntia ennen lähtöä, jolloin latauksen on oltava valmis. Jos energiaa puuttuu, lisälataus ajoitetaan.",
-          "max_kwh_per_charge": "Näin monta kWh laturi saa enintään antaa auton kytkemisestä sen irrottamiseen. 0 = ei rajaa. Suunnitelma valitsee halvimmat tunnit jäljellä olevan määrän puitteissa. Kun raja saavutetaan, kaikki lataus pysähtyy, myös manuaalinen lataus ja aurinkolataus. Lataushäviö lasketaan mukaan, ja laturi voi ehtiä antaa hieman rajaa enemmän ennen pysähtymistä."
+          "max_kwh_per_charge": "Näin monta kWh laturi saa enintään antaa auton kytkemisestä sen irrottamiseen. 0 = ei rajaa. Suunnitelma valitsee halvimmat tunnit jäljellä olevan määrän puitteissa. Kun raja saavutetaan, kaikki lataus pysähtyy, myös manuaalinen lataus ja aurinkolataus. Lataushäviö lasketaan mukaan, ja laturi voi ehtiä antaa hieman rajaa enemmän ennen pysähtymistä.",
+          "fewer_starts_max_cost": "Varttihinnoilla suunnitelma lataa usein monessa lyhyessä jaksossa. Kun tähän annetaan summa, lataus kootaan harvempiin ja pidempiin jaksoihin, mikä säästää laturia ja autoa monelta käynnistykseltä, kunhan suunnitelma maksaa enintään tämän verran enemmän siihen asti, kun autolla odotetaan ajettavan seuraavan kerran. Lasku voi olla suurempi, jos suunnitelma muuttuu matkan varrella ja alkanut jakso ladataan loppuun. 0 = pois käytöstä: aina halvimmat jaksot. Auto saa tarvitsemansa ennen ajoa.",
+          "company_car_rate": "Työsuhdeautolle, kun kotilataus korvataan sinulle: summa kilowattitunnilta omassa valuutassasi. Tyhjä = pois käytöstä. Saat kuukausiraportin, jossa on jokainen kotilataus, todellinen kustannus ja korvaus, kojelaudalla ja CSV-tiedostona. Uusi summa koskee koko kuluvaa kuukautta. Päättyneet kuukaudet pitävät oman summansa."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Tuodaanko lataukset?",
         "description": "{result}\n\nVarmuuskopio tallennetaan ennen latausten lisäämistä."
+      },
+      "company_car": {
+        "title": "Työsuhdeauton raportti",
+        "description": "Kirjoittaa valitun kuukauden kotilataukset kansioon **{folder}** tiedostoon, jonka voi avata taulukkolaskennassa: energia, kustannus, korvaus ja erotus.",
+        "data": {
+          "month": "Kuukausi",
+          "rate": "Korvaus/kWh"
+        },
+        "data_description": {
+          "month": "Lataus kuuluu siihen kuukauteen, jona se alkoi.",
+          "rate": "Jätä tyhjäksi, niin käytetään kuukaudelle tallennettua summaa. Täytä vain päättyneelle kuukaudelle, jolla oli toinen summa tai ei mitään: se tallennetaan sille kuukaudelle."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Vie historia (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Vie työsuhdeauton raportti (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Laske lataushäviö uudelleen"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Latauksen historia"
+      },
+      "company_car_report": {
+        "name": "Työsuhdeauton korvaus"
       },
       "this_charge": {
         "name": "Tämä lataus tähän mennessä"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Vie työsuhdeauton raportti",
+      "description": "Tallentaa työsuhdeauton kuukausiraportin CSV-tiedostona taulukkolaskentaa varten (cable_juice_planner_history) ja näyttää siitä ilmoituksen. Toimii myös, kun asetus on tyhjä, päättyneelle kuukaudelle ja kun summa annetaan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanssi",
+          "description": "Auto, jota raportti koskee."
+        },
+        "month": {
+          "name": "Kuukausi",
+          "description": "Kuukausi muodossa vuosi-kuukausi, esim. 2026-12 (oletus: viime kuukausi)."
+        },
+        "rate": {
+          "name": "Korvaus/kWh",
+          "description": "Vain päättyneelle kuukaudelle: summa kilowattitunnilta, jolla se korvattiin. Se tallennetaan sille kuukaudelle."
+        }
+      }
+    },
     "import_history": {
       "name": "Tuo historia",
       "description": "Lisää vanhempia latauksia kansion cable_juice_planner_history CSV-tiedostosta lataushistoriaan. Tiedosto vain tarkistetaan, kunnes koeajo poistetaan käytöstä, eikä mitään historiassa jo olevaa muuteta.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "Lataushistoriassa ({title}) ei ole päättyneitä latauksia, joten tiedostoa ei kirjoitettu"
+    },
+    "company_car_month": {
+      "message": "Kuukaudesta \"{month}\" ei voi tehdä raporttia. Kirjoita se muodossa vuosi-kuukausi, esim. 2026-12, eikä tulevaa kuukautta"
+    },
+    "company_car_rate": {
+      "message": "Korvauksen kilowattitunnilta on oltava yli 0, ja sen voi antaa vain päättyneelle kuukaudelle. Kuluva kuukausi käyttää asetusten korvausta"
+    },
+    "company_car_off": {
+      "message": "Autolla {title} ei ole korvausta kilowattitunnilta, joten työsuhdeauton raporttia ei ole. Anna korvaus sähköauton asetuksissa"
+    },
+    "company_car_empty": {
+      "message": "Autolla {title} ei ole päättyneitä kotilatauksia kuukaudessa {month}, joten tiedostoa ei kirjoitettu"
     },
     "history_write_failed": {
       "message": "Tiedostoa ei voitu kirjoittaa kansioon {folder}: {error}"

@@ -156,12 +156,16 @@
         "data": {
           "battery_size": "Capacità utile della batteria",
           "last_charging_hour_before_departure_buffer": "Ricarica completata prima della partenza",
-          "max_kwh_per_charge": "Massimo di kWh per ricarica"
+          "max_kwh_per_charge": "Massimo di kWh per ricarica",
+          "fewer_starts_max_cost": "Meno blocchi di ricarica: costo aggiuntivo massimo per ricarica",
+          "company_car_rate": "Auto aziendale: rimborso per kWh"
         },
         "data_description": {
           "battery_size": "Capacità utile effettiva della batteria; verifica via OBD2",
           "last_charging_hour_before_departure_buffer": "Ore prima della partenza in cui la ricarica deve essere completata. Se manca energia, verrà pianificata una ricarica aggiuntiva.",
-          "max_kwh_per_charge": "I kWh che il caricatore può erogare al massimo da quando l’auto viene collegata a quando viene scollegata. 0 = nessun limite. Il piano sceglie le ore più economiche entro ciò che resta. Raggiunto il limite, si ferma ogni ricarica, anche quella manuale e quella solare. La perdita di ricarica è inclusa, e il caricatore può erogare un po’ più del limite prima di fermarsi."
+          "max_kwh_per_charge": "I kWh che il caricatore può erogare al massimo da quando l’auto viene collegata a quando viene scollegata. 0 = nessun limite. Il piano sceglie le ore più economiche entro ciò che resta. Raggiunto il limite, si ferma ogni ricarica, anche quella manuale e quella solare. La perdita di ricarica è inclusa, e il caricatore può erogare un po’ più del limite prima di fermarsi.",
+          "fewer_starts_max_cost": "Con i prezzi al quarto d’ora il piano ricarica spesso in più blocchi brevi. Con un importo qui raggruppa la ricarica in blocchi meno numerosi e più lunghi, risparmiando molti avvii al caricatore e all’auto, purché il piano costi al massimo questa cifra in più fino al prossimo viaggio previsto. La spesa può risultare più alta se il piano cambia durante la ricarica e un blocco già iniziato viene portato a termine. 0 = disattivato: sempre i periodi più economici. L’auto riceve ciò che le serve prima di partire.",
+          "company_car_rate": "Per un’auto aziendale quando la ricarica a casa ti viene rimborsata: l’importo per kWh nella tua valuta. Vuoto = disattivato. Ottieni un rapporto mensile con ogni ricarica a casa, il costo reale e il rimborso, sulla plancia e come file CSV. Un nuovo importo vale per tutto il mese in corso. I mesi conclusi mantengono il loro."
         }
       },
       "home": {
@@ -955,7 +959,8 @@
           "menu_notifications": "Notifiche",
           "menu_advanced": "Avanzate e database",
           "backup": "Backup (esporta / importa)",
-          "history": "Cronologia di ricarica in CSV (esporta / importa)"
+          "history": "Cronologia di ricarica in CSV (esporta / importa)",
+          "company_car": "Rapporto dell’auto aziendale (CSV)"
         }
       },
       "general": {
@@ -1091,12 +1096,16 @@
         "data": {
           "battery_size": "Capacità utile della batteria",
           "last_charging_hour_before_departure_buffer": "Ricarica completata prima della partenza",
-          "max_kwh_per_charge": "Massimo di kWh per ricarica"
+          "max_kwh_per_charge": "Massimo di kWh per ricarica",
+          "fewer_starts_max_cost": "Meno blocchi di ricarica: costo aggiuntivo massimo per ricarica",
+          "company_car_rate": "Auto aziendale: rimborso per kWh"
         },
         "data_description": {
           "battery_size": "Capacità utile effettiva della batteria; verifica via OBD2",
           "last_charging_hour_before_departure_buffer": "Ore prima della partenza in cui la ricarica deve essere completata. Se manca energia, verrà pianificata una ricarica aggiuntiva.",
-          "max_kwh_per_charge": "I kWh che il caricatore può erogare al massimo da quando l’auto viene collegata a quando viene scollegata. 0 = nessun limite. Il piano sceglie le ore più economiche entro ciò che resta. Raggiunto il limite, si ferma ogni ricarica, anche quella manuale e quella solare. La perdita di ricarica è inclusa, e il caricatore può erogare un po’ più del limite prima di fermarsi."
+          "max_kwh_per_charge": "I kWh che il caricatore può erogare al massimo da quando l’auto viene collegata a quando viene scollegata. 0 = nessun limite. Il piano sceglie le ore più economiche entro ciò che resta. Raggiunto il limite, si ferma ogni ricarica, anche quella manuale e quella solare. La perdita di ricarica è inclusa, e il caricatore può erogare un po’ più del limite prima di fermarsi.",
+          "fewer_starts_max_cost": "Con i prezzi al quarto d’ora il piano ricarica spesso in più blocchi brevi. Con un importo qui raggruppa la ricarica in blocchi meno numerosi e più lunghi, risparmiando molti avvii al caricatore e all’auto, purché il piano costi al massimo questa cifra in più fino al prossimo viaggio previsto. La spesa può risultare più alta se il piano cambia durante la ricarica e un blocco già iniziato viene portato a termine. 0 = disattivato: sempre i periodi più economici. L’auto riceve ciò che le serve prima di partire.",
+          "company_car_rate": "Per un’auto aziendale quando la ricarica a casa ti viene rimborsata: l’importo per kWh nella tua valuta. Vuoto = disattivato. Ottieni un rapporto mensile con ogni ricarica a casa, il costo reale e il rimborso, sulla plancia e come file CSV. Un nuovo importo vale per tutto il mese in corso. I mesi conclusi mantengono il loro."
         }
       },
       "home": {
@@ -1701,6 +1710,18 @@
       "history_confirm": {
         "title": "Importare le ricariche?",
         "description": "{result}\n\nPrima di aggiungere le ricariche viene salvato un backup."
+      },
+      "company_car": {
+        "title": "Rapporto dell’auto aziendale",
+        "description": "Scrive le ricariche a casa del mese scelto in un file in **{folder}** che si apre in un foglio di calcolo, con energia, costo, rimborso e differenza.",
+        "data": {
+          "month": "Mese",
+          "rate": "Rimborso per kWh"
+        },
+        "data_description": {
+          "month": "Una ricarica appartiene al mese in cui è iniziata.",
+          "rate": "Lascia vuoto per usare l’importo salvato per il mese. Compila solo per un mese concluso che aveva un altro importo, o nessuno: viene salvato per quel mese."
+        }
       }
     },
     "error": {
@@ -2177,6 +2198,9 @@
       "export_history": {
         "name": "Esporta cronologia (CSV)"
       },
+      "export_company_car_report": {
+        "name": "Esporta rapporto dell’auto aziendale (CSV)"
+      },
       "recalculate_charging_loss": {
         "name": "Ricalcola la perdita di ricarica"
       },
@@ -2234,6 +2258,9 @@
       },
       "charging_history": {
         "name": "Cronologia di ricarica"
+      },
+      "company_car_report": {
+        "name": "Rimborso dell’auto aziendale"
       },
       "this_charge": {
         "name": "Questa ricarica finora"
@@ -2526,6 +2553,24 @@
         }
       }
     },
+    "export_company_car_report": {
+      "name": "Esporta rapporto dell’auto aziendale",
+      "description": "Salva il rapporto mensile di un’auto aziendale come file CSV per un foglio di calcolo (cable_juice_planner_history) e mostra una notifica. Funziona anche con l’impostazione vuota, per un mese concluso e con l’importo indicato.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Istanza",
+          "description": "L’auto del rapporto."
+        },
+        "month": {
+          "name": "Mese",
+          "description": "Il mese come anno-mese, ad es. 2026-12 (predefinito: il mese scorso)."
+        },
+        "rate": {
+          "name": "Rimborso per kWh",
+          "description": "Solo per un mese concluso: l’importo per kWh con cui è stato rimborsato. Viene salvato per quel mese."
+        }
+      }
+    },
     "import_history": {
       "name": "Importa cronologia",
       "description": "Aggiunge ricariche più vecchie da un file CSV in cable_juice_planner_history alla cronologia di ricarica. Il file viene solo controllato finché la prova non viene disattivata, e nulla di ciò che è già nella cronologia cambia.",
@@ -2573,6 +2618,18 @@
     },
     "history_empty": {
       "message": "Non ci sono ricariche concluse nella cronologia di ricarica di {title}, quindi non è stato scritto alcun file"
+    },
+    "company_car_month": {
+      "message": "Non si può creare un rapporto per \"{month}\". Scrivi il mese come anno-mese, ad es. 2026-12, e non un mese futuro"
+    },
+    "company_car_rate": {
+      "message": "Il rimborso per kWh deve essere maggiore di 0 e si può indicare solo per un mese concluso. Il mese in corso usa quello delle impostazioni"
+    },
+    "company_car_off": {
+      "message": "{title} non ha un rimborso per kWh, quindi non c’è un rapporto dell’auto aziendale. Inseriscilo nelle impostazioni dell’auto elettrica"
+    },
+    "company_car_empty": {
+      "message": "Non ci sono ricariche concluse a casa in {month} per {title}, quindi non è stato scritto alcun file"
     },
     "history_write_failed": {
       "message": "Impossibile scrivere il file in {folder}: {error}"

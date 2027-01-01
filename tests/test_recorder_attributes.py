@@ -48,7 +48,7 @@ SMALL_ATTRIBUTES = {
     "CJPUpdatingEntity": "base: as CJPEntity, adds only the update signal",
     # Checked against every set_attr() of the engine: outside UNRECORDED the largest are the dict expensive_hours of
     # forced_charging_daily_battery_level (one 'timestamp: price' entry per expensive hour of the price horizon, a few days
-    # at most, about 40 bytes each), unused_solar_production_availability_prediction (at most 6 entries) and
+    # at most, about 40 bytes each), the two months of company_car_report (11 values each), unused_solar_production_availability_prediction (at most 6 entries) and
     # last_drive_efficiency_data of drive_efficiency_last_battery_level (9 fields). A new growing attribute belongs on a key of UNRECORDED.
     "CJPSensor": "scalar attributes of the keys outside sensor.UNRECORDED (price breakdown strings, learned distance, ...) and the bounded dicts above",
     "CJPActionSensor": "charger_action: mode, amps of the phases and the circuit, preheat times, decision string; 'updated' excluded",
@@ -69,6 +69,7 @@ SMALL_ATTRIBUTES = {
     "CJPExportButton": "admin button: description/help only (excluded)",
     "CJPExportDebugButton": "admin button: description/help only (excluded)",
     "CJPExportHistoryButton": "admin button: description/help only (excluded)",
+    "CJPExportCompanyCarButton": "admin button: description/help only (excluded)",
     "CJPResetDashboardButton": "admin button: description/help only (excluded)",
     "CJPDateTime": "settings entity: description/help only (excluded)",
     "CJPTime": "settings entity: description/help only (excluded)",

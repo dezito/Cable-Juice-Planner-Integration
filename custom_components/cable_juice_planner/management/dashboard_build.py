@@ -48,7 +48,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.json import cached_json_fragment, json_fragment
 from homeassistant.helpers.storage import Store
 
-from ..const import CHARGING_METHOD_FREMSYNET, CHARGING_METHOD_WEEKLY, CHARGING_METHODS, CONF_CAR_NAME, DOMAIN, ENTITY_ID_PREFIX, PRICE_CORRECTION_MAX, WEEKDAYS, dashboard_icon, hidden_settings, is_battery_simulation_enabled, is_ev_configured, is_public_charging_configured, normalize_language, normalize_prefix, object_prefix, price_scale, sidebar_title
+from ..const import CHARGING_METHOD_FREMSYNET, CHARGING_METHOD_WEEKLY, CHARGING_METHODS, CONF_CAR_NAME, DOMAIN, ENTITY_ID_PREFIX, PRICE_CORRECTION_MAX, WEEKDAYS, dashboard_icon, hidden_settings, is_battery_simulation_enabled, is_company_car, is_ev_configured, is_public_charging_configured, normalize_language, normalize_prefix, object_prefix, price_scale, sidebar_title
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..prices import price_chart_provider_name, price_dashboard_entities
@@ -546,6 +546,9 @@ def render_dashboard(
     if not is_public_charging_configured(config):
         # public charging needs the car's location: its card goes (also while the old entities are still registered)
         missing |= {f"binary_sensor.{own}_public_charging_session_done", f"number.{own}_public_charging_session_cost"}
+    if not is_company_car(config):
+        # no rate for a company car: its card goes (also while the old entities are still registered)
+        missing |= {f"sensor.{own}_company_car_report", f"button.{own}_export_company_car_report"}
     if not is_ev_configured(config):
         # the wanted car limit is only published with a car integration (the entity is always created)
         missing.add(f"sensor.{own}_charging_limit")

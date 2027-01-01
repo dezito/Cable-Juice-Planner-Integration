@@ -141,6 +141,10 @@ integration (virtual EV).
 - **Hours before departure:** when charging must be done before a departure (default 2).
 - **Maximum kWh per charge:** the most the charger may deliver from plug-in to unplug (default 0, no limit).
   See [Maximum kWh per charge](rules/kwh-per-charge.md).
+- **Fewer charging blocks: the most it may cost extra per charge:** collects the charging in longer blocks when the plan costs at most this much more
+  (default 0, off). See [Fewer charging blocks](rules/fewer-blocks.md).
+- **Company car: reimbursement per kWh:** the amount you are paid back per kWh charged at home (default empty, off).
+  See [Company car](company-car.md).
 
 ### House and home battery
 

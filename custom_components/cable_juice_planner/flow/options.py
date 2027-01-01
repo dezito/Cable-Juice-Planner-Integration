@@ -11,13 +11,14 @@ from homeassistant.helpers import selector
 
 from ..charger_unit import async_set_car_chargers, current_charger_id, async_set_charger, shared_values, car_label, cars_of, charger_entries, charger_key
 from ..management.backup import BACKUP_DIR, async_export, async_import, backup_dir, list_backups
+from ..management.company_car import async_export_company_car, last_month, months_to_choose, notify_company_car
 from ..management.history_transfer import HISTORY_DIR, async_export_history, async_import_history, history_dir, list_history_files, notify_export, HISTORY_DOCS_URL
-from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SHARED_KEYS, CHARGER_SPEC_SHARED_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, DOMAIN, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, object_prefix, normalize_language, upgrade_options
+from ..const import CHARGER_BALANCING_SHARED_KEYS, CHARGER_LIMIT_KEYS, CHARGER_SHARED_KEYS, CHARGER_SPEC_SHARED_KEYS, CIRCUIT_ENTITY_KEYS, CONF_CHARGER_ENTITIES, CONF_CHARGER_LIMITS, CONF_CIRCUIT, CONF_CIRCUITS, DOMAIN, SWITCH_KEEP, SWITCH_OFF, SWITCH_ON, CONF_ENTITY_PREFIX, FLOW_STEPS, SITE_DEFAULTS, OPTIONS_MENU, default_options, build_config, is_company_car, object_prefix, normalize_language, upgrade_options
 from ..prices import providers_from_options
 from ..site import circuit_of
 from ..utils.battmind import battmind_site
 from .grid_meter import PHASE_SENSOR_KEYS, async_suggest_phase_sensors
-from .schema import BACKUP_EXPORT, BOOLEAN, SELECTORS, build_schema, normalize_input, site_options, site_schema
+from .schema import BACKUP_EXPORT, BOOLEAN, SELECTORS, _selector, build_schema, normalize_input, site_options, site_schema
 from .pages import CJPFlowPages
 
 
@@ -49,7 +50,7 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         self._took_charger_values = False
         self._charger_links = None
         self._charger_at_start = current_charger_id(self.config_entry)
-        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup", "history"])
+        return self.async_show_menu(step_id="init", menu_options=[*(f"menu_{group}" for group in OPTIONS_MENU), "backup", "history", *(["company_car"] if is_company_car(build_config(self._options)) else [])])
 
     async def async_step_backup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Export the data now, or replace it with a backup (the entry is reloaded)."""
@@ -131,6 +132,26 @@ class CJPOptionsFlow(CJPFlowPages, OptionsFlow):
         except HomeAssistantError as err:
             return self.async_abort(reason="history_failed", description_placeholders={"error": str(err)})
         return self.async_abort(reason="history_result", description_placeholders={"result": result["text"]})
+
+    async def async_step_company_car(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The company car report of a month; a month that is over can be given the rate it was reimbursed with."""
+        if user_input is not None:
+            try:
+                coordinator = self._loaded_coordinator()
+                result = await async_export_company_car(self.hass, coordinator, user_input["month"], user_input.get("rate"))
+            except HomeAssistantError as err:
+                return self.async_abort(reason="history_failed", description_placeholders={"error": str(err)})
+            notify_company_car(self.hass, coordinator, result, link=True)  # (a person is in this dialog)
+            return self.async_abort(reason="history_exported", description_placeholders={"file": result["file"], "rows": str(result["rows"])})
+        schema = vol.Schema(
+            {
+                vol.Required("month", default=last_month()): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=months_to_choose(), mode=selector.SelectSelectorMode.DROPDOWN)
+                ),
+                vol.Optional("rate"): _selector("company_car_rate", self.hass.config.currency),
+            }
+        )
+        return self.async_show_form(step_id="company_car", data_schema=schema, description_placeholders={"folder": HISTORY_DIR})
 
     def _loaded_coordinator(self):
         if self.config_entry.state is not ConfigEntryState.LOADED:

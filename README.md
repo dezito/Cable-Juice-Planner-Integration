@@ -65,6 +65,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[📅 Optimal weekly charging](docs/rules/weekly.md):** the daily need in the day's cheapest hours, the rest in the week's cheapest
 - **[🧳 Trip](docs/rules/trip.md):** charge to a percentage or a number of km before a departure
 - **[⚡ Maximum kWh per charge](docs/rules/kwh-per-charge.md):** an optional limit on the kWh the charger delivers from plug-in to unplug; the plan takes only what is left and every rule stops when it is reached
+- **[🔗 Fewer charging blocks](docs/rules/fewer-blocks.md):** optional: fewer starts for the charger and the car; you set how much more the plan may cost per charge
 - **[🔕 Quiet hours](docs/rules/quiet-hours.md)** without charging from the grid every day, and **[👆 chosen hours](docs/rules/quiet-hours.md#chosen-hours):** make the car charge in a single hour of the plan, or keep the hour free, and the plan is worked out around it
 - **[🔌 Manual charging](docs/rules/manual-forced.md)** and **[🪫 forced charging below the daily battery level](docs/rules/manual-forced.md#-forced-charging-below-the-daily-battery-level)**
 - **[💸 Cheap and very cheap power](docs/rules/cheap-power.md):** charge higher when the power is cheap
@@ -107,6 +108,7 @@ every charging rule explained with examples, [charger control](docs/charger-cont
 - **[Public charging](docs/public-charging.md)** detected automatically and added to the history and the economy
 - **Departure notifications:** a push when the car will not be ready for the next departure (also at plug-in and while it charges: the car's own limit too low, the car stops early, or charging too slow), and a reminder to plug in when the charging planned for it starts
 - **[Analysis](docs/dashboard-analysis.md#analysis):** economy, saved against daily charging, driving against temperature, ready at departure, price forecast accuracy and more
+- **[Monthly report for a company car](docs/company-car.md)** (optional): the charges at home, their real cost and the reimbursement per kWh, on the dashboard and as CSV
 - **Very detailed charging history**, with what the charge going on has given and cost so far, and kWh charged by solar
 - **Fail-safe:** prices in CJP's own database, and the blueprint charges at a fixed current if the integration stops
 - **[Ready-made dashboard](docs/dashboard-analysis.md)** per car, and the integration is available in Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian
@@ -241,6 +243,7 @@ A backup is one JSON file in `/config/cable_juice_planner_backups/` with the dat
 - **Import into an existing car** under **Configure → Backup** or with `cable_juice_planner.import_data` (`file: cjp_tesla_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
 - **The charging history alone** can be exported to a CSV file for a spreadsheet, and older charges can be imported from one: see
   [The charging history as CSV](docs/history-csv.md). A backup is saved first (`…_before_history_import.json`).
+- **The monthly report of a company car** is a CSV file too, see [Company car](docs/company-car.md).
 - A backup in a format this version can't read (for example from a newer version) is not offered, and importing it is refused before anything is changed.
 
 ## Switching from the PyScript version

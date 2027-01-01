@@ -29,6 +29,7 @@ copy with cards of an earlier version gets a repair, see [the dashboard shows er
 | **Public charging** | only while a charge waits for its price |
 | **This charge so far** | above the plan: kWh, cost and average price, solar share, start and expected end of the charge going on, or the last charge, marked as finished ([when a charge starts and ends](how-it-works.md#this-charge-so-far)) |
 | **Charging history** | after the overview, above the trip: each charge with time, reason, %, kWh, price and price/kWh, and per month km, kWh, share from solar and price |
+| **Company car: charging at home** | only with a [reimbursement per kWh](company-car.md): this month and last month with kWh, cost, reimbursement and difference |
 | **Overview** | the plan with a reason for each hour, the departure plan (each row's price and the kWh bought for it, with their own cost when the row's price is a share or counts stored energy or solar, and a total of what the plan buys), the cost of the current battery level, the last drive's efficiency and the solar surplus forecast. The tables have no visible borders and every other row is shaded, starting with the first row (not in a table with one row); the solar steps table under *Settings → Solar → Read more* has the same style |
 
 | Battery and charging plan | Electricity prices |
@@ -69,7 +70,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Learning | [learn driving distance](learn-distance.md), [learn departure and homecoming](learn-departure.md), [adjust efficiency to temperature](temperature-efficiency.md), learn charge power by battery level |
 |  | Forecasts | [choose the forecast type automatically](#forecast-accuracy), forecast type, [correct the price forecast](how-it-works.md#prices) |
 | Test, checks and help | Test my charger automation | [a switch that runs the test, its status and the result](charger-control.md) |
-|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the latter only with a solar forecast chosen), the debug export and [the charging history as CSV](history-csv.md) |
+|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the latter only with a solar forecast chosen), the debug export, [the charging history as CSV](history-csv.md) and, with a reimbursement per kWh, the [company car report](company-car.md) |
 
 A setting is only shown when it can be used, and a section without settings is left out: *Preheating* and the preheat
 switches need a car integration with a climate entity, *Solar* solar panels, *Home battery* a configured home battery,
@@ -160,6 +161,45 @@ The kWh planned the evening before against what was charged, and how much was ch
 
 Whether the car had the battery level it needed at each work plan departure, saved at every departure from
 the first start. `sensor.cjp_<prefix>_analysis` is the share of the last 30 departures that were ready.
+
+The table shows the last 14:
+
+| Column | What it shows |
+| --- | --- |
+| Battery | the level the car left with |
+| Plan's target | the level the plan aimed for; missing it is no fault when the requirement was met |
+| Required | the day's driving plus the daily minimum level, and whether the car had it |
+| Home | the level the car came home with, and whether it was at least the daily minimum valid then |
+| Reason | why something was missing, otherwise empty |
+
+What a departure is judged on follows the charging method that was chosen then, which is saved with it:
+
+- **Foresighted AI charging and Optimal weekly charging:** the requirement alone.
+- **Smart and Always charge:** the requirement, and the maximum recommended level (with Smart a trip that needs more raises it),
+  because that is the level both promise. Up to 1 % below it is fine.
+- **Do not charge:** nothing. You chose not to charge, so no reason is given for missing charge.
+
+The percentage above the table counts the requirement only, for every method.
+
+A reason must explain at least half of the energy that was missing. When several do, the first in this table is shown:
+
+| Reason | When |
+| --- | --- |
+| Not plugged in in time | the car was not plugged in for the departure, or so late that full power all the time could not reach the level |
+| Charger/car stopped | current was offered, and the car took no power |
+| Unplugged too early | it was unplugged in the last 3 hours before the departure, with charging still planned. Only what the car could be expected to get counts: nothing, if it had stopped |
+| Main fuse | [load balancing](load-balancing.md) gave the car less current than it asked for |
+| Charged too slowly | the car charged at less than 80 % of the power it was offered |
+| Plan fell short | the plan said so itself, before anything else went wrong: too few hours, the charge limit, quiet hours or the [kWh per charge limit](rules/kwh-per-charge.md) |
+| Unknown | the measurements do not show why, for example because Home Assistant was off, or the charger's power or the car's level was not reported. CJP does not guess |
+
+*Drove/used more* is different: the car was ready, but came home below the daily minimum because it drove further or used more than
+the day was expected to. That is not a charging fault. A charging reason that is already there is kept, and it is not shown when
+a planned trip came before the homecoming: the requirement is the work day's alone.
+
+The level at home is read when the car is plugged in at home for the first time after the departure, or in the half hour after it for a car
+that reports late, until the charging begins. The car must have reported it at home, or at most 5 minutes before the plug-in. It stays empty when it would mislead: the car charged on the way, its level can't be read or is from before it came
+home, or it was not plugged in before the next departure. Departures saved before these columns were added have neither.
 
 <details markdown="1">
 <summary>Screenshot</summary>

@@ -4,6 +4,9 @@ from __future__ import annotations
 import datetime
 from .helpers import ANALYSIS_DRIVES, CHARGING_KINDS, linear_fit, temperature_bins
 
+# what a departure is judged by is stored with it, and not published: the table does not show it
+DEPARTURE_INTERNAL = ("departure", "method", "min", "aim", "trip")
+
 
 class AnalysisPublish:
     """The analysis published as entity states."""
@@ -47,7 +50,7 @@ class AnalysisPublish:
             "temperature_bins": temperature_bins(points),
             "temperature_fit": linear_fit(points),
             "departures": [
-                {**{k: v for k, v in d.items() if k != "departure"}, "time": self._analysis_local(d["departure"]).strftime("%H:%M")}
+                {**{k: v for k, v in d.items() if k not in DEPARTURE_INTERNAL and v is not None}, "time": self._analysis_local(d["departure"]).strftime("%H:%M")}
                 for d in departures[-14:]
             ],
             "departures_met": met,
