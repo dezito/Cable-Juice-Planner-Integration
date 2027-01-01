@@ -1739,6 +1739,13 @@
         "on": "Acceso",
         "off": "Spento"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Ricarica",
+        "no_charge": "Non ricaricare dalla rete",
+        "automatic": "Automatico"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Apprendi la distanza di guida"
+      },
+      "quiet_hours": {
+        "name": "Ore di silenzio"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ricarica comunque se serve"
       },
       "learn_departure_time": {
         "name": "Apprendi partenza e rientro"
@@ -1983,6 +1996,17 @@
           "off": "Non ricaricare"
         }
       },
+      "chosen_hour": {
+        "name": "Ora scelta"
+      },
+      "chosen_hour_action": {
+        "name": "Scelta per l’ora",
+        "state": {
+          "charge": "Ricarica",
+          "no_charge": "Non ricaricare dalla rete",
+          "automatic": "Automatico"
+        }
+      },
       "forecast_type": {
         "name": "Tipo di previsione"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Arrivo domenica"
+      },
+      "quiet_hours_start": {
+        "name": "Ore di silenzio dalle"
+      },
+      "quiet_hours_end": {
+        "name": "Ore di silenzio alle"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Forza la pianificazione"
+      },
+      "apply_chosen_hour": {
+        "name": "Applica la scelta all’ora"
+      },
+      "clear_chosen_hours": {
+        "name": "Rimuovi tutte le ore scelte"
       },
       "trip_reset": {
         "name": "Reimposta la ricarica del viaggio"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Scegli le ore di ricarica",
+      "description": "Ricarica dalla rete in ore del piano, o le lascia libere, qualunque sia il prezzo. Il piano viene ricalcolato con la scelta, che finisce con la sua ora. Risponde con le ore scelte.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Istanza",
+          "description": "Serve solo con più di un’auto."
+        },
+        "start": {
+          "name": "Inizio",
+          "description": "La prima ora in ora locale (i minuti vengono ignorati). Da omettere con Automatico per togliere tutte le scelte."
+        },
+        "hours": {
+          "name": "Ore",
+          "description": "Il numero di ore consecutive."
+        },
+        "choice": {
+          "name": "Scelta",
+          "description": "Ricarica, non ricaricare dalla rete o automatico (toglie la scelta)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Aggiungi ricarica pubblica",
       "description": "Aggiunge manualmente una sessione di ricarica pubblica alla cronologia delle ricariche. Non può essere annullato. Usa almeno il livello della batteria iniziale e finale, il livello della batteria aggiunto o i kWh aggiunti. Prova prima senza Aggiungi alla cronologia.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Scegli l’istanza di Cable Juice Planner (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Non è stato possibile scegliere le ore. Indica un inizio, da 1 a 24 ore e una scelta"
+    },
+    "hours_not_in_plan": {
+      "message": "Si possono scegliere solo ore non ancora finite e per cui il piano ha un prezzo"
+    },
+    "hours_charging_off": {
+      "message": "Il metodo di ricarica è Non ricaricare. Scegli prima un altro metodo di ricarica"
+    },
+    "hours_not_picked": {
+      "message": "Scegli prima un’ora"
+    },
+    "hours_plan_failed": {
+      "message": "La scelta è salvata, ma il piano non può essere calcolato. Il registro di Home Assistant spiega il motivo"
     },
     "guest_not_possible": {
       "message": "Qui non si può caricare ora l’auto di un ospite: serve un’auto scelta prima su questo caricatore, che sia avviata e non sia collegata a un altro caricatore, e qualcosa deve essere collegato"

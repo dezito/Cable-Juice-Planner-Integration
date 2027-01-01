@@ -20,11 +20,12 @@ from .curtailment import ControlCurtailment
 from .live_status import ControlLiveStatus
 from .events import ControlEvents
 from .fail_safe import ControlFailSafe
+from .hour_choices import ControlHourChoices
 from .preheat import ControlPreheat
 from .notices import ControlNotices
 from .readiness import ControlReadiness
 from .schedule import ControlSchedule
 
 
-class Control(ControlActions, ControlCurtailment, ControlSchedule, ControlPreheat, ControlChargingLoss, ControlEvents, ChargerTest, ControlReadiness, ControlNotices, ControlLiveStatus, ControlConnectionKwh, ControlFailSafe):
+class Control(ControlActions, ControlCurtailment, ControlSchedule, ControlPreheat, ControlChargingLoss, ControlEvents, ChargerTest, ControlReadiness, ControlNotices, ControlLiveStatus, ControlConnectionKwh, ControlHourChoices, ControlFailSafe):
     """charge_if_needed and the event handlers of ev.py."""

@@ -129,6 +129,8 @@ class ControlCurtailment:
         level = self.battery_level(unknown=None)
         if level is None or level >= self.get_max_recommended_charge_limit_battery_level():
             return "not_needed"
+        if self.grid_blocked_now():  # a failed test buys grid power
+            return "quiet_hours"
         if self.current_hour_in_charge_hours():
             return "planned"
         return None

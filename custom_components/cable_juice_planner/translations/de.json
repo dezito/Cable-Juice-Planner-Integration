@@ -1739,6 +1739,13 @@
         "on": "Ein",
         "off": "Aus"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Laden",
+        "no_charge": "Nicht aus dem Netz laden",
+        "automatic": "Automatisch"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Fahrstrecke lernen"
+      },
+      "quiet_hours": {
+        "name": "Ruhezeiten"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Bei Bedarf trotzdem laden"
       },
       "learn_departure_time": {
         "name": "Abfahrt und Rückkehr lernen"
@@ -1983,6 +1996,17 @@
           "off": "Nicht laden"
         }
       },
+      "chosen_hour": {
+        "name": "Gewählte Stunde"
+      },
+      "chosen_hour_action": {
+        "name": "Wahl für die Stunde",
+        "state": {
+          "charge": "Laden",
+          "no_charge": "Nicht aus dem Netz laden",
+          "automatic": "Automatisch"
+        }
+      },
       "forecast_type": {
         "name": "Prognose-Typ auswählen"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Sonntag Heimkehr"
+      },
+      "quiet_hours_start": {
+        "name": "Ruhezeiten von"
+      },
+      "quiet_hours_end": {
+        "name": "Ruhezeiten bis"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Planung erzwingen"
+      },
+      "apply_chosen_hour": {
+        "name": "Wahl für die Stunde anwenden"
+      },
+      "clear_chosen_hours": {
+        "name": "Alle gewählten Stunden entfernen"
       },
       "trip_reset": {
         "name": "Reiseladung zurücksetzen"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Stunden zum Laden wählen",
+      "description": "Lädt in Stunden des Plans aus dem Netz oder hält sie davon frei, egal zu welchem Preis. Der Plan wird mit der Wahl neu berechnet, die mit ihrer Stunde endet. Antwortet mit den gewählten Stunden.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instanz",
+          "description": "Nur bei mehr als einem Auto nötig."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Die erste Stunde in Ortszeit (Minuten werden ignoriert). Mit Automatisch weglassen, um alle Wahlen zurückzunehmen."
+        },
+        "hours": {
+          "name": "Stunden",
+          "description": "Die Anzahl der Stunden hintereinander."
+        },
+        "choice": {
+          "name": "Wahl",
+          "description": "Laden, nicht aus dem Netz laden oder automatisch (nimmt die Wahl zurück)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Öffentliche Ladesitzung hinzufügen",
       "description": "Fügt eine öffentliche Ladesitzung manuell zum Ladeverlauf hinzu. Kann nicht rückgängig gemacht werden. Nutze mindestens Akkustand bei Beginn und Ende, hinzugefügten Akkustand oder hinzugefügte kWh. Probiere es zuerst ohne Zum Verlauf hinzufügen.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Wähle die Cable-Juice-Planner-Instanz (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Die Stunden konnten nicht gewählt werden. Gib einen Start, 1 bis 24 Stunden und eine Wahl an"
+    },
+    "hours_not_in_plan": {
+      "message": "Nur Stunden, die nicht vorbei sind und für die der Plan einen Preis hat, können gewählt werden"
+    },
+    "hours_charging_off": {
+      "message": "Die Lademethode ist Nicht laden. Wähle zuerst eine andere Lademethode"
+    },
+    "hours_not_picked": {
+      "message": "Wähle zuerst eine Stunde"
+    },
+    "hours_plan_failed": {
+      "message": "Die Auswahl ist gespeichert, aber der Plan konnte nicht berechnet werden. Das Protokoll von Home Assistant nennt den Grund"
     },
     "guest_not_possible": {
       "message": "Ein Gastauto kann hier jetzt nicht geladen werden: Es braucht ein Auto, das zuvor an dieser Ladestation gewählt wurde, das gestartet ist und nicht an einer anderen Ladestation angesteckt ist, und es muss etwas angesteckt sein"

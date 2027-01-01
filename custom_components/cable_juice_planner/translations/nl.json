@@ -1739,6 +1739,13 @@
         "on": "Aan",
         "off": "Uit"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Laden",
+        "no_charge": "Niet laden van het net",
+        "automatic": "Automatisch"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Rijafstand leren"
+      },
+      "quiet_hours": {
+        "name": "Stille uren"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Toch laden als het nodig is"
       },
       "learn_departure_time": {
         "name": "Vertrek en thuiskomst leren"
@@ -1983,6 +1996,17 @@
           "off": "Niet laden"
         }
       },
+      "chosen_hour": {
+        "name": "Gekozen uur"
+      },
+      "chosen_hour_action": {
+        "name": "Keuze voor het uur",
+        "state": {
+          "charge": "Laden",
+          "no_charge": "Niet laden van het net",
+          "automatic": "Automatisch"
+        }
+      },
       "forecast_type": {
         "name": "Kies het prognosetype"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Aankomst op zondag"
+      },
+      "quiet_hours_start": {
+        "name": "Stille uren van"
+      },
+      "quiet_hours_end": {
+        "name": "Stille uren tot"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Planning forceren"
+      },
+      "apply_chosen_hour": {
+        "name": "Keuze voor het uur gebruiken"
+      },
+      "clear_chosen_hours": {
+        "name": "Alle gekozen uren verwijderen"
       },
       "trip_reset": {
         "name": "Ritladen resetten"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Uren kiezen om te laden",
+      "description": "Laadt van het net in uren van het plan of houdt ze daarvan vrij, wat de prijs ook is. Het plan wordt opnieuw berekend met de keuze, die met het uur eindigt. Antwoordt met de gekozen uren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Exemplaar",
+          "description": "Alleen nodig met meer dan één auto."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Het eerste uur in lokale tijd (minuten worden genegeerd). Laat het weg bij Automatisch om alle keuzes te verwijderen."
+        },
+        "hours": {
+          "name": "Uren",
+          "description": "Het aantal uren achter elkaar."
+        },
+        "choice": {
+          "name": "Keuze",
+          "description": "Laden, niet laden van het net, of automatisch (haalt de keuze weg)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Openbare laadsessie toevoegen",
       "description": "Voegt handmatig een openbare laadsessie toe aan de laadgeschiedenis. Kan niet ongedaan worden gemaakt. Gebruik minstens het begin- en eindaccuniveau, het toegevoegde accuniveau of de toegevoegde kWh. Probeer het eerst zonder Aan geschiedenis toevoegen.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Kies het exemplaar van Cable Juice Planner (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "De uren konden niet worden gekozen. Geef een start, 1 tot 24 uren en een keuze op"
+    },
+    "hours_not_in_plan": {
+      "message": "Alleen uren die niet voorbij zijn en waarvoor het plan een prijs heeft, kunnen worden gekozen"
+    },
+    "hours_charging_off": {
+      "message": "De laadmethode is Niet laden. Kies eerst een andere laadmethode"
+    },
+    "hours_not_picked": {
+      "message": "Kies eerst een uur"
+    },
+    "hours_plan_failed": {
+      "message": "De keuze is opgeslagen, maar het plan kon niet worden berekend. Het logboek van Home Assistant zegt waarom"
     },
     "guest_not_possible": {
       "message": "Een gastauto kan hier nu niet worden geladen: die heeft een auto nodig die eerder op deze lader is gekozen, die is gestart en niet op een andere lader is aangesloten, en er moet iets zijn aangesloten"

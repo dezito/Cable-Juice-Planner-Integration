@@ -173,6 +173,29 @@ def test_hours_that_run_on_are_one_row_and_a_new_price_source_starts_a_new_one()
     assert text.count("<details>") == 2 and f"**{day} 02:00** |" in text, "every hour is still there, folded"
 
 
+@pytest.mark.parametrize(
+    ("other", "live", "cost", "difference"),
+    [
+        # (cost, unpriced kWh) of each plan of 20.4 kWh
+        ((100.0, 10.4), (220.0, 0.0), "100.00", "–"),  # a difference would say that the kWh without a price are free
+        ((100.0, 10.4), (112.0, 10.4), "100.00", "-12.00"),  # the same kWh have no price in both
+        ((0.0, 20.4), (0.0, 20.4), "–", "–"),
+        ((232.0, 0.0), (220.0, 0.0), "232.00", "+12.00"),
+    ],
+)
+def test_the_difference_in_money_is_shown_only_when_the_same_kwh_have_no_price(other, live, cost, difference) -> None:
+    engine, _ = _plan("fremsynet")
+    comparison = MethodComparison("smart", DAY, 20.4, other[0], False, 20.4, live[0], (), unpriced_kwh=other[1], live_unpriced_kwh=live[1])
+    job = engine.run_job(snapshot(_at(DAY, 21), settings={"charging_method": "fremsynet"}, **PLUGGED_IN), engine._comparison_lines, comparison)
+    assert job.error is None
+    text = "\n".join(job.value)
+    assert f"Skøn med Smart: 20.4kWh {cost}kr" in text and f"forskel +0.0kWh {difference}kr" in text, text
+    assert f"{TEXTS['ui.common.total']} 20.4kWh {cost}kr" in text and "0.00" not in text.replace("0.00kr/kWh", "").replace("00.00", "").replace("20.00", "")
+    # the kWh without a price of both plans are told, each with its method
+    for name, kwh in ((NAMES["smart"], other[1]), (NAMES["fremsynet"], live[1])):
+        assert (f"{name}: {TEXTS['ui.common.kwh_without_price'].format(kwh=kwh)}" in text) is (kwh > 0.0), text
+
+
 # --- the prices ------------------------------------------------------------------------------------------------------------
 
 

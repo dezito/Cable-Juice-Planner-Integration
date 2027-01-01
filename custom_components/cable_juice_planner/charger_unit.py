@@ -506,9 +506,13 @@ class ChargerUnit:
             return False
         wait_for = self._detector.wait_for()
         wait = min(max(wait_for, TRIAL_MIN), TRIAL_MAX)
+        now = dt_util.utcnow()
+        # it may be any of the cars: one that keeps the time free of grid power (quiet hours, a chosen hour) is not tried
+        if any(car.runtime_data.grid_charging_blocked(moment) for car in cars if getattr(car, "runtime_data", None) for moment in (now, now + wait)):
+            return False
         self._trial_done = True
         # covered: the trial lasts as long as the slowest car may take to report; else no report says nothing about a guest
-        self._trial = {"started": dt_util.utcnow(), "amps": amps, "drew": False, "covered": wait >= wait_for}
+        self._trial = {"started": now, "amps": amps, "drew": False, "covered": wait >= wait_for}
         self._cancel_trial = async_call_later(self.hass, wait.total_seconds(), self._trial_over)
         _LOGGER.info("%s: trial charge at %s A for %s to wake the cars", self.entry.title, TRIAL_AMPS, wait)
         async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)

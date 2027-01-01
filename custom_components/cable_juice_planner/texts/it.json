@@ -185,7 +185,21 @@
       "last_scheduled": "Ultima pianificazione",
       "no_data": "Nessun dato",
       "kwh_limit": "Limite di kWh per ricarica: l’auto può ricevere al massimo {left} kWh prima di ripartire. Sono {cut} kWh in meno di quanto il piano caricherebbe altrimenti. Sono scelte le ore più economiche.",
-      "kwh_limit_uncounted": "Al momento il limite di kWh per ricarica non può essere rispettato: la ricarica non può essere contata, perché il contatore dei kWh del caricatore non è leggibile o il caricatore non indica che l’auto è collegata. L’auto viene ricaricata come senza limite."
+      "kwh_limit_uncounted": "Al momento il limite di kWh per ricarica non può essere rispettato: la ricarica non può essere contata, perché il contatore dei kWh del caricatore non è leggibile o il caricatore non indica che l’auto è collegata. L’auto viene ricaricata come senza limite.",
+      "quiet_hours": "Ore di silenzio {start}-{end}: nessuna ricarica dalla rete",
+      "quiet_hours_used": "Ore di silenzio usate, perché altrimenti l’auto non sarebbe pronta per la partenza: {hours}",
+      "hours_short": "Partenza {departure}: mancherà il {missing} %, a causa delle ore senza ricarica dalla rete",
+      "chosen_hours": {
+        "planned": "ricarica dalla rete (scelta tua)",
+        "kept_free": "nessuna ricarica dalla rete (scelta tua)",
+        "full": "la tua scelta di ricaricare non viene applicata: il limite di ricarica è raggiunto",
+        "away": "la tua scelta di ricaricare non viene applicata: l’auto non è a casa",
+        "unplugged": "la tua scelta di ricaricare non viene applicata: l’auto non è collegata",
+        "kwh_limit": "la tua scelta di ricaricare non viene applicata: il limite di kWh per ricarica è raggiunto",
+        "no_capacity": "la tua scelta di ricaricare non viene applicata: in quell’ora non resta potenza per l’auto",
+        "charging_off": "la tua scelta di ricaricare non viene applicata: il metodo di ricarica è Non ricaricare",
+        "guest": "la tua scelta di ricaricare non viene applicata: un ospite usa il caricatore"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Batteria domestica {powerwall_battery_level}% non in carica, anche se il livello è < {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Ricarica manuale consentita {watt}W",
       "manual_charging_solar": "Ricarica manuale consentita, solo solare {watt}W",
       "planned_charging": "Ricarica fino a {emoji}",
+      "chosen_hour": "Ricarica in un’ora che hai scelto {watt}W",
+      "chosen_hour_full": "L’ora che hai scelto: l’auto è piena",
+      "quiet_hours": "Ore di silenzio: nessuna ricarica dalla rete",
+      "skipped_hour": "Nessuna ricarica dalla rete in quest’ora: scelta tua",
       "low_battery_but_expensive": "Non si ricarica: elettricità troppo cara",
       "low_battery": "Ricarica perché batteria < {percentage}%",
       "solar_production_but_expensive": "Vendita del surplus solare in un’ora costosa (prezzo di vendita {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Partenza {departure}: mancano circa {missing} %.",
       "beyond_full": "Partenza {departure}: nemmeno una batteria piena basta.",
       "reason_hours": "Non restano abbastanza ore di ricarica prima della partenza.",
+      "reason_quiet_hours": "Il motivo sono le ore di silenzio, in cui non si ricarica dalla rete.",
+      "reason_skipped_hours": "Il motivo sono le ore che hai scelto di lasciare senza ricarica dalla rete.",
       "reason_limit": "Il fabbisogno supera di {over} % il limite di ricarica del {limit} %.",
       "action_plan": "Mostra il piano di ricarica",
       "action_limit": "Cambia il limite di ricarica",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Ricarica sempre (il metodo di ricarica)"
     },
+    "chosen_hour": {
+      "description": "Un’ora che hai scelto"
+    },
     "low_battery": {
       "description": "Ricarica forzata sotto l’obiettivo giornaliero della batteria"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Richieste per l’auto: wake_up, preheat_start e preheat_stop. Eseguile con la tua automazione.",
     "cheap_grid_charging": "Carica ai livelli della batteria per energia molto economica / ultra economica nelle ore economiche, anche quando nessun’altra modalità di ricarica è attiva",
     "learn_driving_distance": "Lascia che il piano usi la distanza di guida appresa quando è superiore a quella inserita.",
+    "quiet_hours": "Nessuna ricarica dalla rete nelle ore di silenzio",
+    "quiet_hours_start": "Qui iniziano le ore di silenzio (ore intere)",
+    "quiet_hours_end": "Qui finiscono le ore di silenzio (ore intere)",
+    "quiet_hours_charge_when_needed": "Usa meno ore di silenzio possibile quando altrimenti l’auto non sarebbe pronta per una partenza",
+    "chosen_hour": "L’ora del piano su cui vuoi decidere",
+    "chosen_hour_action": "Che cosa deve succedere nell’ora scelta",
+    "apply_chosen_hour": "Dai la scelta all’ora scelta e pianifica di nuovo",
+    "clear_chosen_hours": "Lascia di nuovo decidere al piano su tutte le ore",
     "learn_departure_time": "Lascia che il piano usi la partenza (prima) e il rientro (dopo) appresi quando differiscono dagli orari inseriti.",
     "temperature_efficiency": "Lascia che il piano usi il {distance_kwh} alla temperatura esterna prevista di ogni tragitto quando è più bassa di quella appresa.",
     "charging_loss_model": "La perdita di ricarica alla massima potenza di ricarica, misurata in modo continuo dal contatore kWh del caricatore e dal livello della batteria dell’auto. Il modello e le misure sono negli attributi",
@@ -805,6 +836,8 @@
     "public_charging": "Quando finisce una sessione di ricarica pubblica (porta di ricarica o cavo usato fuori casa), si attiva Sessione di ricarica pubblica terminata e ricevi una notifica.\n• Inserisci l’importo totale in Costo della sessione di ricarica pubblica.\n• La sessione viene aggiunta alla cronologia di ricarica circa 1 min dopo averla inserita.\n• Inserisci -1 per ignorare la sessione.",
     "forced_charging": "La ricarica forzata può essere attivata manualmente quando il livello della batteria è sotto il minimo giornaliero.\n• Ricarica: carica fino al minimo giornaliero ({min_daily_battery_level} %).\n• Controllo dei costi: nessuna ricarica nelle ore più care (vedi l’attributo expensive_hours).",
     "manual_charging": "La ricarica manuale avvia subito la ricarica senza attendere il piano.\n• Consenti la ricarica manuale adesso: carica con la corrente massima dalla rete e dal solare.\n• Solo solare: carica solo con il surplus solare.\nEntrambe vengono disattivate automaticamente quando il cavo di ricarica viene scollegato.",
+    "quiet_hours": "Nelle ore di silenzio non si ricarica dalla rete. Il piano usa le altre ore, e una ricarica in corso si ferma quando iniziano le ore di silenzio.\n• Dalle e alle: le ore di silenzio possono superare la mezzanotte. Il piano conta in ore intere, quindi un’ora che gli orari toccano soltanto è tutta di silenzio. Lo stesso orario in entrambi significa nessuna ora di silenzio. Dalle 17:00 alle 21:00 è solo un punto di partenza, di solito le ore care della sera: imposta tu le ore che vuoi.\n• Ricarica comunque se serve (attivo per impostazione predefinita): quando l’auto non sarebbe pronta per una partenza del piano di lavoro o per un viaggio, si usano meno ore di silenzio possibile, prima le più economiche. Se è disattivato, le ore di silenzio vengono rispettate e vieni avvisato una sola volta che l’auto non sarà pronta.\n• Ricarica sempre non ha un piano e quindi aspetta sempre la fine delle ore di silenzio. Lo stesso vale per la ricarica di una batteria sotto il livello giornaliero.\n• Il surplus solare viene ancora usato, ma solo la potenza che il sole copre da solo, senza la rete e la batteria domestica.\n• La ricarica manuale e un’ora che hai scelto per ricaricare vengono prima delle ore di silenzio.",
+    "chosen_hours": "Scegli un’ora del piano e che cosa deve succedere, e premi Applica la scelta all’ora. Il piano viene ricalcolato con la scelta.\n• Ricarica: l’auto si ricarica dalla rete qualunque sia il prezzo. La gestione del carico, i limiti di ricarica e il limite di kWh per ricarica valgono ancora. Il piano conta sulle ore scelte: se in quelle ore il caricatore non dà nulla, l’auto può avere meno del previsto.\n• Non ricaricare dalla rete: in quell’ora non si compra elettricità per l’auto, nemmeno quando una partenza ne ha bisogno. In quel caso vieni avvisato una sola volta che l’auto non sarà pronta. Il surplus solare viene ancora usato.\n• Automatico: toglie la scelta, e decide il piano.\nUna scelta finisce con la sua ora. Si possono scegliere solo ore con un prezzo noto. Rimuovi tutte le ore scelte le toglie tutte in una volta. L’azione choose_hours può scegliere fino a 24 ore in una volta. La ricarica manuale viene prima di una scelta, e una scelta non viene applicata mentre un ospite usa il caricatore.",
     "cheap_targets": "Obiettivi di ricarica a prezzi economici:\n• Obiettivo molto economico ({charge_very_cheap_battery_level} %): quando il prezzo è al massimo la media dei prezzi più bassi noti della settimana in arrivo.\n• Obiettivo ultra economico ({charge_ultra_cheap_battery_level} %): quando il prezzo è un altro 25 % più basso.\nGli obiettivi seguono il surplus solare previsto della settimana in arrivo.",
     "trip": "La ricarica per il viaggio viene pianificata automaticamente quando:\n• Percentuale di ricarica per il viaggio è sopra 0 %, oppure Autonomia necessaria per il viaggio è sopra 0 {distance}.\n• Partenza del viaggio e Rientro dal viaggio sono impostati nel futuro.\nCarica ciò che il viaggio richiede (dalla percentuale o dalla distanza). La ricarica tra {max_recommended_charge_limit_battery_level}-100 % avviene nelle ultime ore prima della partenza, terminando un po’ prima, per proteggere la batteria. Se l’obiettivo non può essere raggiunto, carica ciò che può prima della partenza.\nReimposta viaggio cancella il viaggio; viene anche reimpostato automaticamente 2 ore dopo la partenza. Dopo il ripristino il piano considera ancora l’auto come fuori fino al rientro e non prenota ricariche in quel periodo. Quando l’auto viene vista a casa, viene pianificata come di consueto: decide la posizione dell’auto, e senza posizione o senza un’integrazione dell’auto conta anche un’auto collegata al caricatore. Reimposta la ricarica del viaggio dimentica anche il viaggio, come fa una nuova partenza prima del rientro, a meno che la posizione mostri che l’auto è ancora fuori.",
     "solar_charging": "Attivo quando c’è surplus solare.\n• Ricarica: usa il surplus; passa tra 1 e 3 fasi in base a esso.\n• Limita il passaggio tra 1 e 3 fasi: ogni passaggio tra 1 e 3 fasi può sollecitare l’auto e il caricatore, quindi è meglio lasciarlo attivo (predefinito). Così commuta meno spesso, ma può usare un po’ meno energia solare, e alcuni passaggi possono comunque avvenire. Quando è disattivato, le fasi vengono scelte dal surplus a ogni calcolo, e il caricatore può commutare molte volte all’ora.\n• Limita avvii e arresti solari: avviare e fermare spesso può sollecitare l’auto e il caricatore, quindi è meglio lasciarlo attivo (predefinito). Quando il surplus solare scende sotto il gradino più basso, la ricarica continua per un po’ al gradino più basso prima di fermarsi. La potenza mancante arriva dalla rete o dalla batteria domestica. Dopo uno stop il surplus deve durare altrettanto prima che la ricarica riparta. Un breve momento di sole non dà una nuova attesa. Non si compra mai energia per attendere nelle ore più care della giornata, e la ricarica manuale solo solare si ferma subito. Se l’automazione del caricatore (blueprint) non ha passi che impostano la corrente di ricarica, CJP attende solo prima di un avvio, non prima di uno stop. Con un’automazione propria per un caricatore che può solo avviare e fermare, disattiva l’interruttore: altrimenti carica a piena potenza durante l’attesa. Quando è disattivato, la ricarica si ferma e si avvia a ogni calcolo in base al surplus.\n• Cerca l’energia solare che l’inverter trattiene (opzione di configurazione, disattivata di default): solo per un impianto che limita la sua esportazione (esportazione zero o un limite di esportazione). Taglia il sole a ciò che usa la casa quando la batteria domestica è piena, quindi il surplus risulta 0 anche se il sole ha margine. Con la batteria domestica piena, una previsione che mostra margine e una produzione uguale al consumo della casa, l’auto carica al gradino più basso per alcuni minuti. Se la produzione segue (non si compra nulla), l’auto resta accesa e prova un gradino più alto dopo 10 minuti alla volta; un gradino che compra energia viene abbandonato e non riprovato per 15 minuti. Se il primo test fallisce, l’auto si ferma e il test successivo attende 10, 20, 40 e poi 60 minuti. I test falliti possono comprare al massimo 0,5 kWh al giorno (una stima), e non si prova mai nelle ore più care della giornata o senza prezzi noti. Servono la previsione solare, il sensore di potenza del caricatore e un’automazione del caricatore (blueprint) che imposti la corrente di ricarica. Quando è installato BattMind, è lui il master: decide la sua opzione L’impianto limita l’esportazione (disattivata: non si prova nulla; attivata: il test viene eseguito) e l’opzione in quel caso non compare nella configurazione di questa integrazione.\n• Necessità: segue il surplus rispetto al consumo della casa. Ricarica massima {max_recommended_charge_limit_battery_level} %.\n• Potenza solare disponibile: mostra la potenza disponibile in watt nell’ora corrente.\n• Piano: il surplus atteso della settimana è usato da Ricarica lungimirante con AI, Smart e Ricarica settimanale ottimale, così l’auto carica quanto più solare possibile. Anche Smart quindi compra meno dalla rete nelle giornate di sole, perché ci si aspetta che il sole dia il resto fino al massimo.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Aggiunta automaticamente alla cronologia circa 1 min dopo l’inserimento.",
     "pc_ignore": "Inserisci -1 per ignorare questa ricarica",
     "section_manual_charging": "Ricarica manuale",
+    "section_chosen_hours": "Scegli un’ora",
+    "chosen_hours_none": "Nessuna ora scelta",
+    "section_quiet_hours": "Ore di silenzio",
     "manual_charging_intro": "Per gli ospiti, o quando vuoi caricare subito, senza aspettare il piano.",
     "section_forced_charging": "Ricarica forzata",
     "forced_charging_off": "*Spegnilo di nuovo quando la batteria è sopra il minimo – viene spento anche automaticamente la prossima volta che l’auto viene collegata.*",

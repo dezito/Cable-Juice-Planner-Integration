@@ -52,8 +52,8 @@ class ComparedHour:
     emoji: str
     percentage: float
     kwh: float
-    price: float
-    cost: float
+    price: float | None  # None: an hour the user chose, without a known price
+    cost: float | None
     source: str  # FORECAST, DATABASE or ""
 
 
@@ -72,6 +72,8 @@ class MethodComparison:
     live_kwh: float
     live_cost: float
     hours: tuple[ComparedHour, ...]
+    unpriced_kwh: float = 0.0  # of kwh: they have no known price, so they are in neither the cost nor the price per kWh
+    live_unpriced_kwh: float = 0.0
 
     @staticmethod
     def per_kwh(cost: float, kwh: float) -> float:
@@ -135,8 +137,8 @@ class PlannerComparison:
                     emoji=emoji_parse(value),
                     percentage=float(value.get("battery_level", self.kwh_to_percentage(value["kWh"], include_charging_loss=True))),
                     kwh=float(value["kWh"]),
-                    price=float(value["Price"]),
-                    cost=float(value["Cost"]),
+                    price=None if value["Price"] is None else float(value["Price"]),
+                    cost=None if value["Cost"] is None else float(value["Cost"]),
                     source=price_source_kind(timestamp, grid_prices, sources),
                 )
                 for timestamp, value in sorted(
@@ -153,6 +155,8 @@ class PlannerComparison:
                 live_kwh=live_kwh,
                 live_cost=live_cost,
                 hours=hours,
+                unpriced_kwh=self.unpriced_kwh(other.charge_hours),
+                live_unpriced_kwh=self.unpriced_kwh(charge_hours),
             )
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("The comparison of the charging methods could not be made: %s %s", err, type(err))
@@ -170,8 +174,8 @@ class PlannerComparison:
 
     @staticmethod
     def _per_kwh_text(cost: float, kwh: float) -> str:
-        """The price per kWh, a dash when nothing is charged (0.00 would read as free power)."""
-        return f"{cost / kwh:.2f}" if kwh > 0.0 else "–"
+        """The price per kWh of the kWh that have a price, a dash when there are none (0.00 would read as free power)."""
+        return f"{cost / kwh:.2f}" if round(kwh, 2) > 0.0 else "–"
 
     def _comparison_windows(self, hours: tuple[ComparedHour, ...]) -> list[tuple[datetime.datetime, datetime.datetime, list[ComparedHour]]]:
         """(start, end, hours) of the charging that runs on without a break, as in the charging overview. A window holds one
@@ -193,16 +197,20 @@ class PlannerComparison:
         if comparison.nothing_planned:
             summary = t(f"{base}.comparison_no_rules", method=t(f"{base}.method.{comparison.method}"))
             return ["<details>", f"<summary>{summary}</summary>\n", "</details>\n"]
+        live_cost = self.total_cost_text(comparison.live_cost, comparison.live_kwh, comparison.live_unpriced_kwh)
+        other_cost = self.total_cost_text(comparison.cost, comparison.kwh, comparison.unpriced_kwh)
+        # the two costs can be compared only when the same kWh have no price in both
+        comparable = "–" not in (live_cost, other_cost) and round(abs(comparison.unpriced_kwh - comparison.live_unpriced_kwh), 1) == 0.0
         fmt = {
             "method": t(f"{base}.method.{comparison.method}"),
             "kwh": f"{comparison.live_kwh:.1f}",
-            "cost": f"{comparison.live_cost:.2f}",
-            "per_kwh": self._per_kwh_text(comparison.live_cost, comparison.live_kwh),
+            "cost": live_cost,
+            "per_kwh": self._per_kwh_text(comparison.live_cost, comparison.live_kwh - comparison.live_unpriced_kwh),
             "other_kwh": f"{comparison.kwh:.1f}",
-            "other_cost": f"{comparison.cost:.2f}",
-            "other_per_kwh": self._per_kwh_text(comparison.cost, comparison.kwh),
+            "other_cost": other_cost,
+            "other_per_kwh": self._per_kwh_text(comparison.cost, comparison.kwh - comparison.unpriced_kwh),
             "difference_kwh": f"{comparison.kwh - comparison.live_kwh:+.1f}",
-            "difference_cost": f"{comparison.cost - comparison.live_cost:+.2f}",
+            "difference_cost": f"{comparison.cost - comparison.live_cost:+.2f}" if comparable else "–",
         }
         notes = [t(f"{base}.comparison_note", until=comparison.until.strftime("%d/%m"))]
         marks = []
@@ -227,15 +235,16 @@ class PlannerComparison:
             for hour in hours[1:]:
                 emojis = join_unique_emojis(emojis, hour.emoji)
             until = end.strftime("%H:%M" if start.date() == end.date() else "%d/%m %H:%M")
-            kwh, cost = sum(hour.kwh for hour in hours), sum(hour.cost for hour in hours)
-            unit = cost / kwh if len(hours) > 1 and kwh > 0.0 else hours[0].price
+            kwh = sum(hour.kwh for hour in hours)
+            cost = None if any(hour.cost is None for hour in hours) else sum(hour.cost for hour in hours)
+            unit = hours[0].price if len(hours) == 1 or kwh <= 0.0 else None if cost is None else cost / kwh
             lines.append(
                 f"| {emoji_text_format(emojis, group_size=3)} | **{start.strftime('%d/%m %H:%M')}-{until}**{source_marks.get(hours[0].source, '')} | "
-                f"**{int(round(sum(hour.percentage for hour in hours), 0))}** | **{kwh:.2f}** | **{unit:.2f}** | **{cost:.2f}** |"
+                f"**{int(round(sum(hour.percentage for hour in hours), 0))}** | **{kwh:.2f}** | **{self.price_text(unit)}** | **{self.price_text(cost)}** |"
             )
         total = (
-            f"{t('ui.common.total')} {comparison.kwh:.1f}kWh {comparison.cost:.2f}{t('ui.common.valuta')} "
-            f"{self._per_kwh_text(comparison.cost, comparison.kwh)}{t('ui.common.valuta_kwh')}"
+            f"{t('ui.common.total')} {comparison.kwh:.1f}kWh {other_cost}{t('ui.common.valuta')} "
+            f"{self._per_kwh_text(comparison.cost, comparison.kwh - comparison.unpriced_kwh)}{t('ui.common.valuta_kwh')}"
         )
         if len(windows) < len(comparison.hours):  # the hours of the joined rows, folded under the total
             lines.append(f"\n<details><summary><b>{total}</b></summary>\n")
@@ -243,11 +252,14 @@ class PlannerComparison:
             for hour in comparison.hours:
                 lines.append(
                     f"| {hour.emoji} | **{hour.timestamp.strftime('%d/%m %H:%M')}**{source_marks.get(hour.source, '')} | "
-                    f"**{int(round(hour.percentage, 0))}** | **{hour.kwh:.2f}** | **{hour.price:.2f}** | **{hour.cost:.2f}** |"
+                    f"**{int(round(hour.percentage, 0))}** | **{hour.kwh:.2f}** | **{self.price_text(hour.price)}** | **{self.price_text(hour.cost)}** |"
                 )
             lines.append("</details>\n")
         else:
             lines.append(f"\n**{total}**")
+        for method, unpriced in ((comparison.method, comparison.unpriced_kwh), (self.charging_method(), comparison.live_unpriced_kwh)):
+            if unpriced > 0.0:
+                lines.append(f"\n{t(f'{base}.method.{method}')}: {t('ui.common.kwh_without_price', kwh=unpriced)}")
         lines.append(f"\n{' '.join(notes)}")
         if marks:
             lines.append(f"\n{' · '.join(marks)}")

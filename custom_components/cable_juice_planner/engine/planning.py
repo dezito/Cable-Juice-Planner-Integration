@@ -30,6 +30,8 @@ class Planning:
             # the kWh per charge limit and what the plan may take of it: made again for every kWh used, when nothing is left,
             # and when the meter can no longer be read (the overview says so)
             "KWH_PER_CHARGE": None if (left := self.kwh_per_charge_budget()) is None else (kwh_per_charge_limit(self.config), math.ceil(left), self.kwh_per_charge_uncounted()),
+            # the quiet hours and the hours the user chose
+            "HOUR_RULES": (rules.window, rules.when_needed, self.hour_choices_state()) if (rules := self.hour_rules()).active else None,
             "SETTINGS": (
                 self.is_ev_home(),
                 # also by the charger for a car without its integration: a remembered trip and a night shift ask it, and a

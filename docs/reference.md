@@ -8,12 +8,12 @@ The settings from the dashboard are entities that are kept across restarts:
 
 | Type | Examples |
 |---|---|
-| `switch` | charging rules, driving on days off, workdays and preheating per day, the What-if Smart days, manual charging, forced charging, charge on cheap power, calculate charging loss, use measured charging loss, learn driving distance, learn departure and homecoming, adjust driving efficiency to temperature, correct the price forecast, choose the forecast type automatically |
+| `switch` | charging rules, driving on days off, workdays and preheating per day, the What-if Smart days, manual charging, forced charging, quiet hours, charge anyway when needed, charge on cheap power, calculate charging loss, use measured charging loss, learn driving distance, learn departure and homecoming, adjust driving efficiency to temperature, correct the price forecast, choose the forecast type automatically |
 | `number` | km per workday, battery levels, charge level on cheap power, trip, full charge every X days, price of public charging (with location), virtual EV / simulated battery level, fixed monthly charging price and the What-if period, start level, alternative reserve and the maximum recommended level (also the target level of Smart and Always charge in What-if) |
-| `time` | departure and arrival per workday |
+| `time` | departure and arrival per workday, quiet hours from and to |
 | `datetime` | the trip's departure and arrival |
-| `select` | forecast type, What-if Smart days |
-| `button` | force planning, reset trip, run what-if, run what-if settings, run what-if without solar, recalculate charging loss (with a car integration), reset charging curve (without one), export data, reset dashboard |
+| `select` | forecast type, What-if Smart days, the hour to decide about and the choice for it (only kept until a restart) |
+| `button` | force planning, use the choice for the hour, remove all chosen hours, reset trip, run what-if, run what-if settings, run what-if without solar, recalculate charging loss (with a car integration), reset charging curve (without one), export data, reset dashboard |
 | `binary_sensor` | public charging session done (waiting for the price; with location) |
 
 If you click a setting, a short explanation is shown under **Attributes** (`description`
@@ -31,6 +31,7 @@ are not stored in the recorder database.
 | Service | Description |
 |---|---|
 | `cable_juice_planner.enforce_planning` | Recalculate the plan now |
+| `cable_juice_planner.choose_hours` | Charge from the grid in chosen hours, or keep them free of it (see [Chosen hours](rules/quiet-hours.md#the-action)). Answers with the hours that are chosen |
 | `cable_juice_planner.manual_add_public_charging_session` | Calculate (and optionally save) a public charging session |
 | `cable_juice_planner.debug_info` | Returns internal state for troubleshooting |
 | `cable_juice_planner.export_debug` | Save an anonymised debug file for a GitHub issue |

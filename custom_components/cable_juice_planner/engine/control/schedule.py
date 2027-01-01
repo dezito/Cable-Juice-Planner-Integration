@@ -23,6 +23,7 @@ from ...utils.formatting import emoji_parse
 from ...utils.helpers import date_to_string, minutes_between, reset_datetime, round_up
 from ...utils.power import power_to_w, power_unit_known
 from ...prices.intervals import naive_timestamp, price_interval_at
+from ..planner.hour_rules import BLOCKED, CHARGE, QUIET
 from .fail_safe import FAIL_SAFE
 
 _LOGGER = logging.getLogger(__name__)
@@ -568,6 +569,7 @@ class ControlSchedule:
         self.curtail_text = ""
         try:
             self.run_step("the check for a full car before the plan", self.is_battery_fully_charged)
+            self.run_step("forgetting the chosen hours that are over", self.forget_old_hour_choices)
             return self._charge_if_needed(force_recalculate)
         finally:
             if not self.solar_phases_decided or self.charger_mode == "error":
@@ -575,6 +577,7 @@ class ControlSchedule:
             if not self.solar_stop_state_used or self.charger_mode == "error":
                 self.end_solar_start_stop()
             self.run_step("the end of the solar curtailment test", self.curtailment_finish)
+            self.run_step("the hours the user chose", self.publish_hour_choices)
             self.tell_site()
             self.publish_charger_mode()
             self.set_attr("charger_action", "updated", self.now().replace(tzinfo=self._snap.tz).isoformat() if self._snap else None)
@@ -642,6 +645,18 @@ class ControlSchedule:
             circuit_amps = inverter_amps if sum(inverter_amps) > 0.0 else max_amps()
             charger_amps = [0.0, 0.0, 0.0]
             charge_hour = self.current_hour_in_charge_hours()
+            # the user's own hours (planner/hour_rules.py), the same decision as the plan's. What the user starts by hand stands
+            # above them, and so does what comes before them below: the limits and the fail-safe
+            by_hand = self.manual_charging_enabled() or self.manual_charging_solar_enabled() or self.is_calculating_charging_loss()
+            hour_rule = None if by_hand else self.live_hour_rule(charge_hour)
+            grid_blocked = hour_rule in BLOCKED
+            chosen_hour = hour_rule == CHARGE and self.charging_method() != CHARGING_METHOD_OFF  # (a guest's method is that too)
+            if grid_blocked or (charge_hour and hour_rule is None and self.booked_for_the_choice_only(self.charge_hours[charge_hour])):
+                charge_hour = False
+            if grid_blocked:
+                inverter_amps = self.sun_alone_amps()
+                circuit_amps = inverter_amps if sum(inverter_amps) > 0.0 else max_amps()
+                powerwall_discharge_watt = 0.0
             solar_using_grid_price = False
             also_cheap_power = ""
 
@@ -666,7 +681,7 @@ class ControlSchedule:
                         also_cheap_power = " + Grid Charging not enough solar production"
                     charging_limit = min(charging_limit, self.get_max_recommended_charge_limit_battery_level())
 
-            solar = self.is_solar_production_available(inverter_watt_solar_only)
+            solar = sum(inverter_amps) > 0.0 if grid_blocked else self.is_solar_production_available(inverter_watt_solar_only)
             powerwall = self.is_powerwall_discharging(powerwall_discharge_watt)
             # the fail-safe after the restarts gave up (is_charging): charge at full power whatever the plan says. A status
             # of "charging" without power counts too (else it starts and stops every cron)
@@ -685,9 +700,9 @@ class ControlSchedule:
             # restart's own stop is published below)
             charger_unplugged = charger_status in CHARGER_NOT_READY_STATUS and not self._charger_restart_disabling()
             manual_unplugged = (self.manual_charging_enabled() or self.manual_charging_solar_enabled()) and charger_unplugged
-            if charger_unplugged or self.charging_method() != CHARGING_METHOD_ALWAYS:
+            if charger_unplugged or (self.charging_method() != CHARGING_METHOD_ALWAYS and not chosen_hour):
                 self._always_full = self._always_offered = None  # the next plug-in is looked at from the start
-            if self.no_charging_modes_active():
+            if self.no_charging_modes_active() and not chosen_hour:
                 if charger_unplugged and self.charging_method() == CHARGING_METHOD_OFF:
                     self.reset_unplugged_virtual_battery_level()  # (no plan asks ready_to_charge() for it with Do not charge)
                 # every charging rule is off: nothing is charged, also not a solar surplus in a planned hour
@@ -752,7 +767,26 @@ class ControlSchedule:
                     self.charging_history({"Price": self.get_solar_sell_price() if sum(inverter_amps) != 0.0 else current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "manual": True, "solar": solar, **({"guest": True} if self.charger_guest() else {})}, "manual")
                 else:
                     self.stop_current_charging_session()
-            elif self.charging_method() == CHARGING_METHOD_ALWAYS and not manual_unplugged and not charger_unplugged and self.ready_to_charge():
+            elif chosen_hour and not charger_unplugged and self.ready_to_charge():
+                # the hour the user chose: full current like a planned hour, whatever the price, to the max recommended level (or
+                # what a trip soon needs). A full car is not started over and over, as with Always charge
+                charging_limit = max(self.get_max_recommended_charge_limit_battery_level(), self.always_trip_level())
+                if charge_hour and not self.booked_for_the_choice_only(self.charge_hours[charge_hour]):
+                    # never less than the plan has booked in it by itself (a full charge, a trip above the max level)
+                    charging_limit = max(charging_limit, round_up(self.planned_hour_level(charge_hour, self.charge_hours[charge_hour])))
+                charging_limit = min(charging_limit, 100.0)
+                if self.always_charge_is_full(charging_limit, charger_status):
+                    charger_amps = [0.0, 0.0, 0.0]
+                    self.stop_current_charging_session()
+                    charging_rule = f"{emoji_parse({'chosen_hour': True})}{t('ui.charge_if_needed.chosen_hour_full')}"
+                else:
+                    circuit_amps = max_amps()
+                    charger_amps = max_amps()
+                    hour_data = self.charge_hours[charge_hour] if charge_hour else {"Price": current_price, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0}
+                    hour_data.update(chosen_hour=True, solar=solar, powerwall=powerwall)
+                    self.charging_history(hour_data, "planned")
+                    charging_rule = f"{emoji_parse({'chosen_hour': True})}{t('ui.charge_if_needed.chosen_hour', watt=int(sum(charger_amps) * config['charger']['power_voltage']))}"
+            elif self.charging_method() == CHARGING_METHOD_ALWAYS and not grid_blocked and not manual_unplugged and not charger_unplugged and self.ready_to_charge():
                 # Always charge: full current whenever a car is plugged in, to the max recommended level, or higher for a planned
                 # trip that needs more. The load balancing still limits the current
                 charging_limit = min(max(self.get_max_recommended_charge_limit_battery_level(), self.always_trip_level()), 100.0)
@@ -795,7 +829,7 @@ class ControlSchedule:
                         "Charging because of %s %s%s. %sx%samps (%skWh)",
                         emoji, hour_data["Price"], t("ui.common.valuta"), int(config["charger"]["charging_phases"]), hour_data["ChargingAmps"], self.max_kwh_charging,
                     )
-                elif self.switch_state("forced_charging_daily_battery_level", error_state="on") == "on" and self.battery_level() < self.get_min_daily_battery_level():
+                elif not grid_blocked and self.switch_state("forced_charging_daily_battery_level", error_state="on") == "on" and self.battery_level() < self.get_min_daily_battery_level():
                     if current_hour in self.charge_hours["expensive_hours"]:
                         charging_rule = f"{emoji_parse({'low_battery': True})}{t('ui.charge_if_needed.low_battery_but_expensive')}"
                         _LOGGER.info("Battery under <%s%%, but power is expensive: %s", self.get_min_daily_battery_level(), date_to_string(self.charge_hours["expensive_hours"], format="%H:%M"))
@@ -849,7 +883,8 @@ class ControlSchedule:
                         and self.battery_level() < self.get_max_recommended_charge_limit_battery_level()
                     )
                     # not after a failed curtailment test: waiting at the lowest step would buy the power it just failed on
-                    held = self.solar_stop_hold() if surplus_gone and not self.curtail_stopped else None
+                    # (nor in an hour without grid power)
+                    held = self.solar_stop_hold() if surplus_gone and not self.curtail_stopped and not grid_blocked else None
                     if held is not None:
                         charging_limit = self.get_max_recommended_charge_limit_battery_level()
                         circuit_amps = charger_amps = held
@@ -864,7 +899,10 @@ class ControlSchedule:
                         if not self.charging_without_rule() and not fail_safe:
                             self.stop_current_charging_session()
                             _LOGGER.debug("No rules for charging")
-                            charging_rule = self.curtail_text or t("ui.charge_if_needed.not_charging")
+                            if grid_blocked:
+                                charging_rule = f"🔕{t('ui.charge_if_needed.quiet_hours')}" if hour_rule == QUIET else f"🚫{t('ui.charge_if_needed.skipped_hour')}"
+                            else:
+                                charging_rule = self.curtail_text or t("ui.charge_if_needed.not_charging")
             else:
                 # a solar surplus in a planned hour has set the amps to max above: whatever makes it not ready, nothing is
                 # charged (the fail-safe below sets its own)

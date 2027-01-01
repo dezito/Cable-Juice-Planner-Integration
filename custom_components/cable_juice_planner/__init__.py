@@ -37,6 +37,7 @@ from .const import (
     is_charger_entry,
     PLATFORMS,
     SERVICE_ADD_PUBLIC_CHARGING,
+    SERVICE_CHOOSE_HOURS,
     SERVICE_DEBUG_INFO,
     SERVICE_ENFORCE_PLANNING,
     SERVICE_EXPORT_DEBUG,
@@ -46,6 +47,7 @@ from .const import (
     SERVICE_IMPORT_HISTORY,
 )
 from .coordinator import CJPCoordinator
+from .engine.planner.hour_rules import HOUR_CHOICES, MAX_HOURS
 from .const import (
     CHARGING_METHOD_WEEKLY,
     FILL_UP_REMOVED_ISSUE,
@@ -142,6 +144,16 @@ PUBLIC_CHARGING_SCHEMA = vol.Schema(
     }
 )
 
+CHOOSE_HOURS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): cv.string,
+        # without a start (only with "automatic") every choice is taken away
+        vol.Optional("start"): cv.datetime,
+        vol.Optional("hours", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_HOURS)),
+        vol.Required("choice"): vol.In(HOUR_CHOICES),
+    }
+)
+
 
 def _validation_error(err: HomeAssistantError) -> ServiceValidationError:
     """A translated ServiceValidationError for an error from a service action."""
@@ -193,6 +205,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _enforce_planning(call: ServiceCall) -> None:
         for coordinator in _coordinators(hass, call):
             coordinator.async_enforce_planning()
+
+    async def _choose_hours(call: ServiceCall) -> ServiceResponse:
+        coordinators = _coordinators(hass, call)
+        if len(coordinators) != 1:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="choose_instance")
+        result = await coordinators[0].async_choose_hours(call.data.get("start"), call.data["hours"], call.data["choice"])
+        return result if call.return_response else None
 
     async def _add_public_charging(call: ServiceCall) -> ServiceResponse:
         coordinators = _coordinators(hass, call)
@@ -268,6 +287,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         hass.http.register_view(DebugDownloadView())
         hass.http.register_view(HistoryDownloadView())
     hass.services.async_register(DOMAIN, SERVICE_ENFORCE_PLANNING, _enforce_planning, schema=SERVICE_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_CHOOSE_HOURS, _choose_hours, schema=CHOOSE_HOURS_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(
         DOMAIN, SERVICE_ADD_PUBLIC_CHARGING, _add_public_charging, schema=PUBLIC_CHARGING_SCHEMA, supports_response=SupportsResponse.ONLY
     )

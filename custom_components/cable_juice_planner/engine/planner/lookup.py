@@ -30,7 +30,7 @@ from ...const import (
 )
 from ...prices.currency import buy_price_currency
 from ...utils.power import power_to_w
-from ..control.readiness import MIN_SHORTFALL_PERCENT, REASON_KWH, REASON_LIMIT, TRIP, WORK
+from ..control.readiness import MIN_SHORTFALL_PERCENT, REASON_CHOICE, REASON_KWH, REASON_LIMIT, REASON_QUIET, TRIP, WORK
 from .comparison import DATABASE, FORECAST, UNKNOWN, price_source_kind
 
 _LOGGER = logging.getLogger(__name__)
@@ -379,6 +379,10 @@ def _under_margin(shortfall: dict) -> bool:
     return missing is not None and missing < MIN_SHORTFALL_PERCENT and not shortfall.get("beyond_full")
 
 
+# the hours before the departure that the user keeps free of charging from the grid (hour_rules.py), else there are too few of them
+SHORT_REASONS = {REASON_QUIET: "quiet_hours", REASON_CHOICE: "skipped_hours"}
+
+
 def _short(answer: dict[str, Any], shortfall: dict, missing: float) -> dict[str, Any]:
     """The shortfall the plan recorded for this departure."""
     at_limit = shortfall.get("reason") == REASON_LIMIT
@@ -392,7 +396,7 @@ def _short(answer: dict[str, Any], shortfall: dict, missing: float) -> dict[str,
         **answer,
         "status": "not_expected_ready",
         "missing_percent": _rounded(missing, 1),
-        "reason": "charge_limit" if at_limit else "too_few_hours",
+        "reason": "charge_limit" if at_limit else SHORT_REASONS.get(shortfall.get("reason"), "too_few_hours"),
         "limit_percent": _rounded(shortfall.get("limit"), 0),
         "over_percent": _rounded(shortfall.get("over"), 1) if at_limit else None,
     }

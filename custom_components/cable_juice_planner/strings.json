@@ -1739,6 +1739,13 @@
         "on": "On",
         "off": "Off"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Charge",
+        "no_charge": "Do not charge from the grid",
+        "automatic": "Automatic"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Learn driving distance"
+      },
+      "quiet_hours": {
+        "name": "Quiet hours"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Charge anyway when needed"
       },
       "learn_departure_time": {
         "name": "Learn departure and homecoming"
@@ -1983,6 +1996,17 @@
           "off": "Do not charge"
         }
       },
+      "chosen_hour": {
+        "name": "Chosen hour"
+      },
+      "chosen_hour_action": {
+        "name": "Choice for the hour",
+        "state": {
+          "charge": "Charge",
+          "no_charge": "Do not charge from the grid",
+          "automatic": "Automatic"
+        }
+      },
       "forecast_type": {
         "name": "Select forecast type"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Sunday arrival"
+      },
+      "quiet_hours_start": {
+        "name": "Quiet hours from"
+      },
+      "quiet_hours_end": {
+        "name": "Quiet hours to"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Force planning"
+      },
+      "apply_chosen_hour": {
+        "name": "Use the choice for the hour"
+      },
+      "clear_chosen_hours": {
+        "name": "Remove all chosen hours"
       },
       "trip_reset": {
         "name": "Reset trip charging"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Choose hours to charge in",
+      "description": "Charges from the grid in hours of the plan, or keeps them free of it, whatever the price. The plan is worked out again around the choice, which ends with its hour. Answers with the hours that are chosen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instance",
+          "description": "Only needed with more than one car."
+        },
+        "start": {
+          "name": "Start",
+          "description": "The first hour in local time (minutes are ignored). Leave it out with Automatic to take every choice away."
+        },
+        "hours": {
+          "name": "Hours",
+          "description": "The number of hours in a row."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "Charge, do not charge from the grid, or automatic (takes the choice away)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Add public charging session",
       "description": "Manually adds a public charging session to the charging history. Cannot be undone. Use at least begin and end battery level, battery level added or kWh added. Try without Add to history first.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Choose the Cable Juice Planner instance (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "The hours could not be chosen. Give a start, 1 to 24 hours and a choice"
+    },
+    "hours_not_in_plan": {
+      "message": "Only hours that are not over and that the plan has a price for can be chosen"
+    },
+    "hours_charging_off": {
+      "message": "The charging method is Do not charge. Choose another charging method first"
+    },
+    "hours_not_picked": {
+      "message": "Choose an hour first"
+    },
+    "hours_plan_failed": {
+      "message": "The choice is saved, but the plan could not be calculated. The log of Home Assistant says why"
     },
     "guest_not_possible": {
       "message": "A guest's car cannot be charged here now: it needs a car that was chosen on this charger earlier, that has started and is not plugged in on another charger, and something must be plugged in"

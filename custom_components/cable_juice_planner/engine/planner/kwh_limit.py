@@ -19,6 +19,7 @@ import datetime
 import logging
 import math
 from bisect import bisect_left, bisect_right
+from collections.abc import Collection
 from copy import deepcopy
 from dataclasses import dataclass, field
 
@@ -53,11 +54,11 @@ def connection_ends(charging_plan: dict, now: datetime.datetime, smart: bool) ->
     return sorted(end for end in ends if end > naive_timestamp(now))
 
 
-def cheapest_share(booked: dict, prices: dict, left: float) -> dict:
-    """{hour: kWh} of the booked hours that hold ``left``: the cheapest, the earlier first at the same price; the last one only
-    the part that is left."""
+def cheapest_share(booked: dict, prices: dict, left: float, last: Collection = ()) -> dict:
+    """{hour: kWh} of the booked hours that hold ``left``: the cheapest, the earlier first at the same price, and those in ``last``
+    after all others whatever their price; the last one only the part that is left."""
     share = {}
-    for hour in sorted(booked, key=lambda hour: (prices.get(hour, math.inf), hour)):
+    for hour in sorted(booked, key=lambda hour: (hour in last, prices.get(hour, math.inf), hour)):
         kwh = _hundredths_down(min(booked[hour], left))
         if kwh < MIN_ROOM_KWH:
             break
@@ -162,7 +163,10 @@ class PlannerKwhLimit:
         grid_prices = {start: self.buy_value(price) for start, price in self.get_grid_prices().items()}
         intervals = {hour: price_interval_at(grid_prices, hour) for hour in first}
         prices = {hour: grid_prices[interval[0]] for hour, interval in intervals.items() if interval is not None and interval[0] in grid_prices}
-        connections.share = cheapest_share(first, prices, connections.left)
+        # an hour the user chose to charge in keeps its part, whatever its price
+        prices.update({hour: -math.inf for hour in first if hours[hour].get("chosen_hour")})
+        # and a quiet hour the trial opened for the whole need is used only when the open hours do not hold what is left
+        connections.share = cheapest_share(first, prices, connections.left, {hour for hour in first if hours[hour].get("quiet_needed")})
 
     def kwh_limit_room(self, charging_plan: dict, charge_hours: dict, hour, wanted: float) -> float:
         """What of `wanted` kWh the limit lets a rule book in an hour; all of it without a limit."""

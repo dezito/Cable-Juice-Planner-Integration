@@ -63,8 +63,12 @@ class FutureUnscheduled:
                 # the rest up to the max recommended level only in the cheap hours of the week
                 fill_up_floor_kwh = 0.0
                 fill_up_top_kwh = 0.0
+                at_risk = 0.0
                 if fill_up or typical_floor:
-                    fill_up_floor_kwh = self.kwh_needed_for_charging(ctx.charging_plan[day]['offday_battery_level_needed'] + self.get_min_daily_battery_level(), midnight_battery_level)
+                    floor_level = ctx.charging_plan[day]['offday_battery_level_needed'] + self.get_min_daily_battery_level()
+                    if ctx.charging_plan[day]['offday']:
+                        at_risk = self.chosen_percent_at_risk(ctx, day, midnight_battery_level, floor_level)
+                    fill_up_floor_kwh = self.kwh_needed_for_charging(floor_level, midnight_battery_level - at_risk)
                 if fill_up:
                     fill_up_top_kwh = self.kwh_needed_for_charging(self.get_max_recommended_charge_limit_battery_level(), midnight_battery_level)
 
@@ -89,10 +93,32 @@ class FutureUnscheduled:
                 def kwh_still_needed():
                     return max(fill_up_floor_kwh, fill_up_top_kwh, full_charge_kwh, very_cheap_kwh_needed_today, ultra_cheap_kwh_needed_today)
 
+                day_until = ctx.last_charging + datetime.timedelta(hours=1)
+                floor_until = self.typical_floor_until(ctx, day, day_until) if typical_floor else day_until
+                # what the user's own hours of the next day will give is not bought before them (hour_rules.py); the driving and
+                # the full charge are. But today's typical distance that waits for the night is tomorrow's: an hour chosen before
+                # tomorrow's driving starts comes in time for it, if the hours after it can make up for it should it fail
+                if floor_until > day_until:
+                    fill_up_floor_kwh -= self.chosen_kwh_ahead(ctx, day, midnight_battery_level, floor_until, fill_up_floor_kwh)
+                chosen_ahead = self.chosen_kwh_ahead(ctx, day, midnight_battery_level)
+                fill_up_top_kwh -= chosen_ahead
+                very_cheap_kwh_needed_today -= chosen_ahead
+                ultra_cheap_kwh_needed_today -= chosen_ahead
+                # nor what the hours chosen after the car leaves today give, which are booked after this. A day off needs its floor
+                # before that, so they do not count for it (they do when the driving has started and the plan is made again)
+                late_hours = self.chosen_hours_too_late(ctx.charging_plan[day])
+                late_kwh = self._chosen_kwh(ctx, ctx.charging_plan[day], midnight_battery_level, late_hours)
+                fill_up_top_kwh -= late_kwh
+                very_cheap_kwh_needed_today -= late_kwh
+                ultra_cheap_kwh_needed_today -= late_kwh
+                if not ctx.charging_plan[day]['offday']:
+                    fill_up_floor_kwh -= late_kwh
+
                 if kwh_still_needed() > 0.0:
-                    day_until = ctx.last_charging + datetime.timedelta(hours=1)
-                    floor_until = self.typical_floor_until(ctx, day, day_until) if typical_floor else day_until
-                    candidates = self.before_the_drive_first(ctx, day, ctx.sorted_by_cheapest_price) if typical_floor else ctx.sorted_by_cheapest_price
+                    # (weekly charging too when hours are chosen after the driving starts, as they take over the filling up at night,
+                    # or right before it, as they can give nothing)
+                    drive_first = typical_floor or late_hours or at_risk > 0.0
+                    candidates = self.before_the_drive_first(ctx, day, ctx.sorted_by_cheapest_price) if drive_first else ctx.sorted_by_cheapest_price
                     for timestamp, price in candidates:
 
                         if not in_between(timestamp, ctx.current_hour, floor_until):

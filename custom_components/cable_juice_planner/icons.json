@@ -91,6 +91,12 @@
       "learn_driving_distance": {
         "default": "mdi:map-marker-distance"
       },
+      "quiet_hours": {
+        "default": "mdi:bell-sleep"
+      },
+      "quiet_hours_charge_when_needed": {
+        "default": "mdi:battery-clock"
+      },
       "learn_departure_time": {
         "default": "mdi:clock-time-eight-outline"
       },
@@ -227,6 +233,12 @@
       "charging_method": {
         "default": "mdi:ev-station"
       },
+      "chosen_hour": {
+        "default": "mdi:clock-check-outline"
+      },
+      "chosen_hour_action": {
+        "default": "mdi:gesture-tap"
+      },
       "forecast_type": {
         "default": "mdi:form-select"
       },
@@ -276,6 +288,12 @@
       },
       "workday_homecoming_sunday": {
         "default": "mdi:clock-end"
+      },
+      "quiet_hours_start": {
+        "default": "mdi:clock-start"
+      },
+      "quiet_hours_end": {
+        "default": "mdi:clock-end"
       }
     },
     "datetime": {
@@ -289,6 +307,12 @@
     "button": {
       "enforce_planning": {
         "default": "mdi:calendar-refresh"
+      },
+      "apply_chosen_hour": {
+        "default": "mdi:check"
+      },
+      "clear_chosen_hours": {
+        "default": "mdi:close-circle-multiple-outline"
       },
       "trip_reset": {
         "default": "mdi:restore"
@@ -507,6 +531,9 @@
     },
     "enforce_planning": {
       "service": "mdi:calendar-refresh"
+    },
+    "choose_hours": {
+      "service": "mdi:clock-check-outline"
     },
     "manual_add_public_charging_session": {
       "service": "mdi:ev-station"

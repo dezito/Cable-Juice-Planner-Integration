@@ -233,6 +233,8 @@ with a 10 minute interval), no test can ever start and the rule text says the da
 planning interval or a lower step fixes it. A pinned sun on a cloudy day is told from a cut one by the forecast alone. With two cars on
 the same site and the option on for both, each one's draw looks like a deficit to the other.
 
+In [quiet hours](quiet-hours.md#the-sun-in-quiet-hours), and in an hour you have chosen to keep free, the car gets only what the sun covers alone.
+
 ## In the plan
 
 The expected surplus of the week (the solar forecast integration – Solcast, Forecast.Solar or Helios Forecast –

@@ -185,7 +185,21 @@
       "last_scheduled": "Senast schemalagd",
       "no_data": "Inga data",
       "kwh_limit": "Gränsen för kWh per laddning: bilen kan få högst {left} kWh innan den körs nästa gång. Det är {cut} kWh mindre än planen annars skulle ladda. De billigaste timmarna är valda.",
-      "kwh_limit_uncounted": "Gränsen för kWh per laddning kan inte hållas just nu: laddningen kan inte räknas, eftersom laddarens kWh-mätare inte kan läsas av eller laddaren inte visar att bilen är ansluten. Bilen laddas som utan gräns."
+      "kwh_limit_uncounted": "Gränsen för kWh per laddning kan inte hållas just nu: laddningen kan inte räknas, eftersom laddarens kWh-mätare inte kan läsas av eller laddaren inte visar att bilen är ansluten. Bilen laddas som utan gräns.",
+      "quiet_hours": "Tysta timmar {start}-{end}: ingen laddning från elnätet",
+      "quiet_hours_used": "Tysta timmar som används eftersom bilen annars inte blir klar till avresan: {hours}",
+      "hours_short": "Avresa {departure}: det kommer att saknas {missing} % på grund av timmarna utan laddning från elnätet",
+      "chosen_hours": {
+        "planned": "laddar från elnätet (ditt val)",
+        "kept_free": "ingen laddning från elnätet (ditt val)",
+        "full": "ditt val att ladda används inte: laddgränsen är nådd",
+        "away": "ditt val att ladda används inte: bilen är inte hemma",
+        "unplugged": "ditt val att ladda används inte: bilen är inte inkopplad",
+        "kwh_limit": "ditt val att ladda används inte: gränsen för kWh per laddning är nådd",
+        "no_capacity": "ditt val att ladda används inte: det finns ingen effekt kvar till bilen under timmen",
+        "charging_off": "ditt val att ladda används inte: laddningsmetoden är Ladda inte",
+        "guest": "ditt val att ladda används inte: en gäst använder laddaren"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Hemmabatteri {powerwall_battery_level}% laddar inte, trots att nivån är < {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Manuell laddning tillåten {watt}W",
       "manual_charging_solar": "Manuell laddning tillåten, endast sol {watt}W",
       "planned_charging": "Laddar upp till {emoji}",
+      "chosen_hour": "Laddar under en timme du har valt {watt}W",
+      "chosen_hour_full": "Timmen du har valt: bilen är full",
+      "quiet_hours": "Tysta timmar: ingen laddning från elnätet",
+      "skipped_hour": "Ingen laddning från elnätet den här timmen: ditt val",
       "low_battery_but_expensive": "Laddar inte - elpriset är för högt",
       "low_battery": "Laddar på grund av att batteriet är under {percentage}%",
       "solar_production_but_expensive": "Säljer solöverskott under en dyr timme (försäljningspris {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Avresa {departure}: ungefär {missing} % för lite.",
       "beyond_full": "Avresa {departure}: inte ens ett fullt batteri räcker.",
       "reason_hours": "Det finns inte tillräckligt med laddtimmar kvar före avresan.",
+      "reason_quiet_hours": "Orsaken är de tysta timmarna, då ingen laddning sker från elnätet.",
+      "reason_skipped_hours": "Orsaken är timmarna som du har valt att hålla fria från laddning från elnätet.",
       "reason_limit": "Behovet är {over} % över laddgränsen på {limit} %.",
       "action_plan": "Visa laddplanen",
       "action_limit": "Ändra laddgränsen",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Ladda alltid (laddningsmetoden)"
     },
+    "chosen_hour": {
+      "description": "En timme du har valt"
+    },
     "low_battery": {
       "description": "Tvångsladdning under dagligt batterimål"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Begäran till bilen: wake_up, preheat_start och preheat_stop. Utför dem med din automation.",
     "cheap_grid_charging": "Laddar till batterinivåerna för mycket billig / ultrabillig el under de billiga timmarna, även när ingen annan laddningsmetod är på",
     "learn_driving_distance": "Låt planen använda den inlärda körsträckan när den är längre än den angivna.",
+    "quiet_hours": "Ingen laddning från elnätet under de tysta timmarna",
+    "quiet_hours_start": "Här börjar de tysta timmarna (hela timmar)",
+    "quiet_hours_end": "Här slutar de tysta timmarna (hela timmar)",
+    "quiet_hours_charge_when_needed": "Använd så få tysta timmar som möjligt när bilen annars inte blir klar till en avresa",
+    "chosen_hour": "Timmen i planen som du vill bestämma över",
+    "chosen_hour_action": "Vad som ska hända under den valda timmen",
+    "apply_chosen_hour": "Ge den valda timmen valet och planera om",
+    "clear_chosen_hours": "Låt planen bestämma över alla timmar igen",
     "learn_departure_time": "Låt planen använda den inlärda avresan (tidigare) och hemkomsten (senare) när de skiljer sig från de angivna tiderna.",
     "temperature_efficiency": "Låt planen använda {distance_kwh} vid den prognostiserade utetemperaturen för varje körning när den är lägre än den inlärda.",
     "charging_loss_model": "Laddningsförlusten vid högsta laddningseffekt, mäts löpande från laddarens kWh-mätare och bilens batterinivå. Modellen och mätningarna finns i attributen",
@@ -805,6 +836,8 @@
     "public_charging": "När en offentlig laddningssession slutar (laddportens kabel använd borta från hemmet) slås Offentlig laddningssession klar på och du får en notifiering.\n• Ange det totala beloppet i Kostnad för offentlig laddningssession.\n• Sessionen läggs till i laddningshistoriken ungefär 1 min efter att du angett den.\n• Ange -1 för att ignorera sessionen.",
     "forced_charging": "Tvångsladdning kan aktiveras manuellt när batterinivån är under det dagliga minimumet.\n• Laddning: laddar upp till det dagliga minimumet ({min_daily_battery_level} %).\n• Kostnadskontroll: ingen laddning under de dyraste timmarna (se attributet expensive_hours).",
     "manual_charging": "Manuell laddning startar laddningen direkt utan att vänta på planen.\n• Tillåt manuell laddning nu: laddar med högsta ström från nätet och solen.\n• Endast sol: laddar bara med solöverskottet.\nBåda stängs av automatiskt när laddkabeln kopplas ur.",
+    "quiet_hours": "Under de tysta timmarna laddas inget från elnätet. Planen använder de andra timmarna, och en pågående laddning stoppas när de tysta timmarna börjar.\n• Från och till: de tysta timmarna kan gå över midnatt. Planen räknar i hela timmar, så en timme som tiderna bara berör är tyst hela timmen. Samma tid på båda ställena betyder inga tysta timmar. 17:00 till 21:00 är bara en utgångspunkt, vanligtvis kvällens dyra timmar: ställ själv in de timmar du vill ha.\n• Ladda ändå vid behov (på från början): när bilen annars inte blir klar till en avresa i arbetsplanen eller en resa används så få tysta timmar som möjligt, de billigaste först. Är den av hålls de tysta timmarna, och du får ett enda meddelande om att bilen inte blir klar.\n• Ladda alltid har ingen plan och väntar därför alltid tills de tysta timmarna är slut. Det gör även laddningen av ett batteri under den dagliga batterinivån.\n• Solöverskott används fortfarande, men bara den effekt som solen täcker själv, utan elnätet och hemmabatteriet.\n• Manuell laddning och en timme du har valt att ladda under går före de tysta timmarna.",
+    "chosen_hours": "Välj en timme i planen och vad som ska hända under den, och tryck på Använd valet för timmen. Planen räknas om med valet.\n• Ladda: bilen laddar från elnätet oavsett pris. Lastbalanseringen, laddgränserna och gränsen för kWh per laddning gäller fortfarande. Planen räknar med de valda timmarna, så om laddaren inte ger något under dem kan bilen ha mindre än planerat.\n• Ladda inte från elnätet: ingen el köps till bilen under timmen, inte heller när en avresa behöver den. Du får då ett enda meddelande om att bilen inte blir klar. Solöverskott används fortfarande.\n• Automatiskt: tar bort valet, så att planen bestämmer.\nEtt val slutar med sin timme. Bara timmar med ett känt pris kan väljas. Ta bort alla valda timmar tar bort alla på en gång. Åtgärden choose_hours kan välja upp till 24 timmar på en gång. Manuell laddning går före ett val, och ett val används inte medan en gäst använder laddaren.",
     "cheap_targets": "Laddningsmål vid billiga priser:\n• Mycket billigt mål ({charge_very_cheap_battery_level} %): när priset är högst medelvärdet av de billigaste kända priserna för den kommande veckan.\n• Ultrabilligt mål ({charge_ultra_cheap_battery_level} %): när priset är ytterligare 25 % lägre.\nMålen följer det förväntade solöverskottet för den kommande veckan.",
     "trip": "Laddning för resa planeras automatiskt när:\n• Laddning för resa i procent är över 0 %, eller Önskad räckvidd för resa är över 0 {distance}.\n• Avresa och hemkomst för resan är satta i framtiden.\nDen laddar det resan behöver (utifrån procenten eller sträckan). Laddning mellan {max_recommended_charge_limit_battery_level}-100 % sker under de sista timmarna före avresan och blir klar en liten stund före den, för att skydda batteriet. Om målet inte kan nås laddar den så mycket den kan före avresan.\nÅterställ resa rensar resan; den återställs också automatiskt 2 timmar efter avresan. Efter återställningen räknar planen fortfarande bilen som borta fram till hemkomsten och bokar ingen laddning då. När bilen ses hemma planeras den som vanligt: bilens plats avgör, och utan plats eller utan bilintegration räknas även en bil inkopplad i laddaren. Nollställ laddning för resa glömmer också resan, och det gör även en ny avresa före hemkomsten, om inte platsen visar att bilen fortfarande är borta.",
     "solar_charging": "Aktiveras när det finns solöverskott.\n• Laddning: använder överskottet; växlar mellan 1 och 3 faser beroende på det.\n• Begränsa växling mellan 1 och 3 faser: varje växling mellan 1 och 3 faser kan belasta bilen och laddaren, så det är bäst att låta detta vara på (standard). Då växlar den mer sällan, men lite mindre solkraft kan användas, och vissa växlingar kan ändå ske. När den är av väljs faserna utifrån överskottet vid varje beräkning, och laddaren kan växla många gånger i timmen.\n• Begränsa start och stopp på sol: att starta och stoppa ofta kan belasta bilen och laddaren, så det är bäst att låta detta vara på (standard). När solöverskottet sjunker under lägsta steget fortsätter laddningen på lägsta steget en stund innan den stoppar. Den saknade effekten kommer från nätet eller hemmabatteriet. Efter ett stopp måste överskottet vara lika länge innan laddningen startar igen. En kort solstund ger inte en ny väntetid. Ingen effekt köps för att vänta under dagens dyraste timmar, och manuell laddning endast med sol stoppar direkt. Om laddarautomationen (blueprinten) inte har några steg som sätter laddströmmen väntar CJP bara före en start, inte före ett stopp. Med en egen automation för en laddare som bara kan starta och stoppa, stäng av omkopplaren: annars laddar den med full effekt medan den väntar. När den är av stoppar och startar laddningen vid varje beräkning enligt överskottet.\n• Sök efter solkraft som växelriktaren håller tillbaka (inställning i installationen, av som standard): bara för ett system som begränsar sin export (nollexport eller en exportgräns). Den begränsar solen till vad huset använder när hemmabatteriet är fullt, så överskottet visar 0 fast solen har utrymme. Med hemmabatteriet fullt, en prognos som visar utrymme och produktionen lika med husets förbrukning, laddar bilen på lägsta steget i några minuter. Om produktionen följer (ingenting köps) förblir bilen på och prövar ett steg högre efter 10 minuter i taget; ett steg som köper effekt släpps och prövas inte igen på 15 minuter. Om det första testet misslyckas stoppas bilen och nästa test väntar 10, 20, 40 och sedan 60 minuter. De misslyckade testen får köpa högst 0,5 kWh per dag (en uppskattning), och inget testas under dagens dyraste timmar eller utan kända priser. Den behöver solprognosen, sensorn för laddarens effekt och en laddarautomation (blueprint) som sätter laddströmmen. När BattMind är installerad är den huvudstyrande: dess alternativ Systemet begränsar exporten avgör (av: inget testas, på: testet körs) och alternativet visas då inte i den här integrationens installation.\n• Behov: följer överskottet jämfört med husets förbrukning. Högsta laddning {max_recommended_charge_limit_battery_level} %.\n• Tillgänglig solkraft: visar effekten som finns tillgänglig i watt under innevarande timme.\n• Plan: veckans förväntade överskott används av Framsynt AI-laddning, Smart och Optimal veckoladdning, så att bilen laddar så mycket sol som möjligt. Även Smart köper därför mindre från nätet på soliga dagar, eftersom solen väntas ge resten upp till max.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Läggs till i historiken automatiskt ca 1 min efter att du har angett den.",
     "pc_ignore": "Ange -1 för att ignorera denna laddning",
     "section_manual_charging": "Manuell laddning",
+    "section_chosen_hours": "Välj en timme",
+    "chosen_hours_none": "Inga timmar är valda",
+    "section_quiet_hours": "Tysta timmar",
     "manual_charging_intro": "För gäster, eller när du bara vill ladda direkt – utan att vänta på planen.",
     "section_forced_charging": "Tvångsladdning",
     "forced_charging_off": "*Stäng av den igen när batteriet är över minimum – den stängs också av automatiskt nästa gång bilen kopplas in.*",

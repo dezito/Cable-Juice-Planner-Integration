@@ -87,7 +87,8 @@ class FutureDeparture:
 
                     battery_level_expenses_solar_percentage_loop = 0.0
                     battery_level_expenses_solar_kwh_loop = 0.0
-                    battery_price_unknown = False  # energy from the battery is used, and no kWh in the battery has a known price
+                    # energy from the battery is used, and no kWh in the battery has a known price; or an hour the user chose has none
+                    battery_price_unknown = bool(ctx.charging_plan[day].get("cost_unknown"))
                     reference_battery_level = self.get_min_daily_battery_level() if event_type in ("workday", "offday") else self.get_min_trip_battery_level()
 
                     battery_level_expenses_percentage = ctx.battery_expenses.get("battery_level_expenses_percentage", 0.0)
@@ -177,7 +178,8 @@ class FutureDeparture:
                             "range_needed": range_needed,
                             "cost": None if battery_price_unknown else cost,
                             "bought_kwh": bought_kwh,
-                            "bought_cost": bought_cost,
+                            # (unknown with an hour the user chose without a price; not with the battery's energy alone)
+                            "bought_cost": None if ctx.charging_plan[day].get("cost_unknown") else bought_cost,
                             "from_grid": from_grid,
                             "from_battery": from_battery,
                             "from_battery_solar": from_battery_solar,

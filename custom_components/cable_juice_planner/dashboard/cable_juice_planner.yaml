@@ -376,6 +376,43 @@ views:
         name:
           type: entity
       grid_options: *id001
+    - type: custom:cjp-heading-card
+      heading: '@@section_chosen_hours@@'
+      heading_style: subtitle
+      icon: mdi:gesture-tap-hold
+    - type: custom:cjp-markdown-card
+      content: |-
+        {% set choices = state_attr('select.cjp_chosen_hour', 'choices') or [] %}
+        {% for choice in choices %}
+        - {{ choice.text }}
+        {% else %}
+        @@chosen_hours_none@@
+        {% endfor %}
+
+        {% set chosen_help = state_attr('select.cjp_chosen_hour', 'help') %}
+        {% if chosen_help %}<details><summary>@@read_more@@</summary>
+
+        {{ chosen_help }}
+
+        </details>{% endif %}
+      grid_options: *id001
+    - type: entities
+      state_color: true
+      show_header_toggle: false
+      entities:
+      - entity: select.cjp_chosen_hour
+        name:
+          type: entity
+      - entity: select.cjp_chosen_hour_action
+        name:
+          type: entity
+      - entity: button.cjp_apply_chosen_hour
+        name:
+          type: entity
+      - entity: button.cjp_clear_chosen_hours
+        name:
+          type: entity
+      grid_options: *id001
     - type: custom:cjp-markdown-card
       content: '{{ state_attr(''sensor.cjp_emoji_description'', ''description'') }}'
       grid_options: *id001
@@ -595,6 +632,38 @@ views:
         name:
           type: entity
       - entity: number.cjp_typical_daily_distance
+        name:
+          type: entity
+      grid_options: *id001
+  - type: grid
+    cards:
+    - type: custom:cjp-heading-card
+      heading: '@@section_quiet_hours@@'
+      heading_style: subtitle
+      icon: mdi:bell-sleep
+    - type: custom:cjp-markdown-card
+      content: |-
+        {% set quiet_help = state_attr('switch.cjp_quiet_hours', 'help') %}
+        {% if quiet_help %}<details><summary>@@read_more@@</summary>
+
+        {{ quiet_help }}
+
+        </details>{% endif %}
+      grid_options: *id001
+    - type: entities
+      state_color: true
+      show_header_toggle: false
+      entities:
+      - entity: switch.cjp_quiet_hours
+        name:
+          type: entity
+      - entity: time.cjp_quiet_hours_start
+        name:
+          type: entity
+      - entity: time.cjp_quiet_hours_end
+        name:
+          type: entity
+      - entity: switch.cjp_quiet_hours_charge_when_needed
         name:
           type: entity
       grid_options: *id001

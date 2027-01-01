@@ -38,6 +38,10 @@
     recommended charging limit** (e.g. 90 %) is only charged in the week's cheapest hours (the cheapest 30 %), and
     only if the next 24 hours aren't clearly cheaper.
 - **[🧳 Trip](rules/trip.md):** charge to a percentage or to a number of km before a departure, optionally with preheating
+- **[🔕 Quiet hours](rules/quiet-hours.md)** (off by default): nothing is charged from the grid between two times of day. A departure
+  that would be missed may use as few of them as it takes, the cheapest first (a switch, on by default)
+- **[👆 Chosen hours](rules/quiet-hours.md#chosen-hours):** charge in a single hour of the plan whatever the price, or keep it free of
+  charging from the grid, on the dashboard or with the action `choose_hours`; the rest of the plan is worked out around it
 - **[🔌 Manual charging](rules/manual-forced.md)** (e.g. guests), optionally on solar surplus only
 - **[🪫 Forced charging below the daily battery level](rules/manual-forced.md#-forced-charging-below-the-daily-battery-level)** (up to e.g. 30 %), but not in the most expensive hours
 - **[💸 Cheap and very cheap power](rules/cheap-power.md):** charge higher (e.g. 70 % / 90 %) when the power is cheap or extra cheap –
@@ -92,7 +96,7 @@
   - you get a notification, enter the total price, and the charge is added to the history and the economy
   - waiting sessions are remembered across restarts, and charges can also be added with a service
 - **Departure notifications:** a push notification when the car will not be ready for the next departure (too few
-  hours left, or the need is above the charge limit), and also while it charges: the car's own charge limit is too
+  hours left, the need is above the charge limit, or [quiet or skipped hours](rules/quiet-hours.md) keep the car short), and also while it charges: the car's own charge limit is too
   low (already at plug-in when the charger automation does not set it), the car stops charging below the need (with
   a car integration), or it charges so slowly that the departure is missed (for a virtual EV only when it is clearly slower than its learned charging curve and its usual end). And a reminder to plug in when the charging planned for the departure starts while the car is home and
   unplugged. Each departure gets each notification once, also across a restart; it can be turned off under

@@ -185,7 +185,21 @@
       "last_scheduled": "Last scheduled",
       "no_data": "No data",
       "kwh_limit": "Limit of kWh per charge: the car can get at most {left} kWh before it is next driven. That is {cut} kWh less than the plan would otherwise charge. The cheapest hours are chosen.",
-      "kwh_limit_uncounted": "The limit of kWh per charge cannot be kept right now: the charge cannot be counted, because the kWh meter of the charger cannot be read or the charger does not show that the car is plugged in. The car is charged as if there were no limit."
+      "kwh_limit_uncounted": "The limit of kWh per charge cannot be kept right now: the charge cannot be counted, because the kWh meter of the charger cannot be read or the charger does not show that the car is plugged in. The car is charged as if there were no limit.",
+      "quiet_hours": "Quiet hours {start}-{end}: nothing is charged from the grid",
+      "quiet_hours_used": "Quiet hours used, because the car would otherwise not be ready for the departure: {hours}",
+      "hours_short": "Departure {departure}: {missing} % will be missing, because of the hours without charging from the grid",
+      "chosen_hours": {
+        "planned": "charges from the grid (your choice)",
+        "kept_free": "no charging from the grid (your choice)",
+        "full": "your choice to charge is not used: the charge limit is reached",
+        "away": "your choice to charge is not used: the car is not at home",
+        "unplugged": "your choice to charge is not used: the car is not plugged in",
+        "kwh_limit": "your choice to charge is not used: the limit of kWh per charge is reached",
+        "no_capacity": "your choice to charge is not used: there is no power left for the car in the hour",
+        "charging_off": "your choice to charge is not used: the charging method is Do not charge",
+        "guest": "your choice to charge is not used: a guest is using the charger"
+      }
     },
     "max_local_energy_available_remaining_period": {
       "powerwall_not_charging_but_should": "Home battery {powerwall_battery_level}% not charging though below {powerwall_reserved_battery_level}%",
@@ -239,6 +253,10 @@
       "manual_charging": "Manual charging allowed {watt}W",
       "manual_charging_solar": "Manual charging allowed (solar only) {watt}W",
       "planned_charging": "Charging to {emoji}",
+      "chosen_hour": "Charging in an hour you have chosen {watt}W",
+      "chosen_hour_full": "The hour you have chosen: the car is full",
+      "quiet_hours": "Quiet hours: nothing is charged from the grid",
+      "skipped_hour": "Nothing is charged from the grid in this hour: your choice",
       "low_battery_but_expensive": "Not charging - electricity expensive",
       "low_battery": "Charging, battery below {percentage}%",
       "solar_production_but_expensive": "Selling solar surplus in an expensive hour (sell price {price} {valuta_kwh})",
@@ -279,6 +297,8 @@
       "not_ready": "Departure {departure}: about {missing} % short.",
       "beyond_full": "Departure {departure}: even a full battery is not enough.",
       "reason_hours": "There are not enough charging hours left before the departure.",
+      "reason_quiet_hours": "The reason is the quiet hours, when nothing is charged from the grid.",
+      "reason_skipped_hours": "The reason is the hours you have chosen to keep free of charging from the grid.",
       "reason_limit": "The need is {over} % above the charge limit of {limit} %.",
       "action_plan": "Show charging plan",
       "action_limit": "Change the charge limit",
@@ -579,6 +599,9 @@
     "always": {
       "description": "Always charge (the charging method)"
     },
+    "chosen_hour": {
+      "description": "An hour you have chosen"
+    },
     "low_battery": {
       "description": "Forced charging below daily battery target"
     },
@@ -787,6 +810,14 @@
     "ev_request": "Requests for the car: wake_up, preheat_start and preheat_stop. Carry them out with your automation.",
     "cheap_grid_charging": "Charges to the battery levels for very cheap / ultra cheap power in the cheap hours, also when no other charging mode is on",
     "learn_driving_distance": "Let the plan use the learned driving distance when it is higher than the one entered.",
+    "quiet_hours": "No charging from the grid in the quiet hours",
+    "quiet_hours_start": "The quiet hours start here (whole hours)",
+    "quiet_hours_end": "The quiet hours end here (whole hours)",
+    "quiet_hours_charge_when_needed": "Use as few quiet hours as possible when the car would otherwise not be ready for a departure",
+    "chosen_hour": "The hour of the plan you want to decide about",
+    "chosen_hour_action": "What is to happen in the chosen hour",
+    "apply_chosen_hour": "Give the chosen hour the choice and plan again",
+    "clear_chosen_hours": "Let the plan decide about every hour again",
     "learn_departure_time": "Let the plan use the learned departure (earlier) and homecoming (later) when they differ from the entered times.",
     "temperature_efficiency": "Let the plan use the {distance_kwh} at the forecast outdoor temperature of each drive when it is lower than the learned one.",
     "charging_loss_model": "The charging loss at the max charging power, measured continuously from the charger's kWh meter and the car's battery level. The model and the measurements are in the attributes",
@@ -805,6 +836,8 @@
     "public_charging": "When a public charging session ends (charge port/cable used away from home), Public charging session done turns on and you get a notification.\n• Enter the total amount in Public charging session cost.\n• The session is added to the charging history about 1 min after entering it.\n• Enter -1 to ignore the session.",
     "forced_charging": "Forced charging can be enabled manually when the battery level is under the daily minimum.\n• Charging: charges up to the daily minimum ({min_daily_battery_level} %).\n• Cost control: no charging in the most expensive hours (see the attribute expensive_hours).",
     "manual_charging": "Manual charging starts charging at once without waiting for the plan.\n• Allow manual charging now: charges with max current from the grid and solar.\n• Solar only: charges only with the solar surplus.\nBoth are turned off automatically when the charging cable is unplugged.",
+    "quiet_hours": "In the quiet hours nothing is charged from the grid. The plan uses the other hours, and a charge that is running stops when the quiet hours begin.\n• From and to: the quiet hours can go past midnight. The plan works in whole hours, so an hour the times only touch is quiet in full. The same time in both means no quiet hours. 17:00 to 21:00 is only a starting point, typically the expensive hours of the evening: set the hours you want yourself.\n• Charge anyway when needed (on by default): when the car would not be ready for a departure in the work plan or a trip, as few quiet hours as possible are used, the cheapest first. When it is off, the quiet hours are kept, and you are told once that the car will not be ready.\n• Always charge has no plan, so it always waits until the quiet hours are over. So does the charging of a battery below the daily battery level.\n• Solar surplus is still used, but only the power the sun covers alone, without the grid and the home battery.\n• Manual charging and an hour you have chosen to charge in come before the quiet hours.",
+    "chosen_hours": "Choose an hour of the plan and what is to happen in it, and press Use the choice for the hour. The plan is worked out again around the choice.\n• Charge: the car charges from the grid whatever the price. The load balancing, the charge limits and the limit of kWh per charge still apply. The plan counts on the chosen hours, so if the charger gives nothing in them, the car may have less than planned.\n• Do not charge from the grid: nothing is bought for the car in the hour, also when a departure needs it. You are then told once that the car will not be ready. Solar surplus is still used.\n• Automatic: takes the choice away, so the plan decides.\nA choice ends with its hour. Only hours with a known price can be chosen. Remove all chosen hours takes them all away at once. The action choose_hours can choose up to 24 hours in one go. Manual charging comes before a choice, and a choice is not used while a guest is using the charger.",
     "cheap_targets": "Charge targets at cheap prices:\n• Very cheap target ({charge_very_cheap_battery_level} %): when the price is at most the average of the cheapest known prices of the coming week.\n• Ultra cheap target ({charge_ultra_cheap_battery_level} %): when the price is another 25 % lower.\nThe targets follow the expected solar surplus of the coming week.",
     "trip": "Trip charging is planned automatically when:\n• Trip charge percent is above 0 %, or Trip range needed is above 0 {distance}.\n• Trip departure and Trip homecoming are set in the future.\nIt charges what the trip needs (from the percent or the distance). Charging between {max_recommended_charge_limit_battery_level}-100 % happens in the last hours before departure, finishing a little before it, to protect the battery. If the target cannot be reached, it charges what it can before departure.\nTrip reset clears the trip; it is also reset automatically 2 hours after departure. After the reset the plan still counts the car as away until the homecoming and books no charging then. When the car is seen at home, it is planned as usual: the car's location decides, and without a location or without a car integration a car plugged into the charger counts too. Reset trip charging forgets the trip too, and so does a new departure before the homecoming, unless the location shows the car is still away.",
     "solar_charging": "Enabled when there is solar surplus.\n• Charging: uses the surplus; switches between 1 and 3 phases depending on it.\n• Limit switching between 1 and 3 phases: every switch between 1 and 3 phases can strain the car and the charger, so it is best to leave this on (default). It then switches less often, but a little less solar power may be used, and some switches can still happen. When it is off, the phases are chosen from the surplus at every calculation, and the charger may switch many times an hour.\n• Limit solar starts and stops: starting and stopping often can strain the car and the charger, so it is best to leave this on (default). When the solar surplus drops below the lowest step, charging goes on at the lowest step for a while before it stops. The missing power comes from the grid or the home battery. After a stop the surplus must last just as long before charging starts again. A short burst of sun does not give a new wait. No power is ever bought to wait in the most expensive hours of the day, and manual solar-only charging stops at once. If the charger automation (blueprint) has no steps that set the charging current, CJP only waits before a start, not before a stop. With your own automation for a charger that can only start and stop, turn the switch off: otherwise it charges at full power while waiting. When it is off, charging stops and starts at every calculation according to the surplus.\n• Look for solar power the inverter holds back (setup option, off by default): only for a system that limits its export (zero export or an export cap). It cuts the sun to what the house uses when the home battery is full, so the surplus reads 0 although the sun has room. With the home battery full, a forecast that shows room and the production equal to the house consumption, the car charges at the lowest step for a few minutes. If the production follows (nothing is bought), the car stays on and tries one step higher after 10 minutes at a time; a step that buys power is dropped and not tried again for 15 minutes. If the first test fails, the car stops and the next test waits 10, 20, 40 and then 60 minutes. The failed tests may buy at most 0.5 kWh a day (an estimate), and nothing is tested in the most expensive hours of the day or without known prices. It needs the solar forecast, the charger power sensor and a charger automation (blueprint) that sets the charging current. When BattMind is installed, it is the master: its option The system limits export decides (off: nothing is tested, on: the test runs) and the option is then not shown in this integration's setup.\n• Need: follows the surplus compared to the house consumption. Max charge {max_recommended_charge_limit_battery_level} %.\n• Available solar power: shows the power available in watts during the current hour.\n• Plan: the expected surplus of the week is used by Foresighted AI charging, Smart and Optimal weekly charging, so the car charges as much solar as possible. Smart too therefore buys less from the grid on sunny days, because the sun is expected to give the rest up to the max.\n\n{charging_amps_table}",
@@ -920,6 +953,9 @@
     "pc_auto_added": "Added to the history automatically ~1 min after entering it.",
     "pc_ignore": "Enter -1 to ignore this session",
     "section_manual_charging": "Manual charging",
+    "section_chosen_hours": "Choose an hour",
+    "chosen_hours_none": "No hours are chosen",
+    "section_quiet_hours": "Quiet hours",
     "manual_charging_intro": "For guests, or when you just want to charge right away – without waiting for the plan.",
     "section_forced_charging": "Forced charging",
     "forced_charging_off": "*Turn it off again when the battery is above the minimum – it is also turned off automatically the next time the car is plugged in.*",

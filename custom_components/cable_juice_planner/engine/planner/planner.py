@@ -31,6 +31,7 @@ from .charge_plan import ChargePlan
 from .comparison import PlannerComparison
 from .lookup import publish_lookup, publish_lookup_failed, publish_lookup_unavailable
 from .future import FutureCharging
+from .hour_rules import PlannerHourRules
 from .kwh_limit import PlannerKwhLimit
 from .shadow import PlannerShadow
 
@@ -38,7 +39,7 @@ _LOGGER = logging.getLogger(__name__)
 FUNC_NAME = "cheap_grid_charge_hours"
 
 
-class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, PlannerKwhLimit):
+class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, PlannerKwhLimit, PlannerHourRules):
     """The charging plan, the departure plan and the overview markdown."""
 
     def merge_charge_intervals(self, charge_hours):
@@ -54,8 +55,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                     "type": emoji_parse(value),
                     "percentage": value['battery_level'],
                     "kWh": round(value['kWh'], 2),
-                    "cost": round(value['Cost'], 2),
-                    "unit": round(value['Price'], 2),
+                    "cost": None if value['Cost'] is None else round(value['Cost'], 2),
+                    "unit": None if value['Price'] is None else round(value['Price'], 2),
                 }
             elif timestamp == current_interval["end"] and days_between(current_interval["start"], timestamp) == 0:
                 has_combined = True
@@ -63,9 +64,12 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                 current_interval["type"] = join_unique_emojis(current_interval["type"], emoji_parse(value))
                 current_interval["percentage"] += value['battery_level']
                 current_interval["kWh"] += round(value['kWh'], 2)
-                current_interval["cost"] += round(value['Cost'], 2)
-                if current_interval["kWh"] > 0.0:
-                    current_interval["unit"] = current_interval["cost"] / current_interval["kWh"]
+                if value['Cost'] is None or current_interval["cost"] is None:  # a price that is not known: neither is the sum
+                    current_interval["cost"] = current_interval["unit"] = None
+                else:
+                    current_interval["cost"] += round(value['Cost'], 2)
+                    if current_interval["kWh"] > 0.0:
+                        current_interval["unit"] = current_interval["cost"] / current_interval["kWh"]
             else:
                 merged_intervals.append(current_interval)
                 current_interval = {
@@ -74,8 +78,8 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                     "type": emoji_parse(value),
                     "percentage": value['battery_level'],
                     "kWh": round(value['kWh'], 2),
-                    "cost": round(value['Cost'], 2),
-                    "unit": round(value['Price'], 2),
+                    "cost": None if value['Cost'] is None else round(value['Cost'], 2),
+                    "unit": None if value['Price'] is None else round(value['Price'], 2),
                 }
 
         if current_interval:
@@ -159,10 +163,12 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
 
         # the kWh per charge limit holds while the plan is made (kwh_limit.py)
         self.start_kwh_connections(energy_prediction)
+        self.hour_results = {}
 
         # what is paid per kWh: everything the planner compares and books as planned cost is on this basis
         grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}
         sorted_by_cheapest_price = sorted(grid_prices.items(), key=lambda kv: (kv[1], kv[0]))
+        self.note_known_hours(grid_prices)
         battery_expenses = deepcopy(self.battery_level_expenses)
         last_drive_efficiency = deepcopy(self.last_drive_efficiency_data)
 
@@ -482,16 +488,26 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                         if charging_plan[before]['workday'] and charging_plan[before]['work_homecoming']
                     ), default=None)
                     # a period without a price can't be booked: another one has to give its energy
+                    # (nor in a quiet hour, unless the others do not give enough)
+                    price_of = {timestamp: grid_prices[start] for timestamp, start in price_starts.items()}
                     slots = self.slots_for_the_charging_curve(
-                        [start for start in price_starts if home_from is None or start >= home_from],
+                        self.quiet_hours_last([start for start in price_starts if home_from is None or start >= home_from], price_of),
                         chargeHours, max_recommended_battery_level,
                         max_recommended_battery_level + charging_plan[day]['trip_battery_level_above_max'],
                         charging_plan[day]['trip_goto'],
                     )
                     if self.plan_disabled():  # Always charge and Do not charge: the trip's need is kept, nothing is booked for it
                         slots = []
-                    # on the curve in the order of the clock: the first period charges from the lowest level
-                    for timestamp in sorted(slots) if on_curve else slots:
+                    # on the curve in the order of the clock: the first period charges from the lowest level. But when the kWh
+                    # per charge limit does not have room for it all, the open hours take it before the quiet ones
+                    if on_curve:
+                        quiet_last = self.kwh_connections is not None and any(
+                            self.grid_blocked(slot) and self.kwh_connections.room(charging_plan, chargeHours, slot) < trip_kwh_needed for slot in slots
+                        )
+                        slots = sorted(slots, key=lambda slot: (quiet_last and self.grid_blocked(slot), slot))
+                    for timestamp in slots:
+                        if self.quiet_hour_not_worth_it(timestamp, trip_kwh_needed):
+                            continue
                         if self.kwh_connections is not None and trip_kwh_needed > 0.0 and self.kwh_limit_room(charging_plan, chargeHours, timestamp, trip_kwh_needed) <= 0.0:
                             continue  # nothing is left of the kWh per charge limit for this period (kwh_limit.py)
 
@@ -500,12 +516,14 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                             price = grid_prices[price_starts[timestamp]]
                             very_cheap_price, ultra_cheap_price = self.cheap_price_check(cheap_average_price, grid_prices, price)
 
-                            trip_kwh_needed, totalCost, totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(chargeHours, charging_plan, trip_kwh_needed, totalCost, totalkWh, timestamp, price, very_cheap_price, ultra_cheap_price, kwh_available, slot_level, None, trip_target_level, ['trip'], charging_plan[day]['trip_goto'])
+                            trip_kwh_needed, totalCost, totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(chargeHours, charging_plan, trip_kwh_needed, totalCost, totalkWh, timestamp, price, very_cheap_price, ultra_cheap_price, kwh_available, slot_level, None, trip_target_level, ['trip'], charging_plan[day]['trip_goto'], departure_needs_it=True)
+                            if timestamp not in chargeHours:
+                                continue  # nothing was booked (no room, or a rest below a hundredth of a kWh)
                             if on_curve:
                                 slot_level += battery_level_added
                             kwh_added = self.percentage_to_kwh(battery_level_added, include_charging_loss=False)
                             charging_plan[day]['trip_kwh_needed'] += kwh_added
-                            charging_plan[day]["trip_total_cost"] += chargeHours[timestamp]["Cost"]
+                            charging_plan[day]["trip_total_cost"] += chargeHours[timestamp]["Cost"] or 0.0
                             charging_plan[day]["trip_total_kwh"] += chargeHours[timestamp]["kWh"]
 
                             charging_sessions_id = "battery_level_before_work"
@@ -664,14 +682,14 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                                 charging_plan_attr[title]["Work homecoming"] = f"{value['work_homecoming']}"
                                 charging_plan_attr[title]["Work last_charging"] = f"{value['work_last_charging']}"
                                 charging_plan_attr[title]["Work range_needed"] = f"{value['work_range_needed']} {self.t('ui.common.distance_type')}"
-                                charging_plan_attr[title]["Work total_cost"] = f"{value['work_total_cost']:.2f} {self.t('ui.common.valuta')}"
+                                charging_plan_attr[title]["Work total_cost"] = f"{self.price_text(None if value.get('cost_unknown') else value['work_total_cost'])} {self.t('ui.common.valuta')}"
                                 charging_plan_attr[title]["Work battery level needed"] = f"{value['work_battery_level_needed']:.2f}%"
                                 charging_plan_attr[title]["Work kwh_needed"] = f"{value['work_kwh_needed']:.2f} kWh"
                             if k == "trip":
                                 charging_plan_attr[title]["Trip goto"] = f"{value['trip_departure'] or value['trip_goto']}"
                                 charging_plan_attr[title]["Trip homecoming"] = f"{value['trip_homecoming']}"
                                 charging_plan_attr[title]["Trip last charging"] = f"{value['trip_last_charging']}"
-                                charging_plan_attr[title]["Trip total cost"] = f"{value['trip_total_cost']:.2f} {self.t('ui.common.valuta')}"
+                                charging_plan_attr[title]["Trip total cost"] = f"{self.price_text(None if value.get('cost_unknown') else value['trip_total_cost'])} {self.t('ui.common.valuta')}"
                                 charging_plan_attr[title]["Trip battery level needed"] = f"{value['trip_battery_level_needed']:.2f}%"
                                 charging_plan_attr[title]["Trip battery level above max"] = f"{value['trip_battery_level_above_max']:.2f}%"
                                 charging_plan_attr[title]["Trip kWh needed"] = f"{value['trip_kwh_needed']:.2f} kWh"
@@ -691,9 +709,9 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                 elif key == "total_kwh":
                     charging_hours_attr[str(key).capitalize().replace("_", " ")] = f"{value:.2f} kWh"
                 elif key == "total_cost":
-                    charging_hours_attr[str(key).capitalize().replace("_", " ")] = f"{value:.2f} {self.t('ui.common.valuta')}"
+                    charging_hours_attr[str(key).capitalize().replace("_", " ")] = f"{self.total_cost_text(value, chargeHours['total_kwh'], self.unpriced_kwh(chargeHours))} {self.t('ui.common.valuta')}"
                 else:
-                    charging_hours_attr[str(key)] = [f"{value['battery_level']:.2f}%", f"{value['kWh']:.2f} kWh", f"{value['Cost']:.2f}{self.t('ui.common.valuta')}"]
+                    charging_hours_attr[str(key)] = [f"{value['battery_level']:.2f}%", f"{value['kWh']:.2f} kWh", "–" if value['Cost'] is None else f"{value['Cost']:.2f}{self.t('ui.common.valuta')}"]
         except Exception as e:
             _LOGGER.error(f"Failed to create charging plan charging_hours attributes: {e} {type(e)}")
             _LOGGER.error(f"charging_plan:\n{pformat(charging_plan, width=200, compact=True)}")
@@ -794,6 +812,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                 overview.append(f"\n⛔ {self.t('ui.cheap_grid_charge_hours.kwh_limit', **{key: f'{value:g}' for key, value in self.kwh_limit_plan.items()})}\n")
             if self.kwh_per_charge_uncounted():
                 overview.append(f"\n⚠️ {self.t('ui.cheap_grid_charge_hours.kwh_limit_uncounted')}\n")
+            overview.extend(self.hour_rules_overview(chargeHours, charging_plan))
 
             if merged_intervals:
                 overview.append(f"|  | {self.t('ui.common.time')} | % | kWh | {self.t('ui.common.valuta_kwh')} | {self.t('ui.common.price')} |")
@@ -807,19 +826,26 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                     else:
                         time_range = f"{d['start'].strftime('%d/%m %H:%M')}-{d['end'].strftime('%d/%m %H:%M')}"
 
-                    overview.append(f"| {emoji_text_format(d['type'], group_size=3)} | **{time_range}** | **{int(round(d['percentage'], 0))}** | **{d['kWh']:.2f}** | **{d['unit']:.2f}** | **{d['cost']:.2f}** |")
+                    overview.append(f"| {emoji_text_format(d['type'], group_size=3)} | **{time_range}** | **{int(round(d['percentage'], 0))}** | **{d['kWh']:.2f}** | **{self.price_text(d['unit'])}** | **{self.price_text(d['cost'])}** |")
 
+                # the cost and the price per kWh are of the kWh that have a price; the others are told under the total
+                unpriced = self.unpriced_kwh(chargeHours)
+                priced = chargeHours['total_kwh'] - unpriced
+                total_cost_text = self.total_cost_text(chargeHours['total_cost'], chargeHours['total_kwh'], unpriced)
+                per_kwh = round(chargeHours['total_cost'] / priced, 2) if round(priced, 2) > 0.0 else "–"
                 if has_combined:
-                    overview.append(f"\n<details><summary><b>{self.t('ui.common.total')} {int(round(chargeHours['total_procent'],0))}% {chargeHours['total_kwh']} kWh {chargeHours['total_cost']:.2f}{self.t('ui.common.valuta')} ({round(chargeHours['total_cost'] / chargeHours['total_kwh'],2)} {self.t('ui.common.valuta_kwh')})</b></summary>")
+                    overview.append(f"\n<details><summary><b>{self.t('ui.common.total')} {int(round(chargeHours['total_procent'],0))}% {chargeHours['total_kwh']} kWh {total_cost_text}{self.t('ui.common.valuta')} ({per_kwh} {self.t('ui.common.valuta_kwh')})</b></summary>")
                     overview.append(f"\n|  | {self.t('ui.common.time')} | % | kWh | {self.t('ui.common.valuta_kwh')} | {self.t('ui.common.price')} |")
                     overview.append("|---:|:---:|---:|---:|:---:|---:|")
 
                     for timestamp, value in sorted_charge_hours:
-                        overview.append(f"| {emoji_parse(value)} | **{timestamp.strftime('%d/%m %H:%M')}** | **{int(round(value['battery_level'], 0))}** | **{round(value['kWh'], 2):.2f}** | **{round(value['Price'], 2):.2f}** | **{round(value['Cost'], 2):.2f}** |")
+                        overview.append(f"| {emoji_parse(value)} | **{timestamp.strftime('%d/%m %H:%M')}** | **{int(round(value['battery_level'], 0))}** | **{round(value['kWh'], 2):.2f}** | **{self.price_text(value['Price'])}** | **{self.price_text(value['Cost'])}** |")
 
                     overview.append("</details>\n")
                 else:
-                    overview.append(f"\n**{self.t('ui.common.total')} {int(round(chargeHours['total_procent'],0))}% {chargeHours['total_kwh']} kWh {chargeHours['total_cost']:.2f}{self.t('ui.common.valuta')} ({round(chargeHours['total_cost'] / chargeHours['total_kwh'],2)} {self.t('ui.common.valuta_kwh')})**")
+                    overview.append(f"\n**{self.t('ui.common.total')} {int(round(chargeHours['total_procent'],0))}% {chargeHours['total_kwh']} kWh {total_cost_text}{self.t('ui.common.valuta')} ({per_kwh} {self.t('ui.common.valuta_kwh')})**")
+                if unpriced > 0.0:
+                    overview.append(f"\n{self.t('ui.common.kwh_without_price', kwh=unpriced)}\n")
 
                 # all prices offline, or hours the provider has no price for, filled from the price history
                 if self.grid_price_cache.get('missing_hours'):
@@ -954,7 +980,7 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                     cost_label = f"**{cost_text}**" if d['cost'] is None or d['cost'] or has_bought else ""
                     if has_bought:
                         bought = self.t('ui.cheap_grid_charge_hours.departure_plan.bought', kwh=f"{d['bought_kwh']:.1f}")
-                        if f"{d['bought_cost']:.2f}" != cost_text:
+                        if d['bought_cost'] is not None and f"{d['bought_cost']:.2f}" != cost_text:
                             bought = f"{bought} {d['bought_cost']:.2f}{self.t('ui.common.valuta')}"
                         cost_label = f"{cost_label}<br>{bought}"
                     d['cost'] = cost_label
@@ -976,8 +1002,10 @@ class Planner(ChargePlan, FutureCharging, PlannerShadow, PlannerComparison, Plan
                 # charging for no departure have no row, and a row's price may count stored energy and solar
                 total_kwh, total_cost = float(chargeHours['total_kwh']), float(chargeHours['total_cost'])
                 bought = self.t('ui.cheap_grid_charge_hours.departure_plan.bought', kwh=f"{total_kwh:.1f}")
-                per_kwh = f"{total_cost / total_kwh:.2f}" if total_kwh > 0.0 else "–"
-                overview.append(f"\n**{self.t('ui.common.total')} {bought} {total_cost:.2f}{self.t('ui.common.valuta')} ({per_kwh} {self.t('ui.common.valuta_kwh')})**")
+                unpriced_kwh = self.unpriced_kwh(chargeHours)
+                priced_kwh = total_kwh - unpriced_kwh
+                per_kwh = f"{total_cost / priced_kwh:.2f}" if round(priced_kwh, 2) > 0.0 else "–"
+                overview.append(f"\n**{self.t('ui.common.total')} {bought} {self.total_cost_text(total_cost, total_kwh, unpriced_kwh)}{self.t('ui.common.valuta')} ({per_kwh} {self.t('ui.common.valuta_kwh')})**")
 
                 work_overview_solar_text = f"{self.t('ui.cheap_grid_charge_hours.departure_plan.solar')} & " if self.is_solar_configured() else ""
                 overview.append(f"##### 📎{self.t('ui.cheap_grid_charge_hours.departure_plan.plan_include_estimations', work_overview_solar_text=work_overview_solar_text)} #####")

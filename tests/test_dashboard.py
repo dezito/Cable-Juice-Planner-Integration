@@ -466,7 +466,8 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     ]
     assert layout == [
         (4, ["group_settings_charging"]),
-        (4, ["section_workplan"]), (1, ["section_charging_method"]), (1, ["section_preheat"]), (1, ["section_cheap"]),
+        (4, ["section_workplan"]), (1, ["section_charging_method"]), (1, ["section_quiet_hours"]), (1, ["section_preheat"]),
+        (1, ["section_cheap"]),
         (1, ["section_solar"]), (1, ["section_powerwall"]), (1, ["section_full_charge"]),
         (4, ["group_settings_car"]),
         (1, ["section_battery_levels"]), (1, ["section_virtual_ev"]), (1, ["section_charging_loss"]), (1, ["section_learning"]),
@@ -482,6 +483,7 @@ def test_the_settings_page_is_compact_with_the_work_week_side_by_side() -> None:
     del rows["workplan"]  # checked card by card below
     assert rows == {
         "charging_method": ["charging_method", "offday_driving", "typical_daily_distance"],
+        "quiet_hours": ["quiet_hours", "quiet_hours_start", "quiet_hours_end", "quiet_hours_charge_when_needed"],
         "chargers": ["chargers"],
         "preheat": ["preheat_minutes_before"],
         "cheap": [

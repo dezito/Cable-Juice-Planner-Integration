@@ -1739,6 +1739,13 @@
         "on": "På",
         "off": "Av"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Ladda",
+        "no_charge": "Ladda inte från elnätet",
+        "automatic": "Automatiskt"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Lär dig körsträcka"
+      },
+      "quiet_hours": {
+        "name": "Tysta timmar"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ladda ändå vid behov"
       },
       "learn_departure_time": {
         "name": "Lär dig avresa och hemkomst"
@@ -1983,6 +1996,17 @@
           "off": "Ladda inte"
         }
       },
+      "chosen_hour": {
+        "name": "Vald timme"
+      },
+      "chosen_hour_action": {
+        "name": "Val för timmen",
+        "state": {
+          "charge": "Ladda",
+          "no_charge": "Ladda inte från elnätet",
+          "automatic": "Automatiskt"
+        }
+      },
       "forecast_type": {
         "name": "Välj prognostyp"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Söndag hemkomst"
+      },
+      "quiet_hours_start": {
+        "name": "Tysta timmar från"
+      },
+      "quiet_hours_end": {
+        "name": "Tysta timmar till"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Tvinga fram planering"
+      },
+      "apply_chosen_hour": {
+        "name": "Använd valet för timmen"
+      },
+      "clear_chosen_hours": {
+        "name": "Ta bort alla valda timmar"
       },
       "trip_reset": {
         "name": "Nollställ laddning för resa"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Välj timmar att ladda under",
+      "description": "Laddar från elnätet under timmar i planen eller håller dem fria från det, oavsett pris. Planen räknas om med valet, som slutar med sin timme. Svarar med de timmar som är valda.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instans",
+          "description": "Behövs bara med fler än en bil."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Den första timmen i lokal tid (minuter ignoreras). Utelämna den tillsammans med Automatiskt för att ta bort alla val."
+        },
+        "hours": {
+          "name": "Timmar",
+          "description": "Antalet timmar i rad."
+        },
+        "choice": {
+          "name": "Val",
+          "description": "Ladda, ladda inte från elnätet, eller automatiskt (tar bort valet)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Lägg till offentlig laddning",
       "description": "Lägger manuellt till en offentlig laddningssession i laddningshistoriken. Kan inte ångras. Använd minst batterinivå vid start och slut, tillagd batterinivå eller tillagda kWh. Prova utan Lägg till i historiken först.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Välj Cable Juice Planner-instansen (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Timmarna kunde inte väljas. Ange en start, 1 till 24 timmar och ett val"
+    },
+    "hours_not_in_plan": {
+      "message": "Bara timmar som inte är slut och som planen har ett pris för kan väljas"
+    },
+    "hours_charging_off": {
+      "message": "Laddningsmetoden är Ladda inte. Välj först en annan laddningsmetod"
+    },
+    "hours_not_picked": {
+      "message": "Välj först en timme"
+    },
+    "hours_plan_failed": {
+      "message": "Valet är sparat, men planen kunde inte beräknas. Loggen i Home Assistant säger varför"
     },
     "guest_not_possible": {
       "message": "Bilen för en gäst kan inte laddas här just nu: den behöver en bil som valts på den här laddaren tidigare, som har startat och inte är inkopplad på en annan laddare, och något måste vara inkopplat"

@@ -4,7 +4,7 @@ from __future__ import annotations
 from homeassistant.components import persistent_notification
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import Unauthorized, UnknownUser
+from homeassistant.exceptions import ServiceValidationError, Unauthorized, UnknownUser
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .management.backup import BACKUP_DIR, async_export
 from .const import BUTTON_KEYS, DOMAIN, EV_BUTTON_KEYS, VIRTUAL_BUTTON_KEYS, is_ev_configured
 from .coordinator import CJPCoordinator
+from .engine.planner.hour_rules import AUTOMATIC
 from .management.dashboard_build import async_reset_dashboard
 from .management.debug_export import async_export_debug, async_notify_debug
 from .management.history_transfer import async_export_history, notify_export
@@ -35,6 +36,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     entities = [*(CJPButton(coordinator, "button", key) for key in keys), CJPExportButton(coordinator, "button", "export_data")]
     entities.append(CJPExportDebugButton(coordinator, "button", "export_debug"))
     entities.append(CJPExportHistoryButton(coordinator, "button", "export_history"))
+    entities += [CJPChosenHourButton(coordinator, "button", key) for key in ("apply_chosen_hour", "clear_chosen_hours")]
     if coordinator.config.get("dashboard"):
         entities.append(CJPResetDashboardButton(coordinator, "button", "reset_dashboard"))
     async_add_entities(entities)
@@ -47,6 +49,20 @@ class CJPButton(CJPEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         self.coordinator.async_press(self._key)
+
+
+class CJPChosenHourButton(CJPEntity, ButtonEntity):
+    """apply_chosen_hour: give the hour of the select chosen_hour the choice of chosen_hour_action. clear_chosen_hours: take every
+    choice away. The same as the action choose_hours, for one hour; a refusal is shown to the one who pressed."""
+
+    async def async_press(self) -> None:
+        coordinator = self.coordinator
+        if self._key == "clear_chosen_hours":
+            await coordinator.async_choose_hours(None, 1, AUTOMATIC)
+        elif (hour := coordinator.chosen_hour()) is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="hours_not_picked")
+        else:
+            await coordinator.async_choose_hours(hour, 1, coordinator.chosen_hour_action)
 
 
 class _AdminButton(CJPEntity, ButtonEntity):

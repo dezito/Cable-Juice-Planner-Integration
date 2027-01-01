@@ -57,6 +57,17 @@ def test_a_departure_on_energy_with_no_known_price_shows_a_dash_and_the_same_ene
     assert "Failed to create work overview" not in caplog.text and "Cant create work overview" not in caplog.text
 
 
+def test_the_kwh_bought_for_a_departure_keep_their_cost_beside_the_dash() -> None:
+    """Only the energy in the battery has no known price: what is bought for the row has one, and it is shown."""
+    engine, result = _planned(UNPRICED)
+    bought = [
+        (day["work_total_kwh"], day["work_total_cost"]) for key, day in sorted((k, v) for k, v in engine.charging_plan.items() if isinstance(k, int))
+        if day["workday"] and day["work_total_kwh"] > 0.1
+    ]
+    dashes = [row[-1].replace(" kr", "kr") for row in _rows(result) if row[-1].startswith("**–**") and "købt" in row[-1]]
+    assert dashes and all(cell in [f"**–**<br>købt {kwh:.1f}kWh {cost:.2f}kr" for kwh, cost in bought] for cell in dashes), (dashes, bought)
+
+
 def test_the_battery_part_of_the_overview_shows_a_dash_for_its_cost() -> None:
     _, result = _planned(UNPRICED)
     text = _overview(result)

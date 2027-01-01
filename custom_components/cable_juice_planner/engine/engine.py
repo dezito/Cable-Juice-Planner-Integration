@@ -230,6 +230,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
         # a trip whose settings are reset while the car is still on it: {departure, homecoming, left} (control/events.py)
         self.trip_away: dict | None = None
         self.departure_notices: dict[str, str] = {}  # "<kind> <departure>" -> departure ISO of the sent notices (control/readiness.py)
+        self.hour_choices = {}  # UTC hour -> "charge" / "no_charge", the hours the user chose (planner/hour_rules.py)
         self.sent_notices: dict[str, str] = {}  # "<notice> <event>" -> ISO time it is forgotten (control/notices.py)
         self.level_watch: dict | None = None  # the anchor of the notice "the level does not move" (control/notices.py), in memory
         self._notice_seen: dict[str, tuple] = {}  # load balancing limit -> (state, first seen), in memory (control/notices.py)
@@ -411,6 +412,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             "connection_kwh": self.connection_kwh_state(),
             "unbooked_sessions": self.unbooked_sessions_state(),
             "curtailment": self.curtailment_runtime(),
+            "hour_choices": self.hour_choices_state(),
             "live_status": self.live_status_runtime(),
             "preheat": dict(self.preheat_info) if self.preheat_info else None,
             "charging_loss_measurement": {

@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 import re
 
+import pytest
 import yaml
 from jinja2 import Environment, StrictUndefined
 
@@ -15,7 +16,8 @@ from custom_components.cable_juice_planner.engine.soc_power import (
     planning_power_cap,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, snapshot
+from .test_departure_readiness import Car
+from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, charge_hours, snapshot
 
 
 def _session(
@@ -420,3 +422,53 @@ def test_planner_subtracts_existing_interval_energy_from_the_learned_capacity() 
 
     assert result.error is None, result.error
     assert charge_hours[timestamp]["kWh"] == 2.0
+
+
+@pytest.mark.parametrize(
+    ("needed", "power", "planned", "expected"),
+    [
+        (0.004, 11.04, None, None),  # a rest of the need
+        (5.0, 0.004, None, None),  # a rest of the room
+        (0.006, 11.04, None, 0.01),
+        (0.004, 11.04, 2.0, 2.0),  # planned already: it takes the rest
+    ],
+)
+def test_less_than_a_hundredth_of_a_kwh_is_no_planned_hour(needed: float, power: float, planned: float | None, expected: float | None) -> None:
+    """It is 0.0 in the plan, and the live control charges at full power in every planned hour."""
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    engine.planning_kw_capacity = lambda hour, start, end, kw: power
+    timestamp = datetime.datetime.combine(DAY, datetime.time(12, 0))
+    snap = snapshot(timestamp)
+    snap.settings["learn_soc_charge_power"] = True
+    hours = {} if planned is None else {timestamp: {"kWh": planned, "Cost": 2.0, "battery_level": 2.5, "Price": 1.0, "ChargingAmps": 16}}
+    result = engine.run_job(
+        snap,
+        lambda: engine.add_to_charge_hours(
+            hours, {}, needed, 0.0, 0.0, timestamp, 1.0, False, False, False, battery_level=50.0, max_recommended_battery_level=90.0
+        ),
+    )
+    assert result.error is None, result.error
+    assert {hour: value["kWh"] for hour, value in hours.items()} == ({} if expected is None else {timestamp: expected})
+    if expected is None:
+        assert result.value == [needed, 0.0, 0.0, False, 0.0]  # still to be charged: another hour can take it
+
+
+@pytest.mark.parametrize(("method", "level"), [("weekly", 20), ("fremsynet", 20), ("smart", 50)])
+def test_an_hour_with_no_room_is_not_charged_live_and_the_others_give_what_is_needed(method: str, level: int) -> None:
+    """The first hour of the plan gets room for 0.004 kWh: nothing is charged in it, and the car gets as much as before."""
+    now = datetime.datetime.combine(DAY, datetime.time(0, 5))
+    settings = {"charging_method": method, "typical_daily_distance": 60.0, "workplan_charging": False, "learn_soc_charge_power": True}
+
+    def planned(car: Car, moment: datetime.datetime) -> dict:
+        car.run(moment, car.engine.charge_if_needed)
+        return {hour: car.engine.charge_hours[hour]["kWh"] for hour in charge_hours(car.engine)}
+
+    full = planned(Car(now, settings=settings, level=level, **PLUGGED_IN), now)
+    small = min(hour for hour in full if hour > now)
+    car = Car(now, settings=settings, level=level, **PLUGGED_IN)
+    car.engine.planning_kw_capacity = lambda hour, start, end, kw: 0.004 if hour == small else kw
+    hours = planned(car, small)
+    assert car.engine.charger_action == "stop"
+    assert small not in hours and all(kwh > 0.0 for kwh in hours.values())
+    night = small + datetime.timedelta(days=1)
+    assert sum(kwh for hour, kwh in hours.items() if hour < night) >= sum(kwh for hour, kwh in full.items() if small <= hour < night) - 0.05

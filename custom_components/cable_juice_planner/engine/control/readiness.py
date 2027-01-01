@@ -27,9 +27,11 @@ from ...const import (
     CHARGER_READY_STATUS,
     ENTITY_UNAVAILABLE_STATES,
     EV_UNPLUGGED_STATES,
+    MIN_SHORTFALL_PERCENT,
 )
 from ...utils.helpers import reset_time_to_hour, to_datetime
 from ...utils.power import power_to_w
+from ..planner.hour_rules import QUIET, SKIP
 from ..soc_power import virtual_slowest_known_kw, virtual_usual_ends
 from .connection_kwh import kwh_per_charge_limit
 from .schedule import NOT_FOLLOWING_AFTER_TEST
@@ -53,8 +55,6 @@ SLOW_RATIO = 0.8
 PLUG_IN_NOTICE_MINUTES = 60
 # the plug-in reminder: unplugged at least this long (not a car that was just unplugged to leave early)
 UNPLUGGED_MINUTES = 15
-# a smaller shortfall is rounding or the cold weather margin, no reason to disturb
-MIN_SHORTFALL_PERCENT = 2.0
 # below this charger power a plugged-in state that does not say why (OCPP Preparing, Zaptec connected_finished) is a car that is not charging
 PLUGGED_UNKNOWN_IDLE_W = 500.0
 # a sent notice is forgotten this long after its departure
@@ -70,6 +70,9 @@ REASON_HOURS = "hours"
 REASON_LIMIT = "limit"
 # the kWh per charge limit left the plan less than the departure needs (planner/kwh_limit.py)
 REASON_KWH = "kwh_limit"
+# hours before the departure are quiet, or left out by the user (planner/hour_rules.py: the same words as the rules)
+REASON_QUIET = QUIET
+REASON_CHOICE = SKIP
 WORK = "work"
 TRIP = "trip"
 
@@ -120,6 +123,8 @@ class ControlReadiness:
             "limit": round(cap),
             "over": max(round(over), 1) if at_limit else 0,
         }
+        if not at_limit and (held_back := self.hours_held_back(ctx.charging_plan, ctx.current_hour, departure)) is not None:
+            plan_day["departure_shortfall"]["reason"] = held_back
         if (kwh_limit := self.kwh_limit_holds_back(ctx.charging_plan, departure)) is not None:
             # more hours, or a higher charge limit, would not help
             plan_day["departure_shortfall"].update(reason=REASON_KWH, over=0, **kwh_limit)
@@ -322,7 +327,8 @@ class ControlReadiness:
                 "uri": f"entityId:{self.own_entity_id('number', 'max_recommended_charge_limit_battery_level')}",
             }
         else:
-            reason = t("ui.notify_departure.reason_hours")
+            reasons = {REASON_QUIET: "reason_quiet_hours", REASON_CHOICE: "reason_skipped_hours"}
+            reason = t(f"ui.notify_departure.{reasons.get(shortfall['reason'], 'reason_hours')}")
             action = plan_action
         if shortfall.get("beyond_full"):
             message = t("ui.notify_departure.beyond_full", departure=self._departure_text(now, departure))

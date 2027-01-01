@@ -192,6 +192,7 @@ Version 2.0 was built on a branch of its own, `feature/charger-units`, while 1.x
 ### Next version
 
 - **A maximum kWh per charge.** Each car can have a limit on the energy the charger delivers from the plug-in to the unplug. The planner takes only what is left of it, the cheapest hours first, and the charging stops when it is reached, for every charging method. [Read more](rules/kwh-per-charge.md). It is off by default.
+- **Quiet hours and chosen hours.** Quiet hours keep a part of every day free of charging from the grid, and a departure uses as few of them as it takes. A single hour of the plan can be chosen for charging, or kept free, and the rest of the plan is worked out around it. [Read more](rules/quiet-hours.md). Quiet hours are off by default.
 - **Suggested phase sensors.** The setup of the shared grid connection finds the L1, L2 and L3 sensors of the house's electricity meter and suggests them, but only when it is clear that they measure the whole house. [Read more](load-balancing.md#which-fuse-and-which-sensors).
 - **A conversation agent can read the charging.** [Ask an agent](ai-lookup.md) what the car is doing, when it charges, whether it is expected to be ready, and what the charging has cost. The read-only tools change nothing.
 - **A conversation agent can plan a trip.** A second, separately ticked API creates or clears the car's trip, after a preview; the assistant is told to wait for a clear yes in a new message before it applies it. It is off unless you tick it.

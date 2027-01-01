@@ -263,7 +263,15 @@ class FutureScheduled:
                     trip_window = None
                     if ctx.charging_plan[day]['workday'] and ctx.charging_plan[day]['trip'] and ctx.charging_plan[day]['trip_goto'] > ctx.charging_plan[day]['work_homecoming'] > ctx.charging_plan[day]['work_goto']:
                         trip_window = (reset_time_to_hour(ctx.charging_plan[day]['work_homecoming']), reset_time_to_hour(ctx.charging_plan[day]['trip_goto']))
-                    for start in sorted(ctx.grid_prices):
+                    # first without the quiet hours, then as few of them as it takes, the cheapest first (hour_rules.py). By price,
+                    # so what the work day must have before it is kept out of the hours after it until the second round
+                    passes = [(start, False, False) for start in sorted(ctx.grid_prices)]
+                    if (hour_rules := self.hour_rules()).window is not None and hour_rules.when_needed:
+                        quiet = self.quiet_hours_last([start for start in ctx.grid_prices if self.grid_blocked(start)], ctx.grid_prices)
+                        passes += [(start, True, True) for start in quiet] + ([(start, True, False) for start in quiet] if trip_after_work else [])
+                    for start, quiet_needed, work_comes_first in passes:
+                        if quiet_needed and self.quiet_hour_not_worth_it(start, kwh_needed_today):
+                            break
                         in_trip_window = trip_window is not None and trip_window[0] <= start < trip_window[1]
                         if start < ctx.current_hour or (start >= departure_hour and not in_trip_window):
                             continue
@@ -293,13 +301,13 @@ class FutureScheduled:
                         if not battery_level_id:
                             continue
 
-                        needed = needed_in(timestamp, work_comes_first=False)
+                        needed = needed_in(timestamp, work_comes_first=work_comes_first)
                         if round(needed, 1) > 0.0 and self.kwh_to_percentage(needed, include_charging_loss = True) > 0.0:
                             '''if round(sum(charging_plan[what_day][battery_level_id]), 0) >= self.get_max_recommended_charge_limit_battery_level() - 1.0:
                                 #Workaround for cold battery percentage: ex. 90% normal temp = 89% cold temp
                                 continue'''
                             kwh_before = ctx.totalkWh
-                            left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, needed, ctx.totalCost, ctx.totalkWh, timestamp, hour_price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id}, max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'])
+                            left, ctx.totalCost, ctx.totalkWh, battery_level_added, cost_added = self.add_to_charge_hours(ctx.chargeHours, ctx.charging_plan, needed, ctx.totalCost, ctx.totalkWh, timestamp, hour_price, None, None, kwh_available, sum(ctx.charging_plan[what_day][battery_level_id]), check_max_charging_plan={"day": day, "what_day": what_day, "battery_level_id": battery_level_id}, max_recommended_battery_level=max_recommended_charge_limit_battery_level, rules=ctx.charging_plan[day]['rules'], departure_needs_it=quiet_needed)
                             charged(timestamp, needed - left)
 
                             if timestamp in ctx.chargeHours and battery_level_added:

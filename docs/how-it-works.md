@@ -346,14 +346,18 @@ Every interval the current situation is checked in this order. The first that ap
 
 | Priority | When | The charger |
 |---|---|---|
-| 1 | [all charging rules are off](rules/manual-forced.md#no-rules-at-all) | stops |
+| 1 | [all charging rules are off](rules/manual-forced.md#no-rules-at-all) and the hour is not one you have chosen | stops |
 | 2 | the [charging loss](charging-loss.md#one-time-measurement) is being measured and the charger is not reported unplugged | charges at max. current to the car's limit |
 | 3 | [manual charging](rules/manual-forced.md#-manual-charging) is on and the charger is not reported unplugged | charges at max. current – or with the solar surplus only |
 | 4 | the car isn't ready to charge (not plugged in at home) | stops |
-| 5 | the hour is a planned charge hour | charges at max. current up to the planned level |
-| 6 | [forced charging](rules/manual-forced.md#-forced-charging-below-the-daily-battery-level) is on and the battery is below the daily minimum | charges to the daily minimum – except in the 4 most expensive hours of the day |
-| 7 | solar charging is on and there is a surplus | charges with the surplus, up to the max. recommended charge limit |
-| 8 | none of the above | stops |
+| 5 | the hour is one [you have chosen](rules/quiet-hours.md#chosen-hours) to charge in | charges at max. current, up to the max. recommended charge limit (or higher when the plan has a full charge or a trip in the hour) |
+| 6 | the hour is a planned charge hour | charges at max. current up to the planned level |
+| 7 | [forced charging](rules/manual-forced.md#-forced-charging-below-the-daily-battery-level) is on and the battery is below the daily minimum | charges to the daily minimum – except in the 4 most expensive hours of the day |
+| 8 | solar charging is on and there is a surplus | charges with the surplus, up to the max. recommended charge limit |
+| 9 | none of the above | stops |
+
+In [quiet hours](rules/quiet-hours.md), and in an hour you have chosen to keep free, only the sun charges after priority 4: with what it covers
+alone, without grid power. A quiet hour the plan had to take for a departure is a planned charge hour as usual.
 
 The charge limit published for the car follows the rule: the planned level, the cheap power levels, the
 daily minimum, or the max. recommended limit.

@@ -28,6 +28,10 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "workplan_charging": {"default": False},
     # off: the plan counts on no driving on the days without work (on by default: that is what it always did)
     "offday_driving": {"default": True},
+    # nothing from the grid between quiet_hours_start and quiet_hours_end (engine/planner/hour_rules.py)
+    "quiet_hours": {"default": False},
+    # as few of them as it takes when a departure would not be reached without them; on by default (user decision)
+    "quiet_hours_charge_when_needed": {"default": True},
     # the plan uses the earlier of the entered and the learned departure and the later homecoming (engine/workplan.py)
     "learn_departure_time": {"default": False},
     # the plan's driving at the forecast outdoor temperature, never more km/kWh than learned (engine/temperature_efficiency.py)
@@ -285,6 +289,9 @@ SELECT_SETTINGS: dict[str, dict[str, Any]] = {
 TIME_SETTINGS: dict[str, dict[str, Any]] = {
     **{f"workday_departure_{day}": {"default": "07:00:00"} for day in WEEKDAYS},
     **{f"workday_homecoming_{day}": {"default": "16:00:00"} for day in WEEKDAYS},
+    # the quiet hours (switch quiet_hours): the same time in both is none, never the whole day
+    "quiet_hours_start": {"default": "17:00:00"},
+    "quiet_hours_end": {"default": "21:00:00"},
 }
 
 # None = "not set" (the PyScript version used 1900-01-01 00:00 = resetDatetime())

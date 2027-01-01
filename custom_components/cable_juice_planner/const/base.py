@@ -137,6 +137,8 @@ def price_decimals(config: dict) -> int:
 
 
 CHARGING_ALLOWED_AFTER_GOTO_TIME = -120  # minutes
+# percent of the battery: a smaller shortfall before a departure is rounding or the cold weather margin, no reason to disturb
+MIN_SHORTFALL_PERCENT = 2.0
 
 SOLAR_PRODUCTION_TRIGGER = 500.0
 POWERWALL_CHARGING_TRIGGER = 500.0
@@ -354,6 +356,8 @@ CHARGING_TYPES = {
     "manual": {"priority": 3, "emoji": "🔌", "group": "charge"},
     # the charging method Always charge: chosen by the user, so neither manual charging nor a deviation
     "always": {"priority": 3.5, "emoji": "🔛", "group": "charge"},
+    # an hour the user chose to charge in (engine/planner/hour_rules.py)
+    "chosen_hour": {"priority": 3.7, "emoji": "👆", "group": "charge"},
     "low_battery": {"priority": 4, "emoji": "⛽", "group": "charge"},
     "battery_health": {"priority": 5, "emoji": "💯", "group": "charge"},
     "trip": {"priority": 6, "emoji": "🌍", "group": "drive"},

@@ -1739,6 +1739,13 @@
         "on": "Til",
         "off": "Fra"
       }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Lad",
+        "no_charge": "Lad ikke fra nettet",
+        "automatic": "Automatisk"
+      }
     }
   },
   "entity": {
@@ -1829,6 +1836,12 @@
       },
       "learn_driving_distance": {
         "name": "Lær kørselsafstand"
+      },
+      "quiet_hours": {
+        "name": "Stille timer"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Lad alligevel ved behov"
       },
       "learn_departure_time": {
         "name": "Lær afgang og hjemkomst"
@@ -1983,6 +1996,17 @@
           "off": "Lad ikke"
         }
       },
+      "chosen_hour": {
+        "name": "Valgt time"
+      },
+      "chosen_hour_action": {
+        "name": "Valg for timen",
+        "state": {
+          "charge": "Lad",
+          "no_charge": "Lad ikke fra nettet",
+          "automatic": "Automatisk"
+        }
+      },
       "forecast_type": {
         "name": "Prognosetype"
       },
@@ -2039,6 +2063,12 @@
       },
       "workday_homecoming_sunday": {
         "name": "Søndag hjemkomst"
+      },
+      "quiet_hours_start": {
+        "name": "Stille timer fra"
+      },
+      "quiet_hours_end": {
+        "name": "Stille timer til"
       }
     },
     "datetime": {
@@ -2052,6 +2082,12 @@
     "button": {
       "enforce_planning": {
         "name": "Gennemtving planlægning"
+      },
+      "apply_chosen_hour": {
+        "name": "Brug valget for timen"
+      },
+      "clear_chosen_hours": {
+        "name": "Fjern alle valgte timer"
       },
       "trip_reset": {
         "name": "Nulstil turladning"
@@ -2309,6 +2345,28 @@
         }
       }
     },
+    "choose_hours": {
+      "name": "Vælg timer at lade i",
+      "description": "Lader fra nettet i timer i planen eller holder dem fri for det, uanset prisen. Planen regnes om med valget, som slutter med timen. Svarer med de timer, der er valgt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instans",
+          "description": "Kun nødvendig med mere end én bil."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Den første time i lokal tid (minutter ses der bort fra). Udelad den sammen med Automatisk for at fjerne alle valg."
+        },
+        "hours": {
+          "name": "Timer",
+          "description": "Antallet af timer i træk."
+        },
+        "choice": {
+          "name": "Valg",
+          "description": "Lad, lad ikke fra nettet, eller automatisk (fjerner valget)."
+        }
+      }
+    },
     "manual_add_public_charging_session": {
       "name": "Tilføj offentlig ladning",
       "description": "Tilføjer manuelt en offentlig ladning til ladehistorikken. Kan ikke fortrydes. Brug mindst begyndelse og slut batteriniveau, tilføjet batteriniveau eller tilføjet kWh. Prøv først uden Tilføj til historik.",
@@ -2475,6 +2533,21 @@
     },
     "choose_instance": {
       "message": "Vælg Cable Juice Planner-instansen (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Timerne kunne ikke vælges. Angiv en start, 1 til 24 timer og et valg"
+    },
+    "hours_not_in_plan": {
+      "message": "Kun timer, der ikke er slut, og som planen har en pris for, kan vælges"
+    },
+    "hours_charging_off": {
+      "message": "Ladeformen er Lad ikke. Vælg først en anden ladeform"
+    },
+    "hours_not_picked": {
+      "message": "Vælg først en time"
+    },
+    "hours_plan_failed": {
+      "message": "Valget er gemt, men planen kunne ikke beregnes. Loggen i Home Assistant fortæller hvorfor"
     },
     "guest_not_possible": {
       "message": "En gæsts bil kan ikke lades her nu: det kræver en bil der tidligere er valgt på denne lader, som er startet og ikke er sat til en anden lader, og der skal være noget sat til"

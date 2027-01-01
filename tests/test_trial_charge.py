@@ -1,9 +1,11 @@
 """The trial charge: the last resort before the user is asked which car is plugged in."""
 from __future__ import annotations
 
+import datetime
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cable_juice_planner.charger_unit import active_car_id
@@ -114,6 +116,20 @@ async def test_no_trial_charge_when_it_must_not_be_made(hass: HomeAssistant, fre
         assert charger.runtime_data.trial_amps() is None and hass.states.get(ACTION).state == "stop", how
         await _unload(hass, cars)
         await hass.config_entries.async_remove(charger.entry_id)
+
+
+async def test_no_trial_charge_in_the_quiet_hours_of_a_car_that_may_be_the_one(hass: HomeAssistant, freezer) -> None:
+    """The trial takes power from the grid: the user is asked instead."""
+    charger, cars = await _setup(hass)
+    now = dt_util.now()
+    settings = cars[1].runtime_data.settings
+    settings.update(quiet_hours=True, quiet_hours_start=now.time(), quiet_hours_end=(now + datetime.timedelta(hours=2)).time())
+    await _plugged_in_and_waited(hass, freezer, charger, cars)
+    assert charger.runtime_data.trial_amps() is None and hass.states.get(ACTION).state == "stop"
+    settings["quiet_hours"] = False
+    assert charger.runtime_data._start_trial() is True
+    charger.runtime_data._end_trial()
+    await _unload(hass, cars)
 
 
 async def test_the_user_choosing_none_or_turning_finding_off_ends_the_trial(hass: HomeAssistant, freezer) -> None:
