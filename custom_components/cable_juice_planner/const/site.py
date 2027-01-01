@@ -22,6 +22,7 @@ SITE_DEFAULTS: dict[str, Any] = {
     "phase_l1_entity_id": "",
     "phase_l2_entity_id": "",
     "phase_l3_entity_id": "",
+    "grid_power_entity_id": "",  # the total power at the main meter: only to check the phase sensors with (_check_grid_power)
     "urgent_trip_hours": 12,
     # island operation: a binary sensor that is on while the grid is there; an explicit off replaces the fuse by offgrid_limit (A
     # per phase, 0 = no island limit): what the cars may draw, the house already taken off it. BattMind's main fuse sets them too

@@ -7,8 +7,8 @@ moment, a reload or a start never gives a false alarm.
 A report has three answers: True (it holds), False (an explicit "it is fine") and None (it can't be judged now: it neither begins nor
 ends). The list is not known (None) from a start until every source has been asked once and nothing is waiting for its delay. A problem
 that was shown before a restart is kept with its time, and stays shown until it is judged again, so a reload is no news (a plan that
-keeps failing reloads the integration again and again). One that was still waiting for its delay waits for all of it again: nobody knows
-what happened while nothing ran.
+keeps failing reloads the integration again and again). One that was still waiting for its delay goes on from there when it is seen
+again; the time nothing ran is not counted.
 
 The keys name what is wrong in general words, not the check that found it. BattMind's sensor works the same way, and a key both have
 means the same in both."""
@@ -66,6 +66,7 @@ class Problem:
     shown: bool = False
     gone_since: float | None = None
     restored: bool = False  # from before the restart, not seen again yet
+    held: float = 0.0  # how long one that was not shown had lasted before the restart
 
 
 def _number(value: Any) -> float | None:
@@ -98,6 +99,8 @@ class ProblemList:
         elif active:
             if problem is None:
                 problem = self._found[key] = Problem(since=now)
+            elif problem.restored and not problem.shown:
+                problem.since = now - problem.held  # it goes on from there
             problem.gone_since, problem.restored = None, False
         elif problem is not None:
             problem.restored = False
@@ -105,6 +108,10 @@ class ProblemList:
                 problem.gone_since = now if problem.gone_since is None else problem.gone_since
             else:
                 del self._found[key]  # it never counted
+
+    def forget(self, key: str) -> None:
+        """Another problem says it now, and nobody judges this one any more."""
+        self._found.pop(key, None)
 
     def evaluate(self, now: float, judged: bool) -> None:
         """Let the delays pass. judged: every source has been asked since the start."""
@@ -133,12 +140,15 @@ class ProblemList:
         return False if self._settled else None
 
     def as_dict(self, now: float) -> dict[str, Any]:
-        """What is kept over a restart: the problems that are shown."""
-        return {"saved": now, "problems": {key: problem.since for key, problem in self._found.items() if problem.shown and problem.gone_since is None}}
+        """What is kept over a restart: the problems that are shown with their time, and how long the ones that wait have lasted."""
+        return {
+            "saved": now,
+            "problems": {key: problem.since for key, problem in self._found.items() if problem.shown and problem.gone_since is None},
+            "waiting": {key: problem.held if problem.restored else now - problem.since for key, problem in self._found.items() if not problem.shown},
+        }
 
     def restore(self, data: Any, now: float) -> None:
-        """What was shown before the restart. Anything malformed or too old is dropped; what is seen already is shown with the earlier
-        time."""
+        """What was known before the restart. Anything malformed or too old is dropped; what is seen already gets the earlier time."""
         saved = _number(data.get("saved")) if isinstance(data, dict) else None
         problems = data.get("problems") if isinstance(data, dict) else None
         if saved is None or not isinstance(problems, dict) or not 0.0 <= now - saved <= RESTORE_MAX_AGE:
@@ -152,6 +162,15 @@ class ProblemList:
                 known.since, known.shown = min(known.since, since), True
             else:
                 self._found[key] = Problem(since=since, shown=True, restored=True)
+        waiting = data.get("waiting")
+        for key, value in waiting.items() if isinstance(waiting, dict) else ():
+            held = _number(value)
+            if key not in PROBLEMS or held is None or held < 0.0:
+                continue
+            if (known := self._found.get(key)) is None:
+                self._found[key] = Problem(since=now, restored=True, held=held)
+            elif not known.shown:
+                known.since -= held
 
 
 class Silence:

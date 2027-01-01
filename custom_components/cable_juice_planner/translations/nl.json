@@ -716,6 +716,7 @@
           "phase_l1_entity_id": "Stroom/vermogen L1",
           "phase_l2_entity_id": "Stroom/vermogen L2",
           "phase_l3_entity_id": "Stroom/vermogen L3",
+          "grid_power_entity_id": "Totaal netvermogen",
           "urgent_trip_hours": "Rit binnenkort",
           "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
           "offgrid_limit": "Eilandlimiet"
@@ -729,6 +730,7 @@
           "phase_l1_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l2_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l3_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "grid_power_entity_id": "Optioneel: het totale vermogen (W, kW …) bij de hoofdmeter, positief als het huis van het net afneemt. Het wordt alleen gebruikt om de fasesensoren te controleren: een reparatie meldt het wanneer ze duidelijk minder tonen dan deze sensor. Alle drie de fasesensoren zijn nodig en er wordt geen stroom door gewijzigd.",
           "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
           "grid_available_entity_id": "Optioneel: een binaire sensor die aan staat zolang het net er is en uit als het weg is (een template-sensor kan een storing of een sensor voor buiten het net omdraaien). Alleen een expliciet uit telt als eilandbedrijf: onbeschikbaar of onbekend verandert niets.",
           "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
@@ -746,6 +748,7 @@
           "phase_l1_entity_id": "Stroom/vermogen L1",
           "phase_l2_entity_id": "Stroom/vermogen L2",
           "phase_l3_entity_id": "Stroom/vermogen L3",
+          "grid_power_entity_id": "Totaal netvermogen",
           "urgent_trip_hours": "Rit binnenkort",
           "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
           "offgrid_limit": "Eilandlimiet"
@@ -759,6 +762,7 @@
           "phase_l1_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l2_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l3_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "grid_power_entity_id": "Optioneel: het totale vermogen (W, kW …) bij de hoofdmeter, positief als het huis van het net afneemt. Het wordt alleen gebruikt om de fasesensoren te controleren: een reparatie meldt het wanneer ze duidelijk minder tonen dan deze sensor. Alle drie de fasesensoren zijn nodig en er wordt geen stroom door gewijzigd.",
           "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
           "grid_available_entity_id": "Optioneel: een binaire sensor die aan staat zolang het net er is en uit als het weg is (een template-sensor kan een storing of een sensor voor buiten het net omdraaien). Alleen een expliciet uit telt als eilandbedrijf: onbeschikbaar of onbekend verandert niets.",
           "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
@@ -768,10 +772,12 @@
         "title": "Gedeelde netaansluiting",
         "description": "De **Hoofdzekering** van BattMind beschermt de hoofdzekering, dus deze netaansluiting gebruikt zijn zekeringen, marge, spanning en fasesensoren. Wijzig ze in de instellingen van de Hoofdzekering van BattMind. Deze netaansluiting houdt eigen waarden voor ze bij, ook terwijl ze hier verborgen zijn, en gebruikt ze weer wanneer de Hoofdzekering van BattMind is uitgeschakeld, verwijderd of de hoofdzekering niet meer beschermt. Een netaansluiting die wordt toegevoegd terwijl BattMind de hoofdzekering beschermt, neemt de waarden van BattMind van dat moment over als eigen waarden.",
         "data": {
-          "urgent_trip_hours": "Rit binnenkort"
+          "urgent_trip_hours": "Rit binnenkort",
+          "grid_power_entity_id": "Totaal netvermogen"
         },
         "data_description": {
-          "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang."
+          "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
+          "grid_power_entity_id": "Optioneel: het totale vermogen (W, kW …) bij de hoofdmeter, positief als het huis van het net afneemt. Het wordt alleen gebruikt om de fasesensoren te controleren: een reparatie meldt het wanneer ze duidelijk minder tonen dan deze sensor. Alle drie de fasesensoren zijn nodig en er wordt geen stroom door gewijzigd."
         }
       },
       "import_legacy": {
@@ -1610,6 +1616,7 @@
           "phase_l1_entity_id": "Stroom/vermogen L1",
           "phase_l2_entity_id": "Stroom/vermogen L2",
           "phase_l3_entity_id": "Stroom/vermogen L3",
+          "grid_power_entity_id": "Totaal netvermogen",
           "urgent_trip_hours": "Rit binnenkort",
           "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
           "offgrid_limit": "Eilandlimiet"
@@ -1623,6 +1630,7 @@
           "phase_l1_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l2_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l3_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "grid_power_entity_id": "Optioneel: het totale vermogen (W, kW …) bij de hoofdmeter, positief als het huis van het net afneemt. Het wordt alleen gebruikt om de fasesensoren te controleren: een reparatie meldt het wanneer ze duidelijk minder tonen dan deze sensor. Alle drie de fasesensoren zijn nodig en er wordt geen stroom door gewijzigd.",
           "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
           "grid_available_entity_id": "Optioneel: een binaire sensor die aan staat zolang het net er is en uit als het weg is (een template-sensor kan een storing of een sensor voor buiten het net omdraaien). Alleen een expliciet uit telt als eilandbedrijf: onbeschikbaar of onbekend verandert niets.",
           "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
@@ -1640,6 +1648,7 @@
           "phase_l1_entity_id": "Stroom/vermogen L1",
           "phase_l2_entity_id": "Stroom/vermogen L2",
           "phase_l3_entity_id": "Stroom/vermogen L3",
+          "grid_power_entity_id": "Totaal netvermogen",
           "urgent_trip_hours": "Rit binnenkort",
           "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
           "offgrid_limit": "Eilandlimiet"
@@ -1653,6 +1662,7 @@
           "phase_l1_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l2_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
           "phase_l3_entity_id": "Optioneel: gemeten stroom (A of mA), vermogen (W, kW, mW, MW of GW) of schijnbaar vermogen (VA, kVA of mVA) per fase van het hele huis (bijvoorbeeld een HAN/P1-meter). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) kan niet worden gebruikt: die toont de stroom op dit moment niet. Met alle drie wordt het huisverbruik afgetrokken. Zonder die drie is de zekering een vast budget voor de auto’s, en de laadvermogensensor van elke auto laat zien wat die werkelijk opneemt. Hoe dan ook beperkt een overbelaste fase meteen de laatste auto.",
+          "grid_power_entity_id": "Optioneel: het totale vermogen (W, kW …) bij de hoofdmeter, positief als het huis van het net afneemt. Het wordt alleen gebruikt om de fasesensoren te controleren: een reparatie meldt het wanneer ze duidelijk minder tonen dan deze sensor. Alle drie de fasesensoren zijn nodig en er wordt geen stroom door gewijzigd.",
           "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
           "grid_available_entity_id": "Optioneel: een binaire sensor die aan staat zolang het net er is en uit als het weg is (een template-sensor kan een storing of een sensor voor buiten het net omdraaien). Alleen een expliciet uit telt als eilandbedrijf: onbeschikbaar of onbekend verandert niets.",
           "offgrid_limit": "Het meeste stroom per fase (A) dat de auto’s mogen opnemen als het net weg is: wat de back-up-uitgang van de omvormer kan leveren, min wat het huis zelf nodig heeft. Zolang de sensor voor het beschikbare net uit staat, mogen de auto’s hoogstens dit opnemen als dat lager is dan de hoofdzekering min de marge. Het huis wordt dan niet gemeten (de fasesensoren zitten aan de netkant), dus het wordt niet nog eens afgetrokken. 0 = geen eilandlimiet. Het plan voor de komende uren verandert niet, alleen wat de auto’s nu opnemen. Geldt voor de hele netaansluiting."
@@ -1662,10 +1672,12 @@
         "title": "Gedeelde netaansluiting",
         "description": "De **Hoofdzekering** van BattMind beschermt de hoofdzekering, dus deze netaansluiting gebruikt zijn zekeringen, marge, spanning en fasesensoren. Wijzig ze in de instellingen van de Hoofdzekering van BattMind. Deze netaansluiting houdt eigen waarden voor ze bij, ook terwijl ze hier verborgen zijn, en gebruikt ze weer wanneer de Hoofdzekering van BattMind is uitgeschakeld, verwijderd of de hoofdzekering niet meer beschermt. Een netaansluiting die wordt toegevoegd terwijl BattMind de hoofdzekering beschermt, neemt de waarden van BattMind van dat moment over als eigen waarden.",
         "data": {
-          "urgent_trip_hours": "Rit binnenkort"
+          "urgent_trip_hours": "Rit binnenkort",
+          "grid_power_entity_id": "Totaal netvermogen"
         },
         "data_description": {
-          "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang."
+          "urgent_trip_hours": "Een geplande rit binnen zoveel uur geeft de auto voorrang.",
+          "grid_power_entity_id": "Optioneel: het totale vermogen (W, kW …) bij de hoofdmeter, positief als het huis van het net afneemt. Het wordt alleen gebruikt om de fasesensoren te controleren: een reparatie meldt het wanneer ze duidelijk minder tonen dan deze sensor. Alle drie de fasesensoren zijn nodig en er wordt geen stroom door gewijzigd."
         }
       },
       "backup": {
@@ -2786,6 +2798,10 @@
     "site_fuse_exceeded": {
       "title": "Het huis en de auto’s trekken meer dan de hoofdzekering (belastingverdeling)",
       "description": "In de afgelopen {days} dagen was het uurgemiddelde van de stroom op deze fasen hoger dan {factor} keer de hoofdzekering gedurende {hours} uur of langer. Elke regel toont de fase, zijn hoofdzekering → de hoogste uurgemiddelde stroom (uren boven de limiet > de limiet, die de hoofdzekering keer {factor} is):\n{phases}\n\nEen zekering van die grootte zal zo’n stroom waarschijnlijk niet een uur lang dragen. Dus ofwel de hoofdzekering op de pagina van de gedeelde netaansluiting staat te laag (de auto’s krijgen dan minder stroom dan ze zouden kunnen krijgen), ofwel een lader die de fasesensoren wél meten, staat als erbuiten ingesteld (*De fase-sensoren bevatten de lader van deze auto* uit), zodat zijn verbruik dubbel wordt geteld, ofwel een fasesensor meet iets anders: fasen in de verkeerde volgorde, een sensor die niet de netfase is, of een verkeerde eenheid. Controleer de grootte van de zekering en de fasesensoren. Is de zekering echt zo groot en zijn de waarden juist, kies dan **Negeren** bij deze reparatie.\n\nZolang de Hoofdzekering van BattMind de hoofdzekering beschermt, zijn de hoofdzekering en de fasesensoren die van de Hoofdzekering van BattMind: controleer ze in de instellingen daarvan in plaats van op de pagina van de gedeelde netaansluiting.\n\nDeze reparatie verdwijnt vanzelf zodra de volgende prognose hem niet meer vindt: nadat de zekering is gecorrigeerd, uiterlijk zodra deze uren buiten de afgelopen {days} dagen vallen."
+    },
+    "site_phases_below_grid_power": {
+      "title": "De fasesensoren tonen minder dan het totale netvermogen (belastingverdeling)",
+      "description": "In de laatste 10 gecontroleerde minuten toonden de fasesensoren samen gemiddeld {phases} W, terwijl het totale netvermogen, {entity}, {total} W toonde. Fasesensoren:\n{entities}\n\nDe fasen kunnen nooit minder voeren dan het totaal, dus er wordt iets niet gemeten. De belastingverdeling denkt dan dat er meer ruimte onder de hoofdzekering is dan er is, en de auto's kunnen te veel stroom krijgen.\n\nControleer op de pagina van de gedeelde netaansluiting of elke fase een eigen sensor heeft, of er geen twee keer wordt gebruikt en of de eenheid en de netspanning kloppen. Controleer ook of {entity} hetzelfde huis meet en niet meer.\n\nZolang de hoofdzekering van BattMind de beveiliging doet, zijn de fasesensoren die van BattMind: controleer ze in de instellingen daarvan.\n\nDit is alleen een waarschuwing, er wordt niets door begrensd. Ze verdwijnt vanzelf wanneer de sensoren een halfuur overeenkomen met minstens 1 kW van het net."
     },
     "site_share_unknown": {
       "title": "De belastingverdeling kan de stroom voor de auto niet berekenen ({prefix})",

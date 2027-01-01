@@ -384,6 +384,9 @@ variables:
   command_delay: !input command_delay
   fail_safe_phases: !input fail_safe_phases
   action: "{{ states(action_sensor) }}"
+  # the decision this run is about: a wait ends at once when a newer one gives less current or a stop (the next run in the queue
+  # sends it), and never for a raise
+  decision_seen: "{{ state_attr(action_sensor, 'decision') }}"
   charger_mode: "{{ state_attr(action_sensor, 'mode') or 'normal' }}"
   # missing = enabled; default(true, true) would also turn false into true
   charger_enabled: >
@@ -480,14 +483,38 @@ actions:
                     value_template: "{{ command_delay > 0 }}"
                 then:
                   - delay: "{{ command_delay }}"
-              - continue_on_error: true
-                sequence: !input circuit_actions
+              # the circuit limit, reused below: a newer decision with less (the next run sends it) counts at once
+              - &send_circuit
+                sequence:
+                  - variables:
+                      newer: "{{ states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen }}"
+                      circuit_phase_1: "{{ [circuit_phase_1, state_attr(action_sensor, 'circuit_phase_1_amps') | int(0)] | min if newer else circuit_phase_1 }}"
+                      circuit_phase_2: "{{ [circuit_phase_2, state_attr(action_sensor, 'circuit_phase_2_amps') | int(0)] | min if newer else circuit_phase_2 }}"
+                      circuit_phase_3: "{{ [circuit_phase_3, state_attr(action_sensor, 'circuit_phase_3_amps') | int(0)] | min if newer else circuit_phase_3 }}"
+                  - continue_on_error: true
+                    sequence: !input circuit_actions
               - *pause
-              - continue_on_error: true
-                sequence: !input amps_actions
+              # the current, reused below: a newer decision with less counts at once
+              - &send_amps
+                sequence:
+                  - variables:
+                      newer: "{{ states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen }}"
+                      phase_1: "{{ [phase_1, state_attr(action_sensor, 'phase_1_amps') | int(0)] | min if newer else phase_1 }}"
+                      phase_2: "{{ [phase_2, state_attr(action_sensor, 'phase_2_amps') | int(0)] | min if newer else phase_2 }}"
+                      phase_3: "{{ [phase_3, state_attr(action_sensor, 'phase_3_amps') | int(0)] | min if newer else phase_3 }}"
+                      max_phase: "{{ [phase_1, phase_2, phase_3] | max }}"
+                      phases: "{{ [phase_1, phase_2, phase_3] | select('gt', 0) | list | count }}"
+                  - continue_on_error: true
+                    sequence: !input amps_actions
               - *pause
-              - continue_on_error: true
-                sequence: !input start_actions
+              # the start, reused below: not after a stop (the next run sends it)
+              - &send_start
+                if:
+                  - condition: template
+                    value_template: "{{ states(action_sensor) != 'stop' or (fail_safe and state_attr(action_sensor, 'decision') == decision_seen) }}"
+                then:
+                  - continue_on_error: true
+                    sequence: !input start_actions
               # check that it charges, reused below
               - &check_start
                 if:
@@ -500,18 +527,24 @@ actions:
                       {% for e in power_entities if states(e) | is_number %}
                         {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) > power_threshold %}{% set ns.on = true %}{% endif %}
                       {% endfor %}
-                      {{ ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
+                      {% set cut = states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen
+                         and (states(action_sensor) == 'stop' and (action == 'charge' or fail_safe)
+                           or state_attr(action_sensor, 'phase_1_amps') | int(0) < phase_1
+                           or state_attr(action_sensor, 'phase_2_amps') | int(0) < phase_2
+                           or state_attr(action_sensor, 'phase_3_amps') | int(0) < phase_3
+                           or state_attr(action_sensor, 'circuit_phase_1_amps') | int(0) < circuit_phase_1
+                           or state_attr(action_sensor, 'circuit_phase_2_amps') | int(0) < circuit_phase_2
+                           or state_attr(action_sensor, 'circuit_phase_3_amps') | int(0) < circuit_phase_3) %}
+                      {{ cut or ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
                     timeout: "{{ check_seconds }}"
                     continue_on_timeout: true
                   - if:
                       - condition: template
                         value_template: "{{ not wait.completed and (fail_safe or states(action_sensor) == 'charge') }}"
                     then:
-                      - continue_on_error: true
-                        sequence: !input amps_actions
+                      - *send_amps
                       - *pause
-                      - continue_on_error: true
-                        sequence: !input start_actions
+                      - *send_start
               # notify when the fail-safe starts and at most once an hour while it lasts
               - if:
                   - condition: template
@@ -539,18 +572,31 @@ actions:
             sequence: !input notify_actions
           # after the restart: send the current decision again
           - delay: 60
-          - continue_on_error: true
-            sequence: !input enable_actions
-          - *pause
-          - continue_on_error: true
-            sequence: !input circuit_actions
-          - *pause
-          - continue_on_error: true
-            sequence: !input amps_actions
-          - *pause
-          - continue_on_error: true
-            sequence: !input start_actions
-          - *check_start
+          # (stopped meanwhile: the next run sends the stop)
+          - if:
+              - condition: template
+                value_template: "{{ states(action_sensor) != 'stop' }}"
+            then:
+                # the current may have changed meanwhile: never send the one from before the wait
+                - variables:
+                    phase_1: "{{ (state_attr(action_sensor, 'phase_1_amps') if states(action_sensor) == 'charge' else phase_1) | int(0) }}"
+                    phase_2: "{{ (state_attr(action_sensor, 'phase_2_amps') if states(action_sensor) == 'charge' else phase_2) | int(0) }}"
+                    phase_3: "{{ (state_attr(action_sensor, 'phase_3_amps') if states(action_sensor) == 'charge' else phase_3) | int(0) }}"
+                    circuit_phase_1: "{{ (state_attr(action_sensor, 'circuit_phase_1_amps') if states(action_sensor) == 'charge' else circuit_phase_1) | int(0) }}"
+                    circuit_phase_2: "{{ (state_attr(action_sensor, 'circuit_phase_2_amps') if states(action_sensor) == 'charge' else circuit_phase_2) | int(0) }}"
+                    circuit_phase_3: "{{ (state_attr(action_sensor, 'circuit_phase_3_amps') if states(action_sensor) == 'charge' else circuit_phase_3) | int(0) }}"
+                    max_phase: "{{ [phase_1, phase_2, phase_3] | max }}"
+                    phases: "{{ [phase_1, phase_2, phase_3] | select('gt', 0) | list | count }}"
+                    decision_seen: "{{ state_attr(action_sensor, 'decision') if states(action_sensor) == 'charge' else decision_seen }}"
+                - continue_on_error: true
+                  sequence: !input enable_actions
+                - *pause
+                - *send_circuit
+                - *pause
+                - *send_amps
+                - *pause
+                - *send_start
+                - *check_start
       # ---- the integration reports an error (it already asks for max amps) ----
       - conditions:
           - condition: template
@@ -562,18 +608,15 @@ actions:
                 with max current. See the notifications in Home Assistant.
           - continue_on_error: true
             sequence: !input notify_actions
-          - continue_on_error: true
-            sequence: !input circuit_actions
+          - *send_circuit
           - *pause
-          - continue_on_error: true
-            sequence: !input amps_actions
+          - *send_amps
           - if:
               - condition: template
                 value_template: "{{ not charger_done }}"
             then:
               - *pause
-              - continue_on_error: true
-                sequence: !input start_actions
+              - *send_start
               - *check_start
       # ---- normal operation: everything this change changed, in one run ----
       - conditions:
@@ -619,29 +662,24 @@ actions:
                   - condition: template
                     value_template: "{{ action == 'charge' }}"
                 then:
-                  - continue_on_error: true
-                    sequence: !input circuit_actions
+                  - *send_circuit
                   - *pause
-                  - continue_on_error: true
-                    sequence: !input amps_actions
+                  - *send_amps
                   # a new charge decision always starts; after a restart only when not charging/done
                   - if:
                       - condition: template
                         value_template: "{{ 'action' in changed or not (already_charging or charger_done) }}"
                     then:
                       - *pause
-                      - continue_on_error: true
-                        sequence: !input start_actions
+                      - *send_start
                       - *check_start
                 else:
                   - continue_on_error: true
                     sequence: !input stop_actions
                   - *pause
-                  - continue_on_error: true
-                    sequence: !input amps_actions
+                  - *send_amps
                   - *pause
-                  - continue_on_error: true
-                    sequence: !input circuit_actions
+                  - *send_circuit
                   # still charging: stop once more
                   - if:
                       - condition: template
@@ -653,26 +691,37 @@ actions:
                           {% for e in power_entities if states(e) | is_number %}
                             {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) < power_threshold %}{% set ns.off = true %}{% endif %}
                           {% endfor %}
-                          {{ ns.off or status_entities | map('states') | select('in', not_ready_states) | list | count > 0 }}
+                          {% set cut = states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen
+                             and (states(action_sensor) == 'stop' and (action == 'charge' or fail_safe)
+                               or state_attr(action_sensor, 'phase_1_amps') | int(0) < phase_1
+                               or state_attr(action_sensor, 'phase_2_amps') | int(0) < phase_2
+                               or state_attr(action_sensor, 'phase_3_amps') | int(0) < phase_3
+                               or state_attr(action_sensor, 'circuit_phase_1_amps') | int(0) < circuit_phase_1
+                               or state_attr(action_sensor, 'circuit_phase_2_amps') | int(0) < circuit_phase_2
+                               or state_attr(action_sensor, 'circuit_phase_3_amps') | int(0) < circuit_phase_3) %}
+                          {{ cut or ns.off or status_entities | map('states') | select('in', not_ready_states) | list | count > 0 }}
                         timeout: "{{ check_seconds }}"
                         continue_on_timeout: true
+                      # (also when a lower circuit limit ended the wait: the next run only sends that)
                       - if:
                           - condition: template
-                            value_template: "{{ not wait.completed and states(action_sensor) == 'stop' }}"
+                            value_template: >
+                              {{ states(action_sensor) == 'stop' and (not wait.completed
+                                 or state_attr(action_sensor, 'circuit_phase_1_amps') | int(0) < circuit_phase_1
+                                 or state_attr(action_sensor, 'circuit_phase_2_amps') | int(0) < circuit_phase_2
+                                 or state_attr(action_sensor, 'circuit_phase_3_amps') | int(0) < circuit_phase_3) }}
                         then:
                           - continue_on_error: true
                             sequence: !input stop_actions
                           - *pause
-                          - continue_on_error: true
-                            sequence: !input amps_actions
+                          - *send_amps
             # the same action: only what changed
             else:
               - if:
                   - condition: template
                     value_template: "{{ 'circuit' in changed }}"
                 then:
-                  - continue_on_error: true
-                    sequence: !input circuit_actions
+                  - *send_circuit
                   - if:
                       - condition: template
                         value_template: "{{ command_delay > 0 and 'amps' in changed }}"
@@ -682,8 +731,7 @@ actions:
                   - condition: template
                     value_template: "{{ 'amps' in changed }}"
                 then:
-                  - continue_on_error: true
-                    sequence: !input amps_actions
+                  - *send_amps
               # it charges although the action is stop (e.g. the car or the charger started by
               # itself when plugged in): stop and the current (0 A) once more
               - if:
@@ -698,8 +746,7 @@ actions:
                   - continue_on_error: true
                     sequence: !input stop_actions
                   - *pause
-                  - continue_on_error: true
-                    sequence: !input amps_actions
+                  - *send_amps
               - if:
                   - condition: template
                     value_template: "{{ 'stop' in changed and not charger_enabled and 'enabled' not in changed }}"

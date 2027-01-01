@@ -1003,6 +1003,14 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
     sensor in the budget, is not seen.
   - The circuit sum (`circuit_amps`) is capped at the fuse minus margin; the
     cap ignores the house and cars outside the circuit.
+- A missing phase sensor discards only its own phase: `_phase_readings()` gives each phase by itself, and the live budget and the
+  overload check use the higher of the measurement and the estimate on the phases that have one, the estimate alone on the
+  others; without a last measurement and a forecast the whole budget on all of them. `_measured()` (the entities, BattMind)
+  still needs all three. Without all three fields set there are no readings at all.
+- `site_phases_below_grid_power` (`engine/energy/grid_power_watch.py`, optional `grid_power_entity_id`): only phases that show too little
+  are reported, since the current times the voltage can never be below the real power. The other way round is normal (reactive
+  power, import and export on different phases). Only import (a positive total) is judged: import-only phase sensors show 0 at
+  export. Information only.
 - The site repair `site_fuse_exceeded` (`fuse_issue_id`, information only):
   judged in the house forecast from the phases' hourly means before the cars
   are subtracted, against the raw `fuse_lN` (not minus margin). Raised when a
@@ -1050,6 +1058,11 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   `sensor.py`, from the attributes actually written, incl. the site's circuit
   patch) and compares from/to state into the `changed` variable. Not
   `mode: restart` + delay: a restart can cancel a start and lose what changed.
+  A wait in the charger and car blueprints ends at once when the decision now gives less current or a stop than the run's own (a
+  cut), so the queued run sends it. A start that is not checked because of that is caught by the integration's own
+  restart. A raise never ends a wait. After the 60 s of a restart the current is read again, never sent from before it.
+  Variables are rendered when a run is queued, so each circuit and amps command first takes the lowest of the run's own value
+  and the sensor's now (`send_circuit`, `send_amps`, `car_amps`), and no start is sent after a stop.
 - `stop_charging(force=True)` (charging without a rule, and at every plug-in while the action is `stop`:
   `charger_status_changed` in `engine/control/events.py`, sent before the plan's next decision: that follows at once
   for a car at home, but not for a car away or a virtual EV still waiting for its level, and it may charge) counts `charger_stop_request` up; it is published as

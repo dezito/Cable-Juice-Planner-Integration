@@ -508,6 +508,7 @@ SITE_SELECTORS: dict[str, Any] = {
     "phase_l1_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "phase_l2_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
     "phase_l3_entity_id": _entity("sensor", device_class=["current", "power", "apparent_power"]),
+    "grid_power_entity_id": _entity("sensor", device_class="power"),
     "urgent_trip_hours": _number(0, 72, 1, "h"),
     "grid_available_entity_id": _entity("binary_sensor"),
     "offgrid_limit": _number(0, 400, 1, "A"),

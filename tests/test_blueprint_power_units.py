@@ -74,6 +74,9 @@ async def _evaluate(hass: HomeAssistant, template: str, factors: dict[str, Any],
         "completed_states": ["done"],
         "not_ready_states": ["not_ready"],
         "power_factors": factors,
+        # no newer decision: nothing ends the wait but the sensors
+        "action_sensor": "sensor.test_action", "decision_seen": None, "action": "charge",
+        **{f"{kind}phase_{i}": 16 for kind in ("", "circuit_") for i in (1, 2, 3)},
     }
     # parse_result=False: the text, so that "True" and "False" are compared as the blueprint writes them
     return Template(template, hass).async_render(context, parse_result=False) == "True"

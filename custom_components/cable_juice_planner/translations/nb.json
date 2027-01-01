@@ -716,6 +716,7 @@
           "phase_l1_entity_id": "Strøm/effekt L1",
           "phase_l2_entity_id": "Strøm/effekt L2",
           "phase_l3_entity_id": "Strøm/effekt L3",
+          "grid_power_entity_id": "Samlet netteffekt",
           "urgent_trip_hours": "Tur snart",
           "grid_available_entity_id": "Nett tilgjengelig (øydrift)",
           "offgrid_limit": "Grense ved øydrift"
@@ -729,6 +730,7 @@
           "phase_l1_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l2_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l3_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
+          "grid_power_entity_id": "Valgfritt: den samlede effekten (W, kW …) ved hovedmåleren, positiv når huset trekker fra nettet. Den brukes bare til å kontrollere fasesensorene: en reparasjon sier fra når de viser klart mindre enn denne sensoren. Det krever alle tre fasesensorene og endrer ingen strøm.",
           "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang.",
           "grid_available_entity_id": "Valgfri: en binær sensor som er på mens nettet er der og av når det er borte (en malsensor kan snu en feil- eller off-grid-sensor). Bare en eksplisitt av teller som øydrift: utilgjengelig eller ukjent endrer ingenting.",
           "offgrid_limit": "Høyeste strøm per fase (A) bilene kan trekke når nettet er borte: det som omformerens reserveuttak kan gi, minus det huset selv trenger. Mens sensoren for nett tilgjengelig er av, kan bilene trekke høyst dette når det er lavere enn hovedsikringen, minus margin. Huset måles da ikke (fasesensorene står på nettsiden), så det trekkes ikke fra en gang til. 0 = ingen grense for øydrift. Planen for de kommende timene endres ikke, bare det bilene trekker nå. Brukes av hele nettilkoblingen."
@@ -746,6 +748,7 @@
           "phase_l1_entity_id": "Strøm/effekt L1",
           "phase_l2_entity_id": "Strøm/effekt L2",
           "phase_l3_entity_id": "Strøm/effekt L3",
+          "grid_power_entity_id": "Samlet netteffekt",
           "urgent_trip_hours": "Tur snart",
           "grid_available_entity_id": "Nett tilgjengelig (øydrift)",
           "offgrid_limit": "Grense ved øydrift"
@@ -759,6 +762,7 @@
           "phase_l1_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l2_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l3_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
+          "grid_power_entity_id": "Valgfritt: den samlede effekten (W, kW …) ved hovedmåleren, positiv når huset trekker fra nettet. Den brukes bare til å kontrollere fasesensorene: en reparasjon sier fra når de viser klart mindre enn denne sensoren. Det krever alle tre fasesensorene og endrer ingen strøm.",
           "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang.",
           "grid_available_entity_id": "Valgfri: en binær sensor som er på mens nettet er der og av når det er borte (en malsensor kan snu en feil- eller off-grid-sensor). Bare en eksplisitt av teller som øydrift: utilgjengelig eller ukjent endrer ingenting.",
           "offgrid_limit": "Høyeste strøm per fase (A) bilene kan trekke når nettet er borte: det som omformerens reserveuttak kan gi, minus det huset selv trenger. Mens sensoren for nett tilgjengelig er av, kan bilene trekke høyst dette når det er lavere enn hovedsikringen, minus margin. Huset måles da ikke (fasesensorene står på nettsiden), så det trekkes ikke fra en gang til. 0 = ingen grense for øydrift. Planen for de kommende timene endres ikke, bare det bilene trekker nå. Brukes av hele nettilkoblingen."
@@ -768,10 +772,12 @@
         "title": "Felles nettilkobling",
         "description": "BattMinds **Hovedsikring** beskytter hovedsikringen, så denne nettilkoblingen bruker dens sikringer, margin, spenning og fasesensorer. Endre dem i innstillingene for BattMinds Hovedsikring. Denne nettilkoblingen har egne verdier for dem, også mens de er skjult her, og bruker dem igjen når BattMinds Hovedsikring er slått av, slettet eller ikke lenger beskytter hovedsikringen. En nettilkobling lagt til mens BattMind beskytter hovedsikringen, tar BattMinds verdier på det tidspunktet som sine egne.",
         "data": {
-          "urgent_trip_hours": "Tur snart"
+          "urgent_trip_hours": "Tur snart",
+          "grid_power_entity_id": "Samlet netteffekt"
         },
         "data_description": {
-          "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang."
+          "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang.",
+          "grid_power_entity_id": "Valgfritt: den samlede effekten (W, kW …) ved hovedmåleren, positiv når huset trekker fra nettet. Den brukes bare til å kontrollere fasesensorene: en reparasjon sier fra når de viser klart mindre enn denne sensoren. Det krever alle tre fasesensorene og endrer ingen strøm."
         }
       },
       "import_legacy": {
@@ -1610,6 +1616,7 @@
           "phase_l1_entity_id": "Strøm/effekt L1",
           "phase_l2_entity_id": "Strøm/effekt L2",
           "phase_l3_entity_id": "Strøm/effekt L3",
+          "grid_power_entity_id": "Samlet netteffekt",
           "urgent_trip_hours": "Tur snart",
           "grid_available_entity_id": "Nett tilgjengelig (øydrift)",
           "offgrid_limit": "Grense ved øydrift"
@@ -1623,6 +1630,7 @@
           "phase_l1_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l2_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l3_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
+          "grid_power_entity_id": "Valgfritt: den samlede effekten (W, kW …) ved hovedmåleren, positiv når huset trekker fra nettet. Den brukes bare til å kontrollere fasesensorene: en reparasjon sier fra når de viser klart mindre enn denne sensoren. Det krever alle tre fasesensorene og endrer ingen strøm.",
           "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang.",
           "grid_available_entity_id": "Valgfri: en binær sensor som er på mens nettet er der og av når det er borte (en malsensor kan snu en feil- eller off-grid-sensor). Bare en eksplisitt av teller som øydrift: utilgjengelig eller ukjent endrer ingenting.",
           "offgrid_limit": "Høyeste strøm per fase (A) bilene kan trekke når nettet er borte: det som omformerens reserveuttak kan gi, minus det huset selv trenger. Mens sensoren for nett tilgjengelig er av, kan bilene trekke høyst dette når det er lavere enn hovedsikringen, minus margin. Huset måles da ikke (fasesensorene står på nettsiden), så det trekkes ikke fra en gang til. 0 = ingen grense for øydrift. Planen for de kommende timene endres ikke, bare det bilene trekker nå. Brukes av hele nettilkoblingen."
@@ -1640,6 +1648,7 @@
           "phase_l1_entity_id": "Strøm/effekt L1",
           "phase_l2_entity_id": "Strøm/effekt L2",
           "phase_l3_entity_id": "Strøm/effekt L3",
+          "grid_power_entity_id": "Samlet netteffekt",
           "urgent_trip_hours": "Tur snart",
           "grid_available_entity_id": "Nett tilgjengelig (øydrift)",
           "offgrid_limit": "Grense ved øydrift"
@@ -1653,6 +1662,7 @@
           "phase_l1_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l2_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
           "phase_l3_entity_id": "Valgfri: målt strøm (A eller mA), effekt (W, kW, mW, MW eller GW) eller tilsynelatende effekt (VA, kVA eller mVA) per fase for hele huset (f.eks. en HAN/P1-måler). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) kan ikke brukes: den viser ikke strømmen akkurat nå. Med alle tre trekkes husforbruket fra. Uten dem er sikringen et fast budsjett for bilene, og hver bils sensor for ladeeffekt viser hva den faktisk trekker. Uansett begrenser en overbelastet fase den siste bilen med én gang.",
+          "grid_power_entity_id": "Valgfritt: den samlede effekten (W, kW …) ved hovedmåleren, positiv når huset trekker fra nettet. Den brukes bare til å kontrollere fasesensorene: en reparasjon sier fra når de viser klart mindre enn denne sensoren. Det krever alle tre fasesensorene og endrer ingen strøm.",
           "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang.",
           "grid_available_entity_id": "Valgfri: en binær sensor som er på mens nettet er der og av når det er borte (en malsensor kan snu en feil- eller off-grid-sensor). Bare en eksplisitt av teller som øydrift: utilgjengelig eller ukjent endrer ingenting.",
           "offgrid_limit": "Høyeste strøm per fase (A) bilene kan trekke når nettet er borte: det som omformerens reserveuttak kan gi, minus det huset selv trenger. Mens sensoren for nett tilgjengelig er av, kan bilene trekke høyst dette når det er lavere enn hovedsikringen, minus margin. Huset måles da ikke (fasesensorene står på nettsiden), så det trekkes ikke fra en gang til. 0 = ingen grense for øydrift. Planen for de kommende timene endres ikke, bare det bilene trekker nå. Brukes av hele nettilkoblingen."
@@ -1662,10 +1672,12 @@
         "title": "Felles nettilkobling",
         "description": "BattMinds **Hovedsikring** beskytter hovedsikringen, så denne nettilkoblingen bruker dens sikringer, margin, spenning og fasesensorer. Endre dem i innstillingene for BattMinds Hovedsikring. Denne nettilkoblingen har egne verdier for dem, også mens de er skjult her, og bruker dem igjen når BattMinds Hovedsikring er slått av, slettet eller ikke lenger beskytter hovedsikringen. En nettilkobling lagt til mens BattMind beskytter hovedsikringen, tar BattMinds verdier på det tidspunktet som sine egne.",
         "data": {
-          "urgent_trip_hours": "Tur snart"
+          "urgent_trip_hours": "Tur snart",
+          "grid_power_entity_id": "Samlet netteffekt"
         },
         "data_description": {
-          "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang."
+          "urgent_trip_hours": "En planlagt tur innen så mange timer gir bilen forrang.",
+          "grid_power_entity_id": "Valgfritt: den samlede effekten (W, kW …) ved hovedmåleren, positiv når huset trekker fra nettet. Den brukes bare til å kontrollere fasesensorene: en reparasjon sier fra når de viser klart mindre enn denne sensoren. Det krever alle tre fasesensorene og endrer ingen strøm."
         }
       },
       "backup": {
@@ -2786,6 +2798,10 @@
     "site_fuse_exceeded": {
       "title": "Huset og bilene trekker mer enn hovedsikringen (lastfordeling)",
       "description": "De siste {days} dagene var gjennomsnittlig strøm per time på disse fasene over {factor} ganger hovedsikringen i {hours} timer eller mer. Hver linje viser fasen, hovedsikringen → høyeste gjennomsnittlige strøm per time (timer over grensen > grensen, som er hovedsikringen ganger {factor}):\n{phases}\n\nEn sikring av den størrelsen er lite sannsynlig å bære en slik strøm i en time. Så enten er hovedsikringen på den felles nettilkoblingssiden satt for lavt (bilene får da mindre strøm enn de kunne), eller en lader som fasesensorene faktisk måler, er satt som utenfor dem (*Fasesensorene inkluderer denne bilens lader* slått av), så det telles to ganger, eller en fasesensor måler noe annet: faser i feil rekkefølge, en sensor som ikke er nettfasen, eller feil enhet. Sjekk sikringsstørrelsen og fasesensorene. Hvis sikringen virkelig er så stor og verdiene er riktige, velg **Ignorer** på denne reparasjonen.\n\nMens BattMinds Hovedsikring beskytter hovedsikringen, er hovedsikringen og fasesensorene de til BattMinds Hovedsikring: sjekk dem i innstillingene der i stedet for på siden for den felles nettilkoblingen.\n\nDenne reparasjonen forsvinner av seg selv når neste prognose ikke finner den lenger: etter at sikringen er rettet, senest når disse timene er ute av de siste {days} dagene."
+    },
+    "site_phases_below_grid_power": {
+      "title": "Fasesensorene viser mindre enn den samlede netteffekten (lastfordeling)",
+      "description": "I de siste 10 minuttene som ble kontrollert, viste fasesensorene i snitt til sammen {phases} W, mens den samlede netteffekten, {entity}, viste {total} W. Fasesensorer:\n{entities}\n\nFasene kan aldri bære mindre enn det samlede, så noe blir ikke målt. Lastfordelingen tror da at det er mer plass under hovedsikringen enn det er, og bilene kan få for mye strøm.\n\nKontroller på siden for den felles nettilkoblingen at hver fase har sin egen sensor, at ingen er brukt to ganger, og at enheten og nettspenningen er riktige. Kontroller også at {entity} måler det samme huset og ikke noe mer.\n\nMens BattMinds hovedsikring beskytter hovedsikringen, er fasesensorene de fra BattMinds hovedsikring: kontroller dem i innstillingene der.\n\nDette er bare en advarsel, og ingenting begrenses av den. Den forsvinner av seg selv når sensorene har stemt overens i en halvtime med minst 1 kW fra nettet."
     },
     "site_share_unknown": {
       "title": "Lastfordelingen kan ikke beregne strømmen til bilen ({prefix})",

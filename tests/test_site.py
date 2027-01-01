@@ -807,6 +807,117 @@ async def _phase_site(hass: HomeAssistant, amps: float):
     return await _power_site(hass, **phases)
 
 
+async def test_a_missing_phase_sensor_does_not_hide_the_house_on_the_others(hass: HomeAssistant) -> None:
+    """L2 gives nothing and the house rises on L1: the budget and the overload check follow L1's own sensor."""
+    site, cars = await _phase_site(hass, 2)
+    hass.states.async_set(STATUS_A, "charging")
+    assert _live_a(site, cars) == [22.0, 22.0, 22.0]
+    hass.states.async_set("sensor.grid_l2", "unavailable", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.grid_l1", "15", {"unit_of_measurement": "A"})
+    assert _live_a(site, cars) == [9.0, 22.0, 22.0]  # L2 by its last measurement
+    site.house_forecast = {hour: [3.0, 6.0, 3.0] for hour in range(24)}
+    assert _live_a(site, cars) == [9.0, 18.0, 21.0]  # the forecast where it is higher
+    # a charges at 9 A and the house goes on to 20 A: 29 A on L1
+    site.update_from_result(cars["a"], _result([9, 9, 9]))
+    hass.states.async_set(POWER_A, str(3 * 9 * 230), W)
+    hass.states.async_set("sensor.grid_l1", "24", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.grid_l3", "11", {"unit_of_measurement": "A"})
+    _long_drawn(site)
+    site._phase_changed(None)
+    assert getattr(cars["a"], "limited", 0) == 0  # at the limit, not above it
+    hass.states.async_set("sensor.grid_l1", "29", {"unit_of_measurement": "A"})
+    site._phase_changed(None)
+    assert cars["a"].limited == 1
+    assert _live_a(site, cars)[0] == 4.0
+    await site.async_stop()
+
+
+async def test_a_raise_waits_for_the_healthy_phases_when_one_sensor_is_missing(hass: HomeAssistant) -> None:
+    """Another car's charger shows its draw before the phase sensors do: the house on a measured phase does not look smaller."""
+    site, cars = await _phase_site(hass, 10)
+    site._house()
+    hass.states.async_set("sensor.grid_l2", "unavailable", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.grid_l1", "18", {"unit_of_measurement": "A"})
+    hass.states.async_set(STATUS_B, "charging")
+    site._note_draws()
+    hass.states.async_set(POWER_B, str(3 * 8 * 230), W)
+    site.requests["b"] = [8.0, 8.0, 8.0]
+    assert _live_a(site, cars)[0] == 6.0  # not 24 - (18 - 8)
+    await site.async_stop()
+
+
+async def test_a_phase_that_goes_later_counts_with_what_it_showed_last(hass: HomeAssistant) -> None:
+    """L2 gives nothing, the house rises on L1, then L1 gives nothing too: L1 counts with the 15 A, not with the 2 A from before."""
+    site, cars = await _phase_site(hass, 2)
+    site._house()
+    hass.states.async_set("sensor.grid_l2", "unavailable", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.grid_l1", "20", {"unit_of_measurement": "A"})
+    assert site._house() == [20.0, 2.0, 2.0]
+    hass.states.async_set("sensor.grid_l1", "15", {"unit_of_measurement": "A"})
+    assert site._house() == [15.0, 2.0, 2.0]  # a peak does not stick
+    hass.states.async_set("sensor.grid_l1", "unavailable", {"unit_of_measurement": "A"})
+    assert site._house() == [15.0, 2.0, 2.0]
+    hass.states.async_set("sensor.grid_l3", "unavailable", {"unit_of_measurement": "A"})
+    assert site._house() == [15.0, 2.0, 2.0]
+    for phase in (1, 2, 3):
+        hass.states.async_set(f"sensor.grid_l{phase}", "4", {"unit_of_measurement": "A"})
+    assert site._house() == [4.0, 4.0, 4.0]
+    hass.states.async_set("sensor.grid_l1", "unavailable", {"unit_of_measurement": "A"})
+    assert site._house() == [4.0, 4.0, 4.0]  # all three were measured since
+    await site.async_stop()
+
+
+async def test_the_overload_check_keeps_what_a_phase_shows(hass: HomeAssistant) -> None:
+    """No car is calculated between the rise on L1 and the loss of its sensor: only the phase readings came."""
+    site, cars = await _phase_site(hass, 2)
+    site._house()
+    hass.states.async_set("sensor.grid_l2", "unavailable", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.grid_l1", "15", {"unit_of_measurement": "A"})
+    site._check_overload()
+    hass.states.async_set("sensor.grid_l1", "unavailable", {"unit_of_measurement": "A"})
+    assert site._house() == [15.0, 2.0, 2.0]
+    await site.async_stop()
+
+
+async def test_one_phase_field_is_no_phase_sensors(hass: HomeAssistant) -> None:
+    """Only L1 is set: the fuse is a fixed budget for the cars, and a car within it is not limited."""
+    hass.states.async_set("sensor.grid_l1", "20", {"unit_of_measurement": "A"})
+    site, cars = await _power_site(hass, phase_l1_entity_id="sensor.grid_l1")
+    assert not site.has_phase_sensors
+    hass.states.async_set(STATUS_A, "charging")
+    assert _live_a(site, cars) == [24.0, 24.0, 24.0]
+    site.update_from_result(cars["a"], _result([16, 16, 16]))
+    hass.states.async_set(POWER_A, str(3 * 16 * 230), W)
+    site._check_overload()
+    assert getattr(cars["a"], "limited", 0) == 0
+    await site.async_stop()
+
+
+async def test_a_car_keeps_what_it_has_when_one_phase_sensor_is_missing(hass: HomeAssistant) -> None:
+    """Its own draw is not surely shown yet: that holds a raise back, it does not take what the car was given."""
+    site, cars = await _phase_site(hass, 2)
+    site._house()
+    hass.states.async_set("sensor.grid_l2", "unavailable", {"unit_of_measurement": "A"})
+    hass.states.async_set("sensor.grid_l1", "18", {"unit_of_measurement": "A"})
+    hass.states.async_set(STATUS_A, "charging")
+    site._note_draws()
+    hass.states.async_set(POWER_A, str(3 * 10 * 230), W)
+    site.requests["a"] = [10.0, 10.0, 10.0]
+    assert _live_a(site, cars)[0] == 10.0  # not 24 - 18, and not 24 - (18 - 10)
+    await site.async_stop()
+
+
+async def test_a_phase_that_hangs_counts_as_missing(hass: HomeAssistant) -> None:
+    """L2 has not reported for a while: it counts with its last measurement, L1 with what it shows."""
+    site, cars = await _phase_site(hass, 2)
+    site._house()
+    _make_stale(hass, "sensor.grid_l2")
+    hass.states.async_set("sensor.grid_l1", "15", {"unit_of_measurement": "A"})
+    assert site._measured() is None
+    assert site._house() == [15.0, 2.0, 2.0]
+    await site.async_stop()
+
+
 def _live_a(site: CJPSite, cars) -> list[float]:
     return site.snapshot_for(cars["a"], dt_util.now().replace(tzinfo=None))["live"]
 

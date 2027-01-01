@@ -244,7 +244,7 @@ them.
   minutes before it counts for a charger with an error and for the phase sensors, 30 for missing prices).
 - **Unknown after a start** until the checks and the first plan have run, when there was no problem before it. A problem that was
   on the list before the restart stays there with its time until it has been judged again. One that had not lasted long enough to
-  count starts over.
+  count goes on from there when it is still there; the time nothing ran is not counted.
 - **A repair you ignore** under *Settings → System → Repairs* is not counted, and neither is the same problem when CJP sees it in
   another way, such as the missing prices: you have decided that it is no problem. A phase sensor that is gone still counts.
 - **Not counted:** a car that is away or not plugged in, a charging method or a limit you chose, a car that will not be ready
@@ -332,6 +332,12 @@ disappears by itself when no phase sensor reports an energy or a reactive power 
 sensors. An unavailable sensor is not judged and keeps its last result. Removing the shared grid
 connection deletes the repair. If the house forecast still isn't updated after the fix, the statistics of the sensor are
 still kept as an energy or a reactive power: fix the recorder's own repair for them (Developer tools → Statistics); the log says so once.
+
+### Repair of the shared grid connection: the phase sensors show less than the total grid power
+
+Shown when you have set **Total grid power** and the three phase sensors together have shown clearly less than it three
+times in a row (10 minutes each). See
+[Phase sensors that show too little](load-balancing.md#phase-sensors-that-show-too-little).
 
 ### Sensor values in the wrong scale: how the power and battery repairs work
 

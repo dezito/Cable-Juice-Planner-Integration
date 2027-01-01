@@ -51,7 +51,7 @@ from custom_components.cable_juice_planner.management.health_checks import (
     store_key,
 )
 from custom_components.cable_juice_planner.prices.base import CombinedPriceProvider
-from custom_components.cable_juice_planner.site import ISSUE_FUSE_EXCEEDED, ISSUE_PHASE_UNITS
+from custom_components.cable_juice_planner.site import ISSUE_FUSE_EXCEEDED, ISSUE_GRID_POWER, ISSUE_PHASE_UNITS
 
 from .conftest import PRICE as CAR_PRICE
 from .conftest import async_setup, async_unload_and_join, make_entry, make_site_entry, set_source_states
@@ -1845,6 +1845,7 @@ EXPECTED_PLACEHOLDERS = {
     # the shared grid connection's repairs (site.py), not health checks
     ISSUE_PHASE_UNITS: {"entities"},
     ISSUE_FUSE_EXCEEDED: {"phases", "factor", "hours", "days"},
+    ISSUE_GRID_POWER: {"entity", "entities", "total", "phases"},
     ISSUE_SITE_SHARE_UNKNOWN: {"prefix", "error"},
 }
 

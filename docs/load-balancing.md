@@ -13,12 +13,13 @@ it (a car ahead that starts after all, the house), the last car with current on 
 | Main fuse L1/L2/L3 | the limit per phase (or the share the cars may use together) – default 25 A |
 | Safety margin | subtracted from the fuse for short peaks (default 1 A) |
 | Current/power L1/L2/L3 (optional) | the house's measured current (A, mA), power (W, kW, mW, MW, GW) or apparent power (VA, kVA, mVA) per phase, e.g. from a HAN/P1 meter; not an energy (Wh, kWh) or a reactive power (var, kvar). An apparent power is the current itself; a power counts the phase at a power factor of 1, so with large motor or heat pump loads a current or apparent power sensor is the safer choice. Any other unit is read as amps. See [Which fuse and which sensors](#which-fuse-and-which-sensors) |
+| Total grid power (optional) | the total power at the main meter (W, kW …; positive when the house draws from the grid), only to check the phase sensors with: see [Phase sensors that show too little](#phase-sensors-that-show-too-little) |
 | Grid voltage | converts W and VA to A |
 | Trip soon | a trip within this many hours gives the car precedence (default 12) |
 | Grid available (island operation) (optional) | a binary sensor that is on while the grid is there and off when it is gone: see [Island operation](#island-operation) |
 | Island limit | the most current per phase (A) the cars may draw while the grid is gone, 0 = none (default): see [Island operation](#island-operation) |
 
-While [BattMind's main fuse](#home-battery-battmind) protects the main fuse, the page has only *Trip soon*: the main fuse,
+While [BattMind's main fuse](#home-battery-battmind) protects the main fuse, the page has only *Trip soon* and *Total grid power*: the main fuse,
 the margin, the voltage, the phase sensors and the two island fields are BattMind's (change them on BattMind's main fuse), and a repair says
 so. The site keeps values of its own for them, also while they are hidden, and uses them again when BattMind's main
 fuse is turned off, disabled or deleted. A site added while BattMind protects the main fuse takes BattMind's values of
@@ -146,7 +147,8 @@ overloaded phase limits the last car with current on it at once.
   counted as without phase sensors, below, and the house counts with the higher of its last measured
   consumption and the hour's forecast (the forecast's highest hour when this hour has none) – in the cars'
   amps and in the overload check. With none of them (after a restart, before the meter reported, without a
-  forecast) the cars get no current until the meter reports (they are recalculated then). A car's *Charging
+  forecast) the cars get no current until the meter reports (they are recalculated then). While only one sensor gives
+  nothing, the other phases also go on with what their own sensors show, when that is more, also in the overload check. A car's *Charging
   power* sensor that has not reported for 5 minutes, or has no reading in a power unit (mW, W, kW, MW, GW; an
   energy unit such as Wh or kWh is no reading here: it may be a meter picked by mistake), counts
   for the cars behind
@@ -172,7 +174,8 @@ overloaded phase limits the last car with current on it at once.
     Until then it does not count more either when the car is given current again.
 
   The current a car already has is not lowered by this, only by what the phase sensors show, and a change of up to 0.5 A (standby) does
-  not count. A raise that is held back is calculated again when the draw of all the cars has been steady for those 20 seconds. While a
+  not count. A raise that is held back is calculated again when the draw of all the cars has been steady for those 20 seconds (while one
+  phase sensor gives nothing, at the car's next calculation, at most 15 minutes later). While a
   car's draw keeps swinging there may be no such moment: the held car then waits for its next calculation, and gets the raise only
   if the draw is steady just then. Changing a setting of load balancing keeps what is known of the cars' draw. After a
   restart a charging car keeps its current, and a raise waits those 20 seconds. What can't be seen: a car that stops or draws less
@@ -259,6 +262,17 @@ the house itself needs**. While the sensor is *off*, that is the limit for the c
 - **BattMind:** while [BattMind's main fuse](#home-battery-battmind) protects the main fuse, the sensor and the limit are set
   there (BattMind itself changes nothing because of them); otherwise on this page. A charger that is not on the inverter's backup
   output has nothing to limit.
+
+## Phase sensors that show too little
+
+With a **Total grid power** sensor and all three phase sensors, CJP compares them over 10 minutes at a time. The current of the phases
+times the grid voltage can never be below the real power, so when they show clearly less (the total is more than 20 % plus 300 W above them) three
+times in a row, the repair *The phase sensors show less than the total grid power* says so: a phase has a wrong sensor or unit, or
+one sensor is used twice. Load balancing would otherwise believe that there is room under the fuse that is not there.
+
+It is a warning only: it changes no current. Periods with less than 1 kW from the grid (and export) are not judged. Phases that show **more** than the total are
+normal (reactive power, or one phase that exports while another imports) and are not reported. It goes by itself when the sensors have
+agreed three times in a row.
 
 ## A charger outside the phase sensors
 

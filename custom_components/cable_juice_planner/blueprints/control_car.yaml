@@ -539,6 +539,9 @@ variables:
   not_ready_states: !input not_ready_states
   fail_safe_phases: !input fail_safe_phases
   action: "{{ states(action_sensor) }}"
+  # the decision this run is about: a wait ends at once when a newer one gives less current or a stop (the next run in the queue
+  # sends it), and never for a raise
+  decision_seen: "{{ state_attr(action_sensor, 'decision') }}"
   charger_mode: "{{ state_attr(action_sensor, 'mode') or 'normal' }}"
   charging_limit: "{{ state_attr(action_sensor, 'charging_limit') | int(0) }}"
   # missing = enabled; the integration disables the charger for a moment when it restarts it (the car is not restarted then)
@@ -708,23 +711,36 @@ actions:
                   - condition: template
                     value_template: "{{ fail_safe_car }}"
                 then:
-                  # the car's charging current (never 0 A), reused below
+                  # the car's charging current (never 0 A), reused below: a newer decision with less (the next run sends it) counts at once
                   - &car_amps
-                    if:
-                      - condition: template
-                        value_template: "{{ car_active and max_phase > 0 }}"
-                    then:
+                    sequence:
                       # pause after another command to the car (Wait between car commands), reused below
-                      - &car_pause
-                        if:
+                      - if:
                           - condition: template
-                            value_template: "{{ car_command_delay > 0 and car_sent }}"
+                            value_template: "{{ car_active and max_phase > 0 }}"
                         then:
-                          - delay: "{{ car_command_delay }}"
-                      - continue_on_error: true
-                        sequence: !input car_amps_actions
-                      - variables:
-                          car_sent: "{{ car_sent or car_amps_steps | count > 0 }}"
+                          - &car_pause
+                            if:
+                              - condition: template
+                                value_template: "{{ car_command_delay > 0 and car_sent }}"
+                            then:
+                              - delay: "{{ car_command_delay }}"
+                      - &car_lower
+                        variables:
+                          newer: "{{ states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen }}"
+                          phase_1: "{{ [phase_1, state_attr(action_sensor, 'phase_1_amps') | int(0)] | min if newer else phase_1 }}"
+                          phase_2: "{{ [phase_2, state_attr(action_sensor, 'phase_2_amps') | int(0)] | min if newer else phase_2 }}"
+                          phase_3: "{{ [phase_3, state_attr(action_sensor, 'phase_3_amps') | int(0)] | min if newer else phase_3 }}"
+                          max_phase: "{{ [phase_1, phase_2, phase_3] | max }}"
+                          phases: "{{ [phase_1, phase_2, phase_3] | select('gt', 0) | list | count }}"
+                      - if:
+                          - condition: template
+                            value_template: "{{ car_active and max_phase > 0 }}"
+                        then:
+                          - continue_on_error: true
+                            sequence: !input car_amps_actions
+                          - variables:
+                              car_sent: "{{ car_sent or car_amps_steps | count > 0 }}"
                   # start the car and check that it charges, reused below
                   - &start_car
                     sequence:
@@ -735,8 +751,10 @@ actions:
                               {{ wait_for_charger and car_start_steps | count > 0 and ready_entities | count > 0
                                  and ready_entities | map('states') | reject('in', not_ready_states) | list | count == 0 }}
                         then:
-                          # until it is ready
-                          - wait_template: "{{ ready_entities | map('states') | reject('in', not_ready_states) | list | count > 0 }}"
+                          # until it is ready (or a stop comes; less current does not start the car before the charger is ready)
+                          - wait_template: >
+                              {{ states(action_sensor) == 'stop' and state_attr(action_sensor, 'decision') != decision_seen
+                                 or ready_entities | map('states') | reject('in', not_ready_states) | list | count > 0 }}
                             timeout: "{{ check_seconds }}"
                             continue_on_timeout: true
                       # Wait before starting the car, or Wait between car commands when that is longer
@@ -746,10 +764,40 @@ actions:
                               {{ car_start_steps | count > 0
                                  and [car_start_delay, car_command_delay if car_sent else 0] | max > 0 }}
                         then:
-                          - delay: "{{ [car_start_delay, car_command_delay if car_sent else 0] | max }}"
+                          # less current or a stop does not wait for it: less current is sent, then the rest of the time passes
+                          - variables:
+                              rest: "{{ [car_start_delay, car_command_delay if car_sent else 0] | max }}"
+                          - repeat:
+                              sequence:
+                                - wait_template: &less_now >
+                                    {{ states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen
+                                       and (states(action_sensor) == 'stop' and (action == 'charge' or fail_safe)
+                                         or state_attr(action_sensor, 'phase_1_amps') | int(0) < phase_1
+                                         or state_attr(action_sensor, 'phase_2_amps') | int(0) < phase_2
+                                         or state_attr(action_sensor, 'phase_3_amps') | int(0) < phase_3) }}
+                                  timeout: "{{ rest }}"
+                                  continue_on_timeout: true
+                                - variables:
+                                    rest: "{{ wait.remaining if wait.completed else 0 }}"
+                                - if:
+                                    - condition: template
+                                      value_template: "{{ rest > 0 and states(action_sensor) != 'stop' }}"
+                                  then:
+                                    - *car_amps
+                              until:
+                                - condition: template
+                                  value_template: >
+                                    {{ rest <= 0 or (states(action_sensor) == 'stop' and state_attr(action_sensor, 'decision') != decision_seen) }}
+                      # less current since it was sent: the car never starts with the old one
                       - if:
                           - condition: template
-                            value_template: "{{ car_active }}"
+                            value_template: *less_now
+                        then:
+                          - *car_amps
+                          - *car_pause
+                      - if:
+                          - condition: template
+                            value_template: "{{ car_active and (states(action_sensor) != 'stop' or (fail_safe and state_attr(action_sensor, 'decision') == decision_seen)) }}"
                         then:
                           - continue_on_error: true
                             sequence: !input car_start_actions
@@ -764,19 +812,31 @@ actions:
                               {% for e in power_entities if states(e) | is_number %}
                                 {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) > power_threshold %}{% set ns.on = true %}{% endif %}
                               {% endfor %}
-                              {{ ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
+                              {% set cut = states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen
+                                 and (states(action_sensor) == 'stop' and (action == 'charge' or fail_safe)
+                                   or state_attr(action_sensor, 'phase_1_amps') | int(0) < phase_1
+                                   or state_attr(action_sensor, 'phase_2_amps') | int(0) < phase_2
+                                   or state_attr(action_sensor, 'phase_3_amps') | int(0) < phase_3) %}
+                              {{ cut or ns.on or status_entities | map('states') | select('in', charging_states + completed_states) | list | count > 0 }}
                             timeout: "{{ check_seconds }}"
                             continue_on_timeout: true
                           - if:
                               - condition: template
-                                value_template: "{{ not wait.completed and (fail_safe or states(action_sensor) == 'charge') }}"
+                                value_template: >
+                                  {{ not wait.completed and (states(action_sensor) == 'charge' or (fail_safe
+                                     and (states(action_sensor) != 'stop' or state_attr(action_sensor, 'decision') == decision_seen))) }}
                             then:
                               - if:
                                   - condition: template
                                     value_template: "{{ car_active }}"
                                 then:
-                                  - continue_on_error: true
-                                    sequence: !input car_amps_actions
+                                  - *car_lower
+                                  - if:
+                                      - condition: template
+                                        value_template: "{{ max_phase > 0 }}"
+                                    then:
+                                      - continue_on_error: true
+                                        sequence: !input car_amps_actions
                                   - continue_on_error: true
                                     sequence: !input car_start_actions
               # notify when the fail-safe starts and at most once an hour while it lasts
@@ -806,8 +866,21 @@ actions:
             sequence: !input notify_actions
           # after the restart: send the current decision again
           - delay: 60
-          - *car_amps
-          - *start_car
+          # (stopped meanwhile: the next run sends the stop)
+          - if:
+              - condition: template
+                value_template: "{{ states(action_sensor) != 'stop' }}"
+            then:
+                # the current may have changed meanwhile: never send the one from before the wait
+                - variables:
+                    phase_1: "{{ (state_attr(action_sensor, 'phase_1_amps') if states(action_sensor) == 'charge' else phase_1) | int(0) }}"
+                    phase_2: "{{ (state_attr(action_sensor, 'phase_2_amps') if states(action_sensor) == 'charge' else phase_2) | int(0) }}"
+                    phase_3: "{{ (state_attr(action_sensor, 'phase_3_amps') if states(action_sensor) == 'charge' else phase_3) | int(0) }}"
+                    max_phase: "{{ [phase_1, phase_2, phase_3] | max }}"
+                    phases: "{{ [phase_1, phase_2, phase_3] | select('gt', 0) | list | count }}"
+                    decision_seen: "{{ state_attr(action_sensor, 'decision') if states(action_sensor) == 'charge' else decision_seen }}"
+                - *car_amps
+                - *start_car
       # ---- the integration reports an error (it already asks for max amps) ----
       - conditions:
           - condition: template
@@ -873,7 +946,12 @@ actions:
                           {% for e in power_entities if states(e) | is_number %}
                             {% if states(e) | float * power_factors.get((state_attr(e, 'unit_of_measurement') or '') | replace('h', ''), 1) < power_threshold %}{% set ns.off = true %}{% endif %}
                           {% endfor %}
-                          {{ ns.off or status_entities | map('states') | select('in', not_ready_states) | list | count > 0 }}
+                          {% set cut = states(action_sensor) in ['charge', 'stop'] and state_attr(action_sensor, 'decision') != decision_seen
+                             and (states(action_sensor) == 'stop' and (action == 'charge' or fail_safe)
+                               or state_attr(action_sensor, 'phase_1_amps') | int(0) < phase_1
+                               or state_attr(action_sensor, 'phase_2_amps') | int(0) < phase_2
+                               or state_attr(action_sensor, 'phase_3_amps') | int(0) < phase_3) %}
+                          {{ cut or ns.off or status_entities | map('states') | select('in', not_ready_states) | list | count > 0 }}
                         timeout: "{{ check_seconds }}"
                         continue_on_timeout: true
                       - if:
