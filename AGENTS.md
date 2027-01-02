@@ -1353,6 +1353,13 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
   with the sun on top. The level it adds to is `battery_level_after_work`, or `battery_level_before_work` where the
   trip leaves before or at the same time as work. Only for limits up to the max recommended. `sun_departure` and
   `sun_before_departure` hold the split for the departure plan and the battery graph.
+- `add_to_charge_hours()`: `battery_level` already has what is booked in the hour. Take the booked kWh from the hour's
+  capacity before the max level is applied, never after, or they count twice and the next need lands in a dearer hour.
+  Read the learned power from the level the hour starts at, without what is booked in it. A new plan every 5 minutes
+  does not correct either fault.
+- A booked period is charged to its end, so a car that reports its level rarely can take more than its part of a dear
+  hour. The remedy is `simulate_battery_level_while_charging`; stopping the period at its booked kWh was measured and
+  rejected.
 - A trip's settings are reset 2 hours after departure, but the plan counts the car as away until the homecoming
   (runtime key `trip_away`). It ends when the car is seen home after being away, by the reset button, or by a new
   departure before the homecoming unless the location shows the car away. A car without a car integration that the
