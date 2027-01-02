@@ -4,7 +4,7 @@ The planner subtracts the charger from the house consumption (engine/energy/powe
 charger_in_house_meter says the charger is on its own meter. When the sensor does not include the charger but the option
 says it does, the charger is subtracted from a house that never had it: the house consumption becomes far too low (and
 is cut at 0), so the plan sees solar surplus and cheap house hours that are not there. The repair
-charger_outside_house_meter (management/health_checks.py) tells the user; this module only gives the verdict.
+charger_outside_house_meter (management/health_checks/) tells the user; this module only gives the verdict.
 
 A house consumption sensor that includes the charger can never read less than the charger: in an hour where the charger
 drew at least METER_MIN_EV_W on average, the house (after the home battery corrections, before anything is left out)

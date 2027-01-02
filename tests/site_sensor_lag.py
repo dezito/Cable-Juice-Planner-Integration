@@ -1,16 +1,17 @@
-"""A house with load balancing, one second at a time: the site (site.py) and the engine's site_clamp are the real ones, the
+"""A house with load balancing, one second at a time: the site (site/) and the engine's site_clamp are the real ones, the
 time, the loads, the cars and the sensors are simulated. The phase sensors and the chargers' power sensors have their own
 period and lag, as in a real house (tests/test_site_sensor_lag.py)."""
 from __future__ import annotations
 
 import datetime
+import importlib
+import pkgutil
 import random
 from types import SimpleNamespace
 
 from homeassistant.core import HassJob, HomeAssistant
 
-from custom_components.cable_juice_planner import const
-from custom_components.cable_juice_planner import site as site_module
+from custom_components.cable_juice_planner import const, site as site_package
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.site import CJPSite
 
@@ -21,6 +22,8 @@ VOLT, FUSE, LIMIT = 230.0, 25.0, 24.0  # the main fuse, and the fuse less the ma
 AMPS = {"unit_of_measurement": "A"}
 WATTS = {"unit_of_measurement": "W"}
 PHASES = [f"sensor.grid_l{i}" for i in (1, 2, 3)]
+# every part of the site has the clock
+SITE_MODULES = tuple(importlib.import_module(f"{site_package.__name__}.{part.name}") for part in pkgutil.iter_modules(site_package.__path__))
 
 
 class Clock:
@@ -55,11 +58,18 @@ class Clock:
             timer[1](self.wall())
 
     def patch(self, setattr_) -> None:
-        setattr_(site_module, "dt_util", SimpleNamespace(utcnow=self.wall, now=self.wall))
-        setattr_(site_module, "time", SimpleNamespace(monotonic=lambda: 1000.0 + self.t))
-        setattr_(site_module, "async_call_later", self.later)
-        setattr_(site_module, "async_track_time_interval", self.every)
-        setattr_(site_module, "async_track_time_change", lambda *_args, **_kwargs: lambda: None)
+        names = {
+            "dt_util": SimpleNamespace(utcnow=self.wall, now=self.wall),
+            "time": SimpleNamespace(monotonic=lambda: 1000.0 + self.t),
+            "async_call_later": self.later,
+            "async_track_time_interval": self.every,
+            "async_track_time_change": lambda *_args, **_kwargs: lambda: None,
+        }
+        for name, value in names.items():
+            modules = [module for module in SITE_MODULES if hasattr(module, name)]
+            assert modules, f"{name} is used nowhere in the site"
+            for module in modules:
+                setattr_(module, name, value)
 
     def report(self, hass: HomeAssistant, entity_id: str, value, attributes: dict | None = None, age: float = 0) -> None:
         """The entity reports value now (age: that many seconds ago)."""

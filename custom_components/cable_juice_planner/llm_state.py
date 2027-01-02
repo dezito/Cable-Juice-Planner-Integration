@@ -1,7 +1,7 @@
-"""The state of the AI control tools (llm_control.py), in memory only: the codes of the previews, the times of the applied changes
+"""The state of the AI control tools (llm_control/), in memory only: the codes of the previews, the times of the applied changes
 (the rate limit) and the log of the last changes that the read-only status tool shows.
 
-This module must not import Home Assistant's llm helpers: llm_tools.py (the read-only API) imports the change log from here, and
+This module must not import Home Assistant's llm helpers: llm_tools/ (the read-only API) imports the change log from here, and
 the write path stays out of it. Nothing here is written to disk: a restart forgets the codes and the rate, as it should.
 """
 from __future__ import annotations

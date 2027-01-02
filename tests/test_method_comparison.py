@@ -29,7 +29,7 @@ from custom_components.cable_juice_planner.engine.planner.comparison import (
 from custom_components.cable_juice_planner.engine.planner.shadow import ShadowPlan
 from custom_components.cable_juice_planner.utils.formatting import load_texts
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, _price_rows, default_settings, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, _price_rows, default_settings, snapshot
 
 TEXTS = load_texts("da", "DKK")  # the texts as the integration loads them (the currency and the units filled in)
 TOMORROW = DAY + datetime.timedelta(days=1)

@@ -27,8 +27,8 @@ from custom_components.cable_juice_planner.utils.solar_sources import CONFIRMED_
 from custom_components.cable_juice_planner.engine.engine import CJPEngine
 
 from .conftest import form_defaults
-from .test_dashboard import _own
-from .test_engine import OPTIONS, TEXTS
+from .dashboard_helpers import _own
+from .engine_helpers import OPTIONS, TEXTS
 
 TZ = zoneinfo.ZoneInfo("Europe/Copenhagen")
 TODAY = datetime.date(2026, 6, 10)

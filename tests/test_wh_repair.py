@@ -31,7 +31,7 @@ from custom_components.cable_juice_planner.repairs import async_create_fix_flow
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
 from .conftest import CHARGER_KWH, OBJECT_PREFIX, async_unload_and_join
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(16, 20))  # 2026-10-22
 HOUR = datetime.timedelta(hours=1)

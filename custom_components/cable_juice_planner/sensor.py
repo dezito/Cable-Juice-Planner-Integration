@@ -159,7 +159,7 @@ def charger_decision(action: Any, attributes: dict) -> str:
 
 
 class CJPChargerFacingSensor(CJPSensor):
-    """What the charger automation reads: on a charger several cars use, the active car's (charger_unit.py)."""
+    """What the charger automation reads: on a charger several cars use, the active car's (charger_unit/)."""
 
     _followed: str | None = None  # the entry id of the car whose updates are followed, besides the own
     _unfollow = None
@@ -271,7 +271,7 @@ class CJPUnrecordedSensor(CJPSensor):
 
 
 class CJPLinkSensor(SensorEntity):
-    """Names of what an entry is connected to (charger_unit.py): car - charger - grid connection."""
+    """Names of what an entry is connected to (charger_unit/): car - charger - grid connection."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -330,7 +330,7 @@ class CJPChargerCarsSensor(CJPLinkSensor):
 
 
 class CJPChargerActionSensor(SensorEntity):
-    """What the automation of one physical charger reads: the decision of the car on it, else a stop (charger_unit.py)."""
+    """What the automation of one physical charger reads: the decision of the car on it, else a stop (charger_unit/)."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False

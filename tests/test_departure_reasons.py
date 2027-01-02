@@ -14,7 +14,7 @@ from custom_components.cable_juice_planner.engine.analysis import departures as 
 from custom_components.cable_juice_planner.management.dashboard_build import template_text
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 
 KW = 11.04  # 16 A on 3 phases
 LEVEL = "sensor.ev_battery_level"

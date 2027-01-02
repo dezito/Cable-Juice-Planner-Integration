@@ -171,7 +171,7 @@ class CJPCarChargerSelect(SelectEntity):
 
 
 class CJPActiveCarSelect(SelectEntity):
-    """The car plugged in on a charger (charger_unit.py). A charger with one car always has that car."""
+    """The car plugged in on a charger (charger_unit/). A charger with one car always has that car."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False

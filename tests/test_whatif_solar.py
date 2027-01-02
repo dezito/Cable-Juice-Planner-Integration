@@ -11,7 +11,7 @@ import pytest
 from custom_components.cable_juice_planner.engine.whatif.solar import evaluate_session, sell_value, summarize
 
 from .test_economy import _engine, _ts
-from .test_engine import DAY
+from .engine_helpers import DAY
 
 H = 3600.0
 T0 = 1_700_000_000 - 1_700_000_000 % 3600  # an exact UTC hour

@@ -12,7 +12,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.control import readiness
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 
 NOT_READY = TEXTS["ui.notify_departure.title_not_ready"]
 PLUG_IN = TEXTS["ui.notify_departure.title_plug_in"]

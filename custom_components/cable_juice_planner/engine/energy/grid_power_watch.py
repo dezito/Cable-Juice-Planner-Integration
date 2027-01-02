@@ -1,4 +1,4 @@
-"""Do the phase sensors show all the power the house takes from the grid? (the repair site_phases_below_grid_power, site.py)
+"""Do the phase sensors show all the power the house takes from the grid? (the repair site_phases_below_grid_power, site/)
 
 Pure. The current of a phase times its voltage is never below the real power on it, and the phases together never below the
 total (import and export on different phases only make the total smaller). So phase sensors that show clearly less than the sensor
@@ -11,7 +11,7 @@ Nor does export: phase sensors that only show import are right to show 0 then.
 The sensors report at different times, so means of BLOCK_SAMPLES are compared, and only blocks with enough power."""
 from __future__ import annotations
 
-BLOCK_SAMPLES = 20  # 10 minutes of samples every 30 s (STALE_CHECK_SECONDS, site.py)
+BLOCK_SAMPLES = 20  # 10 minutes of samples every 30 s (STALE_CHECK_SECONDS, site/)
 BLOCKS = 3  # blocks in a row that must say the same
 MIN_WATT = 1000.0  # a block with less import than this is not judged
 SHARE = 1.2  # the total may be this much above the phases (the real voltage, the tolerance of two meters) ...

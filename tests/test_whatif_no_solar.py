@@ -17,9 +17,9 @@ from custom_components.cable_juice_planner.engine.whatif.replay import CjpSettin
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 
 from .conftest import OBJECT_PREFIX
-from .test_dashboard import OPTIONS, _cards, _own
+from .dashboard_helpers import _cards, _own
 from .test_economy import _engine, _ts
-from .test_engine import DAY
+from .engine_helpers import DAY, OPTIONS
 from .test_whatif_dashboard import assert_decimals
 from .test_whatif_coordinator import _seed as _seed_coordinator
 from .test_whatif_engine import _seed as _seed_connections

@@ -25,7 +25,7 @@ from custom_components.cable_juice_planner.prices.factory import PROVIDER_CLASSE
 from custom_components.cable_juice_planner.prices.verification import day_check, forecast_days, local_slots, overall
 
 from .conftest import providers_input
-from .test_charger_test import _own
+from .dashboard_helpers import _own
 from .test_price_country import _to_price_provider
 
 COPENHAGEN = zoneinfo.ZoneInfo("Europe/Copenhagen")

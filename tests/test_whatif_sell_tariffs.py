@@ -17,7 +17,7 @@ from custom_components.cable_juice_planner.prices import create_price_provider
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
 from .test_economy import _ts
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 from .test_whatif_solar import _data, _solar_engine
 
 TODAY = datetime.date(2026, 10, 30)

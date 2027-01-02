@@ -52,7 +52,7 @@ STATE_INPUTS = {"charging_states": CHARGER_CHARGING_STATUS[0], "completed_states
 
 def automations_using_blueprint(path: str, *action_sensors: str) -> list[dict]:
     """The inputs of the automations in the file at path that use a CJP blueprint for one of action_sensors (a car's own
-    sensor, and its charger's: charger_unit.py). The charger's steps are in the automation of the charger's sensor, the car's in
+    sensor, and its charger's: charger_unit/). The charger's steps are in the automation of the charger's sensor, the car's in
     that of the car's.
 
     Blocking file I/O. [] when the file is missing or unreadable or holds no such automation."""

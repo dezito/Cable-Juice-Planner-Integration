@@ -1,6 +1,6 @@
 """Diagnostics (Settings → Devices & services → Cable Juice Planner → ⋮ → Download diagnostics).
 
-For a car: the same anonymised data as the debug export (management/debug_export.py),
+For a car: the same anonymised data as the debug export (management/debug_export/),
 without the databases: they can be large, and the debug export has them. For the load
 balancing site: its settings and the cars in priority order, anonymised the same way.
 """

@@ -11,7 +11,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine.control import notices
 
 from .test_departure_readiness import VIRTUAL, Car, _at, _plan_day, _rows, _snap, _workday
-from .test_engine import DAY, PLUGGED_IN, TEXTS, TZ
+from .engine_helpers import DAY, PLUGGED_IN, TEXTS, TZ
 
 OFFLINE = TEXTS["ui.notify_more.title_charger_offline"]
 CHEAP = TEXTS["ui.notify_more.title_cheap_power"]

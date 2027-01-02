@@ -16,7 +16,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.history.this_charge import BREAKS_KEPT, newest_charge, split_at
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 METER = "sensor.charger_kwh"
 STATUS = "sensor.charger_status"

@@ -218,7 +218,7 @@ def language_json(lang: str) -> dict:
 def derived_texts(data: dict, flat: dict[str, str]) -> dict[str, str]:
     """Dashboard texts the builder writes itself: the name of the CJP column of What-if Scenario A by charging method."""
     methods = data.get("ui", {}).get("cheap_grid_charge_hours", {}).get("departure_plan", {}).get("method")
-    source = COMP / "management" / "dashboard_build.py"
+    source = COMP / "management" / "dashboard_build" / "render.py"
     found = re.search(r"WHAT_IF_OWN_METHODS = \(([^)]*)\)", source.read_text(encoding="utf-8")) if source.is_file() else None
     if not (methods and found and "what_if_col_cjp" in flat):
         return {}

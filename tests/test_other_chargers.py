@@ -19,7 +19,7 @@ from custom_components.cable_juice_planner.utils.chargers import lower_priority_
 from custom_components.cable_juice_planner.utils.helpers import unique_entity_ids
 
 from .conftest import CHARGER_POWER, MOCK_OPTIONS, async_unload_and_join, form_defaults, make_entry, make_site_entry, set_source_states
-from .test_engine import OPTIONS, TEXTS
+from .engine_helpers import OPTIONS, TEXTS
 
 OWN = "own-entry-id"
 

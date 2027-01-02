@@ -322,7 +322,7 @@ class CJPEngine(Planner, Control, ChargingHistory, Distance, Workplan, Loss, Eco
             # the change of the kWh meter is committed before the job reads the meter (its first use may be a virtual level or a
             # virtual charge measurement); not before the runtime record is loaded (startup), which would replace it
             if self.charger_meter_loaded:
-                # a failure here books nothing (charger_meter.py), and the plan and the load balancing still run
+                # a failure here books nothing (charger_meter/), and the plan and the load balancing still run
                 self.run_step(METER_STEP, self.sync_charger_meter_source)
                 self.run_step("comparing the charger with the car on it", self.sync_charger_presence)
                 self.run_step("booking the sessions that wait for a price or a power", self.retry_unbooked_sessions)  # (no plan waits for it)

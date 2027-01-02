@@ -13,7 +13,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import EXPENSIVE_HOURS, OPTIONS, PLUGGED_IN, TEXTS, TZ, charge_hours, snapshot
+from .engine_helpers import EXPENSIVE_HOURS, OPTIONS, PLUGGED_IN, TEXTS, TZ, charge_hours, snapshot
 
 KEY = "power_consumption_without_all_exclusion"
 AUTUMN = datetime.date(2026, 10, 25)  # the clock goes back at 03:00 (02:00-02:59 happens twice)

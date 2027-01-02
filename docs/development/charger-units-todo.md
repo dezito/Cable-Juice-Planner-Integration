@@ -411,7 +411,7 @@ The 2.0 line stays on its own branch; `develop` keeps taking fixes for 1.x.
   (`flow/entry.py` `MINOR_VERSION`, the guard `entry.minor_version < 9` in `__init__.py`).
   The order in `async_migrate_entry` is history (8), then chargers (9). Release 1.3.2 already
   contains the history step, so an entry from the released 1.x is at 2.8 and only runs the
-  charger step; entries older than that run both (`tests/test_init.py`, parametrised over
+  charger step; entries older than that run both (`tests/test_migration.py`, parametrised over
   2.2, 2.7 and 2.8). A dev entry that this branch had migrated to 8 before the merge is migrated
   again: the car is marked again, gets a new backup and a new notice, and `async_link_car` may
   create a charger if none matches its sensors (a charger the user removed can come back once).

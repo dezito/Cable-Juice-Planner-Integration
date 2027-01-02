@@ -12,7 +12,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
 from custom_components.cable_juice_planner.utils.formatting import emoji_parse
-from .test_engine import OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import OPTIONS, PLUGGED_IN, TEXTS, snapshot
 from .test_unbooked_charging import LAST_END_METER, LAST_KEY, METER, POWER, _at, _engine, _entry, _rows
 
 NEW_METER = "sensor.new_charger_kwh"

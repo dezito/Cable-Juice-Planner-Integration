@@ -12,7 +12,8 @@ from homeassistant.helpers.template import Template
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 
-from .test_dashboard import OPTIONS, _cards, _own
+from .dashboard_helpers import _cards, _own
+from .engine_helpers import OPTIONS
 
 FIT = {"per_degree": 0.05, "at_minus_10": 4.0, "at_0": 5.0, "at_10": 6.25, "at_20": 8.0, "cold_cost": 0.6}
 

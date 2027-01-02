@@ -13,7 +13,7 @@ from custom_components.cable_juice_planner.engine.planner.hour_rules import QUIE
 
 from .test_departure_readiness import NOT_READY, Car, _at, _workday
 from .test_departure_totals import TRIP, WORK
-from .test_engine import DAY, MAX_WATT, OPTIONS, PLUGGED_IN, TEXTS, TZ, _charger_amps, charge_hours, run, snapshot
+from .engine_helpers import DAY, MAX_WATT, OPTIONS, PLUGGED_IN, TEXTS, TZ, _charger_amps, charge_hours, run, snapshot
 
 TIME = datetime.time
 

@@ -1,11 +1,11 @@
-"""A charger several cars use: what it measures while a car is away from it is never that car's (engine/charger_meter.py)."""
+"""A charger several cars use: what it measures while a car is away from it is never that car's (engine/charger_meter/)."""
 from __future__ import annotations
 
 import datetime
 
 import pytest
 
-from .test_engine import PLUGGED_IN, snapshot
+from .engine_helpers import PLUGGED_IN, snapshot
 from .test_unbooked_charging import LAST_END_METER, METER, NOW, POWER, TZ, _engine, _entry, _new_entries, _rows
 
 LATER = NOW + datetime.timedelta(hours=1)

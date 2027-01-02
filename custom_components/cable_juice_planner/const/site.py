@@ -81,7 +81,7 @@ SITE_STATUSES = ("active", "no_sensors", "no_measurement", "overloaded", "island
 SIGNAL_SITE_UPDATE = "cable_juice_planner_site_update"
 
 # --------------------------------------------------------------------------- #
-# Charger entries (charger_unit.py)
+# Charger entries (charger_unit/)
 # --------------------------------------------------------------------------- #
 CONF_CHARGER_UNIT = "charger_unit"  # entry data: this entry is a charger
 CONF_CHARGER_NUMBER = "number"

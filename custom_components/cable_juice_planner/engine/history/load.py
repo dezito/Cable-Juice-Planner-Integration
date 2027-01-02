@@ -44,7 +44,7 @@ class HistoryLoad:
             last_key, last_value = sorted(self.charging_history_db.items(), key=lambda item: item[0], reverse=True)[0]
             if hours_between(now, last_key) == 0 and now.hour == last_key.hour:
                 try:
-                    # not after the car left a shared charger (charger_meter.py): the meter now holds another car's kWh
+                    # not after the car left a shared charger (charger_meter/): the meter now holds another car's kWh
                     if "charging_session" in last_value and not last_value.get("left_charger") and not self.charger_elsewhere():
                         self.current_charging_session = last_value["charging_session"]
                         self.charging_history_db[last_key]["ended"] = ">"
@@ -54,7 +54,7 @@ class HistoryLoad:
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.error("Cant add last charging session to CURRENT_CHARGING_SESSION: %s (%s)", err, last_value)
 
-        # a changed kWh meter (charger_meter.py): after the open session is restored and before any of it is combined, so no
+        # a changed kWh meter (charger_meter/): after the open session is restored and before any of it is combined, so no
         # old meter value is subtracted from the new one
         self.run_step(METER_STEP, self.sync_charger_meter_source)
 

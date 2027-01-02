@@ -106,7 +106,7 @@ class CoordinatorLifecycle:
         return watcher.watched_entities
 
     async def _async_start_health_checks(self, watched: frozenset[str]) -> None:
-        """Repairs for what this car needs and for what went wrong with it (management/health_checks.py)."""
+        """Repairs for what this car needs and for what went wrong with it (management/health_checks/)."""
         charger = self.config["charger"]["entity_ids"]
         ev = self.config["ev_car"]["entity_ids"]
         home = self.config["home"]["entity_ids"]
@@ -390,7 +390,7 @@ class CoordinatorLifecycle:
             self._price_dirty = True
             self._price_at_startup = True
             self._price_step()
-            # its charger may be waiting for this car (charger_unit.py)
+            # its charger may be waiting for this car (charger_unit/)
             async_dispatcher_send(self.hass, SIGNAL_CHARGER_LINKS)
             # the first time the whole history, then every hour the last day
             backfill = not self.engine.charging_loss_backfilled() or not self.engine.soc_power_statistics_read()

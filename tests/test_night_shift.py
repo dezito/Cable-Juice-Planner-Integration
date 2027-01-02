@@ -10,7 +10,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
 from .test_departure_readiness import VIRTUAL
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, _forecast, charge_hours, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, _forecast, charge_hours, snapshot
 
 FRIDAY = DAY + datetime.timedelta(days=1)  # DAY is a Thursday
 AWAY = {"status": "disconnected", "port": "off"}

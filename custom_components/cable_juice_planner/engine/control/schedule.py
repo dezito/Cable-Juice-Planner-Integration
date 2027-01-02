@@ -456,7 +456,7 @@ class ControlSchedule:
         return None
 
     def _note_charger_problem(self, kind: str) -> None:
-        """Note a charger that did not follow the plan (JobResult.charger_problems, the repair of management/health_checks.py).
+        """Note a charger that did not follow the plan (JobResult.charger_problems, the repair of management/health_checks/).
 
         Not while the test of the charger automation holds the charger, nor in the hour after it released it: the charger may
         still charge from the test then. Only in a job: the coordinator publishes the note."""

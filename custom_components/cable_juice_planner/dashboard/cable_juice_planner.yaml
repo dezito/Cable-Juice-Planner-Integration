@@ -1,5 +1,5 @@
 # The Cable Juice Planner dashboard, written for the prefix cjp and the author's car,
-# charger, price and solar entities; management/dashboard_build.py rewrites it per instance and removes
+# charger, price and solar entities; management/dashboard_build/ rewrites it per instance and removes
 # the cards of entities that do not exist (no car, no solar, ...).
 # @@key@@ = dashboard.key of texts/<language>.json. Built by a script, edit with care.
 views:

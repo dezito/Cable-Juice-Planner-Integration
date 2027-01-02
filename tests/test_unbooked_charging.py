@@ -10,7 +10,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 
 METER = "sensor.charger_kwh"
 LAST_KEY = datetime.datetime.combine(DAY, datetime.time(2, 0))

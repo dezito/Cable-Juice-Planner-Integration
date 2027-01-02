@@ -9,7 +9,7 @@ no measurement (with the repair site.ISSUE_PHASE_UNITS) and takes a charger powe
 The factors are the ones power_convert uses (engine/history/history.py _CONVERSION_FACTORS, kept the same by
 tests/test_power_units.py; this module doesn't import the engine, which imports it): a unit with an h (Wh, kWh, MWh) is read
 as the unit without it, like power_convert and BattMind. A sensor without a unit is read as W. Any other unit is not a power:
-the helpers return None, so a reader drops the value instead of guessing its size (the repair of management/health_checks.py
+the helpers return None, so a reader drops the value instead of guessing its size (the repair of management/health_checks/
 names such a sensor). The blueprint (blueprints/charger_control.yaml) has the same factors in Jinja, kept the same by
 tests/test_blueprint_power_units.py; unlike these helpers it still reads an unknown unit as W, as it always did.
 

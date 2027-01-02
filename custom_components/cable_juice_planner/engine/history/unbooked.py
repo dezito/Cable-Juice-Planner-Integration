@@ -17,7 +17,7 @@ own entry, at the time and the price of the hours it was charged in.
 - Energy the power does not explain and a meter that went back are left as they were: carried into the next session. What
   a charger test charged is left out for good: it is no entry (the test says so in its result), so it is missing from the
   history, as it always was.
-- After a change of the charger's kWh meter setting (another entity, ``charger_meter.py``) the energy counts from the new
+- After a change of the charger's kWh meter setting (another entity, ``charger_meter/``) the energy counts from the new
   meter's reading at the change, in either direction; nothing of the old meter is subtracted, and the entry is keyed no earlier
   than the change.
 
@@ -76,7 +76,7 @@ class HistoryUnbooked:
             if self.charger_elsewhere():
                 return False  # a shared charger: what the meter counts now is another car's
             if self._meter_change_failed:
-                return False  # the comparison failed in this job (charger_meter.py): the next job tries it again
+                return False  # the comparison failed in this job (charger_meter/): the next job tries it again
             self.sync_charger_meter_source()
             return self._book_unbooked_charging(force, at_session_start)
         except Exception as err:  # noqa: BLE001

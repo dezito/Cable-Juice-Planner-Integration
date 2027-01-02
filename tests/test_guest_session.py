@@ -6,7 +6,7 @@ import datetime
 from custom_components.cable_juice_planner.engine import CJPEngine
 
 from .test_charger_meter_change import NEW_METER, _changed_engine
-from .test_engine import PLUGGED_IN, snapshot
+from .engine_helpers import PLUGGED_IN, snapshot
 from .test_unbooked_charging import _at
 
 DATA = {"Price": 3.0, "Cost": 0.0, "kWh": 0.0, "battery_level": 0.0, "manual": True, "solar": False}

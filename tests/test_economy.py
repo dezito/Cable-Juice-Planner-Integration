@@ -9,7 +9,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.economy import average_price, fill_cheapest
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 KW = 3 * 16 * 230 / 1000  # 11.04 kW, the test charger
 

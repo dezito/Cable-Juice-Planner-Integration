@@ -1,7 +1,7 @@
 """The recorder part of the value checks (value_checks.async_recorded_numbers) against a real in-memory recorder.
 
 The conftest's autouse fixture starts hass before a recorder can be set up, so this module overrides it and the recorder comes
-first. The other tests of the suite fake the recorder (test_value_checks.py, test_health_checks.py).
+first. The other tests of the suite fake the recorder (test_value_checks.py, test_health_units.py).
 """
 from __future__ import annotations
 

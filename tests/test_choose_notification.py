@@ -293,7 +293,7 @@ async def test_a_suspected_guest_is_the_first_button(hass: HomeAssistant) -> Non
     charger, cars = await _setup(hass)
     unit = charger.runtime_data
     unit._guest_suspected = True
-    with patch("custom_components.cable_juice_planner.charger_unit.guest_car_id", return_value=cars[0].entry_id):
+    with patch("custom_components.cable_juice_planner.charger_unit.questions.guest_car_id", return_value=cars[0].entry_id):
         actions = unit._question_actions(unit._coordinator(), "1234")
     assert actions[0]["action"].endswith("_guest") and len(actions) == 3
     await _unload(hass, cars)

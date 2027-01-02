@@ -11,8 +11,8 @@ from homeassistant.helpers.template import Template
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 
-from .test_dashboard import _cards, _own
-from .test_engine import OPTIONS
+from .dashboard_helpers import _cards, _own
+from .engine_helpers import OPTIONS
 
 PRICED = {"month": "2026-09", "kwh": 10.0, "kwh_without_price": 0.0, "cost": 20.0, "unit_price": 2.0, "price_per_km": None}
 PARTLY = {"month": "2026-10", "kwh": 15.0, "kwh_without_price": 5.0, "cost": 20.0, "unit_price": 2.0, "price_per_km": None}

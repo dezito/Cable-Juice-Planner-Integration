@@ -13,7 +13,8 @@ With several providers the first one (``PRICE_PROVIDER_PRIORITY``: Strømligning
 Energi Data Service) with a price for a timestamp wins; real prices always win over
 forecasts.
 """
-from .base import BasePriceProvider, CombinedPriceProvider
+from .base import BasePriceProvider
+from .combined import CombinedPriceProvider
 from .currency import detect_price_scale, price_currency_errors, price_sensor_errors
 from .energidataservice import EnergiDataServicePriceProvider
 from .energypriceforecast import EnergyPriceForecastPriceProvider

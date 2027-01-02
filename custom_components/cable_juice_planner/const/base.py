@@ -64,7 +64,7 @@ LEGACY_DB_FILES = {
     "km_kwh_efficiency": "{prefix}_km_kwh_efficiency_db.yaml",
 }
 # "runtime" holds state the PyScript version kept in sensor attributes (last odometer, ...)
-# "charging_loss": the measured charging loss per power (engine/loss.py)
+# "charging_loss": the measured charging loss per power (engine/loss/)
 # "economy": the connection windows and their prices compared (engine/economy.py)
 # "analysis": drives, departures and planned days (engine/analysis)
 DB_NAMES = (*LEGACY_DB_FILES, "runtime", "charging_loss", "economy", "analysis")
@@ -260,7 +260,7 @@ CHARGER_COMPLETED_STATUS = StateSet(
 # Preparing is a car that has not started (2.0.1 shows it while charging too), SuspendedEV / SuspendedEVSE a pause by the car or the
 # station, Finishing a session that ended with the cable still in. Plugged in (a plug-in and an unplug are seen), but never full or
 # done: no learning, no "done" repair, and no restart (the charger would be restarted for a car that may simply be full). In load
-# balancing the charger's measured power decides (site.py). Matching is case-insensitive, as for every set here.
+# balancing the charger's measured power decides (site/). Matching is case-insensitive, as for every set here.
 CHARGER_PLUGGED_UNKNOWN_STATUS = StateSet(
     "connected_finished",  # Zaptec
     "wait_for_car",  # go-e (MQTT car state)

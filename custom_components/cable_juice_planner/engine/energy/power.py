@@ -411,7 +411,7 @@ class EnergyPower:
 
     def note_charger_meter(self) -> None:
         """The verdict whether the house consumption sensor includes the charger (JobResult.charger_meter, the repair
-        charger_outside_house_meter of management/health_checks.py). Only in a job, only with a house sensor and a charger power
+        charger_outside_house_meter of management/health_checks/). Only in a job, only with a house sensor and a charger power
         sensor, and only while the option says the charger is in the house consumption (otherwise there is nothing to tell)."""
         if self._out is None or not self.config["home"].get("charger_in_house_meter", True):
             return

@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import PLUGGED_IN, snapshot
+from .engine_helpers import PLUGGED_IN, snapshot
 from .test_unbooked_charging import LAST_END_METER, _at, _engine, _entry
 
 

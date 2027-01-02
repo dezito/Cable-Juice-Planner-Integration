@@ -1,5 +1,5 @@
 """Power sensors in any unit (mW, W, kW, MW, GW, their h-variants; no unit = W) read by the charging loss and the What-if
-readers of coordinator/refresh.py. The statistics are asked for STATISTICS_POWER_UNITS (W, or kWh for an energy statistic) and
+readers of coordinator/refresh*.py. The statistics are asked for STATISTICS_POWER_UNITS (W, or kWh for an energy statistic) and
 converted by the unit they were recorded in; raw states by the unit they have now. A unit that is not a power gives no value."""
 from __future__ import annotations
 
@@ -521,9 +521,9 @@ def test_the_nightly_economy_update_is_a_callback() -> None:
     """It is given to async_track_time_change: without @callback Home Assistant runs it in a worker thread."""
     from homeassistant.core import is_callback  # noqa: PLC0415
 
-    from custom_components.cable_juice_planner.coordinator.refresh import CoordinatorRefresh  # noqa: PLC0415
+    from custom_components.cable_juice_planner.coordinator.refresh_economy import CoordinatorRefreshEconomy  # noqa: PLC0415
 
-    assert is_callback(CoordinatorRefresh._economy_daily)
+    assert is_callback(CoordinatorRefreshEconomy._economy_daily)
 
 
 async def test_the_what_if_statistics_of_a_kwh_and_a_kw_charger_are_read_in_watts_on_the_real_recorder(

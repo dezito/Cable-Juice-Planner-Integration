@@ -20,9 +20,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .conftest import CHARGER_STATUS, async_advance
-from .test_engine import ALL_FREE, DAY, OPTIONS, PLUGGED_IN, TEXTS, _charger_amps, _circuit_amps, snapshot
-from .test_site import CHARGER_B_STATUS, SETTLED, _amps, _settle, _setup_two_cars, _unload, register_charger
+from .conftest import CHARGER_STATUS, async_advance, register_charger
+from .engine_helpers import ALL_FREE, DAY, OPTIONS, PLUGGED_IN, TEXTS, _charger_amps, _circuit_amps, snapshot
+from .site_helpers import CHARGER_B_STATUS, SETTLED, _amps, _settle, _setup_two_cars, _unload
 
 NOW = datetime.datetime.combine(DAY, datetime.time(11, 0))
 MAX = [16, 16, 16]
@@ -635,7 +635,7 @@ async def test_two_cars_stay_within_the_fuse_when_one_of_them_fails(hass: HomeAs
     await _unload(hass, car_a, car_b, site)
 
 
-# --- what the load balancing counts and what is published (coordinator.py _async_publish, site.py update_from_result) ----------
+# --- what the load balancing counts and what is published (coordinator.py _async_publish, site/ update_from_result) ----------
 
 def _give(monkeypatch: pytest.MonkeyPatch, coordinator, amps: int) -> None:
     """A job "give" of the car that publishes amps per phase, a notification and a database."""

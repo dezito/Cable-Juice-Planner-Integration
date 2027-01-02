@@ -13,8 +13,8 @@ import yaml
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import TEMPLATE_DIR, render_dashboard, template_text
 
-from .test_dashboard import _own
-from .test_engine import OPTIONS
+from .dashboard_helpers import _own
+from .engine_helpers import OPTIONS
 
 TEXTS = TEMPLATE_DIR.parent / "texts"
 KEYS = ("axis_price",)

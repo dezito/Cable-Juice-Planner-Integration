@@ -1,4 +1,4 @@
-"""The repair price_missing (management/health_checks.py, _check_price_hour): no price for the current hour from any provider for
+"""The repair price_missing (management/health_checks/, _check_price_hour): no price for the current hour from any provider for
 PRICE_MISSING_HOURS hours or more. One repair per outage, removed when the hour has a price again, kept while it is not judged,
 and not raised by a restart (the grace starts again, a repair that is there stays)."""
 from __future__ import annotations
@@ -8,10 +8,10 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.cable_juice_planner.management import health_checks
+from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.management.health_checks import ISSUE_PRICE_MISSING, PRICE_MISSING_HOURS
 
-from .test_health_checks import (  # noqa: F401 - the fixtures of the health check tests
+from .health_helpers import (  # noqa: F401 - the fixtures of the health check tests
     automations,
     config_dir,
     entry,
@@ -31,7 +31,7 @@ def _create(hass: HomeAssistant, entry) -> None:
     from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
 
     ir.async_create_issue(
-        hass, health_checks.DOMAIN, f"{entry.entry_id}_{ISSUE_PRICE_MISSING}", config_entry_id=entry.entry_id, is_fixable=False,
+        hass, DOMAIN, f"{entry.entry_id}_{ISSUE_PRICE_MISSING}", config_entry_id=entry.entry_id, is_fixable=False,
         severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_PRICE_MISSING, translation_placeholders={"prefix": "car", "hours": "3"},
     )
 
@@ -125,7 +125,7 @@ def test_buy_price_missing_at_judges_the_interval_of_the_moment() -> None:
     an hour whose tariffs are lost is not judged (Energi Data Service's own case)."""
     import datetime  # noqa: PLC0415
 
-    from custom_components.cable_juice_planner.prices.base import CombinedPriceProvider  # noqa: PLC0415
+    from custom_components.cable_juice_planner.prices.combined import CombinedPriceProvider  # noqa: PLC0415
 
     provider = CombinedPriceProvider({"solar": {"production_price": -1}, "prices": {"entity_ids": {}}}, [])
     moment = datetime.datetime(2026, 6, 1, 12, 30)
@@ -166,7 +166,7 @@ async def test_after_a_restart_an_inactive_repair_comes_back_at_once(hass: HomeA
 
     _create(hass, entry)
     registry = ir.async_get(hass)
-    key = (health_checks.DOMAIN, f"{entry.entry_id}_{ISSUE_PRICE_MISSING}")
+    key = (DOMAIN, f"{entry.entry_id}_{ISSUE_PRICE_MISSING}")
     registry.issues[key] = dataclasses.replace(registry.issues[key], active=False)  # the state after a restart
     watcher = await start(hass, make(hass, entry, automations, watchers, price_hour_missing=lambda: True))
     found = issue(hass, entry, ISSUE_PRICE_MISSING)

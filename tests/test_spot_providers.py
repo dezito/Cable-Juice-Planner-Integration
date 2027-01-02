@@ -342,8 +342,8 @@ def test_the_dashboard_maps_only_the_buy_sensor_of_a_spot_chart_to_the_configure
     """Only the buy sensor is the chart's own (the restart card): the chart itself draws the plan's prices (test_published_providers.py)."""
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 
-    from .test_dashboard import _own
-    from .test_engine import OPTIONS
+    from .dashboard_helpers import _own
+    from .engine_helpers import OPTIONS
 
     ids = {"sensor.wattcast_fi_price_hour", "sensor.wattcast_fi_forecast"}
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status", "sensor.price", *ids}

@@ -15,7 +15,7 @@ from custom_components.cable_juice_planner.engine.workplan import (
     window_samples,
 )
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, run, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, run, snapshot
 
 COPENHAGEN = zoneinfo.ZoneInfo("Europe/Copenhagen")
 FRIDAYS = [DAY + datetime.timedelta(days=1) - datetime.timedelta(weeks=weeks) for weeks in range(1, 7)]  # before tomorrow's Friday
@@ -613,7 +613,7 @@ def _section(language: str = "en") -> list[dict]:
 
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard  # noqa: PLC0415
 
-    from .test_dashboard import _block, _own  # noqa: PLC0415
+    from .dashboard_helpers import _block, _own  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)
@@ -666,7 +666,7 @@ def test_the_switch_and_its_help_are_in_the_advanced_settings() -> None:
 
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard  # noqa: PLC0415
 
-    from .test_dashboard import _own  # noqa: PLC0415
+    from .dashboard_helpers import _own  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": "en"}), "tesla", "entry1", existing)

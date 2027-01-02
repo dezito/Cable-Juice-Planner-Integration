@@ -61,6 +61,8 @@ from .history_import import CoordinatorHistoryImport
 from .lifecycle import CoordinatorLifecycle
 from .problems import CoordinatorProblems
 from .refresh import CoordinatorRefresh
+from .refresh_economy import CoordinatorRefreshEconomy
+from .refresh_loss import CoordinatorRefreshLoss
 from .status_states import CoordinatorStatusStates
 from .charger_test import CoordinatorChargerTest
 from .what_if import CoordinatorWhatIf
@@ -77,7 +79,7 @@ def _whole_amps(value: Any) -> int:
     return int(amps) if amps is not None and math.isfinite(amps) else 0
 
 
-class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates, CoordinatorHistoryImport, CoordinatorProblems, CoordinatorWhRepair):
+class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorRefresh, CoordinatorRefreshEconomy, CoordinatorRefreshLoss, CoordinatorWhatIf, CoordinatorChargerTest, CoordinatorStatusStates, CoordinatorHistoryImport, CoordinatorProblems, CoordinatorWhRepair):
     """Owns the engine, the worker thread and all scheduling for one config entry."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -105,7 +107,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self._init_history_import()
         self._init_problems()
         self.ignore_next_update = False
-        # the repairs of the health checks (management/health_checks.py), set up in async_setup (lifecycle)
+        # the repairs of the health checks (management/health_checks/), set up in async_setup (lifecycle)
         self.health_watcher: HealthWatcher | None = None
 
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"{self.object_prefix}_worker")
@@ -138,7 +140,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
         self._log_handler: QueueHandler | None = None
         self.last_job: dict[str, Any] = {}
         self._save_failed: set[str] = set()  # the databases whose file could not be written: logged once
-        # last jobs and snapshots for the debug export (management/debug_export.py)
+        # last jobs and snapshots for the debug export (management/debug_export/)
         self.debug = DebugRecorder()
 
         # The ignored consumption: the sensors the user listed plus (unless switched off) the chargers of the cars with a
@@ -572,7 +574,7 @@ class CJPCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, C
     # ------------------------------------------------------------------ #
 
     # ------------------------------------------------------------------ #
-    # Charging loss per power (engine/loss.py)
+    # Charging loss per power (engine/loss/)
     # ------------------------------------------------------------------ #
 
     # ------------------------------------------------------------------ #

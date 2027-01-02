@@ -17,7 +17,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.coordinator.charger_test import CoordinatorChargerTest
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 CHARGER = "sensor.charger_power"
 MINUTE = datetime.timedelta(minutes=1)

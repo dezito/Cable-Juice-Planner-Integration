@@ -222,13 +222,13 @@ Read the relevant documentation before changing behavior. In particular:
   supported language (`da`, `de`, `en`, `en-GB`, `pl`, `uk`, `nl`, `sv`, `nb`, `fr`, `fi`, `es`, and `it`)
   consistently. Check that keys and placeholders match across languages; do
   not update only Danish or English.
-- Read the dashboard template only through `template_text()` (`management/dashboard_build.py`). There is one price
+- Read the dashboard template only through `template_text()` (`management/dashboard_build/template.py`). There is one price
   chart for every price integration, `dashboard/price_chart.yaml`, included by a `# @include` line: never a copy per
   integration. At render time its template entity `sensor.price_chart_provider` becomes the buy sensor of the first
   configured provider in priority order, and `@@price_provider@@` that provider's `display_name`
   (`prices/dashboard.py`). A new price integration needs a provider class with a `display_name` and no chart file. Keep
   `expand_includes()` in sync with BattMind.
-- Analysis headings that need the car integration are listed in `EV_SECTIONS` (`management/dashboard_build.py`) and are
+- Analysis headings that need the car integration are listed in `EV_SECTIONS` (`management/dashboard_build/render.py`) and are
   dropped by configuration, not by missing entities. A section can hold several headings, so only the heading and its
   cards up to the next heading are dropped (`_drop_block()`), never the whole section (a section left without cards goes
   too); the What-if scenarios in `EV_WHAT_IF_SECTIONS` drop whole sections (`_drop_sections()`). The analysis and settings
@@ -236,6 +236,14 @@ Read the relevant documentation before changing behavior. In particular:
   `_drop_empty_groups()` removes a group heading with no section left below it (the history rule applies to the analysis
   only), and `dense_section_placement` stays off in both views so no section moves above its heading. In the settings view
   each section holds one topic.
+- File layout (user decision): split a Python file of more than about 500 lines when it has a natural boundary; leave it
+  whole when it holds one subject. A split `x.py` becomes the package `x/` whose `__init__.py` re-exports the names used
+  elsewhere, so the import path stays; in a package of mixins (`coordinator/`, `engine/control/`, `flow/`) it gets a module
+  beside it. Use the same file names as BattMind and Degree Dealer for the same responsibility. `config_flow.py` stays a
+  real file (hassfest requires it). Patch a name in a test in the module that looks it up, never on the package: a patch on
+  a re-export does nothing.
+- When a change takes a Python file (tests included) past about 500 lines, suggest a split to the user: name the new files and
+  what goes in each. Do not split it before the user agrees. If it holds one subject and should stay whole, say that instead.
 - Do not edit generated/cache files such as `__pycache__`, `.pytest_cache`, or
   `.ruff_cache`.
 
@@ -344,7 +352,7 @@ private agent memory). Update or remove a note when it stops being true.
   shared with Scenario B.
   The compared columns carry the names of the charging methods Smart and Always
   charge, and the CJP column is named after the charging method chosen now (user
-  decision; `WHAT_IF_OWN_METHODS` in `management/dashboard_build.py`: the plain
+  decision; `WHAT_IF_OWN_METHODS` in `management/dashboard_build/render.py` (`tools/gen_presets.py` reads it there by path): the plain
   name for Foresighted AI and Optimal weekly charging, "CJP (<method>)" for
   Smart, Always charge and Do not charge, "CJP" when the method is unknown). It
   always shows what CJP booked, also under methods chosen earlier. Smart there is
@@ -798,7 +806,7 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   price is then too high by that tariff, twice for net and system tariff: select all five). A selected one that
   gives no number (gone, unavailable, unknown, text), a distribution sensor whose `prices` attribute has no valid
   rows, or a time before its first row on the latest known day is an unknown tariff: NaN (`_get_distribution_price()`
-  in `prices/stromligning.py`, `snapshot()` in `prices/base.py`), which drops the sell price instead of making it
+  in `prices/stromligning.py`, `snapshot()` in `prices/combined.py`), which drops the sell price instead of making it
   too high (user decision, same as in BattMind). While a selected tariff is unknown at a read, the prices are read
   again at the next cron runs, at most 3 times an hour (`_read_prices_again_when_a_tariff_is_unknown()` in
   `coordinator/events.py`), before the full read at minute 2.
@@ -919,7 +927,7 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   sensor that is not from a source's integration preselects nothing (step `solar_forecast_source_unknown` names it): a guess
   would relabel it. `solar_source` names where the rows were read from. Each
   choice has its own solar page (step ids `solar`, `solar_solcast`, `solar_solcast_ready`, `solar_forecast_solar`, `solar_helios`,
-  `SOLAR_PAGES` in `flow/pages.py`) that holds only its own texts. The Solcast page says that all needed sensors are ready only
+  `SOLAR_PAGES` in `flow/pages_solar.py`) that holds only its own texts. The Solcast page says that all needed sensors are ready only
   on `solar_solcast_ready`, when `solcast_flow_problems()` finds none; no Solcast sensor at all is a problem. A
   submitted sensor whose list of problems differs from the one shown brings the page back once (it informs, it never
   blocks). CJP always judges all seven days. The two
@@ -960,7 +968,7 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 
 ### Load balancing (site)
 
-- A site config entry (`data site=True`, `site.py` `CJPSite` in
+- A site config entry (`data site=True`, `site/site.py` `CJPSite` in
   `hass.data[DOMAIN]["site"]`); engine side in `engine/site.py`
   (`site_clamp` in the phase-limit step, hour kWh capacity hooks in the planner).
 - User choices: fixed budget or fuse minus phase meters; fixed priority, an
@@ -1146,7 +1154,7 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
   meter. `combine.py` rebuilds the database on every booking, so a caller that holds `charging_history_db` must read it
   again after one.
 - The charger kWh meter the history counts from is recorded in the runtime state (`charger_meter`,
-  `engine/charger_meter.py`). Another configured entity is a changed meter: counting starts again from its first
+  `engine/charger_meter/`). Another configured entity is a changed meter: counting starts again from its first
   reading, nothing is booked until then and no value of the old meter is subtracted (user decision). A rename with the
   same registry id is no change (user decision). A missing or malformed record only records the configured meter. Code
   that reads an earlier meter value uses `charger_meter_chain()` and `charger_meter_pending()`. A jump on the same entity
@@ -1247,7 +1255,7 @@ tariff (`transmissions_nettarif`) + system tariff (`systemtarif`)**. Formula:
 
 ### AI tools (Home Assistant LLM API)
 
-`llm_tools.py` (read-only), `llm_control.py` (changes), `llm_state.py` and `engine/planner/lookup.py`; what the user is told is in `docs/ai-lookup.md`.
+`llm_tools/` (read-only), `llm_control/` (changes), `llm_state.py` and `engine/planner/lookup.py`; what the user is told is in `docs/ai-lookup.md`.
 
 - Two APIs: `cable_juice_planner` is read-only and must never get a write path; `cable_juice_planner_control` may make a few listed changes.
 - Register both first in entry setup and keep them over unload, reload and failed setup. Remove them only with the last
@@ -1278,7 +1286,7 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
 - The export is offered in the dashboard's Settings view, not as an overview
   badge. Where it is written, why it adds `price_data`, and how to replay a
   file handed in by the user: `docs/development/debug-export.md`.
-- Keep `management/debug_export.py` in sync with the BattMind copy.
+- Keep `management/debug_export/` in sync with the BattMind copy.
 - Besides the coordinator data the export holds `blueprints` (the bundled
   blueprint's automations from `automations.yaml`, read only, with inputs and
   automation state; the installed blueprint files with their content only
@@ -1421,7 +1429,7 @@ stay easy (`find_legacy_sources`, `load_legacy_config` in
 
 ### Health checks (repairs)
 
-- `management/health_checks.py` (`HealthWatcher`) raises the repairs
+- `management/health_checks/` (`HealthWatcher` in `watcher.py`) raises the repairs
   `entities_missing`, `entity_units`, `blueprint_automation_lost`,
   `charger_status_unknown`, `charger_not_following`, `consumption_frozen`, `circuit_zero_on_stop` (information
   only: raised while `close_circuit_on_stop` is on, since CJP cannot see a charger added to the circuit later and
@@ -1588,7 +1596,7 @@ fixed number of `sleep(0)` yields. When calling the test venv's Python
 directly, put `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript
 import with `../ha-dev/dev.ps1 import-legacy` before adding the integration.
 
-Switches whose default was changed to on and that every car has (`DEFAULT_ON_SWITCHES` in `tests/test_engine.py`:
+Switches whose default was changed to on and that every car has (`DEFAULT_ON_SWITCHES` in `tests/engine_helpers.py`:
 `learn_soc_charge_power`, `auto_forecast_type`) are pinned off by `snapshot()` under the settings of a test, so a test that
 does not set them keeps the plan it locks. The others need a car, solar or a Powerwall and are only in the settings when a
 test sets them. A test of one of them sets it; a test of the default behaviour asks for `features_off=False`. The reference

@@ -11,7 +11,7 @@ from custom_components.cable_juice_planner.const import CHARGING_TYPES
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.history.deviations import DEVIATION_KINDS, DEVIATION_MONTHS, deviation_kind
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 from .test_notices import NOVEMBER, MONTHLY, Car, _history, _job, _window
 
 METER = "sensor.charger_kwh"

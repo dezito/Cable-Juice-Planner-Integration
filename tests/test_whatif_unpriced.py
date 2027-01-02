@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import OPTIONS, TEXTS
+from .engine_helpers import OPTIONS, TEXTS
 
 START, END = 1000.0, 5000.0
 

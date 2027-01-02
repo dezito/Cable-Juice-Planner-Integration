@@ -13,7 +13,7 @@ from custom_components.cable_juice_planner.const import CHARGER_HELD_STATUS, CHA
 from custom_components.cable_juice_planner.engine import CJPEngine
 
 from .conftest import CHARGER_STATUS, async_unload_and_join
-from .test_engine import DAY, OPTIONS, TEXTS, _loss_engine, _loss_job, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, _loss_engine, _loss_job, snapshot
 from .test_is_charging import INTERVAL, _cron, _entry, _pass
 
 HELD = ["awaiting_smart_start", "Awaiting_Load_Balancing", "awaiting_scheduled_start", "Pending_Approval"]

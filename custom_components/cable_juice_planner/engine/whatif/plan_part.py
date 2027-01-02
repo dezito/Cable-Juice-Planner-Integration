@@ -2,7 +2,7 @@
 
 The solar energy is taken out completely: the period's connections are planned again, with CJP's current
 reserve and maximum level and the recorded driving, and all energy is bought from the grid at the hourly
-price (engine/whatif/replay.py, replay_plan). The recorded charging of the same period (with solar, valued
+price (engine/whatif/replay/, replay_plan). The recorded charging of the same period (with solar, valued
 the way CJP values it) is shown next to it as a reference. The "difference vs plan" is the recorded cost minus
 the recorded energy priced at the planned grid price per kWh (positive: the recorded charging cost more than the
 plan's price per kWh). It is NOT the value of the solar energy: it also holds the difference in charging times

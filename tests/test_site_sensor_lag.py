@@ -14,7 +14,7 @@ from custom_components.cable_juice_planner.site import HELD_CHECK_SECONDS, OVERL
 
 from .conftest import make_site_entry
 from .site_sensor_lag import AMPS, FUSE, PHASES, WATTS, Clock, House
-from .test_site import POWER_A, POWER_B, STATUS_A, STATUS_B, FakeCar, _live_a, _live_b, _powered, _wish
+from .site_helpers import POWER_A, POWER_B, STATUS_A, STATUS_B, FakeCar, _live_a, _live_b, _powered, _wish
 
 FULL = [16, 16, 16]
 

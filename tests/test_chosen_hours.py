@@ -24,7 +24,7 @@ from custom_components.cable_juice_planner.utils.formatting import load_texts
 from .conftest import OBJECT_PREFIX
 from .test_car_detection import _setup, _unload
 from .test_departure_readiness import NOT_READY, Car, _at, _snap, _workday
-from .test_engine import DAY, MAX_WATT, PLUGGED_IN, TEXTS, TZ, _charger_amps, charge_hours
+from .engine_helpers import DAY, MAX_WATT, PLUGGED_IN, TEXTS, TZ, _charger_amps, charge_hours
 from .test_guest_charging import CAR_GUEST, _guest_arrives, _select
 from .test_quiet_hours import quiet
 from .test_shadow_plan import SOLAR, SOLAR_NOW, _started, _with_the_sun

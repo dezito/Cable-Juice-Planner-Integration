@@ -1,4 +1,4 @@
-"""Charger entries (charger_unit.py): automatic conversion, links and that no other code takes them for a car."""
+"""Charger entries (charger_unit/): automatic conversion, links and that no other code takes them for a car."""
 from __future__ import annotations
 
 import datetime

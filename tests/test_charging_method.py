@@ -29,7 +29,7 @@ from custom_components.cable_juice_planner.management import backup
 from custom_components.cable_juice_planner.management.backup import BACKUP_DIR
 
 from .conftest import OBJECT_PREFIX, async_advance, async_setup, async_unload_and_join, make_entry, set_source_states
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 
 SELECT = f"select.{OBJECT_PREFIX}_charging_method"
 FILL_UP = f"switch.{OBJECT_PREFIX}_fill_up"

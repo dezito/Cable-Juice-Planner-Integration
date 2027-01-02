@@ -13,7 +13,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from .test_deviations import _engine as _deviation_engine
 from .test_departure_totals import TEXTS, WORK, _departure_plan
 from .test_economy import _engine as _economy_engine
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, snapshot
 from .test_method_comparison import _at, _overview
 from .test_unbooked_charging import LAST_KEY, _entry
 from .test_unbooked_charging import _engine as _history_engine

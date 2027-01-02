@@ -1,6 +1,6 @@
 """Charging loss measured over one charging session (the calculate_charging_loss switch).
 
-The continuous charging loss model per charging power is in engine/loss.py.
+The continuous charging loss model per charging power is in engine/loss/.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ class ControlChargingLoss:
         return self.get_completed_battery_level()
 
     def refuse_charging_loss(self) -> None:
-        """Switched on while the car is on another charger than its default one (charger_unit.py)."""
+        """Switched on while the car is on another charger than its default one (charger_unit/)."""
         self._stop_charging_loss(self.t('ui.calculate_charging_loss.other_charger'))
 
     def calculate_charging_loss(self, source: str, value=None, old_value=None) -> str | None:

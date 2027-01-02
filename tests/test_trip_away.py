@@ -12,7 +12,7 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
 from .test_departure_readiness import VIRTUAL, _rows
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, _clock, _quarters, _work_and_trip_settings, charge_hours, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, _clock, _quarters, _work_and_trip_settings, charge_hours, snapshot
 
 FRIDAY = DAY + datetime.timedelta(days=1)
 SATURDAY = DAY + datetime.timedelta(days=2)
