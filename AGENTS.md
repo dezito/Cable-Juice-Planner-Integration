@@ -108,6 +108,10 @@ Read the relevant documentation before changing behavior. In particular:
   The battery size (`powerwall_battery_size`) is also filled in from the Energy battery's usable capacity (`capacity` or
   `entity_capacity`, rounded down to 0.1 kWh, 0.1–1000 kWh) when the field is empty or at its default; with `skip_used` it
   follows the battery power sensor, and in CJP only together with a battery power suggestion.
+- Read the sources of the Energy dashboard only through `energy_dashboard_sources()` in `utils/energy_dashboard.py`: Home
+  Assistant 2027.1 stores them in a new format, and the function gives the older one for both. A source of an unknown type is
+  never treated as a known one. The module and `tests/test_energy_dashboard.py` are byte-identical with BattMind;
+  change both together.
 - Fields with a `visible` condition (`flow/schema.py` `VISIBLE`) keep their saved value while hidden.
 - BattMind reads the option `charger_power_entity_id` of this integration's
   config entries to leave the chargers out of its house consumption. Do not

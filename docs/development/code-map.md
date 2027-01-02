@@ -71,6 +71,7 @@ custom_components/cable_juice_planner/  The HA integration (HACS payload)
 │   ├── company_car_csv.py               The CSV format of the company car report, pure
 │   ├── history_csv.py                   The CSV format of the charging history, pure: the columns, writing, and reading with a problem per wrong line
 │   ├── forecast_metrics.py              The consumption forecast measures (MAE, RMSE, bias, the naive baselines d-1 and d-7, skill) and the backtest (`backtest()`, used by engine/analysis/backtest.py), stdlib only (the same file in both repositories)
+│   ├── energy_dashboard.py              The Energy dashboard's sources in the format before Home Assistant 2027.1, also from the newer one (byte-identical with BattMind, test `tests/test_energy_dashboard.py` too)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with BattMind)
 │   └── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
