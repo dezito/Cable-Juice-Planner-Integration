@@ -465,6 +465,39 @@ async def test_the_whole_home_meter_of_the_dashboard_counts_without_a_grid(hass:
     assert await _suggested(hass) == (sensors if suggested else None)
 
 
+@pytest.mark.parametrize(
+    ("source", "suggested"),
+    [
+        ({"type": "meter", "stat_energy_from": "same"}, True),
+        ({"type": "meter", "stat_energy_from": "other"}, False),
+        ({"type": "meter", "stat_rate": "gone", "rate_config": {"stat_rate_inverted": "same power"}}, True),
+        ({"type": "meter", "rate_config": {"stat_rate": "other power"}}, False),
+        ({"type": "home", "stat_energy_to": "other"}, False),
+        ({"resource": "gas", "type": "meter", "stat_energy_from": "other"}, True),
+        ({"type": "new", "stat_energy_from": "other"}, False),  # an unknown type can be the grid
+    ],
+    ids=str,
+)
+async def test_the_dashboard_in_the_format_from_home_assistant_2027_1(hass: HomeAssistant, source, suggested: bool) -> None:
+    sensors, statistics = await _meter_and_statistics(hass)
+
+    def named(value):
+        return {key: named(item) for key, item in value.items()} if isinstance(value, dict) else statistics.get(value, value)
+
+    hass.config.components.add("energy")
+    data = {"sources": [{"resource": "electricity", **named(source)}], "devices": [], "fixed_costs": []}
+    (await async_get_manager(hass)).data = data
+    assert await _suggested(hass) == (sensors if suggested else None)
+
+
+async def test_a_dashboard_in_an_unknown_format_is_a_doubt(hass: HomeAssistant) -> None:
+    _meter(hass)
+    await _dashboard(hass, [])
+    assert await _suggested(hass) is not None
+    (await async_get_manager(hass)).data = {"other": []}
+    assert await _suggested(hass) is None
+
+
 async def test_energy_that_is_not_loaded_is_a_doubt(hass: HomeAssistant) -> None:
     sensors = _meter(hass)
     assert await _suggested(hass) == sensors

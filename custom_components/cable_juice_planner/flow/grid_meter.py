@@ -45,6 +45,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
 from ..utils.battmind import BATTMIND_SENSORS, battmind_site_entry
+from ..utils.energy_dashboard import KNOWN_TYPES, energy_dashboard_sources
 from ..utils.power import POWER_UNITS
 
 _LOGGER = logging.getLogger(__name__)
@@ -227,7 +228,9 @@ async def _async_dashboard_has_another_meter(hass: HomeAssistant, entry_id: str)
     from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
 
     ent_reg = er.async_get(hass)
-    sources = ((await async_get_manager(hass)).data or {}).get("energy_sources") or []
+    sources = energy_dashboard_sources((await async_get_manager(hass)).data)
+    if any(source["type"] not in KNOWN_TYPES for source in sources):
+        return True  # a type this does not know can be the grid meter
     grids = [source for source in sources if source["type"] == "grid"]
     statistics = [statistic_id for source in grids for statistic_id in _grid_consumption(source)]
     if not statistics:
