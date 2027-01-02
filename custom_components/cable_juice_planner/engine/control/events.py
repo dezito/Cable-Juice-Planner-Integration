@@ -202,7 +202,7 @@ class ControlEvents:
         self.charger_plugged = plugged if isinstance(plugged, bool) else None
         self.charger_was_away = runtime.get("charger_was_away") is True
         self.unbooked_sessions_load(runtime.get("unbooked_sessions"))
-        self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter.py)
+        self.charger_meter_load(runtime.get("charger_meter"))  # which kWh meter the history counts from (charger_meter/)
         self.charger_meter_unit_load(runtime.get("charger_meter_unit"))  # and the unit it was read in
         self.charger_meter_raw_load(runtime.get("charger_meter_raw"))  # and the entries counted in Wh before it was read
         self.connection_kwh_load(runtime.get("connection_kwh"))  # the count of the kWh per charge limit (connection_kwh.py)

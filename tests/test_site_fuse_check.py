@@ -1,4 +1,4 @@
-"""The main fuse repair of the shared grid connection (site.py, ISSUE_FUSE_EXCEEDED).
+"""The main fuse repair of the shared grid connection (site/, ISSUE_FUSE_EXCEEDED).
 
 The house forecast's hourly means of each grid phase, before the cars are taken off, are judged against the raw main fuse: a
 repair when a phase is above FUSE_OVER_FACTOR times its fuse for FUSE_OVER_HOURS hours, removed only on a positive answer (every

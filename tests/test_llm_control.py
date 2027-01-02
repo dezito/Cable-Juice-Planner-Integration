@@ -1,4 +1,4 @@
-"""The AI control tools (llm_control.py): a trip is created or cleared in two calls, through the coordinator's own method.
+"""The AI control tools (llm_control/): a trip is created or cleared in two calls, through the coordinator's own method.
 
 The car is a real loaded entry (conftest loaded_entry); the APIs are the registered ones; the users are the harness's own (an
 administrator with control, and a read-only user without it). Times are relative to the real clock, so they stay in the future."""
@@ -134,7 +134,7 @@ async def test_a_failing_registration_does_not_stop_the_read_only_one(hass: Home
             raise RuntimeError("registration failed")
         return real_register(hass_, api, *args, **kwargs)
 
-    monkeypatch.setattr(llm_control.llm, "async_register_api", broken_for_control_only)
+    monkeypatch.setattr(llm_control.api.llm, "async_register_api", broken_for_control_only)
     llm_control.async_register_control_api(hass)  # logged, never raised
     llm_tools.async_register_llm_api(hass)
     assert await llm.async_get_api(hass, READ_ONLY_API, _context()) is not None
@@ -198,7 +198,8 @@ async def test_an_expired_code_is_refused(hass: HomeAssistant, time_zone, loaded
     times = _times()
     preview = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 450})
     later = dt_util.utcnow() + datetime.timedelta(minutes=6)
-    monkeypatch.setattr(llm_control, "_utcnow", lambda: later)
+    for module in (llm_control.preview, llm_control.apply):
+        monkeypatch.setattr(module, "_utcnow", lambda: later)
     answer = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 450, "confirmation": preview["code"]})
     assert answer["reason"] == "code_expired"
     assert _trip(coordinator)["trip_range_needed"] == 0.0
@@ -445,7 +446,8 @@ async def test_a_code_that_expires_while_waiting_for_the_lock_is_refused(hass: H
         task = asyncio.ensure_future(_call(hass, "cable_juice_planner_set_trip", {**times, "distance": 260, "confirmation": preview["code"]}))
         for _ in range(50):  # the apply is now waiting for the lock
             await asyncio.sleep(0)
-        monkeypatch.setattr(llm_control, "_utcnow", lambda: dt_util.utcnow() + datetime.timedelta(minutes=6))
+        for module in (llm_control.preview, llm_control.apply):
+            monkeypatch.setattr(module, "_utcnow", lambda: dt_util.utcnow() + datetime.timedelta(minutes=6))
     answer = await task
     assert answer["reason"] == "code_expired"
     assert _trip(coordinator)["trip_range_needed"] == 0.0
@@ -461,7 +463,8 @@ async def test_a_departure_that_passes_while_waiting_for_the_lock_is_refused(has
         task = asyncio.ensure_future(_call(hass, "cable_juice_planner_set_trip", {**times, "distance": 270, "confirmation": preview["code"]}))
         for _ in range(50):
             await asyncio.sleep(0)
-        monkeypatch.setattr(llm_control, "_local_now", lambda: departure + datetime.timedelta(minutes=1))
+        for module in (llm_control.preview, llm_control.apply):
+            monkeypatch.setattr(module, "_local_now", lambda: departure + datetime.timedelta(minutes=1))
     answer = await task
     assert answer["reason"] == "departure_in_past"
     assert _trip(coordinator)["trip_range_needed"] == 0.0
@@ -777,10 +780,11 @@ async def test_a_clear_code_that_expired_or_a_trip_that_changed_is_refused(hass:
     await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 300, "confirmation": first["code"]})
     await _settle(hass)
     preview = await _call(hass, "cable_juice_planner_clear_trip", {})
-    real_utcnow = llm_control._utcnow
-    monkeypatch.setattr(llm_control, "_utcnow", lambda: dt_util.utcnow() + datetime.timedelta(minutes=6))
+    real_utcnow = llm_control.preview._utcnow
+    for module in (llm_control.preview, llm_control.apply):
+        monkeypatch.setattr(module, "_utcnow", lambda: dt_util.utcnow() + datetime.timedelta(minutes=6))
     assert (await _call(hass, "cable_juice_planner_clear_trip", {"confirmation": preview["code"]}))["reason"] == "code_expired"
-    llm_control._utcnow = real_utcnow
+    llm_control.preview._utcnow = llm_control.apply._utcnow = real_utcnow
     preview = await _call(hass, "cable_juice_planner_clear_trip", {})
     coordinator.settings["trip_range_needed"] = 310.0  # changed on the dashboard after the preview
     answer = await _call(hass, "cable_juice_planner_clear_trip", {"confirmation": preview["code"]})
@@ -878,7 +882,7 @@ async def test_a_trip_changed_while_the_entry_waits_for_its_state_lock_gets_a_ne
 
 async def test_a_plan_that_waits_past_the_limit_answers_saved_and_still_being_calculated(hass: HomeAssistant, time_zone, loaded_entry,
                                                                                         coordinator, monkeypatch) -> None:
-    monkeypatch.setattr(llm_control, "PLAN_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(llm_control.apply, "PLAN_WAIT_SECONDS", 0.05)
     times = _times()
     preview = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 310})
     async with coordinator._job_lock:  # the plan cannot run while the lock is held
@@ -910,7 +914,7 @@ async def test_an_infinite_level_is_refused(hass: HomeAssistant, time_zone, load
 
 async def test_a_reload_while_the_plan_is_calculated_answers_reloaded_and_the_trip_stays_saved(hass: HomeAssistant, time_zone, loaded_entry,
                                                                                                coordinator, monkeypatch) -> None:
-    real = llm_control._still_this_car
+    real = llm_control.apply._still_this_car
     reloads = {"during_plan": False}
 
     def still_this_car(hass_: HomeAssistant, coordinator_: Any) -> bool:
@@ -920,7 +924,7 @@ async def test_a_reload_while_the_plan_is_calculated_answers_reloaded_and_the_tr
         reloads["during_plan"] = True
         raise RuntimeError("Cable Juice Planner is not running")
 
-    monkeypatch.setattr(llm_control, "_still_this_car", still_this_car)
+    monkeypatch.setattr(llm_control.apply, "_still_this_car", still_this_car)
     monkeypatch.setattr(coordinator, "async_trip_flow", reloaded)
     times = _times()
     preview = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 310})
@@ -962,9 +966,9 @@ async def test_removing_one_of_two_cars_keeps_both_apis_and_takes_only_its_codes
     await _settle(hass)
     state = llm_state.get_state(hass)
     removed_code = state.issue({"kind": "clear_trip", "fields": None, "before": {}, "binding": {"entry_id": loaded_entry.entry_id}},
-                               llm_control._utcnow())
+                               llm_control.preview._utcnow())
     kept_code = state.issue({"kind": "clear_trip", "fields": None, "before": {}, "binding": {"entry_id": second.entry_id}},
-                            llm_control._utcnow())
+                            llm_control.preview._utcnow())
     assert await hass.config_entries.async_remove(loaded_entry.entry_id)
     await _settle(hass)
     assert await llm.async_get_api(hass, CONTROL_API, _context()) is not None  # a car is left: the API stays
@@ -980,7 +984,7 @@ async def test_the_hourly_limit_refuses_a_clear_too(hass: HomeAssistant, time_zo
     first = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 200})
     await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 200, "confirmation": first["code"]})
     await _settle(hass)
-    now = llm_control._utcnow()
+    now = llm_control.preview._utcnow()
     state = llm_state.get_state(hass)
     for _ in range(llm_state.MAX_APPLIED_PER_HOUR - 1):  # the set above is the tenth change of the hour
         state.note_applied(loaded_entry.entry_id, now, {"action": "set_trip", "changed": True})
@@ -1009,7 +1013,7 @@ async def test_distance_and_level_must_be_plain_finite_numbers(hass: HomeAssista
 ])
 def test_the_plan_is_failed_when_the_job_worked_but_the_lookup_shows_an_error_or_is_missing(monkeypatch, lookup, plan) -> None:
     now = dt_util.utcnow()
-    monkeypatch.setattr(llm_control, "_lookup_of", lambda coordinator: lookup)
+    monkeypatch.setattr(llm_control.apply, "_lookup_of", lambda coordinator: lookup)
     built = SimpleNamespace(engine=SimpleNamespace(plan_built_at=now + datetime.timedelta(seconds=1)))
     assert llm_control._plan_state(built, True, now) == plan
     assert llm_control._plan_state(built, False, now) == "failed"  # a failed job is failed whatever the lookup says
@@ -1100,14 +1104,14 @@ async def test_a_plan_that_failed_quietly_is_not_planned_and_the_older_lookup_is
 @pytest.mark.parametrize(("built_offset", "plan"), [(-60, "not_planned"), (60, "calculated"), (0, "calculated")])
 def test_the_plan_is_calculated_only_when_its_build_is_at_or_after_the_write(monkeypatch, built_offset: int, plan: str) -> None:
     written = dt_util.utcnow()
-    monkeypatch.setattr(llm_control, "_lookup_of", lambda coordinator: {"departures": []})
+    monkeypatch.setattr(llm_control.apply, "_lookup_of", lambda coordinator: {"departures": []})
     engine = SimpleNamespace(plan_built_at=written + datetime.timedelta(seconds=built_offset))
     assert llm_control._plan_state(SimpleNamespace(engine=engine), True, written) == plan
 
 
 async def test_a_queued_change_answers_not_known_with_the_recheck_note(hass: HomeAssistant, time_zone, loaded_entry, coordinator,
                                                                       monkeypatch) -> None:
-    monkeypatch.setattr(llm_control, "PLAN_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(llm_control.apply, "PLAN_WAIT_SECONDS", 0.05)
     times = _times()
     preview = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 310})
     async with llm_state.get_state(hass).entry(coordinator.entry.entry_id).lock:  # the entry is busy: the change waits for it
@@ -1119,7 +1123,7 @@ async def test_a_queued_change_answers_not_known_with_the_recheck_note(hass: Hom
 
 async def test_a_clear_still_ending_the_remembered_trip_is_saved_with_a_neutral_plan_text(hass: HomeAssistant, time_zone, loaded_entry,
                                                                                         coordinator, monkeypatch) -> None:
-    monkeypatch.setattr(llm_control, "PLAN_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(llm_control.apply, "PLAN_WAIT_SECONDS", 0.05)
     times = _times()
     first = await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 310})
     await _call(hass, "cable_juice_planner_set_trip", {**times, "distance": 310, "confirmation": first["code"]})

@@ -2,7 +2,7 @@
 list (management/problems.py). It only reads: no plan, repair, notification or current depends on it.
 
 The sources:
-- the repairs of this car in the issue registry (health_checks.py, dependency_checks.py, status_states.py, site.py), and the ones of the
+- the repairs of this car in the issue registry (health_checks/, dependency_checks.py, status_states.py, site/), and the ones of the
   shared grid connection the car is on. One the user ignores is no problem: it is the user's own choice. Left out are the ones that
   are only a hint, news or about a choice of the user (NOT_PROBLEMS).
 - what the engine says in every calculation (JobResult.conditions, CONDITIONS), unless the user ignores the repair about the same thing.

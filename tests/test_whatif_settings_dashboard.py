@@ -12,7 +12,8 @@ from homeassistant.helpers.template import Template
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 
-from .test_dashboard import OPTIONS, _cards, _own
+from .dashboard_helpers import _cards, _own
+from .engine_helpers import OPTIONS
 from .test_economy import _engine
 from .test_whatif_dashboard import assert_decimals
 from .test_whatif_engine import _seed, snapshot_with

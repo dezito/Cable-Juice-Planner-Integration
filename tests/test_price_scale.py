@@ -124,7 +124,7 @@ def test_prices_from_the_history_get_the_adder_and_decimals_of_the_currency(scal
     from custom_components.cable_juice_planner import const
     from custom_components.cable_juice_planner.engine import CJPEngine
 
-    from .test_engine import DAY, OPTIONS, TEXTS, snapshot
+    from .engine_helpers import DAY, OPTIONS, TEXTS, snapshot
 
     now = datetime.datetime.combine(DAY, datetime.time(10, 5))
     snap = snapshot(now)

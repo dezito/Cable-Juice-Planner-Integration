@@ -17,8 +17,8 @@ from custom_components.cable_juice_planner.management.dashboard_build import ren
 from custom_components.cable_juice_planner.prices.dashboard import price_dashboard_entities
 from custom_components.cable_juice_planner.prices.factory import PROVIDER_CLASSES
 
-from .test_dashboard import _cards, _own
-from .test_engine import OPTIONS
+from .dashboard_helpers import _cards, _own
+from .engine_helpers import OPTIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 CARDS_JS = ROOT / "custom_components" / "cable_juice_planner" / "frontend" / "cjp-cards.js"

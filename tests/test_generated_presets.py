@@ -20,8 +20,8 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import external_entities, live_sensors, render_dashboard
 from custom_components.cable_juice_planner.utils.formatting import load_texts
 
-from .test_dashboard import _own
-from .test_engine import OPTIONS
+from .dashboard_helpers import _own
+from .engine_helpers import OPTIONS
 from .test_frontend_js import CARDS, FRONTEND, RUNTIME
 
 ROOT = Path(__file__).resolve().parents[1]

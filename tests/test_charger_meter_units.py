@@ -1,4 +1,4 @@
-"""The charger's kWh meter in any energy unit (Wh, kWh, MWh ...): every reader gets kWh (engine/charger_meter.py charger_meter_kwh).
+"""The charger's kWh meter in any energy unit (Wh, kWh, MWh ...): every reader gets kWh (engine/charger_meter/ charger_meter_kwh).
 
 A meter that changes its unit, loses it or gets it corrected never makes an enormous or a negative charge, and history that was
 counted without the unit (before the unit was read) is neither rewritten nor subtracted from a reading in kWh."""
@@ -15,7 +15,7 @@ from custom_components.cable_juice_planner.engine.control.connection_kwh import 
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 from custom_components.cable_juice_planner.utils.formatting import emoji_parse
 
-from .test_engine import OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import OPTIONS, PLUGGED_IN, TEXTS, snapshot
 from .test_unbooked_charging import LAST_KEY, METER, _at, _engine, _entry, _rows
 
 LIFETIME = "sensor.charger_lifetime_kwh"

@@ -1,6 +1,6 @@
 """The one car that tells nothing of itself (no cable sensor, no location: a virtual car) is assumed when every other car of the
 charger was seen to report that it is away from home after the plug-in: its location (a device tracker) changed to away, or its
-last-update time changed. A state written again, or one back from unavailable, is no report (car_detection.py, charger_unit.py
+last-update time changed. A state written again, or one back from unavailable, is no report (car_detection.py, charger_unit/
 `_assume_by_exclusion`)."""
 from __future__ import annotations
 
@@ -126,10 +126,12 @@ async def test_a_car_with_a_location_that_is_not_away_keeps_the_user_asked(hass:
 
 
 @pytest.mark.parametrize("case", ["finding off", "no automatic choice", "chosen by the user", "a guest is suspected"])
-async def test_it_is_never_assumed_against_what_the_user_or_the_charger_says(hass: HomeAssistant, freezer, case: str) -> None:
+async def test_it_is_never_assumed_against_what_the_user_or_the_charger_says(hass: HomeAssistant, freezer, monkeypatch, case: str) -> None:
     charger, cars = await _away_car(hass, freezer)
     unit = charger.runtime_data
-    with _sent(charger), patch("custom_components.cable_juice_planner.charger_unit.find_car_auto", return_value=case != "finding off"):
+    with _sent(charger), monkeypatch.context() as patched:
+        for part in ("detection", "guest", "questions", "unit"):
+            patched.setattr(f"custom_components.cable_juice_planner.charger_unit.{part}.find_car_auto", lambda _charger: case != "finding off")
         if case == "no automatic choice":
             unit._no_auto = True
         await _set(hass, STATUS, "awaiting_start")
@@ -271,7 +273,7 @@ async def test_nothing_is_assumed_while_something_is_plugged_in_on_another_charg
     other = SimpleNamespace(entry_id="another", data=data, runtime_data=ChargerUnit.__new__(ChargerUnit))
     other.runtime_data._plugged = True
     other.runtime_data._held = lambda: not chosen_there
-    with _sent(charger), patch("custom_components.cable_juice_planner.charger_unit.chargers_of", return_value=[other]):
+    with _sent(charger), patch("custom_components.cable_juice_planner.charger_unit.unit.chargers_of", return_value=[other]):
         await _set(hass, STATUS, "awaiting_start")
         await _report(hass, freezer)
     assert active_car_id(hass, charger.entry_id) is None

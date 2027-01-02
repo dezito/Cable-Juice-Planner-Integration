@@ -1,6 +1,6 @@
 """The repair of old charges that were counted from a kWh meter in Wh, so they stand 1000 times too high.
 
-Before the unit of the meter was read (charger_meter.py) a meter in Wh was counted as if it was kWh. New charges are right, and the
+Before the unit of the meter was read (charger_meter/) a meter in Wh was counted as if it was kWh. New charges are right, and the
 old entries were left as they were. Here they are found, and corrected when the user has seen and confirmed them
 (management/wh_history.py, coordinator/wh_repair.py). Nothing is changed by itself.
 
@@ -11,7 +11,7 @@ An entry is corrected only when all of this holds for what was charged at home i
 - a thousandth of it is possible by the same limits, and is not less than what the history keeps of a charge;
 - it is not alone. One charge can be impossible because the meter jumped (0 for a moment, then the whole count), and a thousandth of
   that is no charge. So it stands in a run of RUN impossible charges through which the meter goes on (a meter that begins again at 0 can do
-  that three times too), or it was surely counted from a meter in Wh read as kWh (charger_meter.py charger_meter_raw; a count that began
+  that three times too), or it was surely counted from a meter in Wh read as kWh (charger_meter/ charger_meter_raw; a count that began
   again for another reason, such as another meter, says nothing about it). One of the run is impossible also when all the time since the
   charge before it is counted;
 - it holds only Wh: not a day where the count in kWh began, nor one whose meter went back, nor one with public charging whose kWh are not
@@ -24,7 +24,7 @@ same meter and are judged like the others.
 
 A corrected entry is possible, so it is never found again: a second repair changes nothing.
 
-One thing is not seen. On a shared charger a charge whose reading was missing is booked from the charger's power, in real kWh (charger_meter.py
+One thing is not seen. On a shared charger a charge whose reading was missing is booked from the charger's power, in real kWh (charger_meter/
 _book_from_power). When it was the last of a day that was merged later, the readings of the day end with it, and nothing stored tells it
 from the others: it becomes a thousandth with them.
 """

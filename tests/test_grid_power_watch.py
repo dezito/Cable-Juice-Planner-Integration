@@ -1,4 +1,4 @@
-"""The phase sensors against the total grid power (engine/energy/grid_power_watch.py) and its repair (site.py)."""
+"""The phase sensors against the total grid power (engine/energy/grid_power_watch.py) and its repair (site/)."""
 from __future__ import annotations
 
 import pytest
@@ -11,7 +11,7 @@ from custom_components.cable_juice_planner.engine.energy.grid_power_watch import
 from custom_components.cable_juice_planner.site import CJPSite, grid_power_issue_id
 
 from .conftest import make_site_entry
-from .test_site import _make_stale
+from .site_helpers import _make_stale
 
 TOTAL = "sensor.grid_total"
 PHASES = {f"phase_l{i}_entity_id": f"sensor.grid_l{i}" for i in (1, 2, 3)}

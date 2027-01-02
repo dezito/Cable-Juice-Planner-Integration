@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 
 from .test_economy import _engine, _ts
-from .test_engine import DAY, TZ
+from .engine_helpers import DAY, TZ
 
 MEASURED_BACKS = range(1, 16)  # the connections CJP measured itself: 1..15 days back
 OLDER_BACKS = range(16, 41)  # the older ones that only the statistics know

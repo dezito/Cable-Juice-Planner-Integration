@@ -291,7 +291,7 @@ async def test_an_unavailable_phase_sensor_keeps_its_verdict(hass: HomeAssistant
 
 async def test_no_repair_is_raised_or_removed_while_a_sensor_is_unavailable(hass: HomeAssistant) -> None:
     site = _site(hass)
-    with patch("custom_components.cable_juice_planner.site.ir.async_delete_issue") as delete:
+    with patch("custom_components.cable_juice_planner.site.issues.ir.async_delete_issue") as delete:
         _set_phases(hass, ["A", None, "A"], ["10", "unavailable", "10"])
         site._check_phase_units()
         delete.assert_not_called()
@@ -302,7 +302,7 @@ async def test_no_repair_is_raised_or_removed_while_a_sensor_is_unavailable(hass
 async def test_the_repair_is_not_raised_again_on_every_reading(hass: HomeAssistant) -> None:
     site = _site(hass)
     _set_phases(hass, ["A", "kWh", "A"])
-    with patch("custom_components.cable_juice_planner.site.ir.async_create_issue") as create:
+    with patch("custom_components.cable_juice_planner.site.issues.ir.async_create_issue") as create:
         site._check_phase_units()
         site._check_phase_units()
         _set_phases(hass, ["A", "kWh", "A"], ["11", "12", "13"])

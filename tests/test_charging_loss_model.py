@@ -17,7 +17,7 @@ from custom_components.cable_juice_planner.engine.loss import (
     resample_steps,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, snapshot
 
 BATTERY = 75.0
 P0, C1, C3 = 0.2, 0.07, 0.06  # the "true" car the sessions are simulated with

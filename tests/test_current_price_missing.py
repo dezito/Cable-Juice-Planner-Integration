@@ -8,7 +8,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
 from .test_charging_always_off import _amps
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 from .test_smart_charging import _at, _plan
 
 LOW_BATTERY = {"charging_method": "smart", "forced_charging_daily_battery_level": True}

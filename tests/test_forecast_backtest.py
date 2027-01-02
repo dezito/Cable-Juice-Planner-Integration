@@ -21,7 +21,7 @@ from custom_components.cable_juice_planner.engine.analysis.backtest import (
     replay,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, snapshot
 
 KINDS = ("ema", "trend", "average")
 HOUR = 12

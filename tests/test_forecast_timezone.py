@@ -8,7 +8,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.utils.helpers import to_datetime
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 30))  # CEST, UTC+2
 LAST_UPDATE = "sensor.ev_last_update"

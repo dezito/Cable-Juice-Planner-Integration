@@ -9,7 +9,7 @@ from custom_components.cable_juice_planner.engine.whatif.estimated_booking impor
 from custom_components.cable_juice_planner.engine.whatif.solar import hour_energy
 
 from .test_economy import _engine
-from .test_engine import DAY, TZ
+from .engine_helpers import DAY, TZ
 from .test_whatif_derived_engine import MEASURED_BACKS, OLDER_BACKS, _evening, _seed as _seed_derived, _statistics
 from .test_whatif_estimated_cjp import START, _kwh, _seed
 

@@ -17,7 +17,7 @@ from custom_components.cable_juice_planner.engine.soc_power import (
 )
 
 from .test_departure_readiness import Car
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, charge_hours, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, charge_hours, snapshot
 
 
 def _session(
@@ -205,7 +205,7 @@ def _soc_cards(language: str = "da") -> list[dict]:
     """The heading of the charging power by battery level and the cards under it."""
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard  # noqa: PLC0415
 
-    from .test_dashboard import _block, _own  # noqa: PLC0415
+    from .dashboard_helpers import _block, _own  # noqa: PLC0415
 
     existing = _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"}
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", existing)

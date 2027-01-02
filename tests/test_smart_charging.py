@@ -14,7 +14,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.planner.future.smart import smart_deadline
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, _price_rows, _quarters, charge_hours, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, _price_rows, _quarters, charge_hours, snapshot
 
 TOMORROW = DAY + datetime.timedelta(days=1)
 SMART = {"charging_method": "smart"}

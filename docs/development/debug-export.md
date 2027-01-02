@@ -3,7 +3,7 @@
 For contributors and coding agents. Linked from `AGENTS.md`, which keeps the
 rules for what the export may contain.
 
-- `management/debug_export.py`, service `cable_juice_planner.export_debug`,
+- `management/debug_export/`, service `cable_juice_planner.export_debug`,
   diagnostic button `export_debug`, and a discreet "Problem or error?" section
   at the bottom of the dashboard's Settings view (not an overview badge).
   Writes `<config>/cable_juice_planner_debug/<prefix>_debug_<ts>.json.gz`

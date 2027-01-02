@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.cable_juice_planner.engine import temperature_efficiency as te
 
-from .test_engine import DAY, PLUGGED_IN, TZ, run, snapshot
+from .engine_helpers import DAY, PLUGGED_IN, TZ, run, snapshot
 
 BATTERY = 75.0  # OPTIONS battery_size
 FRIDAY = DAY + datetime.timedelta(days=1)
@@ -406,8 +406,8 @@ def _plan_card(language: str = "en") -> str:
     from custom_components.cable_juice_planner import const  # noqa: PLC0415
     from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard  # noqa: PLC0415
 
-    from .test_dashboard import _own  # noqa: PLC0415
-    from .test_engine import OPTIONS  # noqa: PLC0415
+    from .dashboard_helpers import _own  # noqa: PLC0415
+    from .engine_helpers import OPTIONS  # noqa: PLC0415
 
     text = render_dashboard(const.build_config({**OPTIONS, "language": language}), "tesla", "entry1", _own("tesla") | {"sensor.ev_battery_level", "sensor.charger_status"})
     assert "@@" not in text, language

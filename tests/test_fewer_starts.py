@@ -22,7 +22,7 @@ from custom_components.cable_juice_planner.flow.schema import build_schema
 from custom_components.cable_juice_planner.management.backup import async_restore_databases
 
 from .test_departure_readiness import PLUG_IN, VIRTUAL, Car, _notify, _plan_day
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 from .test_notices import CHEAP, OFFLINE, UNAVAILABLE, _cheap, _job
 from .test_reference_scenarios import _quarters
 

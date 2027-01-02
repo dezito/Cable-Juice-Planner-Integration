@@ -125,15 +125,15 @@ class CoordinatorEvents:
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CHARGER_LINKS, self._charger_links_changed))
 
     def _on_default_charger(self) -> bool:
-        """The car's charging loss is that of its default charger: it is not measured on another (charger_unit.py)."""
+        """The car's charging loss is that of its default charger: it is not measured on another (charger_unit/)."""
         return current_charger_id(self.entry) == self.entry.data.get(CONF_DEFAULT_CHARGER)
 
     def charger_away(self) -> bool:
-        """Another car, or none known, is on the charger this car shares, or the car is leaving it (charger_unit.py)."""
+        """Another car, or none known, is on the charger this car shares, or the car is leaving it (charger_unit/)."""
         return self.leaving_charger or charger_away(self.hass, self.entry)
 
     def charger_guest(self) -> bool:
-        """This car is the one whose manual switches charge a guest's car on its charger (charger_unit.py), or was until it
+        """This car is the one whose manual switches charge a guest's car on its charger (charger_unit/), or was until it
         handed the guest to another car and has not yet closed what it charged."""
         if self.guest_handed_over:
             if self.engine.charger_was_away or not self.charger_away():
@@ -450,7 +450,7 @@ class CoordinatorEvents:
 
     def grid_charging_blocked(self, moment: datetime.datetime) -> bool:
         """Whether the user's hours keep this aware moment free of charging from the grid: for what charges without the engine (the
-        trial charge of charger_unit.py), by the same rules as the plan."""
+        trial charge of charger_unit/), by the same rules as the plan."""
         return rules_from(self.settings.get, dt_util.get_default_time_zone(), moment, self.engine.hour_choices).at(moment) in BLOCKED
 
     # what the dashboard's select entities say the button apply_chosen_hour is about (kept in memory only)

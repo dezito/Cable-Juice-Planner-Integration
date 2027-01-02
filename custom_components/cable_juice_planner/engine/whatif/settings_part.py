@@ -7,7 +7,7 @@ plan, the car nor the charger are touched. The result is saved separately (econo
 "what_if_settings") and shown on sensor.<prefix>_what_if_settings.
 
 It shares the period, the starting battery level and the input data with Scenario A (see
-engine_part.py); the policy is the small modelled one in replay.py (replay_settings).
+engine_part.py); the policy is the small modelled one in replay/ (replay_settings).
 """
 from __future__ import annotations
 

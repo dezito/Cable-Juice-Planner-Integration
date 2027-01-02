@@ -32,8 +32,8 @@ from custom_components.cable_juice_planner.management.problems import DELAY, DEL
 from custom_components.cable_juice_planner.utils.formatting import load_texts
 
 from .conftest import CHARGER_KWH, CHARGER_POWER, CHARGER_STATUS, CONSUMPTION, OBJECT_PREFIX, async_unload_and_join, set_source_states
-from .test_dashboard import _own
-from .test_engine import DAY, OPTIONS, TEXTS, snapshot
+from .dashboard_helpers import _own
+from .engine_helpers import DAY, OPTIONS, TEXTS, snapshot
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "cable_juice_planner"
 LANGUAGES = sorted(path.stem for path in (COMPONENT / "texts").glob("*.json"))

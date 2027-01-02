@@ -1,6 +1,6 @@
 """Load balancing frees a car's current on a charger status that surely means not charging, however the status is spelt.
 
-SETTLED_STATUS (site.py) is safety sensitive: a status that may also mean charging, an unknown one or none counts as
+SETTLED_STATUS (site/) is safety sensitive: a status that may also mean charging, an unknown one or none counts as
 charging. The states are compared without regard to case, and a state the charger blueprint gives as done counts too.
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from .test_site import POWER_A, STATUS_A, W, _live_b, _make_stale, _power_site, _ramped, _result
+from .site_helpers import POWER_A, STATUS_A, W, _live_b, _make_stale, _power_site, _ramped, _result
 
 FREED = [24.0, 24.0, 24.0]
 KEPT = [8.0, 8.0, 8.0]

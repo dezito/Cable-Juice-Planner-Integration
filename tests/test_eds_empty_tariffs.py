@@ -23,7 +23,7 @@ from custom_components.cable_juice_planner.prices import create_price_provider
 from custom_components.cable_juice_planner.prices.chart_rows import price_chart_rows
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 TODAY = datetime.date(2026, 10, 30)
 NOW = datetime.datetime.combine(TODAY, datetime.time(16, 40))

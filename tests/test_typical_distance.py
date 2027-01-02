@@ -11,7 +11,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import DAY, PLUGGED_IN, _distance_engine, snapshot
+from .engine_helpers import DAY, PLUGGED_IN, _distance_engine, snapshot
 from .test_shadow_plan import SOLAR, SOLAR_NOW, _started, _with_the_sun
 from .test_smart_charging import _at, _plan, _set_prices
 
@@ -177,7 +177,7 @@ def test_a_work_day_whose_departure_has_passed_is_not_driven_a_second_time(metho
 
 def test_the_days_of_a_remembered_trip_are_not_driven_the_typical_distance() -> None:
     """The trip is reset two hours after the departure, and what is remembered is that the car is away until the homecoming."""
-    from .test_engine import OPTIONS, TEXTS
+    from .engine_helpers import OPTIONS, TEXTS
 
     now = _at(DAY, 12)
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)

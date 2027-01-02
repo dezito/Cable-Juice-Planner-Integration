@@ -1,7 +1,7 @@
 """Translation parity: every translations/<language>.json has the keys of strings.json and the same placeholders as English
 (en.json against strings.json, the other languages against en.json).
 
-The texts/ parity (every dashboard text in every language) is tested in tests/test_dashboard.py
+The texts/ parity (every dashboard text in every language) is tested in tests/test_dashboard_render.py
 (test_every_language_has_every_text and test_texts_have_the_same_keys_and_placeholders_in_every_language);
 the repair texts of the issues are tested in tests/test_health_checks.py. This file covers the HA translations only.
 """

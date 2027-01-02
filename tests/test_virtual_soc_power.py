@@ -16,7 +16,7 @@ from custom_components.cable_juice_planner.engine.soc_power import (
 )
 
 from .test_departure_readiness import VIRTUAL, Car, _at, _charge, _rows, _snap, _workday
-from .test_engine import DAY, _quarters
+from .engine_helpers import DAY, _quarters
 
 COMMANDED = 3.68  # 16 A at 230 V on 1 phase
 DAY_SECONDS = 86400

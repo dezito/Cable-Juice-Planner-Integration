@@ -5,7 +5,7 @@ import datetime
 
 import pytest
 
-from .test_engine import PLUGGED_IN, SAT, _solar_engine, _solcast_rows, snapshot
+from .engine_helpers import PLUGGED_IN, SAT, _solar_engine, _solcast_rows, snapshot
 from .test_unbooked_charging import LAST_END_METER, METER, _at, _engine
 
 

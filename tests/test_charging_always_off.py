@@ -15,7 +15,7 @@ from custom_components.cable_juice_planner.engine.analysis.helpers import CHARGI
 from custom_components.cable_juice_planner.engine.history.deviations import DEVIATION_KINDS
 from custom_components.cable_juice_planner.utils.helpers import reset_datetime
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 from .test_smart_charging import _at, _plan
 
 MAX_WATT_AMPS = [16, 16, 16]

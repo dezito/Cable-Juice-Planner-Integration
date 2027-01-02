@@ -11,7 +11,7 @@ import pytest
 from custom_components.cable_juice_planner.const import WEEKDAYS
 
 from .test_economy import _engine, _ts
-from .test_engine import DAY, TZ
+from .engine_helpers import DAY, TZ
 from .test_whatif_derived_engine import MEASURED_BACKS, OLDER_BACKS, _evening, _statistics
 
 START = {"soc": 33.0, "source": "entered", "end_soc": 80.0, "end_source": "recorded_state"}

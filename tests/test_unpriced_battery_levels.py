@@ -8,7 +8,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import OPTIONS, TEXTS
+from .engine_helpers import OPTIONS, TEXTS
 
 KEY = datetime.datetime(2026, 3, 2, 12, 0)
 

@@ -1,0 +1,673 @@
+"""The replay of Scenario A: Smart and Always charge over the same connections, drives and prices, next to what CJP booked."""
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
+from typing import Any
+
+from .models import HOUR, RECORDED_NOTES, Event, PolicyResult, ReplayInput, ReplayResult, Window, WindowResult, _ModelError, _finite
+
+EPS = 1e-9
+SOC_STEP = 10.0  # % : the SOC power model is learned in bands this wide (engine/soc_power.py)
+CONSERVATION_TOLERANCE_KWH = 1e-6
+COMPARE_TOLERANCE_KWH = 0.01  # unmet energy that may differ before two policies are "not comparable"
+MIN_PRICED_SHARE = 0.5  # the share of the connections that must have every price for an estimate (like BattMind's what-if)
+GAP_TOLERANCE = 15 * 60.0  # s : a drive recorded this long before the unplug still belongs after the window
+
+ENERGY_GAP_TOLERANCE = 0.05  # battery percent: a smaller difference between the recorded energy and the driving is rounding
+
+
+@dataclass
+class _Slot:
+    hour: float
+    t0: float
+    t1: float
+    price: float | None
+
+    @property
+    def hours(self) -> float:
+        return (self.t1 - self.t0) / HOUR
+
+
+def _slots(window: Window, prices: Mapping[float, float]) -> list[_Slot]:
+    slots: list[_Slot] = []
+    hour = window.start - window.start % HOUR
+    while hour < window.end:
+        t0, t1 = max(hour, window.start), min(hour + HOUR, window.end)
+        if t1 > t0:
+            price = prices.get(hour)
+            slots.append(_Slot(hour, t0, t1, float(price) if _finite(price) else None))
+        hour += HOUR
+    return slots
+
+
+def _validate(data: ReplayInput) -> str | None:
+    if not (_finite(data.battery_kwh) and data.battery_kwh > 0):
+        return "no_battery_capacity"
+    if not (_finite(data.max_kw) and data.max_kw > 0) or data.phases not in (1, 2, 3):
+        return "no_charging_power"
+    if not data.windows:
+        return "no_windows"  # before the start level: nothing to start a level for
+    if data.start_soc is not None and (not _finite(data.start_soc) or not 0.0 <= data.start_soc <= 100.0):
+        return "no_start_soc"
+    if not _finite(data.target_soc) or not 0.0 < data.target_soc <= 100.0:
+        return "invalid_target"
+    if data.smart_weekdays is not None and any(not isinstance(d, int) or not 0 <= d <= 6 for d in data.smart_weekdays):
+        return "invalid_day_selection"
+    if data.smart_weekdays is not None and any(w.weekday is None for w in data.windows):
+        return "invalid_day_selection"  # a day selection needs every window's local weekday
+    ordered = sorted(data.windows, key=lambda w: w.start)
+    for window in ordered:
+        if not (_finite(window.start) and _finite(window.end)) or window.end <= window.start:
+            return "invalid_window"
+    for first, second in zip(ordered, ordered[1:]):
+        if second.start < first.end:
+            return "overlapping_windows"
+    if any(not _finite(key) or key % HOUR != 0 for key in data.prices):
+        return "prices_not_hourly"
+    for event in data.events:
+        if not _finite(event.ts) or event.kind != "drive":
+            return "invalid_event"
+        if not (_finite(event.soc_percent) and event.soc_percent >= 0):
+            return "invalid_event"
+    return None
+
+
+def _with_estimated_prices(data: ReplayInput, windows: list[Window]) -> tuple[ReplayInput, float | None, bool]:
+    """Give the hours without a finite price the time-weighted average of the priced hours (the same flat price for
+    every policy, so no policy gets energy for free and no hour is cheaper than another). Returns
+    (data with the prices filled, that price, whether every connection was fully priced to start with).
+
+    The replay then runs on all connections; the ones that needed an estimate are flagged and counted. The caller
+    decides if enough connections had measured prices (MIN_PRICED_SHARE) for the result to be given at all."""
+    total = weight = 0.0
+    missing: set[float] = set()
+    fully_priced = 0
+    for window in windows:
+        slots = _slots(window, data.prices)
+        if slots and all(slot.price is not None for slot in slots):
+            fully_priced += 1
+        else:
+            # a connection with even one hour missing is estimated as a whole: at one flat price smart has nothing
+            # to choose between, so the estimate can not make smart look cheaper than immediate charging
+            missing.update(slot.hour for slot in slots)
+        for slot in slots:
+            if slot.price is not None:
+                total += slot.price * slot.hours
+                weight += slot.hours
+    if not missing:
+        return data, None, True
+    if weight <= 0.0:
+        return data, None, False
+    fill = total / weight
+    filled = {**data.prices, **dict.fromkeys(missing, fill)}
+    return replace(data, prices=filled, estimated_hours=frozenset(missing)), fill, fully_priced == len(windows)
+
+
+def _enough_priced(data: ReplayInput, windows: list[Window]) -> bool:
+    """At least MIN_PRICED_SHARE of the connections have every price (measured)."""
+    full = sum(1 for w in windows if (s := _slots(w, data.prices)) and all(x.price is not None for x in s))
+    return bool(windows) and full / len(windows) >= MIN_PRICED_SHARE
+
+
+def _loss(data: ReplayInput, kw: float) -> float:
+    factor = data.loss_factor(kw)
+    if not _finite(factor) or factor < 0.0:
+        raise _ModelError("invalid_loss_model")
+    return float(factor)
+
+
+def _cap(data: ReplayInput, soc_start: float, soc_end: float) -> float:
+    cap = data.power_cap(data.phases, soc_start, soc_end, data.max_kw)
+    if not _finite(cap) or cap < 0.0:
+        raise _ModelError("invalid_power_model")
+    return min(float(cap), data.max_kw)
+
+
+def _charge_slot(data: ReplayInput, soc: float, target: float, hours: float) -> tuple[float, float, float]:
+    """Charge for `hours` from soc towards target: (new soc, battery kWh, charger kWh).
+
+    The charging power is the learned cap of the SOC band being charged, so a taper is
+    followed band by band. A band that accepts no power ends the slot.
+    """
+    battery_total = grid_total = 0.0
+    left = hours
+    while left > EPS and soc < target - EPS:
+        boundary = min(target, (math.floor(soc / SOC_STEP + EPS) + 1) * SOC_STEP)
+        kw = _cap(data, soc, boundary)
+        if kw <= 0.0:
+            break
+        factor = _loss(data, kw)
+        to_boundary = (boundary - soc) / 100.0 * data.battery_kwh
+        possible = kw * left / (1.0 + factor)
+        if possible >= to_boundary - EPS:
+            battery = to_boundary
+            left -= battery * (1.0 + factor) / kw
+            soc = boundary
+        else:
+            battery = possible
+            soc += battery / data.battery_kwh * 100.0
+            left = 0.0
+        battery_total += battery
+        grid_total += battery * (1.0 + factor)
+    return soc, battery_total, grid_total
+
+
+def _simulate(data: ReplayInput, slots: list[_Slot], hours: Mapping[int, float], soc: float, target: float) -> list[tuple[int, float, float]]:
+    """Charge chronologically, at most hours[index] in each chosen slot: [(slot index, battery kWh, charger kWh)]."""
+    rows = []
+    for index, slot in enumerate(slots):
+        usable = hours.get(index, 0.0)
+        if usable <= EPS:
+            continue
+        soc, battery, grid = _charge_slot(data, soc, target, min(usable, slot.hours))
+        rows.append((index, battery, grid))
+        if soc >= target - EPS:
+            break
+    return rows
+
+
+def _final_soc(data: ReplayInput, soc: float, rows: list[tuple[int, float, float]]) -> float:
+    return soc + sum(battery for _, battery, _ in rows) / data.battery_kwh * 100.0
+
+
+def _reaches(data: ReplayInput, slots: list[_Slot], hours: Mapping[int, float], soc_in: float, target: float) -> bool:
+    return _final_soc(data, soc_in, _simulate(data, slots, hours, soc_in, target)) >= target - 1e-9
+
+
+def _plan_smart(data: ReplayInput, slots: list[_Slot], soc_in: float, target: float) -> dict[int, float]:
+    """The cheapest hours that, simulated with the real physics, reach the target: {slot: hours used}.
+
+    1. Cheapest first (earlier first on a tie) until the chronological simulation reaches the target.
+    2. Then the most expensive chosen hour is used as little as possible, then the next, so the
+       energy comes from the cheap hours and only the rest from the dearer one.
+    If the target cannot be reached at all, every hour is used, which is what charging immediately does.
+    """
+    if soc_in >= target - EPS:
+        return {}
+    everything = {i: slot.hours for i, slot in enumerate(slots)}
+    if not _reaches(data, slots, everything, soc_in, target):
+        return everything  # (unreachable: nothing to choose between)
+    chosen: dict[int, float] = {}
+    for index in sorted(range(len(slots)), key=lambda i: (slots[i].price, slots[i].t0)):
+        chosen[index] = slots[index].hours
+        if _reaches(data, slots, chosen, soc_in, target):
+            break
+    for index in sorted(chosen, key=lambda i: (-slots[i].price, -slots[i].t0)):  # type: ignore[operator]
+        full = chosen[index]
+        chosen[index] = 0.0
+        if _reaches(data, slots, chosen, soc_in, target):
+            continue  # not needed at all
+        low, high = 0.0, full
+        for _ in range(50):  # the least time in this hour that still reaches the target
+            middle = (low + high) / 2.0
+            chosen[index] = middle
+            if _reaches(data, slots, chosen, soc_in, target):
+                high = middle
+            else:
+                low = middle
+        chosen[index] = high
+    return {index: used for index, used in chosen.items() if used > EPS}
+
+
+def _apply_events(
+    data: ReplayInput, soc: float, events: list[Event], result: PolicyResult, last: WindowResult, clamp: bool = True
+) -> float:
+    """Apply the drives between two windows. Returns the soc.
+
+    clamp False (the reconstructed level of CJP): the level is not held at 0 %, it can go below it: it is then the path
+    (start + what the history says CJP charged - the drives) and the part below 0 % is the shortfall of that path."""
+    for event in events:
+        used = event.soc_percent
+        available = max(soc, 0.0)
+        if not clamp:
+            before = max(-soc, 0.0)
+            soc -= used
+            last.drive_shortfall_kwh += (max(-soc, 0.0) - before) / 100.0 * data.battery_kwh
+            result.driven_percent += used
+            result.lowest_soc = min(result.lowest_soc, soc)
+            continue
+        if used > available + EPS:
+            last.drive_shortfall_kwh += (used - available) / 100.0 * data.battery_kwh
+            soc = 0.0
+        else:
+            soc -= used
+        result.driven_percent += used
+        result.lowest_soc = min(result.lowest_soc, soc)
+    return soc
+
+
+def _run(
+    data: ReplayInput, name: str, windows: list[Window], targets: list[float] | None = None, next_start: float | None = None,
+    calibrate_to: float | None = None,
+) -> tuple[PolicyResult, str | None, float | None, int]:
+    """Replay one policy. Returns (result, stop reason, stop time, windows replayed).
+
+    The policy named "asap" charges from plug-in; every other policy charges in the cheapest hours.
+    targets: the battery level to leave each window with (default: data.target_soc for all).
+    next_start: the start of the connection after the last one in `windows`; when given, the drives
+    in the gap before it are applied too (and policy.end_soc is the level the car comes back with).
+    calibrate_to: used when the starting level is unknown. The first connection then only brings the car to this
+    level (nothing is charged or counted in it) and the replay runs normally from the drives after it.
+    """
+    calibrating = data.start_soc is None
+    soc = float(calibrate_to if calibrating else data.start_soc)
+    result = PolicyResult(name=name, start_soc=soc, lowest_soc=soc, calibrated=calibrating)
+    events = sorted(data.events, key=lambda e: e.ts)
+    taken: set[int] = set()  # a drive belongs to one gap even when two gaps overlap (very short connections)
+    replayed = 0
+    for index, window in enumerate(windows):
+        if data.on_window is not None and data.recorded is not None and targets is None and name != "asap":
+            data.on_window(index, len(windows))
+        slots = _slots(window, data.prices)
+        if not slots or any(slot.price is None for slot in slots):
+            return _finish(result), "missing_prices", window.start, replayed
+        row = WindowResult(
+            window.start, window.end, soc, soc,
+            estimated=not (calibrating and index == 0) and any(slot.hour in data.estimated_hours for slot in slots),
+            calibrated=calibrating and index == 0,
+            derived=window.derived,
+            modelled=window.modelled,
+        )
+        target = targets[index] if targets is not None else data.target_soc
+        if not row.calibrated:
+            immediate = name == "asap" or (data.smart_weekdays is not None and window.weekday not in data.smart_weekdays)
+            usable = slots if immediate else _before_deadline(slots, window)
+            chosen = {i: slot.hours for i, slot in enumerate(usable)} if immediate else _plan_smart(data, usable, soc, target)
+            for slot_index, battery, grid in _simulate(data, usable, chosen, soc, target):
+                soc += battery / data.battery_kwh * 100.0
+                row.charged_kwh += battery
+                row.grid_kwh += grid
+                row.cost += grid * usable[slot_index].price  # type: ignore[operator]
+            row.soc_out = soc
+            shortfall = max(target - soc, 0.0) / 100.0 * data.battery_kwh
+            row.unmet_target_kwh = shortfall if shortfall > 1e-6 else 0.0
+        result.windows.append(row)
+        replayed += 1
+        nxt = windows[index + 1].start if index + 1 < len(windows) else next_start
+        if nxt is not None:
+            between = []
+            for position, event in enumerate(events):
+                if position not in taken and _in_gap(event, window, nxt):
+                    taken.add(position)
+                    between.append(event)
+            soc = _apply_events(data, soc, between, result, row)
+        result.lowest_soc = min(result.lowest_soc, soc)
+    return _finish(result, soc), None, None, replayed
+
+
+def _before_deadline(slots: list[_Slot], window: Window) -> list[_Slot]:
+    """The hours a charger that was told the planned departure may use: the ones before it (all of them without a
+    departure, or when the car came after it). The real unplug is not known to such a charger."""
+    deadline = window.deadline
+    if deadline is None or deadline <= window.start:
+        return slots
+    usable = [slot for slot in slots if slot.t0 < deadline]
+    return [replace(slot, t1=min(slot.t1, deadline)) for slot in usable] or slots
+
+
+def _run_recorded(data: ReplayInput, windows: list[Window], calibrate_to: float | None = None) -> tuple[PolicyResult, float]:
+    """What CJP itself charged, connection after connection, with the same drives as the other calculations.
+
+    The level is the recorded start level plus the recorded percent charged minus the drives: nothing is replayed.
+    Without a start level (data.start_soc None) the first connection only brings the car to calibrate_to, like in the other
+    calculations: nothing CJP charged in it is counted.
+    Returns (result, battery percent that had to be cut at 100 %, which says the record does not fit the drives)."""
+    assert data.recorded is not None
+    calibrating = data.start_soc is None
+    assert not calibrating or calibrate_to is not None
+    soc = float(calibrate_to if calibrating else data.start_soc)  # type: ignore[arg-type]
+    result = PolicyResult(name="cjp", start_soc=soc, lowest_soc=soc, calibrated=calibrating)
+    events = sorted(data.events, key=lambda e: e.ts)
+    taken: set[int] = set()
+    cut = 0.0
+    for index, window in enumerate(windows):
+        recorded = data.recorded[window.start]
+        row = WindowResult(
+            window.start, window.end, soc, soc, calibrated=calibrating and index == 0, derived=window.derived, modelled=window.modelled
+        )
+        if not row.calibrated:
+            soc += recorded.percent
+            if soc > 100.0:
+                cut += soc - 100.0
+                soc = 100.0
+            row.charged_kwh = recorded.percent / 100.0 * data.battery_kwh
+            row.grid_kwh = recorded.kwh
+            row.cost = recorded.cost
+            row.soc_out = soc
+        result.windows.append(row)
+        if index + 1 < len(windows):
+            between = []
+            for position, event in enumerate(events):
+                if position not in taken and _in_gap(event, window, windows[index + 1].start):
+                    taken.add(position)
+                    between.append(event)
+            soc = _apply_events(data, soc, between, result, row, clamp=False)
+            if data.arrival_reserve is not None:
+                missing = max(data.arrival_reserve - soc, 0.0) / 100.0 * data.battery_kwh
+                row.unmet_target_kwh = missing if missing > 1e-6 else 0.0
+        result.lowest_soc = min(result.lowest_soc, soc)
+    return _finish(result, soc), cut
+
+
+def _in_gap(event: Event, window: Window, next_start: float) -> bool:
+    return window.end - GAP_TOLERANCE <= event.ts < next_start
+
+
+def _finish(result: PolicyResult, end_soc: float | None = None) -> PolicyResult:
+    """final_soc: the level at the last unplug. end_soc: the level after the drives that followed it (when applied)."""
+    result.final_soc = result.windows[-1].soc_out if result.windows else result.start_soc
+    result.end_soc = end_soc if end_soc is not None else result.final_soc
+    return result
+
+
+def _conservation(data: ReplayInput, policy: PolicyResult) -> float:
+    """The biggest energy-balance deviation in kWh; non-finite numbers are an infinite deviation."""
+    values = [policy.cost, policy.grid_kwh, policy.charged_kwh, policy.final_soc, policy.lowest_soc]
+    if not all(math.isfinite(v) for v in values):
+        return math.inf
+    worst = 0.0
+    for row in policy.windows:
+        delta = (row.soc_out - row.soc_in) / 100.0 * data.battery_kwh
+        worst = max(worst, abs(delta - row.charged_kwh), max(-row.loss_kwh, 0.0))
+    # over the whole replay: what was charged - driven (minus what could not be driven)
+    driven_kwh = policy.driven_percent / 100.0 * data.battery_kwh - policy.unmet_driving_kwh
+    expected = policy.start_soc / 100.0 * data.battery_kwh + policy.charged_kwh - driven_kwh
+    if policy.windows:
+        # the SOC after the last applied drive (the last unplug when no drive after it was applied)
+        actual = policy.end_soc / 100.0 * data.battery_kwh
+        worst = max(worst, abs(expected - actual))
+    return worst
+
+
+def replay(data: ReplayInput) -> ReplayResult:
+    """Scenario A over one stretch of connections: both policies replayed over the same demand, next to what CJP charged
+    (`data.recorded`; without it there is nothing to compare with). Never raises for bad data: it reports why."""
+    reason = _validate(data)
+    ordered = sorted(data.windows, key=lambda w: w.start)
+    provenance = dict(data.provenance)
+    if reason is None and data.start_soc is None and len(ordered) < 2:
+        reason = "too_few_windows"  # the only connection would be the one that calibrates: nothing is replayed
+    if reason is None and data.recorded is None:
+        reason = "no_recorded_charging"  # the comparison is with what CJP charged: without it there is nothing to compare
+    if reason is not None:
+        return ReplayResult(status="unavailable", reason=reason, windows_total=len(ordered), provenance=provenance)
+    try:
+        return _replay(data, ordered, provenance)
+    except _ModelError as err:
+        return ReplayResult(status="unavailable", reason=err.reason, windows_total=len(ordered), provenance=provenance)
+
+
+def _replay(data: ReplayInput, ordered: list[Window], provenance: dict[str, str]) -> ReplayResult:
+    measured = data  # the average price and the "enough measured prices" rule use only what was really priced
+    data, price_fill, fully_priced = _with_estimated_prices(data, ordered)
+    if not fully_priced and (price_fill is None or not _enough_priced(measured, ordered)):
+        return ReplayResult(
+            status="unavailable", reason="missing_prices", windows_total=len(ordered), provenance=provenance,
+            warnings=measured.warnings,
+        )
+    return _replay_recorded(data, ordered, provenance, measured, price_fill)
+
+
+def _difference(
+    data: ReplayInput, first: PolicyResult, second: PolicyResult, average: float, price: float | None = None, adjust: bool = True
+) -> dict[str, float | None]:
+    """first minus second. The energy left in the battery at the end is valued explicitly at `price`
+    (default: the period's time-weighted buy price) and the loss actually seen when charging.
+    adjust False: no value is put on the end levels (they are not known to be comparable): no adjusted difference."""
+    grid, charged = first.grid_kwh + second.grid_kwh, first.charged_kwh + second.charged_kwh
+    ratio = grid / charged if charged > EPS else 1.0 + _loss(data, data.max_kw)
+    terminal_kwh = (first.final_soc - second.final_soc) / 100.0 * data.battery_kwh
+    adjustment = terminal_kwh * ratio * (average if price is None else price)
+    return {
+        "cost": first.cost - second.cost,
+        "measured_cost": (first.cost - first.estimated_cost) - (second.cost - second.estimated_cost),
+        "terminal_energy_kwh": terminal_kwh,
+        "terminal_adjustment": adjustment if adjust else None,
+        "adjusted_cost": first.cost - second.cost - adjustment if adjust else None,
+    }
+
+
+def _unit_prices(cjp: PolicyResult, smart: PolicyResult, asap: PolicyResult) -> dict[str, Any]:
+    """The average price per kWh from the charger of each calculation, and what CJP's own kWh would have cost at the price per
+    kWh of Smart and of charging at once.
+
+    It does not depend on how much energy each bought, so it is the figure that can be compared when the three do not
+    deliver the same (one could not cover the driving, or the end levels differ). It says when the energy was bought, not
+    how much: a calculation that tops up a lot in the cheap hours has a low price per kWh. A calculation that bought no
+    energy has no price (None)."""
+    unit = {name: (policy.cost / policy.grid_kwh if policy.grid_kwh > EPS else None) for name, policy in (("cjp", cjp), ("smart", smart), ("asap", asap))}
+    normalised = {
+        name: (unit[name] * cjp.grid_kwh if unit[name] is not None and cjp.grid_kwh > EPS else None) for name in ("smart", "asap")
+    }  # CJP bought nothing: there is nothing to price
+    return {
+        "cjp": unit["cjp"], "smart": unit["smart"], "asap": unit["asap"], "cjp_kwh": cjp.grid_kwh,
+        "cjp_cost": cjp.cost,
+        # CJP's kWh at the others' price per kWh, and CJP's actual cost minus that (negative: CJP paid less)
+        "smart_at_cjp_kwh": normalised["smart"], "asap_at_cjp_kwh": normalised["asap"],
+        "cjp_vs_smart": cjp.cost - normalised["smart"] if normalised["smart"] is not None else None,
+        "cjp_vs_asap": cjp.cost - normalised["asap"] if normalised["asap"] is not None else None,
+    }
+
+
+def _energy_gap(data: ReplayInput, windows: list[Window], calibrate_to: float | None = None) -> tuple[float | None, float]:
+    """The battery percent CJP charged that the recorded drives and the measured end level do not explain.
+
+    Over a long time the energy CJP buys is the energy the car uses: the drives are only the accepted ones (long and large
+    enough), so small trips and standby drain are missing, and the replayed calculations would not need that energy.
+    Returns (gap or None when the end level is not known, the percent charged by CJP)."""
+    assert data.recorded is not None
+    calibrating = data.start_soc is None
+    start = float(calibrate_to if calibrating else data.start_soc)  # type: ignore[arg-type]
+    charged = sum(data.recorded[w.start].percent for w in (windows[1:] if calibrating else windows))
+    if data.end_soc is None:
+        return None, charged
+    first, _ = _run_recorded(data, windows, calibrate_to)
+    # the level the record gives at the last unplug without the 100 % cut: start + charged - the drives that were applied
+    raw_end = start + charged - first.driven_percent
+    return raw_end - float(data.end_soc), charged
+
+
+def _replay_recorded(
+    data: ReplayInput, ordered: list[Window], provenance: dict[str, str], measured: ReplayInput, price_fill: float | None
+) -> ReplayResult:
+    """Scenario A: CJP's own recorded charging against "smart" and "asap", replayed from the level the car comes home with."""
+    assert data.recorded is not None
+    if data.start_soc is None and not data.may_calibrate and not any(window.modelled for window in ordered):
+        # only connections modelled from the work plan (and a stretch after a gap) have no level to start from (the first one
+        # then brings all three to a common level): for the others an unknown level is not made up
+        return ReplayResult(status="unavailable", reason="no_start_soc", windows_total=len(ordered), provenance=provenance)
+    calibrate_to = measured.target_soc  # an unknown start level: the first connection brings all three to this level
+    if any(window.start not in data.recorded for window in ordered):
+        return ReplayResult(status="unavailable", reason="no_recorded_charging", windows_total=len(ordered), provenance=provenance)
+    gap, charged = _energy_gap(data, ordered, calibrate_to)
+    warnings: list[str] = list(data.warnings)
+    energy_gap = gap  # None: the level at the end is not known
+    if gap is None:
+        warnings.append("energy_not_balanced")
+    elif gap > ENERGY_GAP_TOLERANCE and len(ordered) > 1:
+        # what CJP bought and no recorded drive explains is driving in all three: spread over the gaps between connections
+        share = gap / (len(ordered) - 1)
+        data = replace(data, events=(*data.events, *(Event(w.end + 1.0, "drive", share) for w in ordered[:-1])))
+    elif gap > ENERGY_GAP_TOLERANCE:
+        warnings.append("energy_not_balanced")  # one connection only: there is no gap between connections to put the driving in
+    energy_short = gap is not None and gap < -ENERGY_GAP_TOLERANCE  # the car holds more than the record and the drives explain
+    smart, smart_stop, smart_at, smart_n = _run(data, "smart", ordered, calibrate_to=calibrate_to)
+    asap, asap_stop, asap_at, asap_n = _run(data, "asap", ordered, calibrate_to=calibrate_to)
+    count = min(smart_n, asap_n)
+    stop, stopped = (smart_stop, smart_at) if smart_n <= asap_n else (asap_stop, asap_at)
+    if count == 0:
+        return ReplayResult(status="unavailable", reason=stop or "no_windows", windows_total=len(ordered), provenance=provenance)
+    if count < len(ordered):
+        smart, _, _, _ = _run(data, "smart", ordered[:count], calibrate_to=calibrate_to)
+        asap, _, _, _ = _run(data, "asap", ordered[:count], calibrate_to=calibrate_to)
+    compared = ordered[:count]
+    cjp, cut = _run_recorded(data, compared, calibrate_to)
+    # The car was driven: what CJP charged covered the driving by definition. A shortfall in CJP's reconstructed level path
+    # (start level + what the history says CJP charged - the drives) is the path, not the car: charging placed in a later
+    # connection than it belongs to, or a start level that is too low. It is said, and kept out of what is compared.
+    path_short = cjp.unmet_driving_kwh
+    for row in cjp.windows:
+        row.drive_shortfall_kwh = 0.0
+    weighted = [(slot.price, slot.hours) for w in compared for slot in _slots(w, measured.prices) if slot.price is not None]
+    hours = sum(h for _, h in weighted)
+    average = sum(p * h for p, h in weighted) / hours if hours > 0 else None
+    applied = sum(1 for e in data.events if any(_in_gap(e, w, ordered[i + 1].start) for i, w in enumerate(compared[:-1])))
+    estimated_windows = smart.estimated_windows
+    counted = compared[1:] if cjp.calibrated else compared  # (the connection that only calibrates is not counted)
+    local = sum(data.recorded[w.start].local_kwh for w in counted)
+    total_kwh = sum(data.recorded[w.start].kwh for w in counted)
+    if cjp.calibrated:
+        warnings.append("start_level_unknown_calibrated")
+    error = max(_conservation(data, smart), _conservation(data, asap))
+    if not error <= CONSERVATION_TOLERANCE_KWH:
+        return ReplayResult(
+            status="unavailable", reason="energy_conservation", windows_total=len(ordered), provenance=provenance,
+            max_conservation_error_kwh=error,
+        )
+    complete = count == len(ordered)
+    result = ReplayResult(
+        status="ok" if complete else "partial", reason=None if complete else stop, smart=smart, asap=asap, cjp=cjp,
+        windows_total=len(ordered), windows_replayed=count, stopped_at=None if complete else stopped, average_price=average,
+        max_conservation_error_kwh=error, warnings=tuple(warnings), provenance=provenance,
+        ignored_events=len(data.events) - applied, method="estimated" if estimated_windows or cjp.calibrated else "strict",
+        estimated_windows=estimated_windows, price_estimate=price_fill, notes=RECORDED_NOTES, calibrated_start=cjp.calibrated,
+        priced_hours=hours,
+        energy={
+            "gap_percent": energy_gap, "charged_percent": charged, "driven_percent": cjp.driven_percent,
+            "end_soc": data.end_soc, "start_soc": cjp.start_soc, "cut_percent": cut,
+            "local_kwh": local, "kwh": total_kwh, "path_shortfall_kwh": path_short,
+        },
+    )
+    result.unit_prices = _unit_prices(cjp, smart, asap)
+    # the three must deliver the same driving: CJP's own is covered by definition (the car was driven)
+    unmet = [0.0, smart.unmet_driving_kwh, asap.unmet_driving_kwh]  # (CJP: the car was driven, whatever the reconstructed path says)
+    if max(unmet) - min(unmet) > COMPARE_TOLERANCE_KWH:
+        result.comparable_reason = "unmet_driving_differs"
+    elif average is None:
+        result.comparable_reason = "no_prices"
+    else:
+        result.comparable = True
+        # Without the end level, with charging CJP did not record (the energy is missing: it would be valued at the holder's
+        # price, not at what it cost) or with a gap that could not be put anywhere, the energy bought is not known to be the
+        # same, and no value is put on the end levels.
+        balanced = "energy_not_balanced" not in warnings and not energy_short
+
+        def pair(first: PolicyResult, second: PolicyResult) -> dict[str, float | None]:
+            holder = first if first.final_soc >= second.final_soc else second
+            paid = holder.cost / holder.grid_kwh if holder.grid_kwh > EPS else average
+            return _difference(data, first, second, average, paid, adjust=balanced)
+
+        result.differences = {"cjp_asap": pair(cjp, asap), "cjp_smart": pair(cjp, smart), "smart_asap": pair(smart, asap)}
+        result.difference = result.differences["cjp_asap"]
+    return result
+
+
+# ---------------------------------------------------------------------------- #
+# Scenario A over a history with gaps: the stretches without a gap are replayed one by one and added up
+# ---------------------------------------------------------------------------- #
+
+_DIFFERENCE_FIELDS = ("cost", "measured_cost", "terminal_energy_kwh", "terminal_adjustment", "adjusted_cost")
+_SKIPPABLE = ("too_few_windows", "missing_prices")  # why a stretch may be left out while the others are compared
+_ENERGY_SUMS = ("charged_percent", "driven_percent", "cut_percent", "local_kwh", "kwh", "path_shortfall_kwh")
+
+
+def replay_segments(calculations: list[ReplayInput], on_window: Callable[[int, int], None] | None = None) -> ReplayResult:
+    """Scenario A: replay each stretch of connections without a gap on its own (its own start and end level) and add them up.
+
+    A gap (a connection that could not be read) leaves the battery level after it unknown, so a stretch never carries a level
+    over a gap. on_window is called with the progress over all stretches."""
+    total = sum(len(calculation.windows) for calculation in calculations)
+    done = 0
+    results = []
+    for calculation in calculations:
+        hook = None if on_window is None else (lambda finished, _count, offset=done: on_window(offset + finished, total))
+        results.append(replay(replace(calculation, on_window=hook) if hook else calculation))
+        done += len(calculation.windows)
+    return merge_results(results)
+
+
+def _merge_policy(name: str, parts: list[tuple[int, PolicyResult]]) -> PolicyResult:
+    merged = PolicyResult(name=name, start_soc=parts[0][1].start_soc, lowest_soc=min(p.lowest_soc for _, p in parts))
+    for index, policy in parts:
+        for row in policy.windows:
+            row.segment = index
+            merged.windows.append(row)
+        merged.driven_percent += policy.driven_percent
+        merged.finals.append(policy.final_soc)
+        merged.calibrated = merged.calibrated or policy.calibrated
+    merged.final_soc, merged.end_soc = parts[-1][1].final_soc, parts[-1][1].end_soc
+    return merged
+
+
+def merge_results(results: list[ReplayResult]) -> ReplayResult:
+    """The results of the stretches of scenario A as one. A stretch that cannot be compared (one connection only, or too few prices)
+    is left out and counted; any other reason makes the whole result unavailable (it is shown as it is). A stretch whose energy
+    is not balanced (no level at its end) takes the adjusted difference of the whole away: it is not known for the period."""
+    if not results:
+        return ReplayResult(status="unavailable", reason="no_windows")
+    usable: list[tuple[int, ReplayResult]] = []
+    skipped: list[tuple[int, str]] = []
+    for index, result in enumerate(results):
+        if result.status in ("ok", "partial") and result.cjp is not None and result.smart is not None and result.asap is not None:
+            if len(results) > 1 and result.windows_total <= 1:
+                skipped.append((index, "too_few_windows"))  # one connection has no driving in it: nothing to compare the three on
+            else:
+                usable.append((index, result))
+        elif len(results) > 1 and result.reason in _SKIPPABLE:
+            skipped.append((index, str(result.reason)))
+        else:
+            return result
+    if not usable:
+        return results[0]
+    if len(results) == 1:
+        return results[0]
+    cjp = _merge_policy("cjp", [(n, r.cjp) for n, (_, r) in enumerate(usable)])  # type: ignore[misc]
+    smart = _merge_policy("smart", [(n, r.smart) for n, (_, r) in enumerate(usable)])  # type: ignore[misc]
+    asap = _merge_policy("asap", [(n, r.asap) for n, (_, r) in enumerate(usable)])  # type: ignore[misc]
+    warnings: list[str] = []
+    for _, result in usable:
+        warnings.extend(w for w in result.warnings if w not in warnings)
+    if skipped:
+        warnings.append("recorded_stretches_left_out")  # (a stretch of one connection without a start level)
+    hours = sum(r.priced_hours for _, r in usable)
+    average = sum((r.average_price or 0.0) * r.priced_hours for _, r in usable) / hours if hours > 0 else None
+    partial = next((r for _, r in usable if r.status == "partial"), None)
+    merged = ReplayResult(
+        status="ok" if partial is None else "partial", reason=None if partial is None else partial.reason,
+        smart=smart, asap=asap, cjp=cjp,
+        windows_total=sum(r.windows_total for _, r in usable), windows_replayed=sum(r.windows_replayed for _, r in usable),
+        stopped_at=None if partial is None else partial.stopped_at, average_price=average,
+        max_conservation_error_kwh=max(r.max_conservation_error_kwh for _, r in usable), warnings=tuple(warnings),
+        provenance=usable[0][1].provenance, ignored_events=sum(r.ignored_events for _, r in usable),
+        method="estimated" if any(r.method == "estimated" for _, r in usable) else "strict",
+        estimated_windows=sum(r.estimated_windows for _, r in usable),
+        price_estimate=next((r.price_estimate for _, r in usable if r.price_estimate is not None), None),
+        calibrated_start=usable[0][1].calibrated_start, notes=usable[0][1].notes, priced_hours=hours,
+        segments=len(usable), skipped_segments=skipped, parts=[r for _, r in usable],
+    )
+    energy: dict[str, float | None] = {}
+    for key in _ENERGY_SUMS:
+        energy[key] = sum((r.energy or {}).get(key) or 0.0 for _, r in usable)
+    gaps = [(r.energy or {}).get("gap_percent") for _, r in usable]
+    energy["gap_percent"] = None if any(g is None for g in gaps) else sum(gaps)  # type: ignore[arg-type]
+    energy["start_soc"] = (usable[0][1].energy or {}).get("start_soc")
+    energy["end_soc"] = (usable[-1][1].energy or {}).get("end_soc")
+    merged.energy = energy
+    merged.unit_prices = _unit_prices(cjp, smart, asap)
+    not_comparable = next((r for _, r in usable if not r.comparable), None)
+    if not_comparable is not None:
+        merged.comparable_reason = not_comparable.comparable_reason
+        return merged
+    merged.comparable = True
+    differences: dict[str, dict[str, float | None]] = {}
+    for key in ("cjp_asap", "cjp_smart", "smart_asap"):
+        items = [(r.differences or {}).get(key) or {} for _, r in usable]
+        differences[key] = {
+            field_: (None if any(item.get(field_) is None for item in items) else sum(item[field_] for item in items))
+            for field_ in _DIFFERENCE_FIELDS
+        }
+    merged.differences = differences
+    merged.difference = differences["cjp_asap"]
+    return merged

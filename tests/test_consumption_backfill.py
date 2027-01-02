@@ -10,7 +10,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.energy.power import POWER_VALUE_KEYS, derive_power_values
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 KEY = "power_consumption_without_all_exclusion"
 NOW = datetime.datetime.combine(DAY, datetime.time(12))

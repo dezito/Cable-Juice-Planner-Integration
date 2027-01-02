@@ -39,7 +39,7 @@ from custom_components.cable_juice_planner.utils.formatting import load_texts, t
 from custom_components.cable_juice_planner.utils.history_csv import Currency, Limits, Row, entry_values, parse_csv, words, write_csv
 
 from .conftest import OBJECT_PREFIX, PRICE
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 
 ROOT = Path(__file__).parent.parent
 NOW = datetime.datetime.combine(DAY, datetime.time(16, 20))  # 2026-10-22

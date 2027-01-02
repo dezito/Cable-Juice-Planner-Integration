@@ -1,4 +1,4 @@
-"""The read-only AI lookup tools (llm_tools.py) and the plan lookup they read (engine/planner/lookup.py).
+"""The read-only AI lookup tools (llm_tools/) and the plan lookup they read (engine/planner/lookup.py).
 
 Most tests run a real plan: the engine plans with fixed prices (the snapshot of test_departure_readiness), and the tools answer
 from the lookup that plan published. The clock of the lookup is frozen, so the engine's plan time and the published
@@ -32,7 +32,7 @@ from custom_components.cable_juice_planner.engine.planner.lookup import FAILED, 
 from .conftest import async_setup, make_entry
 from .test_departure_readiness import _at, _workday
 from .test_departure_readiness import _snap as _plan_snap
-from .test_engine import OPTIONS, PLUGGED_IN, TEXTS
+from .engine_helpers import OPTIONS, PLUGGED_IN, TEXTS
 
 TZ = ZoneInfo("Europe/Copenhagen")
 CONTEXT = llm.LLMContext(platform="test", context=None, language="en", assistant="conversation", device_id=None)
@@ -529,7 +529,7 @@ async def test_a_failing_tool_is_contained(hass: HomeAssistant, coordinator, mon
     def broken(coordinator, now):
         raise KeyError("internal detail")
 
-    monkeypatch.setattr(llm_tools, "_status", broken)
+    monkeypatch.setattr(llm_tools.tools, "_status", broken)
     instance = await llm.async_get_api(hass, DOMAIN, CONTEXT)
     chosen = next(item for item in instance.tools if item.name == "cable_juice_planner_status")
     result = await chosen.async_call(hass, llm.ToolInput(tool_name="cable_juice_planner_status", tool_args={}), CONTEXT)

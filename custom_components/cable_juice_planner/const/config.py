@@ -66,7 +66,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         # battery level rises with the charger's kWh meter between the car's slow updates (engine/battery.py)
         "simulate_battery_level_while_charging": False,
-        # read the car's cable and location sensor again when a plug-in is seen on a shared charger (charger_unit.py)
+        # read the car's cable and location sensor again when a plug-in is seen on a shared charger (charger_unit/)
         "reread_at_plugin": False,
         "battery_size": 75.0,
         "min_daily_battery_level": 30.0,
@@ -539,7 +539,7 @@ def build_config(options: dict[str, Any]) -> dict[str, Any]:
     return config
 
 
-# car option -> the copy of its default charger's limit (charger_unit.py writes it, absent: the charger sets no limit)
+# car option -> the copy of its default charger's limit (charger_unit/ writes it, absent: the charger sets no limit)
 CHARGER_LIMIT_KEYS = {"charging_phases": "charger_limit_phases", "charging_max_amp": "charger_limit_max_amp"}
 
 

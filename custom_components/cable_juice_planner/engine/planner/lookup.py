@@ -1,4 +1,4 @@
-"""The structured lookup of the car's plan for the AI tools (llm_tools.py): one attribute, `lookup`, of current_charging_rule.
+"""The structured lookup of the car's plan for the AI tools (llm_tools/): one attribute, `lookup`, of current_charging_rule.
 
 It is made at the end of the planning job, after the plan was built or after the cron confirmed an unchanged plan. It only reads
 what the job already has: the plan's days (departure_shortfall, readiness.py), the battery level, the connection, the prices and

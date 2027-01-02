@@ -13,13 +13,14 @@ from homeassistant.helpers import issue_registry as ir
 
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.cable_juice_planner import site as site_module
 from custom_components.cable_juice_planner.const import DOMAIN
 from custom_components.cable_juice_planner.engine.energy.phase_meter_watch import EVAL_AFTER_S, NOT_SEEN, SEEN
 from custom_components.cable_juice_planner.site import (
     ISSUE_PHASE_METER_EXTRA,
     ISSUE_PHASE_METER_MISSING,
     CJPSite,
+    measurements,
+    phase_meter,
     phase_meter_issue_id,
 )
 
@@ -60,9 +61,10 @@ def car_entry(hass: HomeAssistant):
 def clock(monkeypatch: pytest.MonkeyPatch):
     """The site's clock and the reporting time of the sensors, both set by the test."""
     state = {"now": _at(0)}
-    monkeypatch.setattr(site_module.dt_util, "utcnow", lambda: state["now"])
+    monkeypatch.setattr(phase_meter.dt_util, "utcnow", lambda: state["now"])
     # every sensor reports at the evaluation time (after the settling time of the step)
-    monkeypatch.setattr(site_module, "_reported", lambda _state: state["now"])
+    for module in (phase_meter, measurements):
+        monkeypatch.setattr(module, "_reported", lambda _state: state["now"])
     return state
 
 
@@ -197,13 +199,13 @@ async def test_a_repair_that_is_there_is_not_raised_again_after_a_restart(hass: 
         severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_PHASE_METER_MISSING,
     )
     created: list[str] = []
-    original = site_module.ir.async_create_issue
+    original = phase_meter.ir.async_create_issue
 
     def spy(*args, **kwargs):
         created.append(args[2])
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(site_module.ir, "async_create_issue", spy)
+    monkeypatch.setattr(phase_meter.ir, "async_create_issue", spy)
     for index in range(3):
         _one_step(hass, site, clock, index, (6.0, 0.5, 0.5))
     assert site._meter_watch.verdict(CHARGER) == NOT_SEEN
@@ -262,7 +264,7 @@ async def test_cars_on_one_charger_name_the_counted_car(hass: HomeAssistant, clo
     site = _site(hass, first)
     site.members[second.entry.entry_id] = second
     site._charger_group = lambda coordinator: "one-charger"  # noqa: SLF001 - both cars use one charger
-    site._counted_members = lambda: [first]  # noqa: SLF001 - the car counted for that charger (one per charger, see charger_unit.py)
+    site._counted_members = lambda: [first]  # noqa: SLF001 - the car counted for that charger (one per charger, see charger_unit/)
     assert site._member_by_power(CHARGER) is first  # noqa: SLF001
     await site.async_stop()
 

@@ -132,7 +132,7 @@ class HistoryCombine:
                     end_charger_meter = None
                     odometer = None
                     charging_type: list = []
-                    guest = bool(data.get("guest"))  # a guest's car (charger_unit.py): never merged with the car's own charging
+                    guest = bool(data.get("guest"))  # a guest's car (charger_unit/): never merged with the car's own charging
 
                     if "start_charger_meter" in data and "end_charger_meter" in data:
                         start_charger_meter = data["start_charger_meter"]
@@ -216,7 +216,7 @@ class HistoryCombine:
                     if started == when:
                         # kept until it is merged by day: booked after the fact at the price of its own intervals (unbooked.py),
                         # and what the monthly summary counted of the session (deviations.py)
-                        for marker in ("booked_late", "deviation", "left_charger", "guest_from"):  # left_charger: see charger_meter.py, guest_from: guest_move.py
+                        for marker in ("booked_late", "deviation", "left_charger", "guest_from"):  # left_charger: see charger_meter/, guest_from: guest_move.py
                             if data.get(marker):
                                 combined_db[started][marker] = data[marker]
                     # the first reading of the home meter in it (imported.py): of a charge added by hand (session.py), else when the charge was

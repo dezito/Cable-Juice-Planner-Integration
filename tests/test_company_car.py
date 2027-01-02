@@ -33,8 +33,8 @@ from custom_components.cable_juice_planner.utils.company_car_csv import number, 
 from custom_components.cable_juice_planner.utils.formatting import load_texts, translate
 
 from .conftest import MOCK_OPTIONS, OBJECT_PREFIX, PREFIX, async_setup, async_unload_and_join, form_defaults, make_entry, set_source_states
-from .test_dashboard import _own
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .dashboard_helpers import _own
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 from .test_this_charge import DATA, House
 
 NOW = datetime.datetime.combine(DAY, datetime.time(16, 20))  # 2026-10-22

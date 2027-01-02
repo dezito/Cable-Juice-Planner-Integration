@@ -47,7 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
 
 
 class CJPFindCarSwitch(SwitchEntity):
-    """A charger's "Find the car automatically" (charger_unit.py). Off: the car plugged in is never chosen from what the cars
+    """A charger's "Find the car automatically" (charger_unit/). Off: the car plugged in is never chosen from what the cars
     report (nor from a trial charge or the log of earlier plug-ins), and the question is asked at once."""
 
     _attr_has_entity_name = True

@@ -11,7 +11,7 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.utils.helpers import round_up
 
-from .test_engine import DAY, OPTIONS, TEXTS
+from .engine_helpers import DAY, OPTIONS, TEXTS
 from .test_shadow_plan import SOLAR, SOLAR_NOW, _snap, _started, _with_the_sun
 from .test_smart_charging import _plan, _set_prices
 

@@ -51,7 +51,7 @@ def test_the_same_month_a_year_ago_is_always_in_reach(months: int) -> None:
 def snapshot_days(engine, requested: float) -> int:
     import datetime  # noqa: PLC0415
 
-    from .test_engine import DAY as TODAY, snapshot  # noqa: PLC0415
+    from .engine_helpers import DAY as TODAY, snapshot  # noqa: PLC0415
 
     snap = snapshot(datetime.datetime.combine(TODAY, datetime.time(12, 0)), settings={"what_if_days": requested})
     result = engine.run_job(snap, engine.what_if_period)

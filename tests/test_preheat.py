@@ -10,7 +10,7 @@ from custom_components.cable_juice_planner.sensor import charger_decision
 from custom_components.cable_juice_planner.utils.codec import decode, encode
 from custom_components.cable_juice_planner.utils.helpers import reset_datetime
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, TZ, snapshot
 from .test_workplan_learning import _preheat_at, _thursday_engine
 
 LAST_WEEK = DAY - datetime.timedelta(weeks=1)  # also a Thursday

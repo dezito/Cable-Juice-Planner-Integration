@@ -13,7 +13,8 @@ from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 from custom_components.cable_juice_planner.utils.formatting import load_texts
 
-from .test_dashboard import OPTIONS, _cards, _own
+from .dashboard_helpers import _cards, _own
+from .engine_helpers import OPTIONS
 from .test_economy import _engine
 from .test_whatif_engine import _run, _seed
 

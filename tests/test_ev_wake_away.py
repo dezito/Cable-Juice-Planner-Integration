@@ -21,7 +21,7 @@ from custom_components.cable_juice_planner.const import (
 )
 from custom_components.cable_juice_planner.engine import CJPEngine
 
-from .test_engine import DAY, OPTIONS, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, snapshot
 
 CABLE = "binary_sensor.ev_cable"
 CAR_OPTIONS = {**OPTIONS, "charge_cable_entity_id": CABLE}

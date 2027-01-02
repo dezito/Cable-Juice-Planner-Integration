@@ -128,7 +128,7 @@ class Battery:
         """kWh from the charger = kWh in the car * (1 + this).
 
         The configured charging loss, or with use_measured_charging_loss the measured one
-        (engine/loss.py) once there are measurements: at kw when given and the model knows
+        (engine/loss/) once there are measurements: at kw when given and the model knows
         more than one power, else at the max charging power. Calculated once per job and kw.
         """
         if self._snap is not None and self.switch_state("use_measured_charging_loss", error_state="off") == "on":
@@ -371,7 +371,7 @@ class Battery:
         if meter is None:
             sim = self.battery_simulation
             if self._meter_change_failed and sim:
-                # not read in this job only (charger_meter.py): the level so far stays, unless the car reported another one
+                # not read in this job only (charger_meter/): the level so far stays, unless the car reported another one
                 return sim["level"] if sim["real"] == real_level else real_level
             self.battery_simulation = {}
             return real_level

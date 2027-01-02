@@ -1,4 +1,4 @@
-"""A guest's charge that was handed from one car to another is moved to the car that ends it (charger_unit.py).
+"""A guest's charge that was handed from one car to another is moved to the car that ends it (charger_unit/).
 
 The first car's closed guest entries are copied into one guest entry of the last car (the summed kWh and cost, from the first
 start to the last end), and only then removed from the first car's history, so a failure in between leaves a duplicate guest

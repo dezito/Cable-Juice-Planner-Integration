@@ -14,7 +14,7 @@ import pytest
 from custom_components.cable_juice_planner import const
 from custom_components.cable_juice_planner.engine import CJPEngine, Snapshot
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 
 # 15 minute prices that differ inside the hour; the average of every hour is the hourly price of the other scenarios
 QUARTER_SHAPE = {0: 0.15, 15: -0.05, 30: -0.15, 45: 0.05}

@@ -16,7 +16,7 @@ from custom_components.cable_juice_planner.flow.schema import SITE_SELECTORS, si
 from custom_components.cable_juice_planner.site import SITE_GRID_OFF, SITE_RELEASE_SECONDS, CJPSite
 
 from .conftest import make_site_entry
-from .test_site import (
+from .site_helpers import (
     FakeCar,
     POWER_A,
     STATUS_A,

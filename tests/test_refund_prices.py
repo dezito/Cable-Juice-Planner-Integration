@@ -13,8 +13,8 @@ from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 from custom_components.cable_juice_planner.utils.formatting import load_texts
 
-from .test_dashboard import _own
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, _price_history_net_of, snapshot
+from .dashboard_helpers import _own
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, _price_history_net_of, snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 30))
 HOUR = NOW.replace(minute=0)

@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 
 from .test_charger_meter_change import _changed_engine, _run
-from .test_engine import PLUGGED_IN, snapshot
+from .engine_helpers import PLUGGED_IN, snapshot
 from .test_unbooked_charging import LAST_END_METER, LAST_KEY, METER, NOW, _at, _engine
 
 

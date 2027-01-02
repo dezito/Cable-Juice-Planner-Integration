@@ -6,7 +6,7 @@ import datetime
 import pytest
 
 from .test_economy import _engine, _ts
-from .test_engine import DAY, TZ
+from .engine_helpers import DAY, TZ
 
 LOCAL_START = 18  # plugged in at 18:00
 LOCAL_END = 7  # unplugged at 07:00 the next day
@@ -520,7 +520,7 @@ def test_the_what_if_maximum_level_is_the_target_and_never_changes_the_live_sett
 
 
 def snapshot_with(snap, settings: dict):
-    from .test_engine import snapshot
+    from .engine_helpers import snapshot
 
     return snapshot(datetime.datetime.combine(DAY, datetime.time(12, 0)), settings={**PLAN, **settings})
 
@@ -689,7 +689,7 @@ def test_the_autumn_hour_copy_is_added_for_prices_stored_before_it_existed() -> 
     from custom_components.cable_juice_planner.engine import CJPEngine
 
     from .test_economy import OPTIONS, TEXTS
-    from .test_engine import snapshot
+    from .engine_helpers import snapshot
 
     engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
     snap = snapshot(dt.datetime(2026, 11, 10, 12, 0))

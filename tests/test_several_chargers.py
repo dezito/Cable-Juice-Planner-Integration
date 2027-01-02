@@ -14,8 +14,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_state_change_event
 
-from custom_components.cable_juice_planner import charger_unit
-from custom_components.cable_juice_planner.charger_unit import active_car_id, async_move_car, async_set_active_car, car_automation_issue_id, charger_entries, current_charger_id, sharing_cars
+from custom_components.cable_juice_planner.charger_unit import active_car_id, async_move_car, async_set_active_car, car_automation_issue_id, charger_entries, current_charger_id, links, sharing_cars
 from custom_components.cable_juice_planner.const import (
     CONF_CHARGER_SETTINGS,
     CONF_CHARGERS,
@@ -64,7 +63,7 @@ def _watch_the_car(monkeypatch, hass: HomeAssistant, car, names: dict[str, str])
     The two tests that choose a car's chargers failed on a slow machine only, with the car on the other charger: this shows
     which of the car's writers (the options flow, the move, the set-up after it) came last and with what."""
     trail: list[str] = []
-    real_update, real_move = hass.config_entries.async_update_entry, charger_unit.async_move_car
+    real_update, real_move = hass.config_entries.async_update_entry, links.async_move_car
 
     def update(entry, **changes):
         if entry is car:
@@ -85,7 +84,7 @@ def _watch_the_car(monkeypatch, hass: HomeAssistant, car, names: dict[str, str])
             trail.append(f"move to {names.get(charger_id, charger_id)} ends")
 
     monkeypatch.setattr(hass.config_entries, "async_update_entry", update)
-    monkeypatch.setattr(charger_unit, "async_move_car", move)
+    monkeypatch.setattr(links, "async_move_car", move)
     return trail
 
 
@@ -168,10 +167,11 @@ async def test_a_charger_without_a_car_follows_the_circuit_of_a_car_on_another_c
     from .conftest import make_site_entry
 
     others = set(OTHER.values())
-    monkeypatch.setattr(
-        "custom_components.cable_juice_planner.charger_unit.charger_devices",
-        lambda _hass, ids: {"device_2"} if others & set(ids) else {"device_1"},
-    )
+    for part in ("links", "state"):
+        monkeypatch.setattr(
+            f"custom_components.cable_juice_planner.charger_unit.{part}.charger_devices",
+            lambda _hass, ids: {"device_2"} if others & set(ids) else {"device_1"},
+        )
     make_site_entry(**{CONF_CIRCUITS: [["device_1", "device_2"]]}).add_to_hass(hass)
     car, mine, other = await _two_chargers(hass)
     assert [entry.entry_id for entry in sharing_cars(hass, other)] == [] and car.data[CONF_CHARGERS] == [mine]
@@ -193,10 +193,11 @@ async def test_a_charger_without_a_car_shows_nothing_while_a_car_of_its_circuit_
     from .conftest import make_site_entry
 
     others = set(OTHER.values())
-    monkeypatch.setattr(
-        "custom_components.cable_juice_planner.charger_unit.charger_devices",
-        lambda _hass, ids: {"device_2"} if others & set(ids) else {"device_1"},
-    )
+    for part in ("links", "state"):
+        monkeypatch.setattr(
+            f"custom_components.cable_juice_planner.charger_unit.{part}.charger_devices",
+            lambda _hass, ids: {"device_2"} if others & set(ids) else {"device_1"},
+        )
     make_site_entry(**{CONF_CIRCUITS: [["device_1", "device_2"]]}).add_to_hass(hass)
     car, mine, other = await _two_chargers(hass)
     car.runtime_data.started = False
@@ -235,10 +236,10 @@ async def test_the_circuit_of_a_charger_without_a_car_is_not_left_open_where_it_
     assert not any(value == 10 for value in _empty_charger_circuit(hass, other, []).values())  # closed on stop: not open
 
     hass.config_entries.async_update_entry(charger, data={key: value for key, value in charger.data.items() if key != CONF_CHARGER_SETTINGS})
-    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.charger_devices", lambda _hass, ids: set())
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.state.charger_devices", lambda _hass, ids: set())
     site = make_site_entry(**{CONF_CIRCUITS: [["device_1", "device_2"]]})
     site.add_to_hass(hass)
-    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.circuit_of", lambda _circuits, _own: ["device_1", "device_2"])
+    monkeypatch.setattr("custom_components.cable_juice_planner.charger_unit.state.circuit_of", lambda _circuits, _own: ["device_1", "device_2"])
     assert _empty_charger_circuit(hass, other, []) == {f"circuit_phase_{phase}_amps": 0 for phase in (1, 2, 3)}  # shared, no car on it: 0
 
     await async_unload_and_join(hass, car)

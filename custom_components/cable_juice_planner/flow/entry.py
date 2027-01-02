@@ -61,7 +61,7 @@ class CJPConfigFlow(CJPFlowPages, ConfigFlow, domain=DOMAIN):
         return CJPOptionsFlow()
 
     async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
-        """A charger entry, made by charger_unit.py (never started by the user)."""
+        """A charger entry, made by charger_unit/ (never started by the user)."""
         if not (import_data.get("data") or {}).get(CONF_CHARGER_UNIT):
             return self.async_abort(reason="unknown")
         return self.async_create_entry(title=import_data["title"], data=import_data["data"])

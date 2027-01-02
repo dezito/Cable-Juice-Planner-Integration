@@ -28,7 +28,7 @@ from custom_components.cable_juice_planner.site import STALE_CHECK_SECONDS, _dev
 
 from .conftest import async_advance, async_setup, make_site_entry, set_source_states
 from .test_battmind_site import _battmind
-from .test_site import _setup_two_cars, _unload
+from .site_helpers import _setup_two_cars, _unload
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "cable_juice_planner"
 LANGUAGES = ("da", "de", "en", "en-GB", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
@@ -94,7 +94,7 @@ async def test_without_a_fresh_measurement_the_load_is_unavailable_and_the_statu
     await hass.async_block_till_done()
     assert value(hass, "site_status") == "active"
     # a meter that went silent sends no event: the timed check finds it
-    with patch("custom_components.cable_juice_planner.site.STALE_SECONDS", -1):
+    with patch("custom_components.cable_juice_planner.site.measurements.STALE_SECONDS", -1):
         await async_advance(hass, STALE_CHECK_SECONDS + 1)
         await hass.async_block_till_done()
     assert value(hass, "site_status") == "no_measurement" and value(hass, "site_load") == "unavailable"

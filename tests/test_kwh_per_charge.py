@@ -26,7 +26,7 @@ from custom_components.cable_juice_planner.management.backup import async_restor
 
 from .test_departure_readiness import NOT_READY, Car, _workday
 from .test_departure_totals import TRIP, WORK
-from .test_engine import DAY, MAX_WATT, OPTIONS, PLUGGED_IN, TEXTS, TZ, _charger_amps, _forecast, _phase_run, snapshot
+from .engine_helpers import DAY, MAX_WATT, OPTIONS, PLUGGED_IN, TEXTS, TZ, _charger_amps, _forecast, _phase_run, snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 30))
 FIVE_MIN = datetime.timedelta(minutes=5)

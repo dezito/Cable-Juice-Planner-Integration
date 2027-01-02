@@ -19,7 +19,7 @@ from custom_components.cable_juice_planner.engine.planner.planner import Planner
 from custom_components.cable_juice_planner.utils.helpers import reset_datetime
 
 from .test_departure_readiness import VIRTUAL
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, SAT, SOLAR_OPTIONS, TEXTS, _solcast_rows, charge_hours, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, SAT, SOLAR_FORECAST_OPTIONS, TEXTS, _solcast_rows, charge_hours, snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(1, 30))
 # the live settings: a work plan day at 07:00; the shadow plan is the weekly one
@@ -163,7 +163,7 @@ def test_a_shadow_plan_is_not_the_live_plan_when_the_settings_differ() -> None:
     assert shadow.charging_plan[0]["rules"] != engine.charging_plan[0]["rules"]
 
 
-SOLAR = {**SOLAR_OPTIONS, "forecast_entity_id": "sensor.solcast_today"}
+SOLAR = {**SOLAR_FORECAST_OPTIONS, "forecast_entity_id": "sensor.solcast_today"}
 SOLAR_NOW = datetime.datetime.combine(SAT, datetime.time(1, 30))
 
 

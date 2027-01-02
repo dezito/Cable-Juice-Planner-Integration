@@ -19,7 +19,7 @@ from custom_components.cable_juice_planner.engine.control.curtailment import COO
 from custom_components.cable_juice_planner.engine.history.history import History
 from custom_components.cable_juice_planner.utils.battmind import BATTMIND_DOMAIN, battmind_export_limited
 
-from .test_engine import DAY, PLUGGED_IN, TEXTS, _phase_run, snapshot
+from .engine_helpers import DAY, PLUGGED_IN, TEXTS, _phase_run, snapshot
 
 
 

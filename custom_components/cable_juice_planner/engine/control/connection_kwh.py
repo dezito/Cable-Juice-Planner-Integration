@@ -258,7 +258,7 @@ class ControlConnectionKwh:
         if reading is not None:
             registry_id = self._current_registry_id()
             if record["entity"] not in (None, entity) and not (registry_id is not None and registry_id == record["registry_id"]):
-                # another meter: the count goes on from its first reading (a renamed sensor is the same meter, charger_meter.py)
+                # another meter: the count goes on from its first reading (a renamed sensor is the same meter, charger_meter/)
                 record = {**record, "meter": None, "last": None}
             record = {**record, "entity": entity, "registry_id": registry_id or (record["registry_id"] if record["entity"] == entity else None)}
         power = self._connection_power_kw()
@@ -337,7 +337,7 @@ class ControlConnectionKwh:
         if kwh_per_charge_limit(self.config) <= 0.0 or self.charger_guest():
             return False
         if self.charger_elsewhere():
-            # the car has the shared charger back, but its count could not start again (charger_meter.py _charger_taken_back)
+            # the car has the shared charger back, but its count could not start again (charger_meter/ _charger_taken_back)
             back = self.charger_was_away and self._snap is not None and not self._snap.charger_away
             return back and self.charger_plugged is not False
         if self.charger_plugged is None:

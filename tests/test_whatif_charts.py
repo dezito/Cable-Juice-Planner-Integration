@@ -13,7 +13,8 @@ from custom_components.cable_juice_planner.engine.whatif.charts import (
 )
 from custom_components.cable_juice_planner.management.dashboard_build import render_dashboard
 
-from .test_dashboard import OPTIONS, _own
+from .dashboard_helpers import _own
+from .engine_helpers import OPTIONS
 from .test_economy import _engine
 from .test_whatif_engine import _run, _seed
 

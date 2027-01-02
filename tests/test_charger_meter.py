@@ -19,8 +19,8 @@ from custom_components.cable_juice_planner.utils.chargers import lower_priority_
 
 from custom_components.cable_juice_planner.engine.energy import power as power_module
 
-from .test_engine import DAY, OPTIONS, TEXTS
-from .test_engine import snapshot as engine_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS
+from .engine_helpers import snapshot as engine_snapshot
 from .test_other_chargers import car
 
 SOLAR = "sensor.solar_production"

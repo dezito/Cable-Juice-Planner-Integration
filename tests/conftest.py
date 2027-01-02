@@ -20,6 +20,9 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.cable_juice_planner.const import CONF_ENTITY_PREFIX, CONF_SITE, DOMAIN, SITE_DEFAULTS, default_options
 from custom_components.cable_juice_planner.coordinator import lifecycle
 
+# helper modules with asserts: without this a failed assert in them tells no values
+pytest.register_assert_rewrite("tests.dashboard_helpers", "tests.engine_helpers", "tests.site_sensor_lag")
+
 PREFIX = "test"
 # the real startup waits, for the test that is about them (the other tests don't wait, see no_startup_waits)
 MISSING_ENTITY_RETRY_SECONDS = lifecycle.MISSING_ENTITY_RETRY_SECONDS
@@ -165,7 +168,7 @@ async def async_advance(hass: HomeAssistant, seconds: float) -> None:
 
 @pytest.fixture(autouse=True)
 def no_trial_charge(request, monkeypatch) -> None:
-    """The trial charge (charger_unit.py) delays the question by minutes: only its own tests have it."""
+    """The trial charge (charger_unit/) delays the question by minutes: only its own tests have it."""
     if request.module.__name__.endswith("test_trial_charge"):
         return
     from custom_components.cable_juice_planner.charger_unit import ChargerUnit
@@ -193,10 +196,10 @@ def no_migration_backup(request, monkeypatch) -> None:
     pile up in the shared test config folder and show in the restore step of the config flow. Only a test that asks for
     the fixture real_migration_backup writes it (to its own folder)."""
     if "real_migration_backup" not in request.fixturenames:
-        monkeypatch.setattr("custom_components.cable_juice_planner._async_backup_before_migration", AsyncMock(return_value=None))
+        monkeypatch.setattr("custom_components.cable_juice_planner.migration._async_backup_before_migration", AsyncMock(return_value=None))
     # nor the notice about the upgrade: it is a persistent notification of its own (a test that wants it asks for real_upgrade_notice)
     if "real_upgrade_notice" not in request.fixturenames:
-        monkeypatch.setattr("custom_components.cable_juice_planner.async_note_upgraded_car", AsyncMock())
+        monkeypatch.setattr("custom_components.cable_juice_planner.migration.async_note_upgraded_car", AsyncMock())
 
 
 @pytest.fixture

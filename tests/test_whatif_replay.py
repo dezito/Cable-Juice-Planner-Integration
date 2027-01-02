@@ -265,7 +265,7 @@ def test_a_blocked_soc_range_cannot_make_smart_look_cheaper() -> None:
 
 def test_policies_that_deliver_differently_are_not_comparable() -> None:
     """Defence in depth: if the unmet energy ever differs, no difference (and no winner) is published."""
-    from custom_components.cable_juice_planner.engine.whatif import replay as module
+    from custom_components.cable_juice_planner.engine.whatif.replay import run as module
 
     data = make([(0, 6)], flat(6))
     original = module._plan_smart

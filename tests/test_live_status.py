@@ -14,7 +14,7 @@ from custom_components.cable_juice_planner.coordinator import CJPCoordinator
 from custom_components.cable_juice_planner.engine import CJPEngine
 from custom_components.cable_juice_planner.engine.control.live_status import LIVE_TAG_MAX, live_tag, rule_kind
 
-from .test_engine import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
+from .engine_helpers import DAY, OPTIONS, PLUGGED_IN, TEXTS, snapshot
 
 START = datetime.datetime.combine(DAY, datetime.time(11, 0))
 CLEAR = "clear_notification"

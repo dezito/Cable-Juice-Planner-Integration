@@ -24,7 +24,7 @@ from custom_components.cable_juice_planner.coordinator.constants import PRICE_CH
 from custom_components.cable_juice_planner.coordinator import events as coordinator_events
 from custom_components.cable_juice_planner.coordinator.coordinator import CJPCoordinator
 from custom_components.cable_juice_planner.engine.pricing import price_maps, price_maps_verdict
-from custom_components.cable_juice_planner.prices.base import CombinedPriceProvider
+from custom_components.cable_juice_planner.prices.combined import CombinedPriceProvider
 from custom_components.cable_juice_planner.prices import EnergiDataServicePriceProvider, StromligningPriceProvider
 from custom_components.cable_juice_planner.prices import intervals
 from custom_components.cable_juice_planner.prices.factory import PROVIDER_CLASSES, create_price_provider
