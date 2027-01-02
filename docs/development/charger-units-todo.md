@@ -108,7 +108,7 @@ A charger has at most one active car, a car is active on at most one charger.
   `car_active`, skipped by the blueprint)
 - [x] Repair for setups that already share charger sensors (no car active until chosen)
 - [x] A passive car sees nothing plugged in (`Snapshot.charger_away`) and books nothing of the charger; it books its
-  own charge when it loses the charger, and counts the meter anew when it gets it (`charger_meter.py`). A real unplug
+  own charge when it loses the charger, and counts the meter anew when it gets it (`engine/charger_meter/`). A real unplug
   drops the choice
 - [ ] Gaps: the recorder does not say which car a past hour belongs to, so a shared car learns no charging loss from it
   and gets no backfill of connections or drives (`refresh.py`). The solar share of the current hour, the status history
@@ -365,7 +365,7 @@ automation per car, is split in one for the charger and one for the car. The old
   site request and reservation.
 - `other_ev_connected` reads an option nothing sets any more: replace it, do not
   build on it.
-- `_house()` in `site.py` subtracts a power sensor shared by two cars twice.
+- `_house()` in `site/measurements.py` subtracts a power sensor shared by two cars twice.
 - **Going back to `develop`:** a `develop` with commits `dfe87b8` and `2ddd704` copes with it (see "Going back to 1.x" below). Older
   code accepts entries with a higher minor version, but loads a charger entry as a car: charger entries must be removed first
   and the backup from before the upgrade imported; in `ha-dev` use `dev.ps1 reset`.
