@@ -125,12 +125,12 @@ The PyScript version had limits. It was heavy: calculating the charging plan cou
 The rewrite changed the foundation:
 
 - **HACS and the UI.** CJP is installed through HACS and [set up in a config flow](getting-started.md), instead of YAML files, `input_*` helpers and shell scripts.
-- **No direct commands to the charger or car.** CJP exposes action entities, and [blueprints](charger-control.md) turn them into commands. [Ready-made actions](chargers.md) exist for KEBA, Wallbox, Easee, Zaptec, go-e, OCPP, myenergi and Ohme.
+- **No direct commands to the charger or car.** CJP exposes action entities, and [blueprints](charger-control.md) turn them into commands. [Ready-made actions](chargers.md) for common chargers were added later.
 - **A real code structure.** The single file became packages: `engine` (planner, pricing, energy, history, analysis, what-if), `coordinator`, `prices` (one module per provider), `flow` (setup) and `management` (blueprint install, dashboard build, health checks, backup and downgrade).
 - **Its own worker thread.** Where the PyScript version could spend several minutes on a plan, the integration plans in its own thread without blocking Home Assistant, and reads history from an in-memory buffer instead of more than 70 recorder queries per planning run.
 - **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them. The new entities are named `cjp_*`, so they do not collide with the old `ev_*`.
 - **Tests and CI.** 153 test files, Ruff checks, and test runs against the latest Home Assistant release.
-- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar with Overview, Settings and Analysis, in Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian.
+- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar with Overview, Settings and Analysis, in Danish, English, German, Polish and Ukrainian from the start.
 
 ### Built together with Claude
 
@@ -191,6 +191,8 @@ Version 2.0 was built on a branch of its own, `feature/charger-units`, while 1.x
 
 ### Next version
 
+- **Seven more languages.** CJP is now also available in Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian.
+- **Ready-made actions for Zaptec, go-e and OCPP.** They can be copied into the charger's blueprint, like those for the other chargers. [Read more](chargers.md).
 - **Old charges counted from a meter in Wh can be corrected.** Charges from before the meter's unit was read stand 1000 times too high. A repair lists them with what they become, saves a backup, and corrects them and everything calculated from them when you confirm it. [Read more](faq-troubleshooting.md#old-charges-are-1000-times-too-high).
 - **A maximum kWh per charge.** Each car can have a limit on the energy the charger delivers from the plug-in to the unplug. The planner takes only what is left of it, the cheapest hours first, and the charging stops when it is reached, for every charging method. [Read more](rules/kwh-per-charge.md). It is off by default.
 - **Fewer charging blocks.** With an amount per charge the plan collects the charging in fewer, longer blocks, which spares the charger and the car many starts, as long as the plan costs at most that much more. The car gets what it needs before it drives. [Read more](rules/fewer-blocks.md). It is off by default.
