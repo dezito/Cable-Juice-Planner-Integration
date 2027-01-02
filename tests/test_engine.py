@@ -2144,6 +2144,73 @@ def test_a_partly_booked_period_has_room_by_its_length(minutes: int, booked: flo
     assert result.value == [True, room]
 
 
+@pytest.mark.parametrize("quarters", [False, True])
+@pytest.mark.parametrize("level", [20, 22, 24, 25, 28, 30, 45])
+def test_the_next_need_tops_up_a_cheap_hour_that_is_partly_booked(level: int, quarters: bool) -> None:
+    """Plugged in at 22:30 before a long work day: the work day books the cheap hours and only a part of the last one, and
+    the Smart method adds a little. What was booked in the last hour was taken from its room twice, so the little lay in the
+    dearer hour now, or in the next dearer hour, while the cheap one had room. The live control charges a booked hour to its
+    end, so the dear hour then took far more than its part. The quarters passed before
+    too (the part is too small to see in one): they only guard the rule."""
+    now, departure = _clock(22, 30), _clock(7) + datetime.timedelta(days=1)
+    settings = {
+        "charging_method": "smart", "workplan_charging": True, "workday_friday": True, "workday_distance_needed_friday": 170.0,
+        "workday_departure_friday": datetime.time(7), "workday_homecoming_friday": datetime.time(16),
+    }
+    snap = snapshot(now, level=level, settings=settings, **PLUGGED_IN)
+    if quarters:
+        prices = snap.price_data["attributes"]["sensor.price"]
+        for key in ("raw_today", "raw_tomorrow"):
+            # (each quarter its own price: with the same one the rest lies as cheap in the quarter next to it)
+            prices[key] = [
+                {**row, "price": round(row["price"] + index % 4 * 0.03, 3)} for index, row in enumerate(_quarters(prices[key]))
+            ]
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    result = engine.run_job(snap, engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    booked = {stamp: engine.charge_hours[stamp] for stamp in charge_hours(engine) if stamp < departure}
+    assert len(booked) > 1
+    period = datetime.timedelta(minutes=15 if quarters else 60)
+    full = MAX_WATT / 1000 * (period / datetime.timedelta(hours=1))
+    for stamp, hour in booked.items():
+        # an hour with less than 1 kWh left counts as full, a quarter with less than the rules book (0.375 kWh: half a percent of the battery)
+        with_room = [
+            other for other, cheap in booked.items()
+            if cheap["Price"] < hour["Price"] and cheap["kWh"] < full - (0.38 if quarters else 1.0)
+        ]
+        assert not with_room, (stamp, with_room, {key: (value["kWh"], value["Price"]) for key, value in booked.items()})
+    # the car still leaves with what it needs, and not above the max recommended level
+    assert _forecast(result)[departure] == pytest.approx(90.0, abs=0.7)
+
+
+@pytest.mark.parametrize(("level", "booked", "expected"), [
+    # 11.04 kWh in the hour; <level> has the booked kWh in it already. To 90 % in a 75 kWh battery
+    (40.0, 0.0, 11.04),
+    (40.0, 3.0, 8.04),  # only the free part of the hour
+    (88.0, 0.0, 1.58),
+    (88.0, 3.0, 1.58),  # the room to the max level, whatever is booked in the hour
+    (90.0, 3.0, 0.0),
+    (92.0, 3.0, 0.0),
+])
+def test_a_partly_booked_hour_takes_its_free_part_up_to_the_max_level(level: float, booked: float, expected: float) -> None:
+    snap = snapshot(_clock(1), level=40, **PLUGGED_IN)
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    assert engine.run_job(snap, engine.startup, {}).error is None
+    stamp = _clock(3)
+    plan = {stamp: {"Cost": booked, "kWh": booked, "battery_level": 0.0, "Price": 1.0, "ChargingAmps": 16.0}} if booked else {}
+
+    def job() -> list:
+        return engine.add_to_charge_hours(
+            plan, {}, 20.0, 0.0, 0.0, stamp, 1.0, False, False, True, battery_level=level, max_recommended_battery_level=90.0,
+        )
+
+    result = engine.run_job(snap, job)
+    assert result.error is None, result.error
+    assert result.value[2] == pytest.approx(expected, abs=0.03)
+    assert plan.get(stamp, {"kWh": 0.0})["kWh"] == pytest.approx(booked + expected, abs=0.03)
+
+
 def _trip_after_work(*, homecoming: datetime.time, trip: datetime.time, quarters: bool) -> tuple[CJPEngine, object]:
     """From 40 % at 01:00: work 07:00 to <homecoming> using 20 %, then a trip to 100 % at <trip> the same day, with a max
     recommended level of 80 %. 11 kW into 75 kWh."""

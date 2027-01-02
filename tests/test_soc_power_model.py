@@ -424,6 +424,31 @@ def test_planner_subtracts_existing_interval_energy_from_the_learned_capacity() 
     assert charge_hours[timestamp]["kWh"] == 2.0
 
 
+@pytest.mark.parametrize(("level", "room"), [(70.35, 6.04), (86.35, 2.4)])
+def test_the_learned_limit_of_a_partly_booked_hour_is_from_the_level_it_starts_at(level: float, room: float) -> None:
+    """The level has the 5 kWh booked in the hour in it. From 64 % the whole hour ends at 78 %, below the learned limit: it was
+    read from 70 to 84 %, and the cheap hour looked almost full. From 80 % the limit does count."""
+    engine = CJPEngine(const.build_config(OPTIONS), "cjp_test", TEXTS)
+    engine.soc_power_model = {
+        "status": "ready",
+        "min_sessions": 3,
+        "bands": [{"phases": 3, "soc_start": 80, "soc_end": 100, "sessions": 3, "sample_sessions": 3, "cap_kw": 7.4}],
+    }
+    timestamp = datetime.datetime.combine(DAY, datetime.time(12, 0))
+    engine.price_period_end = lambda _timestamp: timestamp + datetime.timedelta(hours=1)
+    snap = snapshot(timestamp)
+    snap.settings["learn_soc_charge_power"] = True
+    hours = {timestamp: {"kWh": 5.0, "Cost": 5.0, "battery_level": 6.35, "Price": 1.0, "ChargingAmps": 16}}
+    result = engine.run_job(
+        snap,
+        lambda: engine.add_to_charge_hours(
+            hours, {}, 20.0, 0.0, 0.0, timestamp, 1.0, False, False, False, battery_level=level, max_recommended_battery_level=100.0
+        ),
+    )
+    assert result.error is None, result.error
+    assert hours[timestamp]["kWh"] == pytest.approx(5.0 + room, abs=0.03)
+
+
 @pytest.mark.parametrize(
     ("needed", "power", "planned", "expected"),
     [

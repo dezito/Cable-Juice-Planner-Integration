@@ -365,7 +365,11 @@ class ChargePlan:
 
         battery_level_added, cost = False, 0.0  # what an hour that fails gives: the handler below returns them
         try:
-            kwh, hour_kw = self.period_charge_capacity(hour, battery_level, until)
+            # battery_level has what is booked in the hour already: the learned power is that of the whole hour, from the level it starts at
+            start_level = battery_level
+            if battery_level and hour in chargeHours:
+                start_level = max(battery_level - chargeHours[hour]['battery_level'], 0.0)
+            kwh, hour_kw = self.period_charge_capacity(hour, start_level, until)
             min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2)
             # the charging loss at this hour's power (measured model); kwhNeeded is at the
             # default loss, so the same battery level takes kwh_ratio times the kWh this hour
@@ -377,6 +381,12 @@ class ChargePlan:
             price = None if price is None else float(price)
             kwhNeeded = float(kwhNeeded)
 
+            if hour in chargeHours:
+                # always, whatever the check of the room said (it answers False when it fails): never on top of what is booked.
+                # Before the max level below: battery_level has what is booked in the hour already, so only the free part of the
+                # hour counts on top of it
+                kwh -= chargeHours[hour]['kWh']
+
             if battery_level:
                 if max_recommended_battery_level is None:
                     max_recommended_battery_level = self.get_max_recommended_charge_limit_battery_level()
@@ -385,10 +395,6 @@ class ChargePlan:
                 kwh_diff = round(self.percentage_to_kwh(battery_level_diff, include_charging_loss = True, kw = hour_kw),2)
                 if kwh_diff < 0.0:
                     kwh = max(kwh + kwh_diff, 0.0)
-
-            if hour in chargeHours:
-                # always, whatever the check of the room said (it answers False when it fails): never on top of what is booked
-                kwh -= chargeHours[hour]['kWh']
 
             if check_max_charging_plan and check_max_charging_plan['day'] is not None:
                 kwh_allowed = self.check_max_battery_level_allowed(charging_plan, check_max_charging_plan['day'], check_max_charging_plan['what_day'], check_max_charging_plan['battery_level_id'], max_recommended_battery_level, self.kwh_to_percentage(kwh, include_charging_loss = True, kw = hour_kw), timestamp=hour)
